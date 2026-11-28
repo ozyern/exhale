@@ -1576,7 +1576,12 @@ private fun PlayerV2Content(
                                         if (lyricsLanded) lyricsComposed = true
                                         val lyricsReveal = remember { Animatable(if (lyricsLanded) 1f else 0f) }
                                         androidx.compose.runtime.LaunchedEffect(lyricsComposed) {
-                                            if (lyricsComposed) lyricsReveal.animateTo(1f, tween(240, easing = SeamlessEasing))
+                                            if (lyricsComposed && lyricsReveal.value < 1f) {
+                                                // A beat for the panel to scroll to the line being sung: shown at
+                                                // once, its first frame was the song's opening lines.
+                                                delay(LYRICS_SETTLE_MS)
+                                                lyricsReveal.animateTo(1f, tween(240, easing = SeamlessEasing))
+                                            }
                                         }
                                         Box(
                                             Modifier
@@ -2587,6 +2592,9 @@ private fun heroFootStrength(travel: Float): Float {
     val left = (1f - travel.coerceIn(0f, 1f) * 4f).coerceAtLeast(0f)
     return left * left
 }
+
+/** How long freshly composed lyrics stay hidden while the panel scrolls to the sung line. */
+private const val LYRICS_SETTLE_MS = 90L
 
 /** The hero cover's height for its width. */
 private const val HERO_COVER_ASPECT = 1f
