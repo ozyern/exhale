@@ -134,7 +134,7 @@ fun MetroLyricsLine(
     modifier: Modifier = Modifier
 ) {
     val (appleMusicLyricsBlur) = rememberPreference(AppleMusicLyricsBlurKey, true)
-    val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, false)
+    val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, true)
     
     val romanizedTextState by entry.romanizedTextFlow.collectAsStateWithLifecycle()
     val isRomanizedAvailable = romanizedTextState != null

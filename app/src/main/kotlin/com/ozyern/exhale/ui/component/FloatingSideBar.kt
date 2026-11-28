@@ -88,6 +88,9 @@ private val SideBarShape = ContinuousRoundedRectangle(20.dp)
 /** Row/puck corner inside the panel: a full capsule. */
 private val SideRowShape = ContinuousRoundedRectangle(percent = 50)
 
+/** The open sidebar's selected-row highlight. */
+private val SideRowSelectedShape = ContinuousRoundedRectangle(10.dp)
+
 /** Width of the whole floating panel. */
 val SideBarWidth: Dp = ExhaleDesignTokens.Metrics.SidebarWidth
 
@@ -350,8 +353,12 @@ private fun SideNavTabs(
     val sideThemeDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     val sideAmbient = Color.Unspecified // plain: no artwork-driven tinting
 
-    val selectedContentColor = com.ozyern.exhale.ui.ios.foundation.IosTheme.tint
-    val inactiveContentColor = if (sideThemeDark) Color(0xFF8E8E93) else Color(0xFF6C6C70)
+    // Labels in the label colour, selected or not, the icons alone carrying the accent: the Windows
+    // app's sidebar. Grey labels read as disabled beside the accent-red selected one.
+    val selectedContentColor = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.label
+    val inactiveContentColor = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.label
+    // Open, the selection is a soft rounded rectangle; as an icon rail it stays round.
+    val rowShape = if (collapsed) SideRowShape else SideRowSelectedShape
 
     val puckWash = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
         Color(0xFF333333)
@@ -415,7 +422,7 @@ private fun SideNavTabs(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
-                            shape = { SideRowShape },
+                            shape = { rowShape },
                             effects = {
                                 // The panel's own blur, not the global one: the puck
                                 // is cut from the panel it sits in, and reading the
@@ -435,9 +442,9 @@ private fun SideNavTabs(
                         )
                     } else {
                         Modifier
-                            .shadow(shape = SideRowShape, elevation = 3.dp)
-                            .background(if (sideThemeDark) Color(0xFF282828) else Color(0xFFD1D1D6), SideRowShape)
-                            .clip(SideRowShape)
+                            .shadow(shape = rowShape, elevation = 3.dp)
+                            .background(if (sideThemeDark) Color(0xFF282828) else Color(0xFFD1D1D6), rowShape)
+                            .clip(rowShape)
                     }
                 )
         )
@@ -458,7 +465,7 @@ private fun SideNavTabs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(SideTabHeight)
-                        .clip(SideRowShape)
+                        .clip(rowShape)
                         .tapClickable(onClick = tab.onClick),
                 )
             }
@@ -510,6 +517,7 @@ fun BoxWithConstraintsScope.AppFloatingNowPlayingPill(
         onClick = onClick,
         onLyricsClick = onLyricsClick,
         onQueueClick = onQueueClick,
+        barLayout = true,
         modifier = modifier
             .width(width)
             .height(height)

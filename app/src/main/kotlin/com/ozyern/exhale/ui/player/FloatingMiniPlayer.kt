@@ -186,6 +186,11 @@ fun FloatingMiniPlayer(
     // Fires on release after a real drag (never a tap) so the host bar can
     // answer the snap with its own motion.
     onSnapRelease: () -> Unit = {},
+    /**
+     * The wide bar beside the landscape sidebar: transport on the left, the song with a hairline of
+     * progress in the middle, lyrics and queue on the right, as the Windows app's player bar.
+     */
+    barLayout: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val ambientColor = LocalAmbientBackgroundColor.current.value
@@ -211,7 +216,8 @@ fun FloatingMiniPlayer(
 
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.73f)
     val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
-    val (tabStyle) = rememberPreference(MiniBarTabStyleKey, defaultValue = false)
+    val (tabStylePreference) = rememberPreference(MiniBarTabStyleKey, defaultValue = false)
+    val tabStyle = tabStylePreference || barLayout
     val miniPlayerWaveform by rememberPreference(MiniPlayerWaveformKey, defaultValue = false)
     val listenTogetherManager = LocalListenTogetherManager.current
     val isListenTogetherGuest = listenTogetherManager?.let { it.isGuest } ?: false
@@ -650,10 +656,35 @@ fun FloatingMiniPlayer(
                 Spacer(Modifier.width(8.dp))
 
                 // Tap consumer for thumbnail + song info
+                val barProgress = if (barLayout) rememberPlaybackFraction(playerConnection.player, isPlaying) else null
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .weight(1f)
+                        .then(
+                            if (barProgress != null) {
+                                // The song's progress as a hairline along the foot of the song,
+                                // read while drawing so the ticking position never recomposes.
+                                Modifier.drawWithContent {
+                                    drawContent()
+                                    val stroke = 2.dp.toPx()
+                                    val y = size.height - stroke / 2f
+                                    val radius = androidx.compose.ui.geometry.CornerRadius(stroke / 2f)
+                                    drawRoundRect(
+                                        contentColor.copy(alpha = 0.16f),
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, y - stroke / 2f),
+                                        size = androidx.compose.ui.geometry.Size(size.width, stroke),
+                                        cornerRadius = radius,
+                                    )
+                                    drawRoundRect(
+                                        contentColor.copy(alpha = 0.6f),
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, y - stroke / 2f),
+                                        size = androidx.compose.ui.geometry.Size(size.width * barProgress.value.coerceIn(0f, 1f), stroke),
+                                        cornerRadius = radius,
+                                    )
+                                }
+                            } else Modifier,
+                        )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -707,7 +738,10 @@ fun FloatingMiniPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                            text = listOfNotNull(
+                                mediaMetadata?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() },
+                                mediaMetadata?.album?.title?.takeIf { barLayout && it.isNotBlank() },
+                            ).joinToString(" — "),
                             style = AppTheme.typography.bodySmall,
                             fontSize = ExhaleDesignTokens.Type.MiniPlayerArtist,
                             lineHeight = ExhaleDesignTokens.Type.MiniPlayerArtistLineHeight,

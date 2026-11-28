@@ -54,12 +54,15 @@ fun ExhaleDefaultLyrics(
     val lines = remember(lyrics) {
         if (lyrics == null || lyrics == LYRICS_NOT_FOUND) emptyList() else toFlowLines(lyrics)
     }
+    // Songs in a script the reader asked to romanize read in Latin letters, the original under them.
+    val (shownLines, subLines) = rememberRomanizedLines(lines)
     // The panel's clock reads the offset as the reader's correction, the opposite way round.
     LaunchedEffect(offsetMs) { PlayerSettings.lyricsOffsetMs.value = -offsetMs.toInt() }
 
     val position = rememberFlowPosition(player, sliderPositionProvider)
     LyricsPanel(
-        lines = lines,
+        lines = shownLines,
+        subLines = subLines,
         trackKey = trackKey,
         playhead = rememberLyricPlayhead(position),
         looking = currentLyrics == null,
