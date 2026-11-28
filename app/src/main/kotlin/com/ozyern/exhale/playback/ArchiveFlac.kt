@@ -32,7 +32,10 @@ import java.util.concurrent.ConcurrentHashMap
 object ArchiveFlac {
     private const val TAG = "ArchiveFlac"
     private const val LOOKUP_TIMEOUT_MS = 10_000L
-    private const val MISS_RETRY_MS = 30 * 60 * 1000L
+    // Short: a search that hit a slow or dropped connection comes back empty just like one that
+    // found nothing, and holding that for half an hour left songs with a copy playing lossy.
+    private const val MISS_RETRY_MS = 5 * 60 * 1000L
+    private const val CACHE_KEY_PREFIX = "flac-copy:"
 
     /** The setting, mirrored here so the stream resolver never reads DataStore per chunk. */
     @Volatile var enabled: Boolean = true
@@ -140,5 +143,20 @@ object ArchiveFlac {
         rejected.add(mediaId)
     }
 
-    fun cacheKey(mediaId: String) = "flac-copy:$mediaId"
+    /**
+     * The song has moved on: its next play tries the copy again. A rejection is about one bad
+     * moment on the network, not the copy, so it lasts only while the song that failed is on.
+     */
+    fun forgive(mediaId: String) {
+        rejected.remove(mediaId)
+        retried.remove(mediaId)
+    }
+
+    fun isRejected(mediaId: String): Boolean = mediaId in rejected
+
+    /** The cache key a source that chose [mediaId]'s copy reads under. */
+    fun cacheKey(mediaId: String) = "$CACHE_KEY_PREFIX$mediaId"
+
+    /** The song id a [cacheKey] was made from, or null for any other key. */
+    fun mediaIdOfCacheKey(key: String): String? = key.takeIf { it.startsWith(CACHE_KEY_PREFIX) }?.removePrefix(CACHE_KEY_PREFIX)
 }

@@ -23,12 +23,25 @@ object SearchPage {
         val linked = lines.flatten().filter { it.navigationEndpoint?.browseEndpoint?.isArtistEndpoint == true }
         val fallback = lines.firstOrNull { group ->
             val label = group.firstOrNull()?.text?.trim().orEmpty()
-            label.isNotEmpty() && !label.matches(Regex("\\d+:\\d{2}(?::\\d{2})?")) &&
+            label.isNotEmpty() && !label.matches(DurationLabel) && !isCountLabel(label) &&
                 label !in listOf("Song", "Video", "Single", "Album", "EP") &&
                 group.none { it.navigationEndpoint?.browseEndpoint?.isAlbumEndpoint == true }
         }?.oddElements().orEmpty()
         return linked.ifEmpty { fallback }.map { Artist(it.text, it.navigationEndpoint?.browseEndpoint?.browseId) }
     }
+
+    private val DurationLabel = Regex("\\d+:\\d{2}(?::\\d{2})?")
+
+    // "21M plays", "1.2B views", "3,402 listeners": a count, never a name.
+    private val CountLabel = Regex("""^[\d.,\s]+[KMB]?\s+(plays?|views?|listeners?|streams?)$""", RegexOption.IGNORE_CASE)
+
+    internal fun isCountLabel(label: String): Boolean = CountLabel.matches(label.trim())
+
+    /** Text in the flex columns after the second; some song rows carry their artist there. */
+    private fun laterLines(renderer: MusicResponsiveListItemRenderer): List<List<Run>> =
+        renderer.flexColumns.drop(2).flatMap { column ->
+            column.musicResponsiveListItemFlexColumnRenderer.text?.runs?.splitBySeparator().orEmpty()
+        }
 
     fun toYTItem(renderer: MusicResponsiveListItemRenderer): YTItem? {
         val secondaryLine =
@@ -41,7 +54,7 @@ object SearchPage {
                 ?: return null
 
         return when {
-            renderer.isSong -> songItem(renderer, secondaryLine)
+            renderer.isSong -> songItem(renderer, secondaryLine, laterLines(renderer))
             renderer.isArtist -> artistItem(renderer)
             renderer.isAlbum -> albumItem(renderer, secondaryLine)
             renderer.isPlaylist -> playlistItem(renderer, secondaryLine)
@@ -49,7 +62,11 @@ object SearchPage {
         }
     }
 
-    internal fun songItem(renderer: MusicResponsiveListItemRenderer, secondaryLine: List<List<Run>>): SongItem? {
+    internal fun songItem(
+        renderer: MusicResponsiveListItemRenderer,
+        secondaryLine: List<List<Run>>,
+        laterLines: List<List<Run>> = emptyList(),
+    ): SongItem? {
         val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
         return SongItem(
@@ -65,7 +82,7 @@ object SearchPage {
                     ?.runs
                     ?.firstOrNull()
                     ?.text ?: return null,
-            artists = songArtists(secondaryLine),
+            artists = songArtists(secondaryLine).ifEmpty { songArtists(laterLines) },
             album =
                 secondaryLine.flatten().firstOrNull { it.navigationEndpoint?.browseEndpoint?.isAlbumEndpoint == true }?.let { run ->
                     run.navigationEndpoint?.browseEndpoint?.browseId?.let { browseId ->

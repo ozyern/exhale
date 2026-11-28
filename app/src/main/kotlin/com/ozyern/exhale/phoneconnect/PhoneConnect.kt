@@ -93,7 +93,7 @@ object PhoneConnect {
                 _devices.value = pairs.devices()
                 if (status is ConnectStatus.Connected) {
                     // Just in: tell the PC what is playing here, and swap libraries.
-                    main.post { player?.let { client?.send(it.nowPlaying()) } }
+                    main.post { player?.let(::snapshotOf)?.let { client?.send(it) } }
                     library?.let { client?.send(it.snapshot()) }
                 } else {
                     _pc.value = null
@@ -107,7 +107,7 @@ object PhoneConnect {
     /** The playback service plugs in here while it runs. */
     fun attach(player: Player) {
         this.player = player
-        if (client?.isConnected == true) client?.send(player.nowPlaying())
+        if (client?.isConnected == true) snapshotOf(player)?.let { client?.send(it) }
     }
 
     fun detach(player: Player) {
@@ -117,8 +117,17 @@ object PhoneConnect {
     /** The player changed (song, play/pause, seek, queue): the PC hears about it. */
     fun playerChanged() {
         val p = player ?: return
-        if (client?.isConnected == true) client?.send(p.nowPlaying())
+        if (client?.isConnected == true) snapshotOf(p)?.let { client?.send(it) }
     }
+
+    /**
+     * What [player] is playing, or null when it cannot say yet. A failure here is logged, never
+     * thrown: it runs inside the playback service, and an exception there took the whole app down
+     * and the PC's link with it.
+     */
+    private fun snapshotOf(player: Player): ConnectMessage.NowPlaying? = runCatching { player.nowPlaying() }
+        .onFailure { android.util.Log.w("ExhaleConnect", "could not read what is playing", it) }
+        .getOrNull()
 
     /** Try to reach the PC now rather than after the backoff (the app came back to the front). */
     fun nudge() = client?.nudge()

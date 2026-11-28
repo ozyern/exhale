@@ -80,7 +80,7 @@ import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.drawBackdrop
 import com.ozyern.exhale.ui.component.backdrop.effects.blur
 import com.ozyern.exhale.ui.component.backdrop.effects.lens
-import com.ozyern.exhale.ui.component.backdrop.effects.vibrancy
+import com.ozyern.exhale.ui.component.backdrop.effects.colorControls
 import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
 import com.ozyern.exhale.ui.component.backdrop.isRuntimeShaderSupported
 import com.ozyern.exhale.ui.component.backdrop.shadow.InnerShadow
@@ -306,7 +306,10 @@ internal fun ClassicLiquidTabBar(
                         shape = { shape },
                         effects = {
                             val progress = drag.pressProgress
-                            vibrancy()
+                            // Clear glass catches light: what is under the capsule comes up a little
+                            // brighter. Pushing saturation instead turned a dark page into a dark,
+                            // ink-coloured blob that hid the tab it sat on.
+                            colorControls(brightness = 0.10f * progress, saturation = 1.12f)
                             blur(2f.dp.toPx())
                             lens(15f.dp.toPx() * progress, 18f.dp.toPx() * progress)
                         },
@@ -356,7 +359,7 @@ internal fun ClassicLiquidTabBar(
                             shadow = { Shadow(alpha = lerp(0.35f, 1f, drag.pressProgress)) },
                             innerShadow = {
                                 val progress = drag.pressProgress
-                                InnerShadow(radius = 8f.dp * progress, alpha = progress)
+                                InnerShadow(radius = 6f.dp * progress, alpha = 0.35f * progress)
                             },
                             layerBlock = {
                                 scaleX = drag.scaleX
@@ -367,7 +370,10 @@ internal fun ClassicLiquidTabBar(
                                 scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                             },
                             onDrawSurface = {
-                                drawRect(restWash.copy(alpha = 0.8f * (1f - 0.75f * drag.pressProgress)))
+                                val progress = drag.pressProgress
+                                // Frosted at rest; held, the wash gives way to a faint white sheen.
+                                drawRect(restWash.copy(alpha = 0.8f * (1f - progress)))
+                                drawRect(Color.White.copy(alpha = 0.10f * progress))
                             },
                         )
                         .height(capsuleHeight)

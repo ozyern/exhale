@@ -205,7 +205,7 @@ fun PlayerArtworkMorphOverlay(
     // Same rule as the container: frozen source while opening, live pill cover while closing.
     val mini = if (PlayerMorph.targetOpen) frozen?.first ?: liveMini else liveMini ?: frozen?.first
     val full = frozen?.second ?: liveFull
-    // No artwork URL still flies: the placeholder tile travels in its place (as BitChord's does),
+    // No artwork URL still flies: the placeholder tile travels in its place,
     // so a song whose cover hasn't loaded opens with the same motion as one whose has.
     if (mini == null || full == null) return
     val poster = remember(flying, mediaId, full.videoPoster) {

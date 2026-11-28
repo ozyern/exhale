@@ -519,6 +519,7 @@ class MusicService :
     val isPlayerReady: kotlinx.coroutines.flow.StateFlow<Boolean> = playerInitialized.asStateFlow()
 
     private var phoneConnect: com.ozyern.exhale.phoneconnect.PhoneConnectBridge? = null
+    private var wearBridge: com.ozyern.exhale.wear.WearBridge? = null
     private val _playerFlow = MutableStateFlow<ExoPlayer?>(null)
     val playerFlow = _playerFlow.asStateFlow()
 
@@ -573,6 +574,9 @@ class MusicService :
 
     // Tracks that should fall back to standard audio after repeated lossless failures.
     private val forceStandardAudioMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    // Songs whose latest prepared source reads their Archive FLAC copy.
+    private val flacSourceIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val forceAacAudioMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Tracks whose matching video is showing use YouTube audio for picture sync. */
     private val videoModeMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -693,8 +697,6 @@ class MusicService :
         )
         player = createExoPlayer()
         player.addListener(this@MusicService)
-        // Exhale Connect: the paired PC sees and controls this player over the Wi-Fi.
-        phoneConnect = com.ozyern.exhale.phoneconnect.PhoneConnectBridge(this, scope).also { it.start() }
 
         AudioCache.init(playerCache, downloadCache)
         AudioCache.prefetchHead = streamResolver::prefetchAnalysisHead
@@ -764,6 +766,20 @@ class MusicService :
         playerVolume = MutableStateFlow(
             dataStore.get(PlayerVolumeKey, 1f).coerceIn(0f, 1f).takeIf { it >= MIN_AUDIBLE_VOLUME } ?: 1f,
         )
+
+        // Exhale Connect: the paired PC sees and controls this player over the Wi-Fi. Only once the
+        // player, its session and its volume are all set up: a PC already linked is sent what is
+        // playing the moment this starts, and reading the volume before it existed crashed the
+        // service, which dropped the link, reconnected and crashed again.
+        phoneConnect = com.ozyern.exhale.phoneconnect.PhoneConnectBridge(this, scope).also { it.start() }
+        // Exhale on a paired Wear OS watch (GMS builds; a no-op without Play services).
+        wearBridge = com.ozyern.exhale.wear.WearBridge(
+            context = this,
+            scope = scope,
+            players = playerFlow,
+            current = currentMediaMetadata,
+            lyricsFor = { id -> database.lyrics(id).map { it?.lyrics } },
+        ).also { it.start() }
 
         // Defer Cast initialization until after startup; it can block the main thread.
         scope.launch {
@@ -1419,7 +1435,11 @@ class MusicService :
         // the song onto its FLAC copy there and then, rather than leaving it lossy until next time.
         ArchiveFlac.onCopyFound = { mediaId ->
             // A beat later, so a source that was itself waiting on this search has taken the copy.
-            scope.launch { delay(500); moveToArchiveFlac(mediaId) }
+            scope.launch {
+                delay(500)
+                moveToArchiveFlac(mediaId)
+                upgradeQueuedToArchiveFlac(mediaId)
+            }
         }
 
         // Lyrics on the lock screen, the media card and ColorOS's Live Space.
@@ -2716,6 +2736,14 @@ class MusicService :
         forceStandardAudioMediaIds.filter { it != mediaItem?.mediaId }.forEach { departedId ->
             forceStandardAudioMediaIds.remove(departedId)
             bypassCacheForQualityChange.add(departedId)
+            ArchiveFlac.forgive(departedId)
+        }
+        // A copy found after this song's source was built (the whole queue is resolved up front)
+        // never reached it: move the song onto the copy now that it is the one playing.
+        mediaItem?.mediaId?.let { arriving ->
+            if (arriving !in flacSourceIds && ArchiveFlac.known(arriving) != null) {
+                scope.launch { moveToArchiveFlac(arriving) }
+            }
         }
         // Video mode belongs to one queue item. If playback leaves that item,
         // discard its standard-audio variant so returning to it as a song can
@@ -3227,7 +3255,13 @@ class MusicService :
             losslessStreamMediaIds.remove(mediaId)
             val index = player.currentMediaItemIndex
             val position = player.currentPosition
-            player.currentMediaItem?.let { player.replaceMediaItem(index, it.buildUpon().build()) }
+            // Rebuild the source: updated in place it would keep reading the copy it just gave up.
+            ResolvingMediaSource.reresolveOnNextReplace(mediaId)
+            try {
+                player.currentMediaItem?.let { player.replaceMediaItem(index, it.buildUpon().build()) }
+            } finally {
+                ResolvingMediaSource.clearReresolve(mediaId)
+            }
             player.seekTo(index, position)
             player.prepare()
             return
@@ -3574,7 +3608,7 @@ class MusicService :
     private fun moveToArchiveFlac(mediaId: String) {
         if (!playerInitialized.value) return
         val item = player.currentMediaItem ?: return
-        if (item.mediaId != mediaId || losslessStreamMediaIds.contains(mediaId)) return
+        if (item.mediaId != mediaId || mediaId in flacSourceIds) return
         if (!streamResolver.archiveFlacAllowed(mediaId) || roomPlaybackBridge.jamActive.value) return
         if (castConnectionHandler?.isCasting?.value == true) return
         val position = player.currentPosition
@@ -3589,6 +3623,26 @@ class MusicService :
             ResolvingMediaSource.clearReresolve(mediaId)
         }
         player.seekTo(index, position)
+    }
+
+    /**
+     * Rebuilds the not-yet-playing queue entries of [mediaId] whose source was made before its copy
+     * turned up, so they start on the copy instead of the lossy stream they were resolved to.
+     */
+    private fun upgradeQueuedToArchiveFlac(mediaId: String) {
+        if (!playerInitialized.value || mediaId in flacSourceIds) return
+        if (!streamResolver.archiveFlacAllowed(mediaId) || roomPlaybackBridge.jamActive.value) return
+        val current = player.currentMediaItemIndex
+        val indices = (0 until player.mediaItemCount).filter { i ->
+            i != current && runCatching { player.getMediaItemAt(i).mediaId }.getOrNull() == mediaId
+        }
+        if (indices.isEmpty()) return
+        ResolvingMediaSource.reresolveOnNextReplace(mediaId)
+        try {
+            indices.forEach { i -> player.replaceMediaItem(i, player.getMediaItemAt(i)) }
+        } finally {
+            ResolvingMediaSource.clearReresolve(mediaId)
+        }
     }
 
     private fun updateDiscordRPC(song: Song, showFeedback: Boolean = false) {
@@ -3911,6 +3965,17 @@ class MusicService :
             return ResolvingDataSource.Factory(audioSourceBuilder.createCacheDataSource()) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
 
+                // A source that chose the song's FLAC copy reads it under the copy's own key, so its
+                // bytes never mix with a lossy stream cached for the same song. Only such a source
+                // reads the copy: one that started lossy stays lossy until it is replaced, since
+                // handing a lossy extractor FLAC bytes mid-song broke playback and dropped the copy.
+                ArchiveFlac.mediaIdOfCacheKey(mediaId)?.let { songId ->
+                    val url = ArchiveFlac.streamUrl(songId)
+                        ?: throw java.io.IOException("The FLAC copy of $songId is no longer offered")
+                    ParallelRangeDataSource.markParallel(url.toUri())
+                    return@Factory dataSpec.withUri(url.toUri())
+                }
+
                 // FLAC page songs: the id carries the file's address, read straight from its server.
                 FlacSongs.uriFor(mediaId)?.let { uri ->
                     ParallelRangeDataSource.markParallel(uri)
@@ -3920,15 +3985,6 @@ class MusicService :
                 // DefaultDataSource handles local URIs without YouTube resolution.
                 if (isDirectMediaSource(mediaId)) {
                     return@Factory dataSpec
-                }
-
-                // The song's FLAC copy, under its own cache key so its bytes never mix with a lossy
-                // stream cached for the same song.
-                if (archiveFlacAllowed(mediaId)) {
-                    ArchiveFlac.streamUrl(mediaId)?.let { url ->
-                        ParallelRangeDataSource.markParallel(url.toUri())
-                        return@Factory dataSpec.buildUpon().setUri(url.toUri()).setKey(ArchiveFlac.cacheKey(mediaId)).build()
-                    }
                 }
 
                 // Downloads stay under mediaId. Answer them before effectiveCacheKey, which blocks on a
@@ -4041,9 +4097,13 @@ class MusicService :
                             val copy = ArchiveFlac.known(mediaId) ?: archiveLookupMetadata(mediaItem)?.let { ArchiveFlac.find(it) }
                             if (copy != null) {
                                 noteArchiveFlacPlaying(mediaId, copy)
-                                return@ResolvingMediaSource progressive.createMediaSource(mediaItem)
+                                flacSourceIds.add(mediaId)
+                                return@ResolvingMediaSource progressive.createMediaSource(
+                                    mediaItem.buildUpon().setCustomCacheKey(ArchiveFlac.cacheKey(mediaId)).build()
+                                )
                             }
                         }
+                        flacSourceIds.remove(mediaId)
                         val key = effectiveCacheKey(mediaId)
                         if (!bypassCacheForQualityChange.contains(mediaId) &&
                             ((!roomPlaybackBridge.requiresJamYouTube && downloadCache.isCached(downloadKey(mediaId), 0, 1)) || playerCache.isCached(key, 0, CHUNK_LENGTH))) {
@@ -4254,6 +4314,7 @@ class MusicService :
     override fun onDestroy() {
         isRunning = false
         phoneConnect?.stop()
+        wearBridge?.stop()
         phoneConnect = null
         liveLyricsPublisher?.stop()
 

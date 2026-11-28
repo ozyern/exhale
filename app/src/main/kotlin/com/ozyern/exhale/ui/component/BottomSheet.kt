@@ -104,6 +104,12 @@ private const val DOCK_RISE_STIFFNESS = 195f
  */
 private val SheetRestThreshold = 1.dp
 
+/**
+ * How close to its open bound the sheet must rest to count as open; see BottomSheetState.isExpanded.
+ * Wider than [SheetRestThreshold], since the spring is let stop anywhere within that of its bound.
+ */
+private val ExpandedTolerance = 1.5.dp
+
 /** Outlines nothing: a layer clipped to it draws nothing and takes no touches. */
 private val PassThroughShape = androidx.compose.foundation.shape.GenericShape { _, _ -> }
 
@@ -416,8 +422,11 @@ class BottomSheetState(
         value <= collapsedBound
     }
 
+    // Within a dp counts as open: a tap on the open player can nudge the sheet and leave it resting a
+    // fraction short of its bound, and an exact test then read "not open" for good, which faded out
+    // everything that shows only on the open player (the live ground, the bled cover).
     val isExpanded by derivedStateOf {
-        value >= expandedBound
+        value >= expandedBound - ExpandedTolerance
     }
 
     val progress by derivedStateOf {

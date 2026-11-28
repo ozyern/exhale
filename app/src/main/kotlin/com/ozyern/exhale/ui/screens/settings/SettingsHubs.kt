@@ -230,6 +230,7 @@ object SettingsHubs {
                     SettingsLink("Spotify", R.drawable.spotify, { systemGreen }, route("settings/spotify"), "Connect and import playlists", "import"),
                     SettingsLink("Apple Music import", R.drawable.playlist_add, { systemRed }, SettingsAction.AppleMusicImport, "Import playlists from a link or export", "apple music playlist import export"),
                     SettingsLink("Connected devices", R.drawable.cast, { systemBlue }, route("settings/connected_devices"), "Exhale for Windows on your Wi-Fi", "pc windows desktop computer connect pair remote handoff continue"),
+                    SettingsLink("Exhale for Wear OS", R.drawable.watch, { systemIndigo }, route("settings/wear"), "Now playing and lyrics on your watch", "watch wear os smartwatch wrist install oneplus galaxy pixel"),
                     SettingsLink("Discord", R.drawable.discord, { systemIndigo }, route("settings/integrations/discord"), "Listening status", "rich presence"),
                     SettingsLink("Last.fm", R.drawable.music_note, { systemRed }, route("settings/integrations/lastfm"), "Scrobbling", "scrobble"),
                 ),

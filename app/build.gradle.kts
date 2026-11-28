@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 import java.util.Properties
 
 val localProperties = Properties()
@@ -360,6 +361,18 @@ dependencies {
     "gmsImplementation"(libs.media3.cast)
     "gmsImplementation"(libs.mediarouter)
     "gmsImplementation"(libs.cast.framework)
+    // Exhale for Wear OS talks to the phone over the Data Layer, which needs Play services.
+    "gmsImplementation"(libs.play.services.wearable)
+    "gmsImplementation"(libs.coroutines.play.services)
+    // Opens the watch app after sending it an update, so its install prompt is on screen.
+    "gmsImplementation"(libs.wear.remote.interactions)
+    // The first install onto a watch: without the Play Store only ADB can install there, so the
+    // phone is the ADB client over the watch's Wireless debugging (see wear/WatchInstaller.kt).
+    // libadb-android is GPL-3.0/Apache-2.0; its BouncyCastle (jdk15to18) is swapped for bcpkix
+    // jdk18on, which supplies the certificate the ADB client identifies itself with.
+    "gmsImplementation"(libs.libadb.android) { exclude(group = "org.bouncycastle") }
+    "gmsImplementation"(libs.conscrypt.android)
+    "gmsImplementation"(libs.bouncycastle.bcpkix)
 
     implementation(libs.room.runtime)
     implementation(libs.kuromoji.ipadic)
@@ -385,6 +398,7 @@ dependencies {
     implementation(project(":canvas"))
     implementation(project(":openflac"))
     implementation(project(":connect"))
+    implementation(project(":wear-link"))
     implementation(project(":playback-core"))
     implementation(project(":playback-presentation"))
     implementation(project(":history-core"))
@@ -469,5 +483,59 @@ tasks.register("bumpVersion") {
         println("  git commit -m \"chore: bump version to $newVersionName\"")
         println("  git tag v$newVersionName")
         println("  git push && git push --tags   # tag push triggers release.yml")
+    }
+}
+
+/*
+ * The watch app rides inside the phone app (GMS builds), so Settings → Exhale for Wear OS can put it
+ * on a watch, or update it, with no computer. Each phone build carries the watch build of the same
+ * build type: the same package and signing key, which the Wear OS Data Layer needs before the two
+ * will talk. A SHA-256 travels with it, so the phone can tell the watch's build from the one it
+ * carries even when the version numbers match. -Pexhale.bundleWear=false skips it.
+ */
+abstract class BundleWearApk : DefaultTask() {
+    @get:InputFiles
+    abstract val apks: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val out = outputDir.get().asFile.resolve("wear")
+        out.deleteRecursively()
+        out.mkdirs()
+        val apk = apks.asFileTree.matching { include("*.apk") }.files.singleOrNull()
+            ?: throw GradleException("Expected exactly one watch APK in ${apks.files}")
+        val target = out.resolve("ExhaleWear.apk")
+        apk.copyTo(target, overwrite = true)
+        val digest = MessageDigest.getInstance("SHA-256")
+        target.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        out.resolve("ExhaleWear.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
+    }
+}
+
+if (providers.gradleProperty("exhale.bundleWear").orNull != "false" && findProject(":wear") != null) {
+    androidComponents.onVariants { variant ->
+        if (variant.productFlavors.none { it.second == "gms" }) return@onVariants
+        // The preview build is a release build under its own id; the watch's is the release one.
+        val type = when (variant.buildType) {
+            "debug" -> "debug"
+            "release", "preview" -> "release"
+            else -> return@onVariants
+        }
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val bundle = tasks.register<BundleWearApk>("bundleWearApk$cap") {
+            dependsOn(":wear:assemble${type.replaceFirstChar { it.uppercase() }}")
+            apks.from(rootProject.layout.projectDirectory.dir("wear/build/outputs/apk/$type"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
 }

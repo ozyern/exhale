@@ -49,7 +49,7 @@ class DampedDragAnimation(
     scaleStiffness: Float = 250f,
     /**
      * Set, the slot trails the finger on this spring while dragged instead of sticking to it:
-     * the slower, weightier feel of BitChord's dock. Unset (NaN), it snaps as the reference app's.
+     * a slower, weightier dock. Unset (NaN), it snaps as the reference app's.
      */
     dragFollowStiffness: Float = Float.NaN,
     val canDrag: (Offset) -> Boolean = { true },

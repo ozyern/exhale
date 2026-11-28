@@ -49,6 +49,12 @@ import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 
 /**
+ * True where a page is the first one in a pane of its own (the landscape settings detail pane),
+ * so there is nothing to go back to and its bar shows no back button.
+ */
+val LocalHideScreenBack = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
  * Shared layout for pushed screens. The scrolling content is the Haze source;
  * the fade blur and top bar stay as siblings so neither samples itself. The bar
  * keeps its back button visible and reveals the compact title after scrolling.
@@ -90,9 +96,10 @@ fun ScreenChromeBox(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
+        val hideBack = LocalHideScreenBack.current
         FrostedTopBar(
-            onBack = onBack,
-            onBackLongClick = onBackLongClick,
+            onBack = onBack.takeUnless { hideBack },
+            onBackLongClick = onBackLongClick.takeUnless { hideBack },
             title = title,
             titleAlpha = titleAlpha,
             titleAlphaProvider = titleAlphaProvider,

@@ -114,6 +114,12 @@ private val listenTogetherLink = SettingsLink(
     SettingsAction.Route("listen_together_from_topbar"),
     artwork = true,
 )
+private val aboutLink = SettingsLink(
+    "About",
+    R.drawable.info,
+    { systemGray },
+    SettingsAction.Route("settings/about"),
+)
 private val updateLink = SettingsLink(
     "Software Update",
     R.drawable.settings_software_update,
@@ -134,6 +140,9 @@ private val rootGroups = listOf(
 /** Wider than this, the root becomes a sidebar with the chosen category beside it. */
 private val SplitWidth = 840.dp
 
+/** A landscape window at least this wide splits too, as a phone turned on its side does. */
+private val LandscapeSplitWidth = 600.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -148,12 +157,23 @@ fun SettingsScreen(
     val onAction = rememberSettingsActionHandler(navController)
 
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedHubId by rememberSaveable { mutableStateOf(SettingsHubs.player.id) }
+    // What the landscape pane opened from the sidebar: a category or a page such as About.
+    var selectedRoute by rememberSaveable { mutableStateOf(SettingsHubs.player.route) }
     val searchEntries = rememberSearchEntries()
+    val paneNav = androidx.navigation.compose.rememberNavController()
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     BoxWithConstraints(Modifier.fillMaxSize().background(IosTheme.colors.systemGroupedBackground)) {
-        val split = maxWidth >= SplitWidth
+        val split = maxWidth >= SplitWidth || (landscape && maxWidth >= LandscapeSplitWidth)
         val trailing: (SettingsLink) -> String? = { if (it == updateLink && updateAvailable) "1" else null }
+        // In the split every row opens beside the sidebar; sheets still open over everything.
+        val paneAction: (SettingsAction) -> Unit = { action ->
+            if (action is SettingsAction.Route) {
+                selectedRoute = action.route
+                paneNav.showInPane(action.route)
+            } else onAction(action)
+        }
 
         val rootList: @Composable (Boolean) -> Unit = { sidebar ->
             SettingsLazyPage(
@@ -163,64 +183,56 @@ fun SettingsScreen(
                 maxContentWidth = if (sidebar) 10_000.dp else 720.dp,
                 listState = rememberLazyListState(),
             ) {
+                if (sidebar) item("search") {
+                    SearchBar(query, { query = it }, docked = false)
+                }
                 item("profile") {
-                    ProfileCard(accountName, accountImageUrl) { navController.navigate("settings/account") }
+                    ProfileCard(accountName, accountImageUrl) {
+                        if (sidebar) paneAction(SettingsAction.Route("settings/account")) else navController.navigate("settings/account")
+                    }
                 }
                 if (query.isBlank()) item("localOnly") {
                     Spacer(Modifier.height(20.dp))
                     LocalOnlyRow()
                 }
                 if (query.isBlank()) {
-                    rootGroups.forEachIndexed { i, links ->
+                    val groups = if (sidebar) rootGroups + listOf(listOf(aboutLink)) else rootGroups
+                    groups.forEachIndexed { i, links ->
                         item("group$i") {
-                            Spacer(Modifier.height(if (i == 0) 20.dp else 28.dp))
+                            Spacer(Modifier.height(if (i == 0) 20.dp else if (sidebar) 16.dp else 28.dp))
                             SettingsLinkCard(
                                 title = null,
                                 links = links,
                                 trailing = trailing,
-                                selected = if (sidebar) links.firstOrNull { it.action == SettingsAction.Route("settings/hub/$selectedHubId") } else null,
-                                onAction = { action ->
-                                    val hub = (action as? SettingsAction.Route)?.route?.removePrefix("settings/hub/")?.let(SettingsHubs::byId)
-                                    if (sidebar && hub != null) selectedHubId = hub.id else onAction(action)
-                                },
+                                selected = if (sidebar) links.firstOrNull { it.action == SettingsAction.Route(selectedRoute) } else null,
+                                onAction = if (sidebar) paneAction else onAction,
                             )
                         }
                     }
                 } else {
                     item("results") {
                         Spacer(Modifier.height(20.dp))
-                        SearchResults(searchEntries, query, onAction)
+                        SearchResults(searchEntries, query, if (sidebar) paneAction else onAction)
                     }
                 }
-                // Clears the docked search field.
-                item("searchSpace") { Spacer(Modifier.height(96.dp)) }
+                // Clears the docked search field; the sidebar's sits at the top instead.
+                item("searchSpace") { Spacer(Modifier.height(if (sidebar) 24.dp else 96.dp)) }
             }
         }
 
         if (split) {
+            // The sidebar takes about a third, as a tablet's system settings do.
+            val sidebarWidth = (maxWidth * 0.36f).coerceIn(300.dp, 400.dp)
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(380.dp).fillMaxHeight()) {
+                Box(Modifier.width(sidebarWidth).fillMaxHeight()) {
                     rootList(true)
-                    SearchBar(query, { query = it }, Modifier.align(Alignment.BottomCenter))
                 }
-                Crossfade(selectedHubId, Modifier.weight(1f), tween(200), label = "settingsDetail") { id ->
-                    val hub = SettingsHubs.byId(id) ?: SettingsHubs.player
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                    ) {
-                        Text(
-                            hub.title,
-                            style = IosTheme.typography.largeTitle,
-                            color = IosTheme.colors.label,
-                            modifier = Modifier.padding(start = 4.dp, top = 40.dp, bottom = 20.dp),
-                        )
-                        Column(Modifier.widthIn(max = 720.dp)) { SettingsHubBody(hub, onAction) }
-                    }
-                }
+                SettingsDetailPane(
+                    paneNav = paneNav,
+                    startRoute = selectedRoute,
+                    scrollBehavior = scrollBehavior,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         } else {
             rootList(false)
@@ -363,7 +375,13 @@ private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: 
  * scrolling beneath it never show through. Rides above the keyboard when focused.
  */
 @Composable
-private fun SearchBar(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Docked over the page's foot; false for the sidebar's field, which sits in its list. */
+    docked: Boolean = true,
+) {
     val colors = IosTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -373,18 +391,22 @@ private fun SearchBar(value: String, onValueChange: (String) -> Unit, modifier: 
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(colors.systemGroupedBackground.copy(alpha = 0f), colors.systemGroupedBackground)))
-            .imePadding()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
+            .then(
+                if (docked) Modifier
+                    .background(Brush.verticalGradient(listOf(colors.systemGroupedBackground.copy(alpha = 0f), colors.systemGroupedBackground)))
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+                else Modifier.padding(bottom = 16.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
-                    .height(52.dp)
-                    .shadow(10.dp, ContinuousCapsule(), clip = false)
+                    .height(if (docked) 52.dp else 44.dp)
+                    .then(if (docked) Modifier.shadow(10.dp, ContinuousCapsule(), clip = false) else Modifier)
                     .clip(ContinuousCapsule())
                     .background(colors.secondarySystemGroupedBackground)
                     // The whole pill focuses the field, not just the line of text inside it.

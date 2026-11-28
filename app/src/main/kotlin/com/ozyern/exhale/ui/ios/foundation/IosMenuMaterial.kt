@@ -104,12 +104,18 @@ object IosMenuMaterial {
 
     /**
      * Long-press menus ([LocalMenuLongPress]): their own glass settings, independent of the app's
-     * glass config -- 8dp blur, lens at 25% of [LENS_MAX_DP] (48dp), 68% fill, full-res backdrop.
+     * glass config. A clear graphite tint rather than near-black: at 80% charcoal the page behind
+     * barely showed and the panel read as black glass. The wider blur is what keeps labels legible
+     * over bright artwork now that less fill sits over it.
      */
-    val LongPressBlurRadius = 8.dp
-    val LongPressLensHeight = 12.dp
-    val LongPressLensAmount = 12.dp
-    const val LongPressFillAlpha = 0.80f
+    val LongPressBlurRadius = 16.dp
+    val LongPressLensHeight = 14.dp
+    val LongPressLensAmount = 16.dp
+    const val LongPressFillAlphaDark = 0.50f
+    const val LongPressFillAlphaLight = 0.62f
+
+    /** The dark glass tint: a neutral graphite, lighter than the opaque charcoal fallback. */
+    private val GlassGraphite = Color(0xFF2C2C30)
 
     /** Liquid variant: lens and blur under a translucent fill. */
     val LiquidBlurRadius = 8.dp
@@ -118,7 +124,7 @@ object IosMenuMaterial {
 
     // Keep the blurred artwork visible through the dark fill; plain labels stay readable.
     private val LiquidDark = IosMenuColors(
-        fill = DarkPanelFill.copy(alpha = 0.82f),
+        fill = GlassGraphite.copy(alpha = 0.82f),
         label = Color.White,
         secondaryLabel = Color.White.copy(alpha = 0.70f),
         separator = Color.White.copy(alpha = 0.12f),
@@ -137,7 +143,9 @@ object IosMenuMaterial {
             val dark = IosTheme.colors.isDark
             return if (LocalMenuLiquid.current) {
                 val base = if (dark) LiquidDark else LiquidLight
-                if (LocalMenuLongPress.current) base.copy(fill = base.fill.copy(alpha = LongPressFillAlpha)) else base
+                if (LocalMenuLongPress.current) {
+                    base.copy(fill = base.fill.copy(alpha = if (dark) LongPressFillAlphaDark else LongPressFillAlphaLight))
+                } else base
             } else {
                 if (dark) Dark else Light
             }
@@ -157,7 +165,7 @@ object IosMenuMaterial {
 }
 
 /** Opacity of the glass rim on every menu. */
-private const val MenuRimAlpha = 0.20f
+private const val MenuRimAlpha = 0.34f
 
 /** How far a menu leans toward the finger, relative to a glass button's lean. */
 private const val MenuStretch = 2.6f

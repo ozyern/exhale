@@ -554,8 +554,8 @@ internal fun PlayerActionRow(
                     }
                 } else {
                     // Exhale: the output glyph alone, the one Exhale picks for what is playing it
-                    // (earbuds, speaker, car...), where the reference design's output/party capsule sat.
-                    Pill {
+                    // (earbuds, speaker, car...), plain like the lyrics and queue glyphs beside it.
+                    Pill(filled = false) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -913,13 +913,15 @@ private fun pillWidth(segments: Int): Dp =
 @Composable
 private fun Pill(
     modifier: Modifier = Modifier,
+    /** False draws the glyphs on the page with no capsule behind them, like the row's other icons. */
+    filled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(if (filled) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,

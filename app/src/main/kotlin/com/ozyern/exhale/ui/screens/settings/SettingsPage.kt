@@ -56,9 +56,17 @@ private fun settingsLargeTitle(title: String): @Composable () -> Unit = {
 /** Readable column width on tablets; phones are narrower so it never applies there. */
 private val SettingsContentMaxWidth = 720.dp
 
+/**
+ * True for a settings page drawn in the detail pane beside the landscape sidebar rather than
+ * across the whole screen: it is already narrow, and pages may lay themselves out for it.
+ */
+val LocalSettingsPane = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Side gutter that centres a [maxWidth] column on wide windows and falls back to [minimum] on phones. */
 @Composable
 private fun settingsGutter(minimum: Dp, maxWidth: Dp): Dp {
+    // The pane is narrower than the screen; centring against the screen width squeezed its column.
+    if (LocalSettingsPane.current) return minimum
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     return maxOf(minimum, (screenWidth - maxWidth) / 2)
 }

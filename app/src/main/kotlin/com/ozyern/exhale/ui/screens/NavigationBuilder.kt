@@ -667,6 +667,10 @@ fun NavGraphBuilder.navigationBuilder(
         ModuleDetailScreen(navController, scrollBehavior, it.arguments?.getString("moduleId") ?: "")
     }
 
+    sharedComposable("settings/wear") {
+        com.ozyern.exhale.ui.screens.settings.WearOsScreen(navController)
+    }
+
     sharedComposable("settings/connected_devices") {
         com.ozyern.exhale.ui.screens.settings.ConnectedDevicesScreen(navController)
     }

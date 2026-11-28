@@ -11,6 +11,12 @@ materialIconsExtended = "1.7.8"
 media3 = "1.7.1"
 mediarouter = "1.8.1"
 castFramework = "22.2.0"
+playServicesWearable = "20.0.1"
+wearCompose = "1.7.2"
+wearRemoteInteractions = "1.2.0"
+libadbAndroid = "3.1.1"
+conscryptAndroid = "2.5.3"
+bouncycastle = "1.85"
 room = "2.8.4"
 sqlite = "2.6.2"
 androidxTestRunner = "1.6.2"
@@ -131,6 +137,13 @@ nextlib-media3ext = { module = "io.github.anilbeesetti:nextlib-media3ext", versi
 
 mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "castFramework" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesCore" }
+wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+wear-remote-interactions = { module = "androidx.wear:wear-remote-interactions", version.ref = "wearRemoteInteractions" }
+libadb-android = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "libadbAndroid" }
+conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscryptAndroid" }
+bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

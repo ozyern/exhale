@@ -12,6 +12,13 @@ The provider clients and lyric parsers in feature/lyrics/.../lyrics/providers ar
 adapted from BitChord (https://github.com/kushagrasinghx/BitChord),
 Copyright its contributors, licensed under GPL-3.0. See LICENSE.
 
+## Wear OS installer and updates
+
+The watch installer and update flow in app/src/gms/.../wear/WatchInstaller.kt,
+app/src/main/.../wear/WatchInstallTypes.kt and wear/src/main/.../wear/SelfUpdate.kt
+are adapted from BitChord (https://github.com/kushagrasinghx/BitChord),
+Copyright its contributors, licensed under GPL-3.0. See LICENSE.
+
 ## Flamingo lyrics and player controls
 
 The renderer in app/.../ui/component/flamingo and player chrome values

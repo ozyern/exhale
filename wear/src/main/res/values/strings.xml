@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Exhale</string>
+    <string name="nothing_playing">Nothing playing</string>
+    <string name="open_on_phone">Play something in Exhale on your phone</string>
+    <string name="phone_unreachable">Can\'t reach your phone</string>
+    <string name="no_lyrics">No synced lyrics for this song</string>
+    <string name="close">Close</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="artwork">Album artwork</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_ready">Exhale update ready</string>
+    <string name="update_tap">Tap to finish installing</string>
+</resources>

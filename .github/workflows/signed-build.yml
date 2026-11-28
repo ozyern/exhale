@@ -65,12 +65,20 @@ jobs:
         run: |
           export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
           chmod +x gradlew
-          ./gradlew assembleUniversalGmsRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
+          ./gradlew assembleUniversalGmsRelease :wear:assembleRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
       - uses: actions/upload-artifact@v4
         with:
           name: Exhale-${{ github.sha }}
           path: app/build/outputs/apk/universalGms/release/*.apk
+          retention-days: 1
+
+      # Exhale for Wear OS, signed with the same key: the watch and phone apps only find each other
+      # over the Data Layer when both carry the same application id and signature.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Exhale-Wear-${{ github.sha }}
+          path: wear/build/outputs/apk/release/*.apk
           retention-days: 1
 
       # R8's mapping for this exact build: a crash report's obfuscated trace (r8-map-id) is only

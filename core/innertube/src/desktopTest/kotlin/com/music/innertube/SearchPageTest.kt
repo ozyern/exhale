@@ -39,4 +39,26 @@ class SearchPageTest {
         assertEquals(listOf("Artist A", "Artist B"), item.artists.map { it.name })
         assertEquals(201, item.duration)
     }
+
+    @Test
+    fun `a play count is never displayed as an artist`() {
+        val item = song("""{"text":"Song"},{"text":" • "},{"text":"21M plays"}""")
+        assertEquals(emptyList<String>(), item.artists.map { it.name })
+    }
+
+    @Test
+    fun `an unlinked artist beside a play count is kept`() {
+        val item = song("""{"text":"Song"},{"text":" • "},{"text":"Some Artist"},{"text":" • "},{"text":"1.2B plays"}""")
+        assertEquals(listOf("Some Artist"), item.artists.map { it.name })
+    }
+
+    @Test
+    fun `count labels are recognised`() {
+        listOf("21M plays", "1.2B views", "3,402 listeners", "980K plays", "1 play").forEach {
+            assertEquals(it, true, SearchPage.isCountLabel(it))
+        }
+        listOf("Sabrina Carpenter", "Plays", "2 Chainz").forEach {
+            assertEquals(it, false, SearchPage.isCountLabel(it))
+        }
+    }
 }

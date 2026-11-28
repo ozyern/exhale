@@ -294,7 +294,7 @@ fun PlayerContainerMorphOverlay(
                                     drawLayer(fullBackgroundLayer)
                                 }
                             }
-                            // BitChord's dock: the page is not shrunk into the card. It sits at its
+                            // The dock: the page is not shrunk into the card. It sits at its
                             // own size and place, the growing card reveals it, and it fades in over
                             // the back half, while the artwork alone flies (PlayerArtworkMorphOverlay).
                             // Scaled with the card, the whole player read as a zoomed screenshot.

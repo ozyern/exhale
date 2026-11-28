@@ -51,6 +51,10 @@ include(":canvas")
 include(":openflac")
 // Phone <-> Exhale for Windows on the same Wi-Fi; the Windows build includes it as ../connect.
 include(":connect")
+// Phone <-> Exhale on a Wear OS watch: the Data Layer paths and commands both apps share.
+include(":wear-link")
+// Exhale for Wear OS: now playing, controls and lyrics on the watch.
+include(":wear")
 include(":innertube")
 project(":innertube").projectDir = file("core/innertube")
 include(":lyrics-data")

@@ -141,11 +141,11 @@ internal fun FoldingTabGroup(
                 // the bar's edges, not a near-round bubble towering over it (it was 78/56 both ways).
                 // A gentle swell, not a bubble: held, the slot grows a little wider than its tab and
                 // only just taller, so it stays inside the bar instead of spilling over its edges.
-                // BitChord's lens: held, the slot becomes a round glass about the bar's own height,
+                // The lens: held, the slot becomes a round glass about the bar's own height,
                 // standing just past its edges (the width is made round in slotGrowth below).
                 pressedScale = 1f,
                 pressedScaleY = 1.16f,
-                // BitChord's dock moves slowly and lands softly: the slot glides to its tab with a
+                // The dock moves slowly and lands softly: the slot glides to its tab with a
                 // hint of overshoot, and the lens swells and settles instead of snapping.
                 valueStiffness = DockSettleStiffness,
                 valueDampingRatio = DockSettleDamping,
@@ -261,7 +261,7 @@ internal fun FoldingTabGroup(
             val width = constraints.maxWidth
             val slotHeight = constraints.maxHeight
             val grownHeight = (slotHeight * scaleY).roundToInt().coerceAtLeast(1)
-            // Capsule at rest, a circle while held: the lens BitChord's dock drags across the tabs.
+            // Capsule at rest, a circle while held: the lens dragged across the tabs.
             val press = dampedDragAnimation.pressProgress.fastCoerceIn(0f, 1f)
             val grownWidth = lerp(width * scaleX, grownHeight.toFloat(), press).roundToInt().coerceAtLeast(1)
             val child = measurable.measure(Constraints.fixed(grownWidth, grownHeight))

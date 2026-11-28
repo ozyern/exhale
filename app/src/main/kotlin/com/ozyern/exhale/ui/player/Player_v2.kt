@@ -824,16 +824,7 @@ private fun PlayerV2Content(
             modifier = actionsModifier,
         ) {
             Spacer(Modifier.width(10.dp))
-            // The reference design's like and menu circles. The menu is still Exhale's popover, anchored here.
-            val liked = shownLike?.second == true
-            com.ozyern.exhale.ui.player.controls.CircleGlyph(
-                icon = if (liked) com.ozyern.exhale.ui.player.controls.PlayerIcons.StarFilled
-                    else com.ozyern.exhale.ui.player.controls.PlayerIcons.Star,
-                contentDescription = if (liked) "Remove from liked" else "Like",
-                onClick = playerConnection::toggleLike,
-                active = liked,
-            )
-            Spacer(Modifier.width(8.dp))
+            // The menu circle alone: liking a song lives in its menu (Favourite), not beside the title.
             Box {
                 mediaMetadata?.let {
                     V2OptionsMenuHost(
@@ -1036,7 +1027,9 @@ private fun PlayerV2Content(
                                                 // Reserve exactly the title row (8 + two 22pt lines + 16);
                                                 // larger text grows it with fontScale.
                                                 val artworkHeight = minOf(
-                                                    (constraints.maxWidth * 524f / 393f).roundToInt(),
+                                                    // Square: the cover ends where the title gets room to
+                                                    // breathe above the controls, rather than crowding them.
+                                                    (constraints.maxWidth * HERO_COVER_ASPECT).roundToInt(),
                                                     (constraints.maxHeight - (24.dp + 44.dp * fontScale).roundToPx() + overlap).coerceAtLeast(1),
                                                 )
                                                 val cover = measurable.measure(constraints.copy(
@@ -1229,13 +1222,14 @@ private fun PlayerV2Content(
                                                 cornerRadius = if (isHeroLook) 0.dp else 12.dp,
                                                 enabled = showPlayerThumbnailShadow && !isHeroLook
                                             )
-                                            .background(adaptiveSurface, RoundedCornerShape(if (isHeroLook) 0.dp else 12.dp))
-                                            .clip(RoundedCornerShape(if (isHeroLook) 0.dp else 12.dp))
+                                            // Hero Blend's cover rounds into the header thumbnail's corners as it flies, and squares
+                                            // off again as it lands, rather than taking the other end's corners on the first frame.
+                                            .coverFlightClip(adaptiveSurface) { if (isHeroLook) androidx.compose.ui.unit.lerp(0.dp, HeaderArtworkCorner, coverMorphFrac.value) else 12.dp }
                                             // Flying back from a page header the cover is drawn in the
                                             // overlay, outside its frame's dissolve: it carries its own
                                             // there, gathering as it lands, and hands over to the frame's.
                                             .heroMorphDissolve {
-                                                if (isHeroLook && isTransitionActive) 1f - coverMorphFrac.value else 0f
+                                                if (isHeroLook && isTransitionActive) heroFootStrength(coverMorphFrac.value) else 0f
                                             }
                                             // Hero Blend: the artist page's live progressive foot over the
                                             // art AND the canvas video (one blur of the real pixels), then
@@ -1340,8 +1334,7 @@ private fun PlayerV2Content(
                                 ) {
                                     trackMetaRow(
                                         pageTextMorph("title", this@AnimatedContent),
-                                        // In place, not in the overlay: the colour-dodge ink needs the page behind it to blend with.
-                                        pageTextMorph("artist", this@AnimatedContent, inOverlay = false),
+                                        pageTextMorph("artist", this@AnimatedContent),
                                         pageTextMorph("actionButtons", this@AnimatedContent, alignment = Alignment.CenterEnd),
                                     )
                                     }
@@ -1425,11 +1418,10 @@ private fun PlayerV2Content(
                                                 cornerRadius = 7.dp,
                                                 enabled = showPlayerThumbnailShadow
                                             )
-                                            .background(adaptiveSurface, RoundedCornerShape(7.dp))
-                                            .clip(RoundedCornerShape(7.dp))
+                                            .coverFlightClip(adaptiveSurface) { if (isHeroLook) androidx.compose.ui.unit.lerp(0.dp, HeaderArtworkCorner, headerMorphFrac.value) else HeaderArtworkCorner }
                                             // Leaving the hero, the banner's dissolving foot lets go
                                             // as it shrinks, so the first frame is still the banner.
-                                            .heroMorphDissolve { if (isHeroLook) 1f - headerMorphFrac.value else 0f }
+                                            .heroMorphDissolve { if (isHeroLook) heroFootStrength(headerMorphFrac.value) else 0f }
                                             // Over the lyrics or the queue, the cover leads back
                                             // to the player, growing out of the thumbnail again.
                                             .clickable(
@@ -1472,7 +1464,7 @@ private fun PlayerV2Content(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = (if (auxiliaryPageState != null && auxiliaryArtworkTransitionRunning()) {
                                                 Modifier.auxiliaryBoundsMorph("artist", inOverlay = false)
-                                            } else pageTextMorph("artist", this@AnimatedContent, inOverlay = false))
+                                            } else pageTextMorph("artist", this@AnimatedContent))
                                         )
                                     }
 
@@ -1482,21 +1474,6 @@ private fun PlayerV2Content(
                                             .flamingoChrome(additiveChrome)
                                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                                     ) {
-                                        IconButton(
-                                            onClick = playerConnection::toggleLike,
-                                            modifier = Modifier.size(40.dp),
-                                        ) {
-                                            LikeGlyphSwap(shownLike) { isLiked, songId ->
-                                                PlayerGlyph(
-                                                    slot = if (isLiked) PlayerIconSlot.V2_LIKED else PlayerIconSlot.V2_LIKE,
-                                                    fallback = if (isLiked) R.drawable.flamingo_favorited else R.drawable.flamingo_favorite,
-                                                    tint = adaptivePrimary,
-                                                    modifier = Modifier.size(28.dp).likePop(isLiked, songId),
-                                                    contentDescription = "Like",
-                                                )
-                                            }
-                                        }
-
                                         IconButton(
                                             modifier = Modifier.size(40.dp),
                                             onClick = {
@@ -1576,7 +1553,10 @@ private fun PlayerV2Content(
                                         }
                                         .animateEnterExit(
                                             enter = slideInVertically(animationSpec = Motion.appear()) { it } + fadeIn(Motion.appear()),
-                                            exit = fadeOut(animationSpec = Motion.appearExit()) + slideOutVertically(animationSpec = Motion.appearExit()) { it }
+                                            // Leaving, the words go where they are and at once, before the
+                                            // cover is a third of its way back; sliding down they hung
+                                            // behind it for most of the flight.
+                                            exit = fadeOut(animationSpec = tween(90)),
                                         )
                                         .then(
                                             if (targetState == PlayerInternalState.QUEUE) {
@@ -1587,31 +1567,26 @@ private fun PlayerV2Content(
                                         )
                                 ) {
                                     if (targetState == PlayerInternalState.LYRICS) {
-                                        // The words arrive once the cover has landed in the header,
-                                        // already on the line being sung, rising a little into place.
-                                        val lyricsReveal = this@AnimatedContent.transition.animateFloat(
-                                            transitionSpec = {
-                                                if (this.targetState == EnterExitState.Visible) {
-                                                    tween(480, delayMillis = 300, easing = SeamlessEasing)
-                                                } else {
-                                                    // Gone before the cover is a third of the way back.
-                                                    tween(120, easing = SeamlessEasing)
-                                                }
-                                            },
-                                            label = "lyricsReveal",
-                                        ) { if (it == EnterExitState.Visible) 1f else 0f }
-                                        // Rising into place on the way in only: on the way out the lines just
-                                        // fade where they are, rather than lurching down as they go.
-                                        val lyricsEntering = this@AnimatedContent.transition.targetState == EnterExitState.Visible
+                                        // The synced lyrics are a heavy page to lay out: composed on the tap, they
+                                        // stalled the first frames of the flight, so the cover sat still and then
+                                        // jumped a third of its way. They are composed once the cover has landed
+                                        // and rise into place from there.
+                                        val lyricsLanded = this@AnimatedContent.transition.currentState == EnterExitState.Visible
+                                        var lyricsComposed by remember { mutableStateOf(lyricsLanded) }
+                                        if (lyricsLanded) lyricsComposed = true
+                                        val lyricsReveal = remember { Animatable(if (lyricsLanded) 1f else 0f) }
+                                        androidx.compose.runtime.LaunchedEffect(lyricsComposed) {
+                                            if (lyricsComposed) lyricsReveal.animateTo(1f, tween(240, easing = SeamlessEasing))
+                                        }
                                         Box(
                                             Modifier
                                                 .fillMaxSize()
                                                 .graphicsLayer {
                                                     alpha = lyricsReveal.value
-                                                    translationY = if (lyricsEntering) (1f - lyricsReveal.value) * 18.dp.toPx() else 0f
+                                                    translationY = (1f - lyricsReveal.value) * 18.dp.toPx()
                                                 },
                                         ) {
-                                            Lyrics(
+                                            if (lyricsComposed) Lyrics(
                                                 sliderPositionProvider = { sliderPosition ?: position },
                                                 showLyrics = true,
                                                 introKey = lyricsIntroKey,
@@ -1766,9 +1741,14 @@ private fun PlayerV2Content(
                     // Above the scrubber: the line being sung on the cover page, opening the lyrics
                     // on a tap; on the lyrics page, nothing.
                     if (!isWidePlayerLayout && playerState != PlayerInternalState.QUEUE) {
-                        androidx.compose.animation.Crossfade(
+                        androidx.compose.animation.AnimatedContent(
                             targetState = playerState == PlayerInternalState.LYRICS,
-                            animationSpec = androidx.compose.animation.core.tween(240),
+                            // Gone at once, back only once the cover has landed: shown during the
+                            // flight it came up on its placeholder line before the one being sung.
+                            transitionSpec = {
+                                fadeIn(tween(220, delayMillis = PAGE_TRAVEL_MS, easing = SeamlessEasing)) togetherWith
+                                    fadeOut(tween(90))
+                            },
                             label = "v2LyricStrip",
                         ) { onLyrics ->
                             if (onLyrics) {
@@ -2598,40 +2578,60 @@ private fun Modifier.heroMorphDissolve(strength: () -> Float): Modifier = this
         }
     }
 
+/**
+ * How much of the hero's dissolving foot the travelling cover keeps at [travel] (0 at rest in the
+ * player, 1 landed in a header). It lets go within the first quarter of the flight, so the cover
+ * moves as a clean card instead of a half-faded picture.
+ */
+private fun heroFootStrength(travel: Float): Float {
+    val left = (1f - travel.coerceIn(0f, 1f) * 4f).coerceAtLeast(0f)
+    return left * left
+}
+
+/** The hero cover's height for its width. */
+private const val HERO_COVER_ASPECT = 1f
+
+/** The lyrics and queue header thumbnail's corner radius. */
+private val HeaderArtworkCorner = 7.dp
+
+/**
+ * Fills and clips the travelling cover to a rounded rect whose [radius] is read each frame, so the
+ * corners can follow the flight without recomposing.
+ */
+private fun Modifier.coverFlightClip(fill: Color, radius: () -> androidx.compose.ui.unit.Dp): Modifier =
+    graphicsLayer {
+        shape = RoundedCornerShape(radius().coerceAtLeast(0.dp))
+        clip = true
+    }.background(fill)
+
 /** Roughly how long the cover takes to settle between the player and a page header; paces the fades. */
 private const val PAGE_TRAVEL_MS = 300
 
-/** The travelling text's hand-over: the old copy is gone before the new one shows, so no frame has two. */
-private const val PAGE_TEXT_OUT_MS = 90
-private const val PAGE_TEXT_IN_MS = 130
-
 /**
- * Title, artist and buttons travelling between the player and a page header, as BitChord's do:
- * each copy is scaled to the moving bounds (not laid out at full size inside them), and they hand
- * over back to back instead of cross-fading, so the text reads as one line that shrinks into the
- * header. The cross-fade showed both titles at once ("Co(Single Version)our L...").
+ * Title, artist and buttons travelling between the player and a page header. Only the arriving
+ * copy is drawn, fully opaque and scaled to the moving bounds, so the text rides the cover as one
+ * line from the first frame to the last. Handing over between two faded copies left frames with
+ * a ghost of both, or with neither, mid-flight.
  */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun androidx.compose.animation.SharedTransitionScope.pageTextMorph(
     key: String,
     visibilityScope: androidx.compose.animation.AnimatedVisibilityScope,
-    inOverlay: Boolean = true,
     alignment: Alignment = Alignment.CenterStart,
 ): Modifier = Modifier.sharedBounds(
     rememberSharedContentState(key = key),
     animatedVisibilityScope = visibilityScope,
-    enter = fadeIn(tween(PAGE_TEXT_IN_MS, delayMillis = PAGE_TEXT_OUT_MS, easing = androidx.compose.animation.core.LinearEasing)),
-    exit = fadeOut(tween(PAGE_TEXT_OUT_MS, easing = androidx.compose.animation.core.LinearEasing)),
+    enter = fadeIn(snap()),
+    exit = fadeOut(snap()),
     boundsTransform = { _, _ -> pageMotion() },
     resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, alignment),
-    renderInOverlayDuringTransition = inOverlay,
 )
 
 /**
  * The page change's one curve: cover, title and buttons all ride it, so they arrive together.
  * A spring, not a tween: tapping lyrics again mid-flight re-targets with the cover's current
  * velocity, so it turns round smoothly instead of stopping dead and restarting its curve.
- * Quick and barely under-damped, as BitChord's: it lands in about 220 ms and settles with no visible bounce.
+ * Quick and barely under-damped: it lands in about 220 ms and settles with no visible bounce.
  */
 private fun <T> pageMotion(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 560f)

@@ -136,11 +136,16 @@ fun AboutScreen(
         horizontalPadding = 16.dp,
     ) {
         Spacer(Modifier.height(8.dp))
+        // Beside the landscape sidebar the card is a wide banner over the page, as a tablet's
+        // About page has it; on its own it stays the square card.
+        val inPane = LocalSettingsPane.current
         AboutHero(
             status = updateStatusText(updateState),
             onClick = { navController.navigate("update") },
             onSecretUnlocked = { showEasterEgg = true },
-            modifier = Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally),
+            aspectRatio = if (inPane) AboutBannerAspect else 1f,
+            modifier = if (inPane) Modifier.fillMaxWidth()
+                else Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally),
         )
         Spacer(Modifier.height(16.dp))
 
@@ -256,6 +261,7 @@ private fun AboutHero(
     onClick: () -> Unit,
     onSecretUnlocked: () -> Unit,
     modifier: Modifier = Modifier,
+    aspectRatio: Float = 1f,
 ) {
     var flipped by remember { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }
@@ -278,7 +284,7 @@ private fun AboutHero(
     Box(
         modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .aspectRatio(aspectRatio)
             .graphicsLayer {
                 scaleX = press
                 scaleY = press
@@ -429,6 +435,9 @@ internal fun updateStatusText(state: UpdateUiState): String = when {
     state.error != null -> stringResource(R.string.exhale_about_status_failed)
     else -> stringResource(R.string.exhale_about_status_up_to_date)
 }
+
+/** The About banner's width to height beside the landscape sidebar. */
+private const val AboutBannerAspect = 2.6f
 
 private fun deviceName(): String {
     val maker = Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.getDefault()) }

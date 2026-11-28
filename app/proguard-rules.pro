@@ -199,3 +199,13 @@
 # smbj / mbassador reference desktop-only javax.el and Kerberos (GSS) classes that Android does not ship.
 -dontwarn javax.el.**
 -dontwarn org.ietf.jgss.**
+
+# ---- Exhale for Wear OS: the ADB client that installs the watch app (GMS builds) ----
+# libadb-android drives the pairing and transport through Conscrypt and SPAKE2, both of which
+# reach their native halves by name.
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class org.conscrypt.** { *; }
+-keep class com.android.org.conscrypt.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn com.android.org.conscrypt.**
+-dontwarn io.github.muntashirakon.adb.**
