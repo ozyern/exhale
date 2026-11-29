@@ -5,105 +5,163 @@
 <h1 align="center">Exhale</h1>
 
 <p align="center">
-  <em>A fast, open-source music player for Android that doesn't suck.</em>
+  <em>A fast, open-source music player for Android and Windows that doesn't suck.</em>
 </p>
 
 <p align="center">
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin"></a>
-  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=android&logoColor=white" alt="Jetpack Compose"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg?style=flat-square" alt="License"></a>
+  <a href="https://github.com/ozyern/exhale/releases/latest"><img src="https://img.shields.io/github/v/release/ozyern/exhale?label=release&style=for-the-badge&labelColor=0d1117&color=F5B700" alt="Latest release"></a>
+  <a href="https://github.com/ozyern/exhale/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fozyern%2Fexhale%2Fmaster%2Fassets%2Fdownloads.json&style=for-the-badge&labelColor=0d1117" alt="Total downloads (GitHub and SourceForge)"></a>
+  <a href="https://github.com/ozyern/exhale/releases/latest"><img src="https://img.shields.io/badge/platform-Android%2013%2B%20%C2%B7%20Windows%2010%2F11-F5B700?style=for-the-badge&labelColor=0d1117" alt="Android 13+ and Windows 10/11"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-F5B700?style=for-the-badge&labelColor=0d1117" alt="License: GPL-3.0"></a>
 </p>
 
-> [!NOTE]
-> **This is `test-branch`: Exhale rebuilt on top of [Convx](https://github.com/cosmictaserdev-creator/Convx).**
-> It carries Convx's full history, so upstream changes can be merged in. The Exhale you know
-> (built on OpenTune, with the Windows app) lives on `master`. Nothing from this branch has been released.
+---
 
 ## What is this?
 
 Welcome to **Exhale**. Honestly, I just got tired of music apps that look clunky and run poorly, so I built this.
 
-The goal was simple: combine the slick, glassy look of Apple Music with the straightforward layout of Spotify,
-with animations that feel bouncy and alive and a player that recolours itself to match your album art.
+The goal was simple: combine the slick, glassy look of Apple Music with the straightforward layout of Spotify. I added what I'm calling a "Brina Glass" effect — the background is a slow, moving gradient that blurs behind frosted glass panels. It looks great while music is playing.
+
+I also spent way too much time on the animations. Scrolling feels bouncy, buttons actually react when you press them, and the whole thing recolors itself to match your album art. It's the little things.
+
+And since 1.0.506 there's **Exhale for Windows** too — the same library, lyrics and sound on your PC, in a desktop app built the way Apple Music is on the Mac.
+
+## Screenshots
+
+### Android
+
+<p align="center">
+  <img src="assets/screenshots/home.jpg" width="19%" alt="Home" />
+  <img src="assets/screenshots/player.jpg" width="19%" alt="Now playing" />
+  <img src="assets/screenshots/lyrics.jpg" width="19%" alt="Synced lyrics" />
+  <img src="assets/screenshots/about.jpg" width="19%" alt="About" />
+  <img src="assets/screenshots/listen-now.jpg" width="19%" alt="Listen Now" />
+</p>
+
+### Windows
+
+<p align="center">
+  <img src="assets/screenshots/desktop-home.jpg" width="98%" alt="Exhale for Windows: Home" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/desktop-player.jpg" width="49%" alt="Exhale for Windows: Now playing" />
+  <img src="assets/screenshots/desktop-lyrics.jpg" width="49%" alt="Exhale for Windows: Synced lyrics" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/desktop-artist.jpg" width="49%" alt="Exhale for Windows: Artist page" />
+  <img src="assets/screenshots/desktop-about.jpg" width="49%" alt="Exhale for Windows: Settings, About" />
+</p>
 
 ## Features
 
-### Playback
+**Look and feel**
 
-- Browse and stream music through the InnerTube client.
-- Keep listening in the background with notification, lock-screen, and Android Auto controls.
-- Save music for offline listening and manage a local library.
-- Build queues and playlists, set a sleep timer, change playback speed, and use the equalizer.
-- Use crossfade, Automix, and DJ-style transitions.
+- **Brina Glass UI** — live, dynamic backdrop blurs. (Shoutout to [Haze](https://github.com/chrisbanes/haze) for making this possible.)
+- **Dynamic theming** — the app's colors adapt to whatever album art is on screen, and you can build your own themes from scratch.
+- **Always-on display** — a nice now-playing screen when your phone's idle.
 
-### Lyrics and artwork
+**Listening**
 
-- Follow synchronized lyrics with word-level highlighting.
-- Explore animated artwork and album-inspired colors.
-- Browse lyrics from multiple providers.
+- **Stream & offline** — play directly or download tracks for when you've got no signal.
+- **Synced lyrics** — real-time, line-by-line lyrics that follow the track.
+- **Built-in equalizer** — tweak the sound to taste.
+- **Android Auto** — take it on the road.
 
-### Library and integrations
+**Everything else**
 
-- Browse local music and network shares, including SMB and WebDAV.
-- Import playlists from Spotify.
-- Connect Discord Rich Presence, Last.fm, music recognition, and Listen Together.
+- **Scrobbling** — Last.fm and ListenBrainz support so your listening history stays yours.
+- **Discord Rich Presence** — show off what you're playing.
+- **Music Together** — listen in sync with friends.
+- **Backup & restore** — your library and settings, portable.
 
-### Interface
+**On Windows**
 
-- Frosted, refractive glass surfaces for menus, sheets, and floating controls.
-- Cupertino-style controls built for the HIG and Android interaction patterns.
-- Adaptive themes and layouts for phones and wider screens.
+- **Apple Music's layout** — a glass sidebar (Library, Pins, the FLAC Store, your playlists) and a floating player bar.
+- **Music videos up to 2160p** — with the lyrics laid over the picture, and the video keeps playing in the player bar when you close the full player.
+- **Serious audio** — Dolby passthrough to your receiver or soundbar, WASAPI exclusive mode, a high-quality resampler, and lossless copies from your own folders played in place of the stream.
+- **At home on the desktop** — media keys, the Windows media panel, the tray, Discord and Last.fm.
+- **Updates itself** — it finds new releases on GitHub, checks them against their checksum and installs them.
 
-## Project structure
+Built in Kotlin with Jetpack Compose throughout — no legacy Views anywhere. The Windows app is Compose Multiplatform, playing through libmpv.
 
-Exhale is a Gradle multi-module Android project. Keep code in the module that owns the capability, and use its existing public APIs when another module needs it.
+## Want to try it?
 
-| Path | Responsibility |
-| --- | --- |
-| `app/` | Android application, screens, ViewModels, navigation, playback service, persistence, and app wiring. |
-| `hig/` | Shared Cupertino-style controls, theme primitives, accessibility helpers, and glass utilities. |
-| `innertube/` | InnerTube client and related models. |
-| `lyrics/` | Lyrics providers, parsing, and lyrics support. |
-| `canvas/` | Animated canvas and catalog features. |
-| `artwork/` | Artwork loading, caching, and transitions. |
-| `spotify/` | Spotify authentication and playlist import. |
-| `integrations/` | Discord, Last.fm, music recognition, and related integrations. |
-| `network-storage/` | SMB and WebDAV music sources. |
-| `spine/` | Add-on module hosting and lifecycle. |
-| `listen-together-server/` | Server component for Listen Together. |
+Grab the latest `.apk` from the [Releases](https://github.com/ozyern/Exhale/releases) page and sideload it.
+F-Droid is coming soon.
 
-The Android app uses Jetpack Compose for UI, Media3 for playback, Room for the local library, and DataStore for preferences. App modules are wired through the existing Hilt setup.
+**Requirements:** Android 13 (API 33) or newer.
 
-## Build locally
+On **Windows 10 or 11 (64-bit)**, download `Exhale-Setup-<version>.exe` from the same release — every
+release carries both the APK and the Windows setup. It installs for your user only, with no admin
+rights, updates itself from then on, and *Uninstall Exhale* in Installed apps removes it again.
 
-### Requirements
+## Building from source
 
-- JDK 21
-- Android Studio with Android SDK 37 installed
-- Android NDK for native components
-
-Clone the repository, open it in Android Studio, and let Gradle sync. To build a debug APK or run unit tests from a terminal:
+You'll need **JDK 21** and **SDK Platform 37**.
 
 ```bash
-./gradlew :app:assembleUniversalFossDebug
-./gradlew :app:testUniversalFossDebugUnitTest
+git clone https://github.com/ozyern/Exhale.git
+cd Exhale
+./gradlew assembleUniversalDebug
 ```
 
-On Windows, use `gradlew.bat` with the same task names. The `Foss` build omits Google Play services; the `Gms` build includes Google Cast support.
+The APK lands in `app/build/outputs/apk/universal/debug/`.
+
+There are five ABI flavors, so plain `assembleDebug` builds all of them — use `assembleUniversalDebug`
+for one APK that runs anywhere, or `assembleArm64Debug` if you're only testing on a modern phone.
+
+For the **Windows app** you'll need the JetBrains Runtime 21 (JBR) and libmpv:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\scripts\fetch-libmpv.ps1   # libmpv-2.dll, once
+.\gradlew.bat :desktop:run                                                # run it
+powershell -ExecutionPolicy Bypass -File desktop\scripts\build-installer.ps1 -Unsigned   # Exhale-Setup-<version>.exe
+```
+
+The setup lands in `desktop/build/installer/`. More in the [Contributing Guidelines](CONTRIBUTING.md).
 
 ## Credits
 
-Exhale is built on **[Convx](https://github.com/cosmictaserdev-creator/Convx)** by CosmicTaser and its
-contributors. Huge thanks to them: this branch wouldn't exist without their work. The projects Convx itself
-builds on are listed in [NOTICE](NOTICE).
+A massive thanks to the original developer of **OpenTune**. Exhale is built directly on top of their
+work — without it, this project wouldn't exist. Check out the OG repo:
+[OpenTune by Arturo254](https://github.com/Arturo254/OpenTune).
 
-Before Convx, Exhale was built on [OpenTune by Arturo254](https://github.com/Arturo254/OpenTune). Thanks to them too.
+This branch is built on **[Convx](https://github.com/cosmictaserdev-creator/Convx)** by CosmicTaser and its contributors.
 
 ## Contributing
 
-Pull requests are always welcome: a bug fix, a UI tweak, even a typo. Check out the
-[Contributing Guidelines](.github/CONTRIBUTING.md) if you want to dive in.
+Pull requests are always welcome — a bug fix, a UI tweak, even a typo. Check out the
+[Contributing Guidelines](CONTRIBUTING.md) if you want to dive in.
+
+## Privacy
+
+Exhale has no account of its own, no ads and no analytics. It connects only to the services that play
+and describe your music, and the optional ones (Last.fm, ListenBrainz, Discord) stay off until you turn
+them on. The full list is in the [privacy policy](PRIVACY.md), and the Windows installer shows it before
+anything is installed.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+Windows releases are built from this repository by GitHub Actions
+([release workflow](.github/workflows/release.yml)) and signed only after a manual approval for each
+release.
+
+- Committers and reviewers: [ozyern](https://github.com/ozyern)
+- Approvers: [ozyern](https://github.com/ozyern)
+
+Privacy: see the [privacy policy](PRIVACY.md). This program does not send any information to the
+developer, and only connects to the services listed there.
 
 ## License
 
-Exhale is released under the [GNU GPL v3](LICENSE), as is Convx.
+Exhale is released under the [GNU GPL v3](LICENSE).
+
+---
+
+<p align="center">
+  Built for the Android and Windows community.
+</p>
