@@ -53,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.connect.ConnectAction
 import com.ozyern.exhale.connect.ConnectMessage
@@ -72,15 +71,15 @@ val OtherDevicePillHeight = 56.dp
 
 /**
  * Whether the paired PC's playback is worth a pill over the dock: it has a song, and it is
- * playing or the phone has nothing of its own to show.
+ * playing or the phone has nothing of its own to show. [phoneHasSong] comes from the caller,
+ * which sits above where the player connection is provided.
  */
 @Composable
-fun rememberShowsOtherDevice(): Boolean {
+fun rememberShowsOtherDevice(phoneHasSong: Boolean): Boolean {
     val status by PhoneConnect.status.collectAsStateWithLifecycle()
     val pc by PhoneConnect.pc.collectAsStateWithLifecycle()
-    val phoneSong = LocalPlayerConnection.current?.mediaMetadata?.collectAsStateWithLifecycle()?.value
     val remote = pc
-    return status is ConnectStatus.Connected && remote?.track != null && (remote.playing || phoneSong == null)
+    return status is ConnectStatus.Connected && remote?.track != null && (remote.playing || !phoneHasSong)
 }
 
 /**

@@ -539,7 +539,7 @@ internal fun AppRootContent(
             val reservesStandaloneMini = playerBottomSheetState.collapsedBound > playerBottomSheetState.dismissedBound &&
                 !playerBottomSheetState.isDismissed
             // The paired PC's playback, in a pill just above the dock while it plays.
-            val showsOtherDevice = com.ozyern.exhale.ui.player.rememberShowsOtherDevice() &&
+            val showsOtherDevice = com.ozyern.exhale.ui.player.rememberShowsOtherDevice(phoneHasSong = playerMediaMetadata != null) &&
                 !showRail && (!inSearchScreen || !searchKeyboardActive)
             // Where the dock (and its player) ends: the pill sits on top of it.
             var dockTop = bottomInset
