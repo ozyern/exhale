@@ -100,8 +100,15 @@ class WearBridge(
     private var artworkFor: String? = null
     private var artwork: Asset? = null
 
-    /** True while the watch is the speaker. Main thread. */
+    /** True while the watch is the speaker. Main thread. Reported to the phone's output sheet. */
     private var watchSpeaker = false
+        set(value) {
+            field = value
+            WatchHandoff.report(watchName, value)
+        }
+
+    /** The connected watch's name, null with none; refreshed on start and when the sheet asks. */
+    @Volatile private var watchName: String? = null
 
     /** The watch player's last report while it is the speaker. */
     private var watchStatus: WatchStatus? = null
@@ -144,6 +151,15 @@ class WearBridge(
             changes.tryEmit(Unit)
         }.launchIn(scope)
         jobs += current.onEach { changes.tryEmit(Unit) }.launchIn(scope)
+        // "Continue on watch" and "Play on this phone" from the phone's output sheet.
+        jobs += WatchHandoff.requests.onEach { request ->
+            when (request) {
+                WatchHandoff.Request.REFRESH -> refreshWatch()
+                WatchHandoff.Request.PLAY_ON_WATCH -> startWatchSpeaker()
+                WatchHandoff.Request.PLAY_ON_PHONE -> stopWatchSpeaker(resumeHere = true)
+            }
+        }.launchIn(scope)
+        scope.launch { refreshWatch() }
         // The PC's playback, as far as the watch can tell a change: its song, play/pause, and
         // where its song started (constant while it plays on), so the PC's periodic resync of an
         // unchanged song is not sent on to the watch each time.
@@ -176,6 +192,8 @@ class WearBridge(
         }
         jobs.forEach { it.cancel() }
         jobs.clear()
+        watchName = null
+        WatchHandoff.report(null, false)
         listening?.removeListener(this)
         listening = null
         runCatching {
@@ -240,7 +258,12 @@ class WearBridge(
             is Command.SeekTo -> player?.seekTo(command.positionMs)
             Command.Refresh -> publishNowPlaying(force = true)
             Command.PlayOnWatch -> startWatchSpeaker()
-            Command.PlayOnPhone -> stopWatchSpeaker(resumeHere = true)
+            Command.PlayOnPhone -> when {
+                watchSpeaker -> stopWatchSpeaker(resumeHere = true)
+                // The watch shows the PC's song: its output button brings that song to this phone.
+                showingPc -> if (PhoneConnect.takeOverFromPc()) publishNowPlaying(force = true)
+                else -> Unit
+            }
             is Command.Volume -> adjustPhoneVolume(command.steps)
         }
     }
@@ -450,6 +473,21 @@ class WearBridge(
         }
     }
 
+    /** Looks up the connected watch and tells the output sheet whether it can offer it. */
+    private suspend fun refreshWatch() {
+        watchName = withContext(Dispatchers.IO) {
+            try {
+                // A connected watch with no name still gets the option, under a plain label.
+                nodeClient.connectedNodes.await().firstOrNull()?.let { it.displayName.ifBlank { DEFAULT_WATCH_NAME } }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null
+            }
+        }
+        WatchHandoff.report(watchName, watchSpeaker)
+    }
+
     /** Runs [send] only when a watch is connected; a phone with no watch does no Data Layer work. */
     private suspend fun sendWhenWatchConnected(send: suspend () -> Unit) {
         try {
@@ -576,5 +614,6 @@ class WearBridge(
         /** The PC's volume is 0..100: one crown notch moves it this much. */
         const val PC_VOLUME_STEP = 4
         const val MAX_VOLUME_STEPS = 5
+        const val DEFAULT_WATCH_NAME = "Watch"
     }
 }

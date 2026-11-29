@@ -781,7 +781,7 @@ private fun PlayerV2Content(
             // The reference design's credits: the title in white, the artist at 55%, both 20sp, each scrolling
             // when it overflows, the artist a beat after the title. Cross-faded on a track change.
             androidx.compose.animation.Crossfade(
-                targetState = (textMetadata?.title ?: "Unknown") to textMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                targetState = (textMetadata?.title ?: "Unknown") to com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
                 animationSpec = tween(300),
                 label = "playerCredits",
             ) { (title, artist) ->
@@ -1270,6 +1270,7 @@ private fun PlayerV2Content(
                                             controller = canvasVideo,
                                             modifier = Modifier.fillMaxSize(),
                                             onFrame = if (isHeroLook) ({ heroVideoFrame.intValue++ }) else null,
+                                            stillOnly = isTransitionActive,
                                         )
                                         // Paused, the cover sinks back and dims.
                                         if (isHeroLook) {
@@ -1455,6 +1456,7 @@ private fun PlayerV2Content(
                                         CanvasVideoSurface(
                                             controller = canvasVideo,
                                             modifier = Modifier.fillMaxSize(),
+                                            stillOnly = isTransitionActive,
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -1471,7 +1473,7 @@ private fun PlayerV2Content(
                                             } else pageTextMorph("title", this@AnimatedContent)
                                         )
                                         Text(
-                                            textMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                                            com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
                                             style = AppTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.43).sp),
                                             fontWeight = FontWeight.Normal,
                                             color = artistLabelColor,
@@ -1917,7 +1919,7 @@ private fun PlayerV2Content(
                     if (showRoutePopover) V2RoutePopover(
                         onDismiss = { showRoutePopover = false },
                         title = textMetadata?.title.orEmpty(),
-                        artist = textMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                        artist = com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
                         artworkUrl = artworkMetadata?.thumbnailUrl,
                         onMore = { showAudioDeviceBottomSheet = true },
                     )
@@ -2649,6 +2651,8 @@ private fun androidx.compose.animation.SharedTransitionScope.pageTextMorph(
     exit = fadeOut(snap()),
     boundsTransform = { _, _ -> pageMotion() },
     resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, alignment),
+    // Over the travelling cover: on the same layer the cover hid the start of the title.
+    zIndexInOverlay = 1f,
 )
 
 /**

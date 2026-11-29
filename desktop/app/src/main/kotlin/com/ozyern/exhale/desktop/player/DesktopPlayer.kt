@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.ozyern.exhale.connect.ConnectAction
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
@@ -477,6 +478,93 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** Starts [index] of [queue]. With shuffle on, everything after the chosen song is shuffled. */
     /** Plays [queue] from [index]; [startAtSeconds] picks up partway in (a handoff from the phone). */
+    /**
+     * Another device (the paired phone) playing in this player, the way a cast device does: its song
+     * is the current one and its position the clock, so the bar, the player and the lyrics show it,
+     * and the transport goes to it through [Remote.command]. Nothing is loaded or heard here, and no
+     * listens are counted. Starting anything here ends it.
+     */
+    class Remote(val device: String, val command: (ConnectAction, Long?) -> Unit)
+
+    private var remote: Remote? = null
+    private var remoteClock: Job? = null
+    private val _remoteDevice = MutableStateFlow<String?>(null)
+
+    /** The device whose playback this player shows, or null when it plays its own. */
+    val remoteDevice: StateFlow<String?> = _remoteDevice.asStateFlow()
+
+    /** Shows [queue] from [index] as the other device plays it, at [positionSeconds]. */
+    fun mirror(source: Remote, queue: List<SongItem>, index: Int, positionSeconds: Double, playing: Boolean, jumped: Boolean) {
+        val song = queue.getOrNull(index) ?: return
+        if (remote == null) {
+            loadJob?.cancel()
+            skipJob?.cancel()
+            stallJob?.cancel()
+            mpv.stop()
+            flushListen()
+            listenSong = null
+            loadedSongId = null
+            pendingSeek = null
+            unshuffled = null
+        }
+        remote = source
+        _remoteDevice.value = source.device
+        val duration = song.duration?.toDouble() ?: 0.0
+        _state.update {
+            it.copy(
+                queue = queue,
+                index = index,
+                isLoading = false,
+                isBuffering = false,
+                isPlaying = playing,
+                durationSeconds = duration,
+                streamInfo = null,
+                isLossless = false,
+                isHiRes = false,
+                bitDepth = null,
+                sampleRate = null,
+                sourceLabel = null,
+                immersive = null,
+                passthrough = false,
+                error = null,
+                seekGeneration = if (jumped) it.seekGeneration + 1 else it.seekGeneration,
+            )
+        }
+        _position.value = positionSeconds
+        remoteClock?.cancel()
+        // The other device's clock, carried on here between its messages.
+        if (playing) {
+            remoteClock = scope.launch {
+                var last = System.nanoTime()
+                while (true) {
+                    delay(200)
+                    val now = System.nanoTime()
+                    val next = _position.value + (now - last) / 1e9
+                    _position.value = if (duration > 0) next.coerceAtMost(duration) else next
+                    last = now
+                }
+            }
+        }
+    }
+
+    /** Stops showing the other device; its song stays as this player's, paused where it was. */
+    fun endMirror(): Boolean {
+        remote ?: return false
+        remote = null
+        _remoteDevice.value = null
+        remoteClock?.cancel()
+        remoteClock = null
+        _state.update { it.copy(isPlaying = false) }
+        return true
+    }
+
+    /** The transport, sent to the other device while mirroring; false when this player plays its own. */
+    private fun forward(action: ConnectAction, value: Long? = null): Boolean {
+        val source = remote ?: return false
+        source.command(action, value)
+        return true
+    }
+
     fun play(queue: List<SongItem>, index: Int, startAtSeconds: Double? = null) {
         val song = queue.getOrNull(index) ?: return
         if (_state.value.shuffle) {
@@ -497,6 +585,11 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     private fun load(index: Int, startAt: Double? = null) {
         val song = _state.value.queue.getOrNull(index) ?: return
+        // Something chosen here while the phone's song was showing: this PC plays now, the phone stops.
+        remote?.let { source ->
+            endMirror()
+            source.command(ConnectAction.PAUSE, null)
+        }
         if (song.id != retriedSongId) retriedSongId = null
         loadJob?.cancel()
         skipJob?.cancel()
@@ -821,6 +914,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     fun togglePlayPause() {
+        if (forward(ConnectAction.TOGGLE)) return
         val current = _state.value
         val song = current.current ?: return
         if (current.isLoading) return
@@ -839,6 +933,12 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     fun seekTo(seconds: Double) {
+        if (remote != null) {
+            _position.value = seconds
+            _state.update { it.copy(seekGeneration = it.seekGeneration + 1) }
+            forward(ConnectAction.SEEK, (seconds * 1000).toLong().coerceAtLeast(0))
+            return
+        }
         val current = _state.value
         if (current.current == null) return
         _position.value = seconds
@@ -870,6 +970,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     fun next() {
+        if (forward(ConnectAction.NEXT)) return
         val current = _state.value
         when {
             current.index + 1 < current.queue.size -> load(current.index + 1)
@@ -883,6 +984,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     fun previous() {
+        if (forward(ConnectAction.PREVIOUS)) return
         val current = _state.value
         // Like every music player: past the first few seconds, "previous" restarts the song.
         if (_position.value > 3.0 || !current.hasPrevious) {
@@ -894,6 +996,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** Jump to a song already in the queue. */
     fun skipTo(index: Int) {
+        if (forward(ConnectAction.SKIP_TO, (index - _state.value.index).toLong())) return
         if (index in _state.value.queue.indices) load(index)
     }
 

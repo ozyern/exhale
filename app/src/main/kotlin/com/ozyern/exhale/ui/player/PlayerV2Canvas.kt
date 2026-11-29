@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -413,6 +414,10 @@ class CanvasVideoController internal constructor(
             .build()
     }
 
+    /** A still of whatever frame is on screen now, for the song showing; see [capturePoster]. */
+    internal fun captureCurrentPoster(): Bitmap? =
+        androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { capturePoster(frameMediaId) }
+
     /** A still of the frame on screen, <= 720px, or null when no video is showing. */
     internal fun capturePoster(mediaId: String?): Bitmap? {
         if (mediaId == null || frameMediaId != mediaId || fade.value < 0.99f) return null
@@ -556,21 +561,49 @@ fun CanvasVideoSurface(
     onFrame: (() -> Unit)? = null,
     /** Which surface gets the picture when several are up: full screen 2, the open player 1, the dock 0. */
     priority: Int = LocalCanvasSurfacePriority.current,
+    /**
+     * Shows a still of the current frame instead of the live picture. Set while the cover flies
+     * between the player and a page header: a TextureView cannot travel with a shared-element
+     * flight, so the picture stood still or showed another page's frame until it landed.
+     */
+    stillOnly: Boolean = false,
 ) {
     if (controller == null) return
     val token = remember { Any() }
+    // Captured when the flight starts, while the page it leaves still holds the picture, and kept
+    // on screen until this surface has a frame of its own, so the picture never drops to the art.
+    val posterHolder = remember { arrayOfNulls<androidx.compose.ui.graphics.ImageBitmap>(1) }
+    remember(stillOnly) {
+        if (stillOnly) controller.captureCurrentPoster()?.let { posterHolder[0] = it.asImageBitmap() }
+    }
     var texture by remember { mutableStateOf<TextureView?>(null) }
     val surfaceAlpha = remember { Animatable(0f) }
     val hasFrame = texture != null && controller.surfaceWithFrame === texture
     LaunchedEffect(hasFrame) {
         // Only ever dissolves IN: a surface that loses the output keeps its last frame
         // (TextureView retains it), and loop-level fades belong to controller.fade.
-        if (hasFrame) surfaceAlpha.animateTo(1f, tween(SURFACE_FADE_IN_MS, easing = SeamlessEasing))
+        // Over a still of the same picture there is nothing to dissolve from.
+        if (hasFrame) {
+            if (posterHolder[0] != null) surfaceAlpha.snapTo(1f)
+            else surfaceAlpha.animateTo(1f, tween(SURFACE_FADE_IN_MS, easing = SeamlessEasing))
+        }
     }
     DisposableEffect(token) { onDispose { controller.detach(token) } }
     // Re-ranked in place when the sheet opens or closes, so the picture moves without a rebind.
     LaunchedEffect(priority, texture) { texture?.let { controller.attach(token, it, priority) } }
     val aspect = controller.videoAspect
+    val poster = posterHolder[0]
+    androidx.compose.foundation.layout.Box(modifier) {
+    if (poster != null && (stillOnly || !hasFrame)) {
+        androidx.compose.foundation.Image(
+            bitmap = poster,
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = androidx.compose.ui.Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = controller.fade.value },
+        )
+    }
     AndroidView(
         factory = { viewContext ->
             FrameLayout(viewContext).apply {
@@ -605,11 +638,12 @@ fun CanvasVideoSurface(
                 }
             }
         },
-        modifier = modifier.graphicsLayer {
+        modifier = androidx.compose.ui.Modifier.matchParentSize().graphicsLayer {
             clip = true
-            alpha = controller.fade.value * surfaceAlpha.value
+            alpha = if (stillOnly) 0f else controller.fade.value * surfaceAlpha.value
         },
     )
+    }
 }
 
 private const val SURFACE_FADE_IN_MS = 420

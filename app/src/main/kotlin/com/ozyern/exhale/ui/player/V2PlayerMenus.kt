@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -414,44 +415,38 @@ fun V2RoutePopover(
             }
             // Exhale Connect: the paired PC is one more place to play, while it is connected.
             val connectStatus by com.ozyern.exhale.phoneconnect.PhoneConnect.status.collectAsState()
+            // While the PC plays in this player, the row brings the song here instead.
+            val mirroredFrom by com.ozyern.exhale.phoneconnect.PcMirror.device.collectAsState()
             (connectStatus as? com.ozyern.exhale.connect.ConnectStatus.Connected)?.let { connected ->
-                androidx.compose.foundation.layout.Box(
-                    contentAlignment = androidx.compose.ui.Alignment.CenterStart,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(ContinuousRoundedRectangle(percent = 50))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable {
+                HandoffRow(
+                    symbols = listOf("laptopcomputer", "desktopcomputer", "display", "speaker.wave.2.fill"),
+                    label = if (mirroredFrom != null) "Play on this phone" else "Continue on ${connected.peer.name}",
+                    onClick = {
+                        if (mirroredFrom != null) {
+                            com.ozyern.exhale.phoneconnect.PhoneConnect.takeOverFromPc()
+                        } else {
                             com.ozyern.exhale.phoneconnect.PhoneConnect.handOffToPc()
-                            onDismiss()
-                        },
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    ) {
-                        com.ozyern.exhale.ui.component.SymbolIcon(
-                            // sf() throws on a name the bundled set lacks; fall back rather than crash.
-                            symbol = com.ozyern.exhale.ui.component.sf(
-                                listOf("laptopcomputer", "desktopcomputer", "display", "speaker.wave.2.fill")
-                                    .first { SfSymbol.named(it) != null },
-                            ),
-                            contentDescription = null,
-                            size = 20.dp,
-                            tint = Color.White.copy(alpha = 0.82f),
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
-                        com.ozyern.exhale.ui.ios.compat.Text(
-                            "Continue on ${connected.peer.name}",
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                        }
+                        onDismiss()
+                    },
+                )
+            }
+            // A paired watch running Exhale is one more speaker: it plays this queue from here on.
+            // Not while the PC's song is in this player: that song is the PC's to play.
+            LaunchedEffect(Unit) { com.ozyern.exhale.wear.WatchHandoff.refresh() }
+            val watchName by com.ozyern.exhale.wear.WatchHandoff.watchName.collectAsState()
+            val onWatch by com.ozyern.exhale.wear.WatchHandoff.onWatch.collectAsState()
+            val watch = watchName
+            if (watch != null && (onWatch || mirroredFrom == null)) {
+                HandoffRow(
+                    symbols = listOf("applewatch", "applewatch.radiowaves.left.and.right", "speaker.wave.2.fill"),
+                    label = if (onWatch) "Play on this phone" else "Continue on $watch",
+                    onClick = {
+                        if (onWatch) com.ozyern.exhale.wear.WatchHandoff.playOnPhone()
+                        else com.ozyern.exhale.wear.WatchHandoff.continueOnWatch()
+                        onDismiss()
+                    },
+                )
             }
             com.ozyern.exhale.core.VolumeControlRow(
                 label = stringResource(R.string.volume),
@@ -476,3 +471,40 @@ fun V2RoutePopover(
     }
 }
 
+/** A "Continue on <device>" row in the output sheet: hands the music to another device. */
+@Composable
+private fun HandoffRow(symbols: List<String>, label: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(ContinuousRoundedRectangle(percent = 50))
+            .background(Color.White.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) {
+            com.ozyern.exhale.ui.component.SymbolIcon(
+                // sf() throws on a name the bundled set lacks; fall back rather than crash.
+                symbol = com.ozyern.exhale.ui.component.sf(
+                    symbols.firstOrNull { SfSymbol.named(it) != null } ?: "speaker.wave.2.fill",
+                ),
+                contentDescription = null,
+                size = 20.dp,
+                tint = Color.White.copy(alpha = 0.82f),
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+            com.ozyern.exhale.ui.ios.compat.Text(
+                label,
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}

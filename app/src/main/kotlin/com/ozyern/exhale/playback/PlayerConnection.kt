@@ -86,8 +86,27 @@ class PlayerConnection(
         }
     }
 
-    val player: ExoPlayer
+    /**
+     * The player the screens read and drive: the phone's own, wrapped so that while the paired PC
+     * plays in it (see [com.ozyern.exhale.phoneconnect.PcMirror]) its clock and controls are the
+     * PC's. One wrapper per service player, kept across reads.
+     */
+    val player: Player
+        get() = mirrorOf(getPlayerOrThrow())
+
+    /** The phone's own player, for what must act on it directly (effects, audio session). */
+    val localPlayer: ExoPlayer
         get() = getPlayerOrThrow()
+
+    private var mirrorFor: ExoPlayer? = null
+    private var mirrorPlayer: com.ozyern.exhale.phoneconnect.MirrorPlayer? = null
+
+    private fun mirrorOf(exo: ExoPlayer): com.ozyern.exhale.phoneconnect.MirrorPlayer =
+        mirrorPlayer?.takeIf { mirrorFor === exo }
+            ?: com.ozyern.exhale.phoneconnect.MirrorPlayer(exo).also {
+                mirrorFor = exo
+                mirrorPlayer = it
+            }
 
     val playbackState: MutableStateFlow<Int>
     private val playWhenReady: MutableStateFlow<Boolean>
@@ -231,8 +250,9 @@ class PlayerConnection(
         try {
             scope.launch {
                 service.playerFlow.collect { newPlayer ->
-                    if (newPlayer != null && newPlayer != attachedPlayer) {
-                        updateAttachedPlayer(newPlayer)
+                    val wrapped = newPlayer?.let(::mirrorOf)
+                    if (wrapped != null && wrapped !== attachedPlayer) {
+                        updateAttachedPlayer(wrapped)
                     }
                 }
             }
@@ -539,7 +559,7 @@ class PlayerConnection(
             if (currentPlayer.shuffleModeEnabled) {
                 val indices = currentPlayer.getQueueWindows().map { it.firstPeriodIndex }
                 val movedIndices = moveQueueIndices(indices, fromIndex, toIndex)
-                currentPlayer.setShuffleOrder(
+                localPlayer.setShuffleOrder(
                     DefaultShuffleOrder(movedIndices.toIntArray(), System.currentTimeMillis()),
                 )
             } else {

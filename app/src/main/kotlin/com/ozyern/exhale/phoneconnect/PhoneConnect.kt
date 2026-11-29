@@ -66,6 +66,8 @@ object PhoneConnect {
         fun handoff(handoff: ConnectMessage.Handoff)
         /** Pauses after handing playback to the PC. */
         fun pauseForHandoff()
+        /** Ends the PC mirror by playing its song here, from the PC's place. False if none. */
+        fun takeOverMirror(): Boolean
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -182,8 +184,11 @@ object PhoneConnect {
      */
     fun takeOverFromPc(): Boolean {
         val p = player ?: return false
+        if (client?.isConnected != true) return false
+        // Mirrored already: the song is in the phone's player, so it simply plays on from here.
+        if (PcMirror.active) return p.takeOverMirror()
         val remote = _pc.value ?: return false
-        if (remote.track == null || client?.isConnected != true) return false
+        if (remote.track == null) return false
         val queue = remote.queue.ifEmpty { listOfNotNull(remote.track) }
         p.handoff(
             ConnectMessage.Handoff(

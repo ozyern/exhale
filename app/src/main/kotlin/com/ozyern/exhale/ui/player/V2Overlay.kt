@@ -71,10 +71,13 @@ internal val AboveEnd: V2Placement = { touch, host, panel ->
     IntOffset(x.roundToInt(), y.roundToInt())
 }
 
-/** Places the panel above the tap and centers it horizontally. */
+/**
+ * Places the panel above the tap, centred on the screen. Centred on the tap it moved with
+ * wherever the finger landed on the button, opening a little left one time and right the next.
+ */
 internal val AboveCenter: V2Placement = { touch, host, panel ->
     val m = 16.dp.toPx()
-    val x = (touch.x - panel.width / 2f).coerceIn(m, (host.width - panel.width - m).coerceAtLeast(m))
+    val x = ((host.width - panel.width) / 2f).coerceAtLeast(m)
     val y = (touch.y - 28.dp.toPx() - panel.height).coerceAtLeast(m)
     IntOffset(x.roundToInt(), y.roundToInt())
 }

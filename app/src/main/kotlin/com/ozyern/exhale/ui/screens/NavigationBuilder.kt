@@ -671,10 +671,6 @@ fun NavGraphBuilder.navigationBuilder(
         com.ozyern.exhale.ui.screens.settings.WearOsScreen(navController)
     }
 
-    sharedComposable("other_device") {
-        com.ozyern.exhale.ui.screens.OtherDeviceScreen(navController)
-    }
-
     sharedComposable("settings/connected_devices") {
         com.ozyern.exhale.ui.screens.settings.ConnectedDevicesScreen(navController)
     }

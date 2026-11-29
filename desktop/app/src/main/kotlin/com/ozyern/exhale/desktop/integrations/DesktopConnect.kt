@@ -88,6 +88,8 @@ object DesktopConnect {
                 if (phone != null && phone.first !in _connected.value) {
                     _phone.value = null
                     _phoneLyrics.value = null
+                    // The phone's gone: its song stays here, paused, ready to play on.
+                    scope.launch(Dispatchers.Main) { player.endMirror(); lastPhone = null }
                 }
             },
             onMessage = { peerId, message -> scope.launch(Dispatchers.Main) { handle(peerId, message) } },
@@ -110,7 +112,8 @@ object DesktopConnect {
             player.state
                 .map { s -> Snapshot(s.current?.id, s.isPlaying && !s.isLoading && !s.isBuffering, s.seekGeneration, s.volume, s.index, s.queue.size) }
                 .distinctUntilChanged()
-                .collect { sendState() }
+                // The phone's own song shown here is not news to the phone.
+                .collect { if (player.remoteDevice.value == null) sendState() }
         }
         // The playing song's lyrics, for the phone (and its watch) to show in step with it. Asked
         // once the duration is known, as the player's own lyrics are, so both share one lookup.
@@ -120,7 +123,7 @@ object DesktopConnect {
                 .distinctUntilChanged()
                 .collectLatest { pair ->
                     val (song, durationKnown) = pair ?: return@collectLatest
-                    if (!durationKnown) return@collectLatest
+                    if (!durationKnown || player.remoteDevice.value != null) return@collectLatest
                     val lyrics = runCatching {
                         com.ozyern.exhale.desktop.lyrics.LyricsRepository.lyricsFor(song, player.state.value.durationSeconds.toInt())
                     }.getOrNull()
@@ -233,6 +236,14 @@ object DesktopConnect {
     fun takeOverFromPhone(): Boolean {
         val player = player ?: return false
         val (peerId, remote) = _phone.value ?: return false
+        // Showing the phone's song already: it simply plays on here, from the phone's place.
+        if (player.remoteDevice.value != null) {
+            player.endMirror()
+            lastPhone = null
+            host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
+            player.togglePlayPause()
+            return true
+        }
         val songs = remote.queue.ifEmpty { listOfNotNull(remote.track) }.map { it.toSongItem() }
         if (songs.isEmpty()) return false
         player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0)
@@ -269,11 +280,49 @@ object DesktopConnect {
                 if (!message.play) scope?.launch { delay(1_500); if (player.state.value.isPlaying) player.togglePlayPause() }
             }
             // On this PC's clock: the phone's may be seconds off, which showed as a jumpy position.
-            is ConnectMessage.NowPlaying -> _phone.value = peerId to message.receivedNow()
+            is ConnectMessage.NowPlaying -> {
+                val received = message.receivedNow()
+                _phone.value = peerId to received
+                updateMirror(player, peerId, received)
+            }
             is ConnectMessage.Library -> applyLibrary(message)
             is ConnectMessage.Lyrics -> _phoneLyrics.value = message
             else -> Unit
         }
+    }
+
+    /** The phone's last word while it plays in this PC's player, to tell a seek from playback. */
+    private var lastPhone: ConnectMessage.NowPlaying? = null
+
+    /**
+     * The phone's playback in this PC's own player while the phone plays and this PC does not, so
+     * the bar, the player and its lyrics show it (see [DesktopPlayer.mirror]). It ends when the
+     * phone has nothing; anything played here ends it too.
+     */
+    private fun updateMirror(player: DesktopPlayer, peerId: String, phone: ConnectMessage.NowPlaying) {
+        val mirroring = player.remoteDevice.value != null
+        val track = phone.track
+        if (track == null) {
+            if (mirroring) player.endMirror()
+            lastPhone = null
+            return
+        }
+        if (!mirroring && (!phone.playing || player.state.value.isPlaying)) return
+        val now = System.currentTimeMillis()
+        val previous = lastPhone
+        val jumped = previous == null || previous.track?.id != track.id ||
+            kotlin.math.abs(previous.positionAt(now) - phone.positionAt(now)) > 1_500
+        val queue = phone.queue.ifEmpty { listOf(track) }
+        val name = _devices.value.firstOrNull { it.id == peerId }?.name ?: "phone"
+        player.mirror(
+            source = DesktopPlayer.Remote(name) { action, value -> host?.send(peerId, ConnectMessage.Command(action, value)) },
+            queue = queue.map { it.toSongItem() },
+            index = phone.index.coerceIn(0, queue.lastIndex),
+            positionSeconds = phone.positionAt(now) / 1000.0,
+            playing = phone.playing,
+            jumped = jumped,
+        )
+        lastPhone = phone
     }
 
     /** Brings this PC's likes and history in line with what the phone sent. */
@@ -323,7 +372,7 @@ object DesktopConnect {
             // Only while the sound is really moving: a song still loading (or a stream waiting on
             // data) said "playing", the phone ran its lyrics on ahead, and they jumped back to the
             // start once the song began.
-            playing = state.isPlaying && !state.isLoading && !state.isBuffering,
+            playing = state.isPlaying && !state.isLoading && !state.isBuffering && player.remoteDevice.value == null,
             positionMs = (player.position.value * 1000).toLong(),
             volume = state.volume,
             // The phone shows what is up next; a few dozen is plenty and keeps the message small.

@@ -538,22 +538,21 @@ internal fun AppRootContent(
             // Reserve a separate row only when the collapsed mini player sits above the dismissed anchor.
             val reservesStandaloneMini = playerBottomSheetState.collapsedBound > playerBottomSheetState.dismissedBound &&
                 !playerBottomSheetState.isDismissed
-            // The paired PC's playback, in a pill just above the dock while it plays.
-            val showsOtherDevice = com.ozyern.exhale.ui.player.rememberShowsOtherDevice(phoneHasSong = playerMediaMetadata != null) &&
-                !showRail && (!inSearchScreen || !searchKeyboardActive)
-            // Where the dock (and its player) ends: the pill sits on top of it.
-            var dockTop = bottomInset
-            if (shouldShowNavigationBar && !showRail) dockTop += NavigationBarHeight
-            if (reservesStandaloneMini && !inSearchInputScreen) dockTop += MiniPlayerHeight
-            if (hasDockedPlayerAccessory) dockTop += DockedAccessoryHeight
             val playerAwareWindowInsets = remember(
-                dockTop,
-                showsOtherDevice,
+                bottomInset,
+                shouldShowNavigationBar,
+                reservesStandaloneMini,
                 showRail,
+                hasDockedPlayerAccessory,
                 sideBarContentInset,
+                inSearchInputScreen,
             ) {
-                var bottom = dockTop
-                if (showsOtherDevice) bottom += com.ozyern.exhale.ui.player.OtherDevicePillHeight + 8.dp
+                var bottom = bottomInset
+                if (shouldShowNavigationBar && !showRail) {
+                    bottom += NavigationBarHeight
+                }
+                if (reservesStandaloneMini && !inSearchInputScreen) bottom += MiniPlayerHeight
+                if (hasDockedPlayerAccessory) bottom += DockedAccessoryHeight
                 windowsInsets
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                     .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -1282,15 +1281,6 @@ internal fun AppRootContent(
                                             }
 
                                         }
-                                )
-                                com.ozyern.exhale.ui.player.OtherDevicePill(
-                                    visible = showsOtherDevice && !playerAboveBars && currentRoute != "other_device",
-                                    onOpen = { navController.navigate("other_device") },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .widthIn(max = 500.dp)
-                                        .padding(horizontal = AppleTokens.Gutter)
-                                        .padding(bottom = dockTop + 8.dp),
                                 )
                             }
                             }

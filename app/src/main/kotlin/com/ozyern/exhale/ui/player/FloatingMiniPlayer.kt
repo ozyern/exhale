@@ -540,7 +540,7 @@ fun FloatingMiniPlayer(
                             )
                         }
                         Text(
-                            text = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                            text = com.ozyern.exhale.phoneconnect.rememberArtistLine(mediaMetadata?.artists?.joinToString { it.name }.orEmpty()),
                             style = AppTheme.typography.bodySmall,
                             fontSize = ExhaleDesignTokens.Type.MiniPlayerArtist,
                             lineHeight = ExhaleDesignTokens.Type.MiniPlayerArtistLineHeight,
@@ -738,10 +738,12 @@ fun FloatingMiniPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = listOfNotNull(
-                                mediaMetadata?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() },
-                                mediaMetadata?.album?.title?.takeIf { barLayout && it.isNotBlank() },
-                            ).joinToString(" — "),
+                            text = com.ozyern.exhale.phoneconnect.rememberArtistLine(
+                                listOfNotNull(
+                                    mediaMetadata?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() },
+                                    mediaMetadata?.album?.title?.takeIf { barLayout && it.isNotBlank() },
+                                ).joinToString(" — "),
+                            ),
                             style = AppTheme.typography.bodySmall,
                             fontSize = ExhaleDesignTokens.Type.MiniPlayerArtist,
                             lineHeight = ExhaleDesignTokens.Type.MiniPlayerArtistLineHeight,

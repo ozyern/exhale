@@ -111,11 +111,15 @@ object IosMenuMaterial {
     val LongPressBlurRadius = 16.dp
     val LongPressLensHeight = 14.dp
     val LongPressLensAmount = 16.dp
-    const val LongPressFillAlphaDark = 0.50f
+    const val LongPressFillAlphaDark = 0.34f
     const val LongPressFillAlphaLight = 0.62f
 
-    /** The dark glass tint: a neutral graphite, lighter than the opaque charcoal fallback. */
-    private val GlassGraphite = Color(0xFF2C2C30)
+    /**
+     * The dark glass tint: a light graphite. At a darker tint and 82% the menu and the output
+     * sheet read as near-black slabs over the player; lighter and thinner, the artwork's colour
+     * comes through and the blur under it keeps the white labels readable.
+     */
+    private val GlassGraphite = Color(0xFF3A3A40)
 
     /** Liquid variant: lens and blur under a translucent fill. */
     val LiquidBlurRadius = 8.dp
@@ -124,7 +128,7 @@ object IosMenuMaterial {
 
     // Keep the blurred artwork visible through the dark fill; plain labels stay readable.
     private val LiquidDark = IosMenuColors(
-        fill = GlassGraphite.copy(alpha = 0.82f),
+        fill = GlassGraphite.copy(alpha = 0.55f),
         label = Color.White,
         secondaryLabel = Color.White.copy(alpha = 0.70f),
         separator = Color.White.copy(alpha = 0.12f),

@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.connect.ConnectAction
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
@@ -99,16 +98,11 @@ fun PlayerBar(
     onArtBounds: (Rect) -> Unit,
     artAlpha: () -> Float,
     modifier: Modifier = Modifier,
-    /** Opens the phone's song large, with its lyrics, while the bar shows the phone. */
-    onOpenOtherDevice: () -> Unit = {},
 ) {
     val backdrop = LocalAppBackdrop.current ?: return
     val shape = RoundedCornerShape(percent = 50)
     val song = state.current
     val hasSong = song != null
-    // The phone's playback takes the bar while it plays and this PC does not: the bar then shows
-    // it live and its buttons drive the phone.
-    val remote = rememberOtherDevice(pcPlaying = state.isPlaying, pcHasSong = hasSong)
 
     Row(
         modifier
@@ -123,48 +117,33 @@ fun PlayerBar(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (remote != null) {
-            val command = com.ozyern.exhale.desktop.integrations.DesktopConnect::commandPhone
-            BarToggle(TransportIcons.Shuffle, "Shuffle", active = false, enabled = false, onClick = {})
-            BarButton(TransportIcons.Backward, "Previous on phone", iconSize = 26) { command(ConnectAction.PREVIOUS, null) }
-            BarButton(
-                if (remote.playing) TransportIcons.Pause else TransportIcons.Play,
-                if (remote.playing) "Pause on phone" else "Play on phone",
-                iconSize = 32,
-            ) { command(ConnectAction.TOGGLE, null) }
-            BarButton(TransportIcons.Forward, "Next on phone", iconSize = 26) { command(ConnectAction.NEXT, null) }
-            BarToggle(TransportIcons.Repeat, "Repeat", active = false, enabled = false, onClick = {})
-            Spacer(Modifier.width(10.dp))
-            OtherDeviceSlot(remote, onOpen = onOpenOtherDevice, modifier = Modifier.weight(1f).fillMaxHeight())
-        } else {
-            BarToggle(TransportIcons.Shuffle, "Shuffle", active = state.shuffle, enabled = hasSong, onClick = player::toggleShuffle)
-            BarButton(TransportIcons.Backward, "Previous", enabled = hasSong, iconSize = 26, onClick = player::previous)
-            BarButton(
-                if (state.isPlaying) TransportIcons.Pause else TransportIcons.Play,
-                if (state.isPlaying) "Pause" else "Play",
-                enabled = hasSong,
-                iconSize = 32,
-                onClick = player::togglePlayPause,
-            )
-            BarButton(TransportIcons.Forward, "Next", enabled = hasSong && state.hasNext, iconSize = 26, onClick = player::next)
-            BarToggle(
-                if (state.repeat == RepeatMode.ONE) TransportIcons.RepeatOne else TransportIcons.Repeat,
-                "Repeat",
-                active = state.repeat != RepeatMode.OFF,
-                enabled = hasSong,
-                onClick = player::cycleRepeat,
-            )
-            Spacer(Modifier.width(10.dp))
+        BarToggle(TransportIcons.Shuffle, "Shuffle", active = state.shuffle, enabled = hasSong, onClick = player::toggleShuffle)
+        BarButton(TransportIcons.Backward, "Previous", enabled = hasSong, iconSize = 26, onClick = player::previous)
+        BarButton(
+            if (state.isPlaying) TransportIcons.Pause else TransportIcons.Play,
+            if (state.isPlaying) "Pause" else "Play",
+            enabled = hasSong,
+            iconSize = 32,
+            onClick = player::togglePlayPause,
+        )
+        BarButton(TransportIcons.Forward, "Next", enabled = hasSong && state.hasNext, iconSize = 26, onClick = player::next)
+        BarToggle(
+            if (state.repeat == RepeatMode.ONE) TransportIcons.RepeatOne else TransportIcons.Repeat,
+            "Repeat",
+            active = state.repeat != RepeatMode.OFF,
+            enabled = hasSong,
+            onClick = player::cycleRepeat,
+        )
+        Spacer(Modifier.width(10.dp))
 
-            NowPlayingSlot(
-                state = state,
-                player = player,
-                onOpen = { onExpandPlayer(PlayerPanel.None) },
-                onArtBounds = onArtBounds,
-                artAlpha = artAlpha,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
+        NowPlayingSlot(
+            state = state,
+            player = player,
+            onOpen = { onExpandPlayer(PlayerPanel.None) },
+            onArtBounds = onArtBounds,
+            artAlpha = artAlpha,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
 
         Spacer(Modifier.width(8.dp))
         BarButton(TransportIcons.Lyrics, "Lyrics", enabled = hasSong) { onExpandPlayer(PlayerPanel.Lyrics) }
@@ -190,6 +169,7 @@ private fun NowPlayingSlot(
     val wash by animateFloatAsState(if (hovered && song != null) 0.05f else 0f, tween(160), label = "bar_song_wash")
     val duration = state.durationSeconds
     val position = player.rememberPosition(active = song != null)
+    val remoteDevice by player.remoteDevice.collectAsState()
     Box(
         modifier
             .padding(vertical = 4.dp)
@@ -239,10 +219,12 @@ private fun NowPlayingSlot(
                                 AudioFormatBadges(state, compact = true, contentColor = MaterialTheme.colorScheme.onSurface)
                             }
                         }
+                        // "On <phone>" first while the phone's playback is the one showing.
                         val line = listOfNotNull(
+                            remoteDevice?.let { "On $it" },
                             current.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
-                            current.album?.name?.takeIf { it.isNotBlank() },
-                        ).joinToString(" — ")
+                            current.album?.name?.takeIf { remoteDevice == null && it.isNotBlank() },
+                        ).joinToString(if (remoteDevice != null) " · " else " — ")
                         Text(
                             state.error ?: line,
                             fontSize = 14.sp,

@@ -491,7 +491,7 @@ private fun currentAudioFormat(player: Player?): androidx.media3.common.Format? 
         ?: return null
     val trackFormat = (0 until selected.length).firstOrNull { selected.isTrackSelected(it) }
         ?.let { selected.getTrackFormat(it) }
-    val decoding = (player as? ExoPlayer)?.audioFormat
+    val decoding = (((player as? com.ozyern.exhale.phoneconnect.MirrorPlayer)?.wrapped ?: player) as? ExoPlayer)?.audioFormat
     // The decoder's format has the real rate and depth, but only when it is this track's codec.
     return decoding?.takeIf {
         trackFormat == null || codecFamily(it.sampleMimeType, it.codecs) == codecFamily(trackFormat.sampleMimeType, trackFormat.codecs)

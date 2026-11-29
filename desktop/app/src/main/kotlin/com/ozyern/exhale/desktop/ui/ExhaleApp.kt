@@ -24,8 +24,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.layout.height
-import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -425,8 +423,6 @@ fun ExhaleApp(player: DesktopPlayer) {
     // The player grows out of the dock (the Android Dynamic Island morph) and shrinks back into it;
     // on wide windows the cover flies between the dock and the player as it does.
     var playerOpen by remember { mutableStateOf(false) }
-    // The paired phone's song, large with its lyrics, while the phone is the one playing.
-    var otherDeviceOpen by remember { mutableStateOf(false) }
     var requestedPanel by remember { mutableStateOf(PlayerPanel.None) }
     var pillBounds by remember { mutableStateOf<Rect?>(null) }
     var islandBounds by remember { mutableStateOf<Rect?>(null) }
@@ -876,7 +872,6 @@ fun ExhaleApp(player: DesktopPlayer) {
                         onArtBounds = { dockArtBounds = it },
                         artAlpha = { if (morph.value > 0.001f) 0f else 1f },
                         modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
-                        onOpenOtherDevice = { otherDeviceOpen = true },
                     )
                 }
             } else {
@@ -891,25 +886,6 @@ fun ExhaleApp(player: DesktopPlayer) {
                         .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // The phone's song while it plays and this PC does not.
-                    val narrowRemote = com.ozyern.exhale.desktop.ui.shell.rememberOtherDevice(state.isPlaying, hasSong)
-                    if (narrowRemote != null) {
-                        val backdrop = LocalAppBackdrop.current
-                        val capsule = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(58.dp)
-                                .then(if (backdrop != null) Modifier.liquidGlass(capsule, backdrop, tintAlpha = 0.34f, blurRadius = 128.dp) else Modifier)
-                                .padding(horizontal = 12.dp),
-                        ) {
-                            com.ozyern.exhale.desktop.ui.shell.OtherDeviceSlot(
-                                narrowRemote,
-                                onOpen = { otherDeviceOpen = true },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
                     // State A's pill rides above the dock; scrolled, it moves into the dock itself.
                     AnimatedVisibility(
                         visible = hasSong && !dockCollapsed,
@@ -942,18 +918,6 @@ fun ExhaleApp(player: DesktopPlayer) {
                     )
                 }
             }
-        }
-
-        // The phone's song, large, over everything: closes by itself once the phone stops being
-        // the one playing (it paused, handed over, or this PC took over).
-        val panelRemote = com.ozyern.exhale.desktop.ui.shell.rememberOtherDevice(state.isPlaying, hasSong)
-        LaunchedEffect(panelRemote == null) { if (panelRemote == null) otherDeviceOpen = false }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = otherDeviceOpen && panelRemote != null,
-            enter = fadeIn(tween(200)) + scaleIn(spring(0.9f, 400f), initialScale = 0.96f),
-            exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.96f),
-        ) {
-            panelRemote?.let { com.ozyern.exhale.desktop.ui.shell.OtherDevicePanel(it, onClose = { otherDeviceOpen = false }) }
         }
 
         if (hasSong) {

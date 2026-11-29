@@ -140,7 +140,7 @@ fun rememberSystemVolume(): SystemVolume {
 fun rememberPlayerAudioFormat(playerConnection: PlayerConnection): State<androidx.media3.common.Format?> {
     // Follow playerFlow so a crossfade swap moves this listener to the new player.
     val activePlayer by playerConnection.service.playerFlow.collectAsStateWithLifecycle(
-        initialValue = playerConnection.player
+        initialValue = playerConnection.localPlayer
     )
     return produceState(initialValue = activePlayer?.audioFormat, activePlayer) {
         val target = activePlayer ?: return@produceState

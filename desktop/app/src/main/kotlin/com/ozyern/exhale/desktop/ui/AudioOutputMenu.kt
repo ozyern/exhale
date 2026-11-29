@@ -39,8 +39,10 @@ fun AudioOutputMenu(
         if (connectedPhones.isNotEmpty()) {
             val phoneName = DesktopConnect.connectedPhoneName() ?: "phone"
             OptionsDivider()
-            OptionsMenuRow("Continue on $phoneName", OptionsIcons.Phone) {
-                DesktopConnect.handOffToPhone()
+            // While the phone's song is showing here, the row brings it to this PC instead.
+            val mirrored by player.remoteDevice.collectAsState()
+            OptionsMenuRow(if (mirrored != null) "Play on this PC" else "Continue on $phoneName", OptionsIcons.Phone) {
+                if (mirrored != null) DesktopConnect.takeOverFromPhone() else DesktopConnect.handOffToPhone()
                 onDismiss()
             }
         }

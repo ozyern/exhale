@@ -92,6 +92,9 @@ internal object WearColors {
     val Accent = Color(0xFFFF6482)
 }
 
+/** How long the output button waits on the phone before it gives up on a tap. */
+private const val OUTPUT_WAIT_MS = 6_000L
+
 /** How far the crown turns for one step of volume. */
 private const val CROWN_PX_PER_STEP = 36f
 
@@ -222,21 +225,33 @@ fun PlayerScreen(
             !nowPlaying?.device.isNullOrEmpty() -> Glyph.Computer
             else -> Glyph.Phone
         }
+        // A tap waits on the phone; until where it plays changes, a ring shows the tap was taken.
+        var outputPending by remember { mutableStateOf(false) }
+        LaunchedEffect(outputGlyph) { outputPending = false }
+        LaunchedEffect(outputPending) {
+            if (!outputPending) return@LaunchedEffect
+            delay(OUTPUT_WAIT_MS)
+            outputPending = false
+        }
         GlassButton(
-            onClick = onOutput,
+            onClick = {
+                outputPending = true
+                onOutput()
+            },
             contentDescription = when {
                 nowPlaying?.watchSpeaker == true -> stringResource(R.string.play_on_phone)
-                !nowPlaying?.device.isNullOrEmpty() -> stringResource(R.string.plays_on_device, nowPlaying!!.device)
+                !nowPlaying?.device.isNullOrEmpty() -> stringResource(R.string.play_on_phone)
                 else -> stringResource(R.string.play_on_watch)
             },
             size = footButton,
-            enabled = nowPlaying != null && nowPlaying.device.isEmpty(),
+            enabled = nowPlaying != null && !outputPending,
             modifier = Modifier.placeAt(maxWidth / 2 - footSide, footY, footButton),
         ) {
             Crossfade(outputGlyph, animationSpec = tween(220), label = "watchOutput") { glyph ->
                 GlyphIcon(glyph, footButton * 0.52f, tint = if (glyph == Glyph.Watch) WearColors.Accent else Color.White)
             }
         }
+        if (outputPending) BufferingRing(footButton, Modifier.placeAt(maxWidth / 2 - footSide, footY, footButton + 6.dp))
         GlassButton(
             onClick = onLyrics,
             contentDescription = stringResource(R.string.lyrics),
@@ -316,9 +331,20 @@ private fun ProgressBar(nowPlaying: NowPlaying, modifier: Modifier) {
             now = System.currentTimeMillis()
         }
     }
-    val target = if (nowPlaying.durationMs > 0) {
+    val stepped = if (nowPlaying.durationMs > 0) {
         (nowPlaying.positionAt(now).toFloat() / nowPlaying.durationMs).coerceIn(0f, 1f)
     } else 0f
+    // Glides across each second instead of hopping; a seek or a new song lands with a spring.
+    val tick = if (nowPlaying.durationMs > 0) 2_000f / nowPlaying.durationMs else 1f
+    val last = remember { floatArrayOf(stepped) }
+    val gliding = nowPlaying.playing && stepped >= last[0] && stepped - last[0] <= tick
+    last[0] = stepped
+    val target by animateFloatAsState(
+        targetValue = stepped,
+        animationSpec = if (gliding) tween(1_000, easing = androidx.compose.animation.core.LinearEasing)
+            else spring(dampingRatio = 0.9f, stiffness = 400f),
+        label = "watchProgress",
+    )
     Canvas(modifier.height(4.dp)) {
         val radius = CornerRadius(size.height / 2f)
         drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = radius)

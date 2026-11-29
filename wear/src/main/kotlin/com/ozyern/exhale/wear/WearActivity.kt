@@ -87,12 +87,15 @@ private fun ExhaleWearApp(link: PhoneLink) {
             onPrevious = { if (speaker) Speaker.previous() else link.send(Command.Previous) },
             onNext = { if (speaker) Speaker.next() else link.send(Command.Next) },
             onOutput = {
-                if (speaker) {
-                    // The phone carries on from exactly where the watch is.
-                    Speaker.reportPlace()
-                    link.send(Command.PlayOnPhone)
-                } else {
-                    link.send(Command.PlayOnWatch)
+                when {
+                    speaker -> {
+                        // The phone carries on from exactly where the watch is.
+                        Speaker.reportPlace()
+                        link.send(Command.PlayOnPhone)
+                    }
+                    // Shown playing on the PC: the phone takes that song over.
+                    !nowPlaying?.device.isNullOrEmpty() -> link.send(Command.PlayOnPhone)
+                    else -> link.send(Command.PlayOnWatch)
                 }
             },
             onVolume = { steps ->
