@@ -67,4 +67,28 @@ class LibrarySyncTest {
         // The PC inserting it into its history and reporting it back is the same play, not a new one.
         assertTrue(pc.localPlays(listOf(PlayEntry(track("a"), atMs = 100_500))).isEmpty())
     }
+
+    @Test fun aPlayWithNoArtistsTakesThemFromTheLedger() {
+        val pc = sync("pc5")
+        pc.localPlays(listOf(PlayEntry(track("a"), atMs = 100_000)))
+        // The other side reports a later play of the same song with its artists lost.
+        val blank = PlayEntry(ConnectTrack("a", "Song a", ""), atMs = 500_000)
+        val merged = pc.merge(ConnectMessage.Library(plays = listOf(blank))).plays
+        assertEquals(listOf("Artist"), merged.map { it.track.artists })
+        assertEquals("Artist", pc.bestTrack("a")?.artists)
+    }
+
+    @Test fun aRecordThatLostItsArtistsIsMendedByOneThatHasThem() {
+        val pc = sync("pc6")
+        pc.localPlays(listOf(PlayEntry(ConnectTrack("a", "Song a", ""), atMs = 100_000)))
+        assertEquals("", pc.bestTrack("a")?.artists)
+        pc.merge(ConnectMessage.Library(plays = listOf(PlayEntry(track("a"), atMs = 900_000))))
+        assertTrue("every record of the song has its artists", pc.recentPlays().all { it.track.artists == "Artist" })
+    }
+
+    @Test fun aSongNobodyNamedStaysAsItIs() {
+        val pc = sync("pc7")
+        val unnamed = PlayEntry(ConnectTrack("z", "Song z", ""), atMs = 100_000)
+        assertEquals(listOf(""), pc.localPlays(listOf(unnamed)).map { it.track.artists })
+    }
 }

@@ -105,7 +105,8 @@ class UpdateRepository(
             store.lastAttempt = now
             mutableState.update { it.copy(phase = UpdatePhase.CHECKING, error = null) }
             try {
-                val release = source.latest(getBetaUpdatesSetting(context))
+                // Stable releases only: the beta channel was taken out of Settings.
+                val release = source.latest(false)
                 if (release?.id != store.release?.id) { store.readyPath = null; store.workId = null }
                 store.release = release
                 store.lastCheck = now

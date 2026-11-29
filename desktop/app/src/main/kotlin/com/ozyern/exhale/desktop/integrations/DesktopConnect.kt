@@ -348,9 +348,16 @@ object DesktopConnect {
             // History in play order across both devices; what was here before pairing follows it.
             // This PC's own record of a song where it has one (it carries artist and album ids).
             val own = DesktopPrefs.history.value.associateBy { it.id }
-            val timed = sync.recentPlays().map { own[it.track.id] ?: it.track.toSongItem() }
+            // This PC's record wins (it has artist and album ids) unless it lost its artists and the
+            // other side still has them; then the other side's names stand in.
+            val timed = sync.recentPlays().map { play ->
+                val mine = own[play.track.id]
+                if (mine != null && mine.artists.isNotEmpty()) mine else (mine?.withArtistsFrom(play.track) ?: play.track.toSongItem())
+            }
             val timedIds = timed.mapTo(HashSet()) { it.id }
-            val rebuilt = timed + DesktopPrefs.history.value.filterNot { it.id in timedIds }
+            val rebuilt = (timed + DesktopPrefs.history.value.filterNot { it.id in timedIds })
+                // History entries that lost their artists earlier are mended from the ledger.
+                .map { song -> if (song.artists.isEmpty()) sync.bestTrack(song.id)?.let(song::withArtistsFrom) ?: song else song }
             // The new top of history came from the phone: not a play to report back.
             historyHead = rebuilt.firstOrNull()?.id
             DesktopPrefs.replaceHistory(rebuilt)
@@ -431,6 +438,11 @@ internal fun SongItem.toTrack() = ConnectTrack(
     artworkUrl = thumbnail,
     durationMs = (duration ?: 0) * 1000L,
 )
+
+/** This song with [track]'s artist names when it has none of its own. */
+private fun SongItem.withArtistsFrom(track: ConnectTrack): SongItem =
+    if (artists.isNotEmpty() || track.artists.isBlank()) this
+    else copy(artists = track.artists.split(", ").filter { it.isNotBlank() }.map { Artist(it, null) })
 
 internal fun ConnectTrack.toSongItem() = SongItem(
     id = id,

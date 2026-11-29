@@ -7,7 +7,6 @@ import java.util.regex.Pattern
 const val PREFS_NAME = "settings"
 const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
 const val KEY_LAST_CHECKED_TIME = "last_checked_time"
-const val KEY_BETA_UPDATES = "beta_updates"
 const val KEY_UPDATE_AVAILABLE = "update_available"
 const val AUTOMATIC_UPDATE_ALERTS_PAUSED = false
 
@@ -50,13 +49,6 @@ fun saveLastCheckedTime(context: Context, timestamp: String) {
 
 fun getLastCheckedTime(context: Context): String =
     updatePrefs().decodeString(KEY_LAST_CHECKED_TIME, "") ?: ""
-
-fun getBetaUpdatesSetting(context: Context): Boolean =
-    updatePrefs().decodeBool(KEY_BETA_UPDATES, false)
-
-fun saveBetaUpdatesSetting(context: Context, enabled: Boolean) {
-    updatePrefs().encode(KEY_BETA_UPDATES, enabled)
-}
 
 fun String.extractUrls(): List<Pair<IntRange, String>> {
     val urlPattern = Pattern.compile(

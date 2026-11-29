@@ -52,8 +52,6 @@ import android.widget.Toast
 import androidx.compose.ui.res.pluralStringResource
 import com.ozyern.exhale.core.updater.getDownloadedApkCount
 import com.ozyern.exhale.core.updater.clearDownloadedApks
-import com.ozyern.exhale.core.updater.getBetaUpdatesSetting
-import com.ozyern.exhale.core.updater.saveBetaUpdatesSetting
 import com.ozyern.exhale.core.updater.autoClearOldApks
 import com.ozyern.exhale.viewmodels.UpdateViewModel
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -78,7 +76,6 @@ fun UpdateSettings(
     var autoUpdateEnabled by remember { mutableStateOf(getAutoUpdateCheckSetting(context)) }
     var updateNotificationsEnabled by remember { mutableStateOf(getUpdateNotificationsSetting(context)) }
     val alertsPaused = com.ozyern.exhale.core.updater.AUTOMATIC_UPDATE_ALERTS_PAUSED
-    var betaUpdatesEnabled by remember { mutableStateOf(getBetaUpdatesSetting(context)) }
     val isUpdateAvailable = getUpdateAvailableState(context) && autoUpdateEnabled
     var apkCount by remember { mutableStateOf(getDownloadedApkCount(context)) }
     var showInfoDialog by remember { mutableStateOf(false) }
@@ -175,25 +172,6 @@ fun UpdateSettings(
                             updateNotificationsEnabled = !updateNotificationsEnabled
                             saveUpdateNotificationsSetting(context, updateNotificationsEnabled)
                         }
-                    }
-                ),
-
-                IosSettingsItem(
-                    icon = painterResource(R.drawable.biotech),
-                    title = { Text(stringResource(R.string.beta_updates)) },
-                    description = { Text(stringResource(R.string.beta_updates_subtitle)) },
-                    trailingContent = {
-                        Switch(
-                            checked = betaUpdatesEnabled,
-                            onCheckedChange = { enabled ->
-                                betaUpdatesEnabled = enabled
-                                saveBetaUpdatesSetting(context, enabled)
-                            }
-                        )
-                    },
-                    onClick = {
-                        betaUpdatesEnabled = !betaUpdatesEnabled
-                        saveBetaUpdatesSetting(context, betaUpdatesEnabled)
                     }
                 ),
 

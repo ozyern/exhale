@@ -614,6 +614,11 @@ class MusicService :
                 Intent.ACTION_SCREEN_OFF -> {
                     if (!player.isPlaying) {
                         scope.launch(Dispatchers.IO) {
+                            // Clear the status before dropping the link: a dropped link alone left
+                            // Discord showing the last song, its clock still running, until its
+                            // session timed out.
+                            runCatching { discordRpc?.close() }
+                            delay(DISCORD_CLEAR_SETTLE_MS)
                             discordRpc?.closeRPC()
                         }
                     }
@@ -3037,7 +3042,8 @@ class MusicService :
             }
         }
 
-        if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) {
+        // A seek while playing moves Discord's start time too, or its elapsed time is left wrong.
+        if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_POSITION_DISCONTINUITY) && player.isPlaying) {
             val mediaId = player.currentMetadata?.id
             if (mediaId != null) {
                 scope.launch {
@@ -4772,6 +4778,8 @@ class MusicService :
     companion object {
         /** How long a pause lasts before the Discord status is taken down (not between two songs). */
         private const val DISCORD_PAUSE_GRACE_MS = 1_500L
+        /** Time for the cleared status to go out before the Discord link is dropped. */
+        private const val DISCORD_CLEAR_SETTLE_MS = 800L
         /** Songs ahead of the playing one whose FLAC copy is searched for in advance. */
         private const val ARCHIVE_PREFETCH_AHEAD = 2
         /** Below this much left, a copy found mid-song waits for the next play instead. */
