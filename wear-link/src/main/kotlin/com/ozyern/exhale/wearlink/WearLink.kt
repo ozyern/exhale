@@ -155,8 +155,11 @@ object Lyrics {
     /** A word's timing, `<00:12.34>` or with its end as well, `<00:12.340|00:12.900>`. */
     private val wordStamp = Regex("""<\d{1,3}:\d{2}(?:[.:]\d{1,3})?(?:\|\d{1,3}:\d{2}(?:[.:]\d{1,3})?)?>""")
 
-    /** Who sings a line (`{agent:v1}`) and backing vocals (`{bg}`): markup, not words. */
-    private val voiceMark = Regex("""\{(?:agent:[^}]*|bg)}""")
+    /**
+     * Who sings a line (`{agent:v1}`) and backing vocals (`{bg}`): markup, not words. Every brace
+     * is escaped: Android's regex engine rejects a bare `}` that the JVM's lets through.
+     */
+    private val voiceMark = Regex("""\{(?:agent:[^\}]*|bg)\}""")
     private val spaces = Regex("""\s+""")
 
     /**
