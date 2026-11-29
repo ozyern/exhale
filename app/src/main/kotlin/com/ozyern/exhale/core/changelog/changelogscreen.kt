@@ -467,7 +467,7 @@ fun ChangelogScreen(
                         scaleY = scaleFraction()
                     }
             ) {
-                PullToRefreshDefaults.LoadingIndicator(state = pullToRefreshState, isRefreshing = isRefreshing)
+                com.ozyern.exhale.ui.component.IosRefreshIndicator(state = pullToRefreshState, isRefreshing = isRefreshing)
             }
         }
     }

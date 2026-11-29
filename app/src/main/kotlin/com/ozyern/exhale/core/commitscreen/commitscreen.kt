@@ -246,7 +246,7 @@ fun CommitScreen(
                         scaleY = scaleFraction()
                     }
             ) {
-                PullToRefreshDefaults.LoadingIndicator(state = pullToRefreshState, isRefreshing = isLoading)
+                com.ozyern.exhale.ui.component.IosRefreshIndicator(state = pullToRefreshState, isRefreshing = isLoading)
             }
         }
     }

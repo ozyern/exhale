@@ -518,7 +518,7 @@ fun HomeScreen(
         indicator = {
             // Compose the animated indicator only while it is visible to avoid idle redraws.
             if (isRefreshing || pullRefreshState.distanceFraction > 0f) {
-                PullToRefreshDefaults.LoadingIndicator(
+                com.ozyern.exhale.ui.component.IosRefreshIndicator(
                     state = pullRefreshState,
                     isRefreshing = isRefreshing,
                     modifier = Modifier

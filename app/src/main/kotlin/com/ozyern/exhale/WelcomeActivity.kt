@@ -84,6 +84,7 @@ import com.ozyern.exhale.ui.ios.compat.Icon
 import androidx.compose.material3.LargeFloatingActionButton
 import com.ozyern.exhale.ui.ios.compat.ListItem
 import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.screens.onboarding.setupGlass
 import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -111,6 +112,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -161,10 +163,8 @@ class WelcomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ExhaleTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = AppTheme.colorScheme.background
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    com.ozyern.exhale.ui.screens.onboarding.SetupBackdrop()
                     WelcomePagerScreen(onFinished = {
                         lifecycleScope.launch {
                             dataStore.edit { it[IsFirstRunKey] = false }
@@ -209,32 +209,18 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    val commonAnimSpec = tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing)
-    val commonDpAnimSpec = tween<Dp>(durationMillis = 200, easing = FastOutSlowInEasing)
+    // Page changes travel on a spring with a little give, as ColorOS 17's "Living Flow" moves.
+    val pageSpring = androidx.compose.animation.core.spring<Float>(
+        dampingRatio = 0.82f,
+        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+    )
 
     val topCardShape =
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    val middleCardShape = RoundedCornerShape(4.dp)
+        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    val middleCardShape = RoundedCornerShape(8.dp)
     val bottomCardShape =
-        RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+        RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
 
-    val customWelcomeFontFamily = FontFamily(
-        Font(
-            resId = com.ozyern.exhale.R.font.sans_flex,
-            variationSettings = FontVariation.Settings(
-                FontVariation.slant(-9f),
-                FontVariation.width(111f),
-                FontVariation.weight(333),
-                FontVariation.Setting("GRAD", 100f),
-                FontVariation.Setting("ROND", 100f)
-            )
-        )
-    )
-
-    val thinHeaderStyle = TextStyle(
-        fontFamily = customWelcomeFontFamily,
-        fontSize = 48.sp
-    )
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -303,30 +289,14 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    Spacer(modifier = Modifier.height(56.dp))
 
-                    Text(
-                        text = stringResource(com.ozyern.exhale.R.string.perm_required),
-                        style = thinHeaderStyle,
-                        color = AppTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = stringResource(com.ozyern.exhale.R.string.perm_permissions),
-                        fontFamily = GoogleSansFlex,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 48.sp,
-                        color = AppTheme.colorScheme.primary,
-                        lineHeight = 56.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(com.ozyern.exhale.R.string.perm_intro_text),
-                        style = AppTheme.typography.bodyLarge.copy(
-                            fontFamily = GoogleSansFlex
-                        ),
-                        color = AppTheme.colorScheme.onSurfaceVariant
+                    com.ozyern.exhale.ui.screens.onboarding.SetupHeader(
+                        icon = rememberVectorPainter(Icons.Rounded.Notifications),
+                        accent = Color(0xFFFF6B9A),
+                        title = stringResource(com.ozyern.exhale.R.string.perm_required) + " " +
+                            stringResource(com.ozyern.exhale.R.string.perm_permissions),
+                        subtitle = stringResource(com.ozyern.exhale.R.string.perm_intro_text),
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -342,7 +312,7 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                             iconTint = Color(0xFF8d0053),
                             title = stringResource(com.ozyern.exhale.R.string.perm_notif_title),
                             description = stringResource(com.ozyern.exhale.R.string.perm_notif_desc),
-                            shape = if (BuildConfig.FLAVOR.contains("gms", ignoreCase = true)) topCardShape else RoundedCornerShape(20.dp),
+                            shape = if (BuildConfig.FLAVOR.contains("gms", ignoreCase = true)) topCardShape else RoundedCornerShape(24.dp),
                             control = {
                                 Switch(
                                     checked = hasNotificationPermission,
@@ -418,30 +388,13 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    Spacer(modifier = Modifier.height(56.dp))
 
-                    Text(
-                        text = "Join our",
-                        style = thinHeaderStyle,
-                        color = AppTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Community",
-                        fontFamily = GoogleSansFlex,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 48.sp,
-                        color = AppTheme.colorScheme.primary,
-                        lineHeight = 56.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "Exhale is open-source and depends on community support to grow. Your help makes a difference!",
-                        style = AppTheme.typography.bodyLarge.copy(
-                            fontFamily = GoogleSansFlex
-                        ),
-                        color = AppTheme.colorScheme.onSurfaceVariant
+                    com.ozyern.exhale.ui.screens.onboarding.SetupHeader(
+                        icon = rememberVectorPainter(Icons.Rounded.Star),
+                        accent = Color(0xFFFFC53D),
+                        title = "Join our Community",
+                        subtitle = "Exhale is open-source and depends on community support to grow. Your help makes a difference!",
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -457,7 +410,7 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                             iconTint = Color(0xFF8d6e00),
                             title = "Star on GitHub",
                             description = "Help us reach more people by starring our repository.",
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(24.dp),
                             control = {
                                 SymbolIcon(symbol = sf("chevron.right"), contentDescription = null, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
@@ -477,33 +430,16 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    Spacer(modifier = Modifier.height(56.dp))
 
-                    Column(modifier = Modifier.padding(bottom = 16.dp)) {
-                        Text(
-                            text = stringResource(com.ozyern.exhale.R.string.feat_discover),
-                            style = thinHeaderStyle,
-                            color = AppTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = stringResource(com.ozyern.exhale.R.string.feat_features),
-                            fontFamily = GoogleSansFlex,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 48.sp,
-                            color = AppTheme.colorScheme.primary,
-                            lineHeight = 56.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = stringResource(com.ozyern.exhale.R.string.feat_intro),
-                            style = AppTheme.typography.bodyLarge.copy(
-                                fontFamily = GoogleSansFlex
-                            ),
-                            color = AppTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    com.ozyern.exhale.ui.screens.onboarding.SetupHeader(
+                        icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                        accent = Color(0xFF7FA8FF),
+                        title = stringResource(com.ozyern.exhale.R.string.feat_discover) + " " +
+                            stringResource(com.ozyern.exhale.R.string.feat_features),
+                        subtitle = stringResource(com.ozyern.exhale.R.string.feat_intro),
+                        modifier = Modifier.padding(bottom = 24.dp),
+                    )
 
                     Box(modifier = Modifier.weight(1f)) {
                         val scrollState = rememberScrollState()
@@ -628,7 +564,7 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
         scope.launch {
             pagerState.animateScrollToPage(
                 pagerState.currentPage - 1,
-                animationSpec = commonAnimSpec
+                animationSpec = pageSpring
             )
         }
     }
@@ -678,161 +614,95 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                pages.indices.forEach { index ->
-                    val selected = index == pagerState.currentPage
-                    val dotWidth by animateDpAsState(
-                        targetValue = if (selected) 20.dp else 6.dp,
-                        animationSpec = commonDpAnimSpec,
-                        label = "dotWidth"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 3.dp)
-                            .height(6.dp)
-                            .width(dotWidth)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (selected) AppTheme.colorScheme.primary
-                                else AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                            )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            val backButtonWeight by animateFloatAsState(
-                targetValue = if (isFirstPage) 0.0001f else 1f,
-                animationSpec = commonAnimSpec,
-                label = "backWeight"
+            com.ozyern.exhale.ui.screens.onboarding.SetupBottomBar(
+                pageCount = pages.size,
+                currentPage = pagerState.currentPage,
+                nextLabel = if (isLastPage) stringResource(com.ozyern.exhale.R.string.get_started)
+                    else stringResource(com.ozyern.exhale.R.string.next),
+                backLabel = stringResource(com.ozyern.exhale.R.string.back_button_desc),
+                nextEnabled = !isLastPage || isLastPageScrolledToEnd,
+                backIcon = painterResource(com.ozyern.exhale.R.drawable.arrow_back),
+                onBack = {
+                    if (!isFirstPage) {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1, animationSpec = pageSpring) }
+                    }
+                },
+                onNext = {
+                    if (isLastPage) {
+                        if (isLastPageScrolledToEnd) onFinished()
+                    } else {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1, animationSpec = pageSpring) }
+                    }
+                },
+                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
             )
-
-            val spacerWeight by animateFloatAsState(
-                targetValue = if (isFirstPage) 0.0001f else 0.05f,
-                animationSpec = commonAnimSpec,
-                label = "spacerWeight"
-            )
-
-            val alphaBack by animateFloatAsState(
-                targetValue = if (isFirstPage) 0f else 1f,
-                animationSpec = commonAnimSpec,
-                label = "backAlpha"
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp)
-                    .height(64.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(backButtonWeight)
-                        .fillMaxHeight()
-                        .alpha(alphaBack)
-                ) {
-                    WelcomeExpressiveButton(
-                        text = stringResource(com.ozyern.exhale.R.string.back_button_desc),
-                        onClick = {
-                            if (!isFirstPage) {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        pagerState.currentPage - 1,
-                                        animationSpec = commonAnimSpec
-                                    )
-                                }
-                            }
-                        },
-                        containerColor = Color.Transparent,
-                        contentColor = AppTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxSize(),
-                        isOutlined = true
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(spacerWeight))
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    val isNextEnabled = !isLastPage || isLastPageScrolledToEnd
-
-                    val alphaNext by animateFloatAsState(
-                        targetValue = if (isNextEnabled) 1f else 0.5f,
-                        label = "nextAlpha"
-                    )
-
-                    WelcomeExpressiveButton(
-                        text = if (isLastPage) stringResource(com.ozyern.exhale.R.string.get_started) else stringResource(
-                            com.ozyern.exhale.R.string.next
-                        ),
-                        onClick = {
-                            if (isLastPage) {
-                                if (isLastPageScrolledToEnd) onFinished()
-                            } else {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        pagerState.currentPage + 1,
-                                        animationSpec = commonAnimSpec
-                                    )
-                                }
-                            }
-                        },
-                        containerColor = AppTheme.colorScheme.primary.copy(alpha = alphaNext),
-                        contentColor = AppTheme.colorScheme.onPrimary.copy(alpha = alphaNext),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
         }
     }
 }
 
 /**
- * The first welcome page: the app's name and version over a gradient line, in OPPO Sans,
- * eased in once when the page first appears.
+ * The first welcome page, as ColorOS 17 opens its setup: the app's icon in a glowing glass tile,
+ * then its name and version and the gradient line under it, centred, in OPPO Sans, rising in on a
+ * spring once when the page first appears.
  */
 @Composable
 private fun WelcomeIntroPage() {
     val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
-        reveal.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+        reveal.animateTo(1f, com.ozyern.exhale.ui.screens.onboarding.setupSpring())
     }
     val headline = TextStyle(
         fontFamily = com.ozyern.exhale.ui.component.OppoSans,
         fontWeight = FontWeight.Medium,
-        fontSize = 36.sp,
-        lineHeight = 46.sp,
+        fontSize = 34.sp,
+        lineHeight = 42.sp,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 12.dp, end = 12.dp, top = 96.dp)
+            .padding(horizontal = 12.dp)
             .graphicsLayer {
-                alpha = reveal.value
-                translationY = (1f - reveal.value) * 24.dp.toPx()
+                alpha = reveal.value.coerceIn(0f, 1f)
+                translationY = (1f - reveal.value) * 32.dp.toPx()
             },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .drawBehind {
+                    drawCircle(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(Color(0xFFFA2D48).copy(alpha = 0.42f), Color.Transparent),
+                        ),
+                        radius = size.minDimension,
+                    )
+                }
+                .setupGlass(RoundedCornerShape(30.dp), strong = true),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(com.ozyern.exhale.R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                // The adaptive foreground carries a safe-zone margin: scaled so the mark fills the tile.
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
+            )
+        }
+        Spacer(modifier = Modifier.height(32.dp))
         Text(
             text = stringResource(com.ozyern.exhale.R.string.welcome_brand_version, BuildConfig.VERSION_NAME),
             style = headline,
             color = AppTheme.colorScheme.onBackground,
         )
         // Wrapped text spans the full width, so the gradient ends where the longest line does.
+        var taglineStart by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         var taglineEnd by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        val taglineBrush = remember(taglineEnd) {
+        val taglineBrush = remember(taglineStart, taglineEnd) {
             androidx.compose.ui.graphics.Brush.horizontalGradient(
                 *WelcomeTaglineStops,
+                startX = taglineStart,
                 endX = if (taglineEnd > 0f) taglineEnd else Float.POSITIVE_INFINITY,
             )
         }
@@ -840,6 +710,8 @@ private fun WelcomeIntroPage() {
             text = stringResource(com.ozyern.exhale.R.string.welcome_tagline),
             style = headline.copy(brush = taglineBrush),
             onTextLayout = { layout ->
+                // Centred lines start part way in: the gradient spans the text, not the box.
+                taglineStart = (0 until layout.lineCount).minOf { layout.getLineLeft(it) }
                 taglineEnd = (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
             },
         )
@@ -869,7 +741,7 @@ fun PermissionCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressProgress by animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = com.ozyern.exhale.ui.screens.onboarding.setupSpring(),
         label = "anim_shape"
     )
 
@@ -912,14 +784,15 @@ fun PermissionCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(animatedShape)
+            .setupGlass(animatedShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null, 
                 onClick = onClick
             ),
         shape = animatedShape,
-        colors = CardDefaults.cardColors(containerColor = AppTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        // ColorOS 17 glass: translucent over the glowing backdrop, a thin rim catching the light.
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         ListItem(
@@ -971,9 +844,9 @@ fun FeatureCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape),
+            .setupGlass(shape),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = AppTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         ListItem(

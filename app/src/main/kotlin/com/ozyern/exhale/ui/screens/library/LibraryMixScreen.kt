@@ -406,7 +406,7 @@ fun LibraryMixScreen(
                 // animates forever once composed and pins the app at full frame
                 // rate at idle.
                 if (isRefreshing || pullRefreshState.distanceFraction > 0f) {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    com.ozyern.exhale.ui.component.IosRefreshIndicator(
                         state = pullRefreshState,
                         isRefreshing = isRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter),
