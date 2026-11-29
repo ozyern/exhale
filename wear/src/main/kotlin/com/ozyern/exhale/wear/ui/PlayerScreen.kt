@@ -51,7 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -60,7 +59,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
@@ -334,15 +332,15 @@ private fun ProgressBar(nowPlaying: NowPlaying, modifier: Modifier) {
     val stepped = if (nowPlaying.durationMs > 0) {
         (nowPlaying.positionAt(now).toFloat() / nowPlaying.durationMs).coerceIn(0f, 1f)
     } else 0f
-    // Glides across each second instead of hopping; a seek or a new song lands with a spring.
+    // A second's step is under a pixel, so it just steps: animating it would keep the watch drawing
+    // every frame. A seek or a new song, a real jump, lands with a spring instead.
     val tick = if (nowPlaying.durationMs > 0) 2_000f / nowPlaying.durationMs else 1f
     val last = remember { floatArrayOf(stepped) }
-    val gliding = nowPlaying.playing && stepped >= last[0] && stepped - last[0] <= tick
+    val jumped = kotlin.math.abs(stepped - last[0]) > tick
     last[0] = stepped
     val target by animateFloatAsState(
         targetValue = stepped,
-        animationSpec = if (gliding) tween(1_000, easing = androidx.compose.animation.core.LinearEasing)
-            else spring(dampingRatio = 0.9f, stiffness = 400f),
+        animationSpec = if (jumped) spring(dampingRatio = 0.9f, stiffness = 400f) else androidx.compose.animation.core.snap(),
         label = "watchProgress",
     )
     Canvas(modifier.height(4.dp)) {
@@ -444,26 +442,21 @@ private fun Modifier.placeAt(centreX: Dp, centreY: Dp, size: Dp): Modifier =
     offset(x = centreX - size / 2, y = centreY - size / 2)
 
 /**
- * The artwork filling the screen behind everything: blurred, a little larger than the screen so
- * the blur has no edge, and darkened toward the foot where the controls sit.
+ * The artwork filling the screen behind everything as a soft wash of its colours (see
+ * [rememberArtworkWash]), darkened at the top for the time and toward the foot for the controls.
  */
 @Composable
 private fun ArtworkBackdrop(artwork: Bitmap?) {
-    Crossfade(artwork, animationSpec = tween(600), label = "watchBackdrop") { bitmap ->
+    val wash = rememberArtworkWash(artwork)
+    Crossfade(wash, animationSpec = tween(700), label = "watchBackdrop") { image ->
         Box(Modifier.fillMaxSize()) {
-            if (bitmap != null) {
-                val image = remember(bitmap) { bitmap.asImageBitmap() }
+            if (image != null) {
                 Image(
                     image,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = 1.25f
-                            scaleY = 1.25f
-                        }
-                        .blur(28.dp),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(WearColors.Deep, WearColors.Night))))
@@ -471,9 +464,9 @@ private fun ArtworkBackdrop(artwork: Bitmap?) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.35f),
-                        0.45f to Color.Black.copy(alpha = 0.2f),
-                        1f to Color.Black.copy(alpha = 0.6f),
+                        0f to Color.Black.copy(alpha = 0.4f),
+                        0.4f to Color.Black.copy(alpha = 0.18f),
+                        1f to Color.Black.copy(alpha = 0.62f),
                     ),
                 ),
             )

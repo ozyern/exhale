@@ -36,12 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -197,16 +195,18 @@ fun LyricsScreen(
 
 @Composable
 private fun LyricsBackdrop(artwork: Bitmap?) {
-    if (artwork == null) {
+    // The same wash as the player, so turning to the lyrics keeps the colours where they were.
+    val wash = rememberArtworkWash(artwork)
+    if (wash == null) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(WearColors.Deep, WearColors.Night))))
-        return
+    } else {
+        Image(
+            wash,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
-    val image = remember(artwork) { artwork.asImageBitmap() }
-    Image(
-        image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.6f },
-    )
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
 }
