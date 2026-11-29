@@ -1,25 +1,26 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
+import com.music.innertube.YouTube
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.constants.statToPeriod
 import com.ozyern.exhale.db.MusicDatabase
 import com.ozyern.exhale.ui.screens.OptionStats
+import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.reportException
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -27,31 +28,30 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import javax.inject.Inject
+
+// The UI displays list sizes as counts. A 1,000-item cap covers expected libraries while
+// bounding query results and recomposition cost.
+private const val STATS_LIMIT = 1000
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-class StatsViewModel
-@Inject
-constructor(
+class StatsViewModel(
+    private val context: Context,
     val database: MusicDatabase,
 ) : ViewModel() {
-    // Sound Chem is month-by-month, so the period mode is fixed here rather than being something
-    // the screen has to correct after its first query has already run against the wrong window.
-    // [indexChips] is the months-back offset: 0 is the current month.
-    val selectedOption = MutableStateFlow(OptionStats.MONTHS)
+    val selectedOption = MutableStateFlow(OptionStats.CONTINUOUS)
     val indexChips = MutableStateFlow(0)
 
     val mostPlayedSongsStats =
         combine(
             selectedOption,
             indexChips,
-        ) { first, second -> Pair(first, second) }
-            .flatMapLatest { (selection, t) ->
+            context.dataStore.data.map { (it[HideVideoSongsKey] ?: false) || (it[DataSaverEnabledKey] ?: false) }.distinctUntilChanged()
+        ) { first, second, third -> Triple(first, second, third) }
+            .flatMapLatest { (selection, t, hideVideoSongs) ->
                 database
                     .mostPlayedSongsStats(
                         fromTimeStamp = statToPeriod(selection, t),
-                        limit = -1,
+                        limit = STATS_LIMIT,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
                             LocalDateTime
@@ -62,19 +62,24 @@ constructor(
                         } else {
                             statToPeriod(selection, t - 1)
                         },
-                    )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+                    ).map { songs ->
+                        if (hideVideoSongs) songs.filter { !it.isVideo } else songs
+                    }
+            }
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val mostPlayedSongs =
         combine(
             selectedOption,
             indexChips,
-        ) { first, second -> Pair(first, second) }
-            .flatMapLatest { (selection, t) ->
+            context.dataStore.data.map { (it[HideVideoSongsKey] ?: false) || (it[DataSaverEnabledKey] ?: false) }.distinctUntilChanged()
+        ) { first, second, third -> Triple(first, second, third) }
+            .flatMapLatest { (selection, t, hideVideoSongs) ->
                 database
                     .mostPlayedSongs(
                         fromTimeStamp = statToPeriod(selection, t),
-                        limit = -1,
+                        limit = STATS_LIMIT,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
                             LocalDateTime
@@ -85,8 +90,12 @@ constructor(
                         } else {
                             statToPeriod(selection, t - 1)
                         },
-                    )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+                    ).map { songs ->
+                        if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
+                    }
+            }
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val mostPlayedArtists =
         combine(
@@ -97,7 +106,7 @@ constructor(
                 database
                     .mostPlayedArtists(
                         statToPeriod(selection, t),
-                        limit = -1,
+                        limit = STATS_LIMIT,
                         toTimeStamp =
                         if (selection == OptionStats.CONTINUOUS || t == 0) {
                             LocalDateTime
@@ -111,7 +120,9 @@ constructor(
                     ).map { artists ->
                         artists.filter { it.artist.isYouTubeArtist }
                     }
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val mostPlayedAlbums =
         combine(
@@ -121,7 +132,7 @@ constructor(
             .flatMapLatest { (selection, t) ->
                 database.mostPlayedAlbums(
                     statToPeriod(selection, t),
-                    limit = -1,
+                    limit = STATS_LIMIT,
                     toTimeStamp =
                     if (selection == OptionStats.CONTINUOUS || t == 0) {
                         LocalDateTime
@@ -133,7 +144,9 @@ constructor(
                         statToPeriod(selection, t - 1)
                     },
                 )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val firstEvent =
         database

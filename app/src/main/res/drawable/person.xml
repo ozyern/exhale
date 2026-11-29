@@ -1,21 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24.0dip"
-    android:height="24.0dip"
+    android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
-    <!-- Minimalist iOS SF Symbols "person" outline: stroked head + shoulders, no fill. -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M12,4.75 C10.07,4.75 8.5,6.32 8.5,8.25 C8.5,10.18 10.07,11.75 12,11.75 C13.93,11.75 15.5,10.18 15.5,8.25 C15.5,6.32 13.93,4.75 12,4.75 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M5.5,19.25 C5.5,15.8 8.41,14 12,14 C15.59,14 18.5,15.8 18.5,19.25" />
+        android:fillColor="@android:color/white" android:fillType="evenOdd"
+        android:pathData="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" />
 </vector>

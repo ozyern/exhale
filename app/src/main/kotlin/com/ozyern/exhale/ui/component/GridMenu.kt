@@ -1,13 +1,13 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.utils.MenuItemChrome
+import com.ozyern.exhale.ui.utils.MenuIconChrome
+import com.ozyern.exhale.ui.utils.additiveChrome
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -22,11 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShapeDefaults
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.LocalContentColor
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.utils.makeTimeString
 
 val GridMenuItemHeight = 108.dp
@@ -89,7 +90,7 @@ fun LazyGridScope.GridMenuItem(
     item {
         Column(
             modifier = modifier
-                .clip(ShapeDefaults.Large)
+                .clip(ContinuousRoundedRectangle(18.dp))
                 .height(GridMenuItemHeight)
                 .clickable(
                     enabled = enabled,
@@ -103,17 +104,22 @@ fun LazyGridScope.GridMenuItem(
                     .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center,
-                content = icon
+                content = {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalSymbolChrome provides MenuItemChrome,
+                        LocalSymbolIconSize provides 22.dp,
+                    ) { icon() }
+                }
             )
             Text(
                 text = stringResource(title),
-                style = MaterialTheme.typography.labelLarge,
+                style = IosTheme.typography.caption,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(with(LocalDensity.current) {
-                        MaterialTheme.typography.labelLarge.lineHeight.toDp() * 2
+                        IosTheme.typography.caption.lineHeight.toDp() * 2
                     })
             )
         }
@@ -138,10 +144,9 @@ fun LazyGridScope.DownloadGridMenu(
         Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
             GridMenuItem(
                 icon = {
-                    val density = LocalDensity.current
-                    LoadingRing(
+                    CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        stroke = 2.dp
+                        strokeWidth = 2.dp
                     )
                 },
                 title = R.string.downloading,
@@ -168,7 +173,7 @@ fun LazyGridScope.SleepTimerGridMenu(
     item {
         Column(
             modifier = modifier
-                .clip(ShapeDefaults.Large)
+                .clip(ContinuousRoundedRectangle(18.dp))
                 .height(GridMenuItemHeight)
                 .clickable(
                     onClick = onClick
@@ -181,18 +186,14 @@ fun LazyGridScope.SleepTimerGridMenu(
                     .weight(1f),
                 contentAlignment = Alignment.Center,
                 content = {
-                    Icon(
-                        painterResource(R.drawable.bedtime),
-                        contentDescription = null,
-                        modifier = Modifier.alpha(if (enabled) 1f else 0.5f)
-                    )
+                    SymbolIcon(symbol = sf("moon.fill"), contentDescription = null, modifier = Modifier.alpha(if (enabled) 1f else 0.5f))
                 }
             )
             Text(
                 text = if (enabled) makeTimeString(sleepTimerTimeLeft) else stringResource(
                     id = R.string.sleep_timer
                 ),
-                style = MaterialTheme.typography.labelLarge,
+                style = IosTheme.typography.caption,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth()

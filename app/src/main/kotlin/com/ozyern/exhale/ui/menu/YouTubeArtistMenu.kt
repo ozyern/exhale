@@ -1,22 +1,15 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.menu
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.foundation.layout.Column
-import com.ozyern.exhale.ui.component.Next
-import com.ozyern.exhale.ui.component.MenuDividers
-import com.ozyern.exhale.ui.component.MenuSurfaceSection
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.menuBottomInset
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,40 +20,51 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import com.ozyern.exhale.ui.component.MenuListItem as ListItem
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.ozyern.exhale.innertube.models.ArtistItem
+import com.music.innertube.models.ArtistItem
 import com.ozyern.exhale.LocalDatabase
+import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
+import com.ozyern.exhale.db.entities.SpeedDialItem
 import com.ozyern.exhale.db.entities.ArtistEntity
 import com.ozyern.exhale.playback.queues.YouTubeQueue
+import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.IosMenuItemData
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.component.YouTubeListItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 @OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 fun YouTubeArtistMenu(
     artist: ArtistItem,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
+    val database = LocalDatabase.current.get()
     val playerConnection = LocalPlayerConnection.current ?: return
     val libraryArtist by database.artist(artist.id).collectAsState(initial = null)
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
+    val isPinned by database.speedDialDao.isPinned(artist.id).collectAsState(initial = false)
+    val coroutineScope = rememberCoroutineScope()
 
     YouTubeListItem(
         item = artist,
@@ -73,71 +77,58 @@ fun YouTubeArtistMenu(
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
     LazyColumn(
-        userScrollEnabled = true,
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + com.ozyern.exhale.ui.component.menuBottomInset(),
+            bottom = 8.dp + menuBottomInset(),
         ),
     ) {
         item {
-            // Enhanced Action Grid using NewMenuComponents
             NewActionGrid(
                 actions = buildList {
-                    // Start Radio button
-                    artist.radioEndpoint?.let { watchEndpoint ->
-                        add(
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.radio),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                text = stringResource(R.string.start_radio),
-                                onClick = {
-                                    playerConnection.playQueue(YouTubeQueue(watchEndpoint))
-                                    onDismiss()
-                                }
+                    if (!isGuest) {
+                        artist.radioEndpoint?.let { watchEndpoint ->
+                            add(
+                                NewAction(
+                                    icon = {
+                                        SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    text = stringResource(R.string.start_an_radio),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(watchEndpoint))
+                                        onDismiss()
+                                    }
+                                )
                             )
-                        )
+                        }
                     }
 
-                    // Shuffle button
-                    artist.shuffleEndpoint?.let { watchEndpoint ->
-                        add(
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.shuffle),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                text = stringResource(R.string.shuffle),
-                                onClick = {
-                                    playerConnection.playQueue(YouTubeQueue(watchEndpoint))
-                                    onDismiss()
-                                }
-                            )
-                        )
-                    }
-
-                    // Share button
                     add(
                         NewAction(
                             icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.share),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(28.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SymbolIcon(symbol = if (isPinned) sf("minus") else sf("plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                            },
+                            text = if (isPinned) "Unpin" else "Pin",
+                            onClick = {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    if (isPinned) {
+                                        database.speedDialDao.delete(artist.id)
+                                    } else {
+                                        database.speedDialDao.insert(SpeedDialItem.fromYTItem(artist))
+                                    }
+                                }
+                                onDismiss()
+                            }
+                        )
+                    )
+
+                    add(
+                        NewAction(
+                            icon = {
+                                SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.share),
                             onClick = {
@@ -152,58 +143,47 @@ fun YouTubeArtistMenu(
                         )
                     )
                 },
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                columns = if (isGuest) 1 else 3
             )
         }
+
         item {
-            Spacer(Modifier.height(14.dp))
-            MenuSurfaceSection {
-                Column {
-                    val dividers = MenuDividers()
-
-
-        // Subscribe/Subscribed button
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = {
-                    Text(text = if (libraryArtist?.artist?.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(
-                            if (libraryArtist?.artist?.bookmarkedAt != null) {
-                                R.drawable.subscribed
-                            } else {
-                                R.drawable.subscribe
+            IosMenuGroup(
+                items = listOf(
+                    IosMenuItemData(
+                        title = {
+                            Text(text = if (libraryArtist?.artist?.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))
+                        },
+                        icon = {
+                            SymbolIcon(symbol = 
+                                    if (libraryArtist?.artist?.bookmarkedAt != null) {
+                                        sf("bell.fill")
+                                    } else {
+                                        sf("bell.badge")
+                                    }
+                                , contentDescription = null)
+                        },
+                        onClick = {
+                            database.query {
+                                val libraryArtist = libraryArtist
+                                if (libraryArtist != null) {
+                                    update(libraryArtist.artist.toggleLike())
+                                } else {
+                                    insert(
+                                        ArtistEntity(
+                                            id = artist.id,
+                                            name = artist.title,
+                                            channelId = artist.channelId,
+                                            thumbnailUrl = artist.thumbnail,
+                                        ).toggleLike()
+                                    )
+                                }
                             }
-                        ),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    database.query {
-                        val libraryArtist = libraryArtist
-                        if (libraryArtist != null) {
-                            update(libraryArtist.artist.toggleLike())
-                        } else {
-                            insert(
-                                ArtistEntity(
-                                    id = artist.id,
-                                    name = artist.title,
-                                    channelId = artist.channelId,
-                                    thumbnailUrl = artist.thumbnail,
-                                ).toggleLike()
-                            )
                         }
-                    }
-                }
+                    )
+                )
             )
-        }
-    
-                }
-            }
         }
     }
 }

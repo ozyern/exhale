@@ -1,109 +1,107 @@
 name: Bug report
-description: Something in Exhale is broken or behaving wrongly.
-title: "[Bug] "
-labels: [bug]
+description: Something in Exhale is broken
+title: "[Bug]: "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time. One thing before you start: **this issue is
-        public and permanent.** Don't paste anything you wouldn't post publicly —
-        account details, tokens, or the contents of a `cookie` field.
+        Thanks for reporting. A clear report gets fixed faster. The maintainer will add severity and area labels.
 
-        Arriving here from [exhale.ozyern.me/support](https://exhale.ozyern.me/support)?
-        The fields below are already filled in. Read them over and submit.
-
-  - type: textarea
-    id: what
+  - type: checkboxes
+    id: checklist
     attributes:
-      label: What happened
-      description: What went wrong, in a sentence or two.
-    validations:
-      required: true
+      label: Before you submit
+      options:
+        - label: I'm using the [latest nightly build](https://github.com/ozyern/exhale/releases/tag/2.0.0-nightly) (or the problem also happens on stable).
+          required: true
+        - label: I searched the existing issues and this isn't a duplicate.
+          required: true
 
-  - type: textarea
-    id: expected
+  - type: dropdown
+    id: area
     attributes:
-      label: What you expected instead
-    validations:
-      required: false
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      placeholder: |
-        1. Open …
-        2. Tap …
-        3. It …
-    validations:
-      required: true
-
-  - type: input
-    id: version
-    attributes:
-      label: Exhale version
-      description: Settings → About.
-      placeholder: "1.0.405"
-    validations:
-      required: true
-
-  - type: input
-    id: android
-    attributes:
-      label: Android version
-      placeholder: "Android 14"
-    validations:
-      required: true
-
-  - type: input
-    id: device
-    attributes:
-      label: Device
-      placeholder: "Pixel 8 Pro"
-    validations:
-      required: true
-
-  - type: input
-    id: rom
-    attributes:
-      label: ROM or skin
-      description: >
-        This matters more than you would expect. Battery management, audio
-        routing and blur support all differ between OEM builds, and plenty of
-        bugs only exist on one of them.
-      placeholder: "stock / HyperOS 2 / One UI 6 / LineageOS"
+      label: Where does it happen?
+      options:
+        - Player (now playing, mini player, queue)
+        - Playback (audio, streaming, crossfade, Automix)
+        - Lyrics
+        - Library, playlists or downloads
+        - Search
+        - Settings
+        - Look and animations (glass, themes)
+        - Accounts (YouTube Music, Spotify, Discord, Last.fm)
+        - Listen Together
+        - Network storage
+        - Widgets or notifications
+        - Other
     validations:
       required: true
 
   - type: dropdown
     id: frequency
     attributes:
-      label: How often does it happen
+      label: How often does it happen?
       options:
         - Every time
+        - Often
         - Sometimes
-        - Once, and I could not reproduce it
+        - Once or twice
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See the problem
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: What you expected and what happened
+      placeholder: |
+        Expected: the song starts playing.
+        Actual: the app closes.
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: Exhale version
+      description: Settings → Help & About → About. For a nightly, give the date you installed it.
+      placeholder: "2.0.0 nightly"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: build
+    attributes:
+      label: Which build?
+      options:
+        - Nightly
+        - Stable
+        - Debug build I made myself
+    validations:
+      required: true
+
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version and device
+      placeholder: "Android 15, Pixel 8"
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: >
-        Optional, and the single most useful thing you can add. With the device
-        connected over ADB: `adb logcat | grep -i exhale`
-      render: text
-    validations:
-      required: false
-
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: I searched the existing issues for this
-          required: true
-        - label: I am on the latest version of Exhale
-          required: true
+      label: Logs, screenshots or a recording
+      description: For a crash, paste the report from Settings → Help & About → Crash report, or `adb logcat` output. Drag screenshots or a screen recording here.
+      render: shell

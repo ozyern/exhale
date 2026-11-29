@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.constants
 
@@ -97,7 +94,7 @@ fun statToPeriod(
         }
 
         OptionStats.CONTINUOUS -> {
-            val index = if (test > StatPeriod.entries.size) 0 else test
+            val index = if (test >= StatPeriod.entries.size) StatPeriod.entries.size - 1 else test
             StatPeriod.entries[index].toTimeMillis()
         }
     }

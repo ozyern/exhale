@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.db.entities
 
@@ -24,11 +21,11 @@ constructor(
         entityColumn = "id",
         parentColumn = "id",
         associateBy =
-        Junction(
-            value = SortedSongArtistMap::class,
-            parentColumn = "songId",
-            entityColumn = "artistId",
-        ),
+            Junction(
+                value = SortedSongArtistMap::class,
+                parentColumn = "songId",
+                entityColumn = "artistId",
+            ),
     )
     val artists: List<ArtistEntity>,
 
@@ -37,11 +34,11 @@ constructor(
         entityColumn = "id",
         parentColumn = "id",
         associateBy =
-        Junction(
-            value = SongAlbumMap::class,
-            parentColumn = "songId",
-            entityColumn = "albumId",
-        ),
+            Junction(
+                value = SongAlbumMap::class,
+                parentColumn = "songId",
+                entityColumn = "albumId",
+            ),
     )
     val album: AlbumEntity? = null,
 
@@ -57,4 +54,6 @@ constructor(
         get() = song.title
     override val thumbnailUrl: String?
         get() = song.thumbnailUrl
+    val romanizeLyrics: Boolean
+        get() = song.romanizeLyrics
 }

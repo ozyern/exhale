@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.db.entities
 
@@ -30,6 +27,6 @@ import java.time.LocalDateTime
 data class Event(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(index = true) val songId: String,
-    val timestamp: LocalDateTime,
+    @ColumnInfo(index = true) val timestamp: LocalDateTime,
     val playTime: Long,
 )

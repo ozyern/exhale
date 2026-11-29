@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens
 
@@ -13,70 +10,99 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.ozyern.exhale.R
 
+/**
+ * A bottom-bar / side-bar destination.
+ *
+ * One icon per destination per UI style — deliberately not a selected/unselected
+ * pair. iOS ships outline/filled pairs because its tab bar has no selection
+ * indicator; this bar has both a glass puck and an accent content colour, so a
+ * filled variant would be a third signal saying the same thing. Two artworks per
+ * tab also have to be optically aligned against each other or the icon visibly
+ * shifts on selection, which is exactly the cheap-looking wobble the pair would
+ * have bought us.
+ */
 @Immutable
 sealed class Screens(
     @StringRes val titleId: Int,
-    @DrawableRes val iconIdInactive: Int,
-    @DrawableRes val iconIdActive: Int,
     val route: String,
-    /**
-     * What the dock calls this tab.
-     *
-     * Defaults to the page's own name and stays that way unless a name is genuinely unusable at a
-     * caption size - "Mood & Genres" is not: it fits once the strip's tabs are measured on an even
-     * pitch. Shortening a label to dodge a layout bug hides the bug.
-     */
-    @StringRes val dockTitleId: Int = titleId,
+    @DrawableRes val icon: Int,
+    // SF Symbols-style lookalike used when the Apple Music UI style is active.
+    // Defaults to the classic icon, so a destination only names this when it
+    // actually has a distinct iOS drawing.
+    @DrawableRes val iosIcon: Int = icon,
 ) {
+    /** The icon to draw for the current UI style. */
+    fun icon(appleMusicUi: Boolean): Int = if (appleMusicUi) iosIcon else icon
+
     object Home : Screens(
         titleId = R.string.home,
-        // the reference design's Home, one solid glyph in both states, as their dock draws it: the capsule
-        // behind it, not an outline/fill swap, says which tab is open.
-        // The reference 2.0.4 dock's house.fill.
-        iconIdInactive = R.drawable.sf_house_fill,
-        iconIdActive = R.drawable.sf_house_fill,
-        route = "home"
+        route = "home",
+        icon = R.drawable.accord_home,
     )
 
     object Search : Screens(
         titleId = R.string.search,
-        iconIdInactive = R.drawable.sf_magnifyingglass,
-        iconIdActive = R.drawable.sf_magnifyingglass,
-        route = "search"
-    )
-
-    object Library : Screens(
-        titleId = R.string.filter_library,
-        iconIdInactive = R.drawable.sf_music_note_square_stack_fill,
-        iconIdActive = R.drawable.sf_music_note_square_stack_fill,
-        route = "library"
-    )
-
-    object DownloadQueue : Screens(
-        titleId = R.string.download_queue,
-        iconIdInactive = R.drawable.downloading,
-        iconIdActive = R.drawable.downloading,
-        route = "download_queue"
-    )
-
-    object MoodAndGenres : Screens(
-        titleId = R.string.mood_and_genres,
-        dockTitleId = R.string.explore,
-        // Convx 2.0.4's Explore glyph, square.grid.2x2.fill: one solid glyph in both states.
-        iconIdInactive = R.drawable.sf_square_grid_2x2_fill,
-        iconIdActive = R.drawable.sf_square_grid_2x2_fill,
-        route = "mood_and_genres"
+        route = "search_input",
+        icon = R.drawable.search,
+        iosIcon = R.drawable.cosmos_search,
     )
 
     object Radio : Screens(
         titleId = R.string.radio,
-        iconIdInactive = R.drawable.dock_radio,
-        iconIdActive = R.drawable.dock_radio,
-        route = "radio"
+        route = "radio",
+        icon = R.drawable.radio,
+    )
+
+    object ListenTogether : Screens(
+        titleId = R.string.together,
+        route = "listen_together",
+        icon = R.drawable.accord_groups,
+    )
+
+    /**
+     * Flat, alphabetised list of every song on the device. Only ever a tab in local-only
+     * mode -- with YouTube on, "all songs" has no bounded meaning.
+     */
+    object Songs : Screens(
+        titleId = R.string.songs,
+        route = "songs",
+        icon = R.drawable.music_note,
+    )
+
+    object Library : Screens(
+        titleId = R.string.filter_library,
+        route = "library",
+        icon = R.drawable.accord_library,
+    )
+
+    /**
+     * Charts, new releases and moods/genres — the discovery tab. Replaces
+     * [Settings] in the floating bar; settings stays behind the top-bar pill.
+     */
+    object Explore : Screens(
+        titleId = R.string.tab_explore,
+        route = "explore",
+        icon = R.drawable.sparks,
+    )
+
+    object Settings : Screens(
+        titleId = R.string.settings,
+        route = "settings",
+        icon = R.drawable.settings,
     )
 
     companion object {
-        // In the dock's order: Home, Radio, Library, Explore, and Search at the end.
-        val MainScreens = listOf(Home, Radio, Library, MoodAndGenres, Search)
+        // Keep Listen Together out of the tab pager to avoid showing it during tab switches.
+        // Lazy initialization avoids reading singleton routes before their objects initialize.
+        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Radio, Library) }
+
+        /**
+         * Local-only mode promotes [Songs] and omits online destinations.
+         */
+        fun mainScreens(localOnly: Boolean): List<Screens> =
+            if (localOnly) listOf(Home, Songs, Search, Library) else MainScreens
+
+        /** Every route that counts as a tab root, in either mode. */
+        val MainRoutes: Set<String> by lazy { (MainScreens + Songs).map { it.route }.toSet() }
     }
 }

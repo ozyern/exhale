@@ -53,7 +53,6 @@ import androidx.core.content.res.ResourcesCompat
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
-import com.ozyern.exhale.ui.component.LocalLyricsGlowColor
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -87,6 +86,8 @@ fun ExhaleMelodyLyrics(
     modifier: Modifier = Modifier,
     /** Multiple of the style's own type size. */
     textScale: Float = 1f,
+    /** The light's colour; unspecified for the style's own ice blue. */
+    glowColor: Color = Color.Unspecified,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val player = playerConnection.player
@@ -103,7 +104,7 @@ fun ExhaleMelodyLyrics(
 
     val position = rememberFlowPosition(player, sliderPositionProvider)
     val clock = rememberLyricClock(trackKey, rememberLyricPlayhead(position), isPlaying)
-    val glow = LocalLyricsGlowColor.current.takeIf { it != Color.Unspecified } ?: Color(0xFF8FD8FF)
+    val glow = glowColor.takeIf { it != Color.Unspecified && it != Color.White } ?: Color(0xFF8FD8FF)
     val context = LocalContext.current
     val density = LocalDensity.current
     val playing by rememberUpdatedState(isPlaying)

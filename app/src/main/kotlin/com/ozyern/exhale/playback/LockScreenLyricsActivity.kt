@@ -141,6 +141,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
 
 @Composable
 private fun LockLyricsScreen(player: Player, onUnlock: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val lines by LockScreenLyrics.lines.collectAsState()
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var playing by remember { mutableStateOf(player.isPlaying) }
@@ -154,7 +155,8 @@ private fun LockLyricsScreen(player: Player, onUnlock: () -> Unit) {
             // This screen lives over the lock screen, and the display turns off under it: the
             // composition stays alive, so without this it polled twelve times a second, screen
             // dark, for as long as the music played.
-            com.ozyern.exhale.utils.awaitAppVisible()
+            val power = context.getSystemService(android.os.PowerManager::class.java)
+            while (power != null && !power.isInteractive) delay(500)
             position = player.currentPosition
             playing = player.isPlaying
             val meta = player.currentMediaItem?.mediaMetadata

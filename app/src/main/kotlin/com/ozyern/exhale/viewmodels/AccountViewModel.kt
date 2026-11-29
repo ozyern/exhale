@@ -1,60 +1,85 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.AlbumItem
-import com.ozyern.exhale.innertube.models.ArtistItem
-import com.ozyern.exhale.innertube.models.PlaylistItem
-import com.ozyern.exhale.innertube.utils.completed
+import com.music.innertube.YouTube
+import com.music.innertube.models.AlbumItem
+import com.music.innertube.models.ArtistItem
+import com.music.innertube.models.PlaylistItem
+import com.music.innertube.models.filterYoutubeShorts
+import com.music.innertube.utils.completed
+import com.ozyern.exhale.constants.HideYoutubeShortsKey
+import com.ozyern.exhale.ui.utils.resize
+import com.ozyern.exhale.utils.dataStore
+import com.ozyern.exhale.utils.get
 import com.ozyern.exhale.utils.reportException
-import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 enum class AccountContentType {
     PLAYLISTS, ALBUMS, ARTISTS
 }
 
-@HiltViewModel
-class AccountViewModel @Inject constructor() : ViewModel() {
+class AccountViewModel(
+    private val context: Context,
+) : ViewModel() {
     val playlists = MutableStateFlow<List<PlaylistItem>?>(null)
     val albums = MutableStateFlow<List<AlbumItem>?>(null)
     val artists = MutableStateFlow<List<ArtistItem>?>(null)
-    
-    // Selected content type for chips
+
     val selectedContentType = MutableStateFlow(AccountContentType.PLAYLISTS)
+
+    private suspend fun loadPlaylists() {
+        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+            playlists.value = it.items.filterIsInstance<PlaylistItem>()
+                .filterNot { it.id == "SE" }
+                .filterYoutubeShorts(hideYoutubeShorts)
+        }.onFailure {
+            reportException(it)
+        }
+    }
 
     init {
         viewModelScope.launch {
-            YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
-                playlists.value = it.items.filterIsInstance<PlaylistItem>()
-                    .filterNot { it.id == "SE" }
-            }.onFailure {
-                reportException(it)
-            }
+            loadPlaylists()
             YouTube.library("FEmusic_liked_albums").completed().onSuccess {
                 albums.value = it.items.filterIsInstance<AlbumItem>()
             }.onFailure {
                 reportException(it)
             }
             YouTube.library("FEmusic_library_corpus_artists").completed().onSuccess {
-                artists.value = it.items.filterIsInstance<ArtistItem>()
+                artists.value = it.items.filterIsInstance<ArtistItem>().map { artist ->
+                    artist.copy(
+                        thumbnail = artist.thumbnail?.resize(1200, 1200)
+                    )
+                }
             }.onFailure {
                 reportException(it)
             }
         }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .map { it[HideYoutubeShortsKey] ?: false }
+                .distinctUntilChanged()
+                .collect {
+                    if (playlists.value != null) {
+                        loadPlaylists()
+                    }
+                }
+        }
     }
-    
+
     fun setSelectedContentType(contentType: AccountContentType) {
         selectedContentType.value = contentType
     }

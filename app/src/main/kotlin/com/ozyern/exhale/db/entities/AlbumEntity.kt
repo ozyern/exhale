@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.db.entities
 
@@ -12,10 +9,9 @@ import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.ozyern.exhale.innertube.YouTube
+import com.music.innertube.YouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
@@ -36,18 +32,32 @@ data class AlbumEntity(
     val bookmarkedAt: LocalDateTime? = null,
     val likedDate: LocalDateTime? = null,
     val inLibrary: LocalDateTime? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = "0")
-    val isLocal: Boolean = false
+    val description: String? = null,
+    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    val isLocal: Boolean = false,
+    @ColumnInfo(name = "isUploaded", defaultValue = false.toString())
+    val isUploaded: Boolean = false,
+    /** When pinned to the top of Library (Apple Music "Pin Album"); null = not pinned. */
+    val pinnedAt: LocalDateTime? = null,
 ) {
+    fun togglePin() = copy(pinnedAt = if (pinnedAt != null) null else LocalDateTime.now())
+
     fun localToggleLike() = copy(
         bookmarkedAt = if (bookmarkedAt != null) null else LocalDateTime.now()
+    )
+
+    fun toggleUploaded() = copy(
+        isUploaded = !isUploaded
+    )
+
+    fun toggleLibrary() = copy(
+        inLibrary = if (inLibrary != null) null else LocalDateTime.now()
     )
 
     fun toggleLike() = localToggleLike().also {
         CoroutineScope(Dispatchers.IO).launch {
             if (playlistId != null)
                 YouTube.likePlaylist(playlistId, bookmarkedAt == null)
-            this.cancel()
         }
     }
 }

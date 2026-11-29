@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component
 
@@ -20,7 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import com.ozyern.exhale.ui.ios.compat.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,7 +56,6 @@ fun PlayingIndicator(
         animatables.forEach { animatable ->
             launch {
                 while (true) {
-                    com.ozyern.exhale.utils.awaitAppVisible()
                     animatable.animateTo(Random.nextFloat() * 0.9f + 0.1f)
                     delay(50)
                 }
@@ -76,7 +73,10 @@ fun PlayingIndicator(
                 modifier =
                 Modifier
                     .fillMaxHeight()
-                    .width(barWidth),
+                    .width(barWidth)
+                    // Isolate each animated bar so its frames don't re-record the
+                    // parent screen and backdrop. This changes recording scope only.
+                    .graphicsLayer(),
             ) {
                 drawRoundRect(
                     color = color,
@@ -95,9 +95,11 @@ fun PlayingIndicatorBox(
     isActive: Boolean,
     playWhenReady: Boolean,
     color: Color = Color.White,
+    // Speed Dial shows animated bars while playing and no glyph while paused.
+    showPausedIcon: Boolean = true,
 ) {
     AnimatedVisibility(
-        visible = isActive,
+        visible = isActive && (playWhenReady || showPausedIcon),
         enter = fadeIn(tween(500)),
         exit = fadeOut(tween(500)),
     ) {
@@ -111,11 +113,7 @@ fun PlayingIndicatorBox(
                     modifier = Modifier.height(24.dp),
                 )
             } else {
-                Icon(
-                    painter = painterResource(R.drawable.play),
-                    contentDescription = null,
-                    tint = color,
-                )
+                SymbolIcon(symbol = sf("play.fill"), contentDescription = null, tint = color)
             }
         }
     }

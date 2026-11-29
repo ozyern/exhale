@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.utils
 
@@ -14,14 +11,70 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.LocalPlayerAwareWindowInsets
+
+/**
+ * Window insets for a screen's TopAppBar so its title/back button clear the
+ * floating side panel in tab view.
+ *
+ * The status bar on top (NOT [LocalPlayerAwareWindowInsets]'s top — that has the
+ * app bar's own height baked in, which would push the bar down), plus the
+ * horizontal insets, which already include the side panel's reserved start width
+ * (0 on phone, so this is a no-op there and matches the Material default), plus
+ * the display cutout's start/end insets — in landscape a camera cutout usually
+ * sits on one of the horizontal edges, not the top, so `systemBars` alone (which
+ * does not include the cutout) let title/action icons render underneath it. One
+ * other screen in the app already adds `displayCutout.only(Start + End)` for its
+ * own top bar; this shared function — used by nearly every other screen's top
+ * bar — didn't, so this brings it in line.
+ */
+@Composable
+fun appTopBarWindowInsets(): WindowInsets =
+    WindowInsets.systemBars.only(WindowInsetsSides.Top)
+        .add(WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.End))
+        .add(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
+
+/**
+ * Height of the floating top chrome, for a list that has no header of its own to sit
+ * beneath it.
+ *
+ * These screens draw their top bar as a floating overlay and give the list no top inset
+ * on purpose, so the hero artwork runs edge to edge under the status bar. That only works
+ * while the hero is actually there. In search mode the header item is skipped, and the
+ * first song row lands at y=0 — under the status bar, behind the search field. Adding
+ * this in place of the header keeps the immersive hero and stops the list hiding under
+ * the chrome.
+ */
+@Composable
+fun FloatingChromeSpacer(modifier: Modifier = Modifier) {
+    Spacer(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(appTopBarWindowInsets().only(WindowInsetsSides.Top))
+            // The chrome row: a 48dp control plus its 8dp vertical padding.
+            .height(64.dp),
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,19 +83,12 @@ fun appBarScrollBehavior(
     canScroll: () -> Boolean = { true },
     snapAnimationSpec: AnimationSpec<Float>? = spring(stiffness = Spring.StiffnessMediumLow),
     flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
-    /**
-     * True: the bar follows where the page is — a large title comes back only at the top. False:
-     * it follows the direction of the scroll — the dock, which should fold as you scroll down and
-     * come back the moment you scroll up, wherever you are on the page.
-     */
-    followContent: Boolean = true,
 ): TopAppBarScrollBehavior =
     AppBarScrollBehavior(
         state = state,
         snapAnimationSpec = snapAnimationSpec,
         flingAnimationSpec = flingAnimationSpec,
         canScroll = canScroll,
-        followContent = followContent,
     )
 
 @ExperimentalMaterial3Api
@@ -51,7 +97,6 @@ class AppBarScrollBehavior(
     override val snapAnimationSpec: AnimationSpec<Float>?,
     override val flingAnimationSpec: DecayAnimationSpec<Float>?,
     val canScroll: () -> Boolean = { true },
-    val followContent: Boolean = true,
 ) : TopAppBarScrollBehavior {
     override val isPinned: Boolean = true
     override var nestedScrollConnection =
@@ -70,10 +115,8 @@ class AppBarScrollBehavior(
                         state.contentOffset = 0f
                     }
                 }
-                // The bar follows the content itself, not the direction of the last scroll: a large
-                // title comes back only when the page is back at its top. Adding every upward scroll
-                // to it brought "Settings" back halfway down the list on the slightest pull.
-                state.heightOffset = if (followContent) state.contentOffset else state.heightOffset + consumed.y
+                // Derive the bar position from scroll offset so it only appears near the list top.
+                state.heightOffset = state.contentOffset.coerceIn(state.heightOffsetLimit, 0f)
                 return Offset.Zero
             }
         }
@@ -89,4 +132,7 @@ suspend fun TopAppBarState.resetHeightOffset() {
             heightOffset = value
         }
     }
+    // heightOffset is derived from contentOffset now, so leaving contentOffset where it
+    // was would have the next scroll event snap the bar straight back out of view.
+    contentOffset = 0f
 }

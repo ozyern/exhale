@@ -1,109 +1,57 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.menu
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.ozyern.exhale.ui.component.ShimmerLine
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
+/** Progress dialog with a shimmer indicator and percentage. */
 @Composable
 fun LoadingScreen(
     isVisible: Boolean,
     value: Int,
-    title: String? = null,
-    stepText: String? = null,
-    indeterminate: Boolean = false,
 ) {
     if (isVisible) {
-        val percent = value.coerceIn(0, 100)
-        Dialog(onDismissRequest = {}) {
-            Card(
-                modifier =
-                    Modifier
-                        .widthIn(min = 280.dp, max = 380.dp)
-                        .padding(16.dp),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        Dialog(
+            onDismissRequest = {}
+        ) {
+            Column(
+                modifier = Modifier
+                    .clip(ContinuousRoundedRectangle(20.dp))
+                    .background(AppTheme.colorScheme.surface)
+                    .padding(24.dp)
+                    .width(200.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (!title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                ShimmerLine(fraction = 0.6f, height = 8.dp)
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!stepText.isNullOrBlank()) {
-                            Text(
-                                text = stepText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-
-                        if (indeterminate) {
-                            LinearProgressIndicator(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                progress = { percent / 100f },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "$percent%",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.progress_percent, value.toString()),
+                    color = AppTheme.colorScheme.onSurface,
+                    fontSize = 26.sp,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
             }
         }
     }

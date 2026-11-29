@@ -1,54 +1,54 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.PreferenceGroupDivider
-import com.ozyern.exhale.ui.component.PreferenceGroup
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Switch
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.DisableScreenshotKey
-import com.ozyern.exhale.constants.PauseListenHistoryKey
-import com.ozyern.exhale.constants.PauseSearchHistoryKey
-import com.ozyern.exhale.ui.component.LiquidBackButton
+import com.ozyern.exhale.history.ListenHistoryRepository
+import com.ozyern.exhale.history.ListenHistorySettingsRepository
+import com.ozyern.exhale.history.ListenHistorySettingsState
+import com.ozyern.exhale.search.SearchHistoryCommands
+import com.ozyern.exhale.search.SearchHistorySettingsRepository
 import com.ozyern.exhale.ui.component.DefaultDialog
-import com.ozyern.exhale.ui.component.IconButton
-import com.ozyern.exhale.ui.component.PreferenceEntry
-import com.ozyern.exhale.ui.component.PreferenceGroupTitle
-import com.ozyern.exhale.ui.component.SwitchPreference
-import com.ozyern.exhale.ui.utils.backToMain
+import com.ozyern.exhale.ui.component.IosSettingsGroup
+import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.utils.rememberPreference
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,15 +56,31 @@ fun PrivacySettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val database = LocalDatabase.current
-    val (pauseListenHistory, onPauseListenHistoryChange) = rememberPreference(
-        key = PauseListenHistoryKey,
-        defaultValue = false
+    val scope = rememberCoroutineScope()
+    val searchHistoryCommands: SearchHistoryCommands = koinInject()
+    val searchHistorySettingsRepository: SearchHistorySettingsRepository = koinInject()
+    val searchHistorySettingsFlow = remember(searchHistorySettingsRepository) {
+        searchHistorySettingsRepository.observe()
+    }
+    val searchHistorySettings by searchHistorySettingsFlow
+        .collectAsStateWithLifecycle(initialValue = null)
+    val listenHistoryRepository: ListenHistoryRepository = koinInject()
+    val listenHistorySettingsRepository: ListenHistorySettingsRepository = koinInject()
+    val listenHistorySettingsFlow = remember(listenHistorySettingsRepository) {
+        listenHistorySettingsRepository.observe()
+    }
+    val listenHistorySettings by listenHistorySettingsFlow.collectAsStateWithLifecycle(
+        initialValue = ListenHistorySettingsState.Loading,
     )
-    val (pauseSearchHistory, onPauseSearchHistoryChange) = rememberPreference(
-        key = PauseSearchHistoryKey,
-        defaultValue = false
-    )
+    val pauseListenHistory =
+        (listenHistorySettings as? ListenHistorySettingsState.Ready)?.settings?.paused == true
+    val onPauseListenHistoryChange: (Boolean) -> Unit = { paused ->
+        scope.launch { listenHistorySettingsRepository.setPaused(paused) }
+    }
+    val pauseSearchHistory = searchHistorySettings?.paused ?: false
+    val onPauseSearchHistoryChange: (Boolean) -> Unit = { paused ->
+        scope.launch { searchHistorySettingsRepository.setPaused(paused) }
+    }
     val (disableScreenshot, onDisableScreenshotChange) = rememberPreference(
         key = DisableScreenshotKey,
         defaultValue = false
@@ -80,7 +96,7 @@ fun PrivacySettings(
             content = {
                 Text(
                     text = stringResource(R.string.clear_listen_history_confirm),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             },
@@ -94,9 +110,7 @@ fun PrivacySettings(
                 TextButton(
                     onClick = {
                         showClearListenHistoryDialog = false
-                        database.query {
-                            clearListenHistory()
-                        }
+                        scope.launch { listenHistoryRepository.clear() }
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -115,7 +129,7 @@ fun PrivacySettings(
             content = {
                 Text(
                     text = stringResource(R.string.clear_search_history_confirm),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             },
@@ -129,9 +143,7 @@ fun PrivacySettings(
                 TextButton(
                     onClick = {
                         showClearSearchHistoryDialog = false
-                        database.query {
-                            clearSearchHistory()
-                        }
+                        scope.launch { searchHistoryCommands.clear() }
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -140,80 +152,78 @@ fun PrivacySettings(
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
-            .verticalScroll(rememberScrollState())
-            // Below the content, not around the viewport: the page scrolls on under the dock.
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
+    SettingsPage(
+        navController = navController,
+        title = stringResource(R.string.privacy),
+        pageColor = AppTheme.colorScheme.background,
+        horizontalPadding = 16.dp,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top
+
+        IosSettingsGroup(
+            title = stringResource(R.string.listen_history),
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.history),
+                    title = { Text(stringResource(R.string.pause_listen_history)) },
+                    trailingContent = {
+                        Switch(
+                            checked = pauseListenHistory,
+                            onCheckedChange = onPauseListenHistoryChange
+                        )
+                    },
+                    onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.delete_history),
+                    title = { Text(stringResource(R.string.clear_listen_history)) },
+                    onClick = { showClearListenHistoryDialog = true }
                 )
             )
         )
 
-        PreferenceGroupTitle(
-            title = stringResource(R.string.listen_history)
-        )
-        PreferenceGroup {
-            SwitchPreference(
-                title = { Text(stringResource(R.string.pause_listen_history)) },
-                icon = { Icon(painterResource(R.drawable.history), null) },
-                checked = pauseListenHistory,
-                onCheckedChange = onPauseListenHistoryChange,
-            )
-            PreferenceGroupDivider()
-            PreferenceEntry(
-                title = { Text(stringResource(R.string.clear_listen_history)) },
-                icon = { Icon(painterResource(R.drawable.delete_history), null) },
-                onClick = { showClearListenHistoryDialog = true },
-            )
-        }
+        Spacer(modifier = Modifier.height(27.dp))
 
-        PreferenceGroupTitle(
-            title = stringResource(R.string.search_history)
+        IosSettingsGroup(
+            title = stringResource(R.string.search_history),
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.search_off),
+                    title = { Text(stringResource(R.string.pause_search_history)) },
+                    trailingContent = {
+                        Switch(
+                            checked = pauseSearchHistory,
+                            onCheckedChange = onPauseSearchHistoryChange
+                        )
+                    },
+                    onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.clear_all),
+                    title = { Text(stringResource(R.string.clear_search_history)) },
+                    onClick = { showClearSearchHistoryDialog = true }
+                )
+            )
         )
-        PreferenceGroup {
-            SwitchPreference(
-                title = { Text(stringResource(R.string.pause_search_history)) },
-                icon = { Icon(painterResource(R.drawable.search_off), null) },
-                checked = pauseSearchHistory,
-                onCheckedChange = onPauseSearchHistoryChange,
-            )
-            PreferenceGroupDivider()
-            PreferenceEntry(
-                title = { Text(stringResource(R.string.clear_search_history)) },
-                icon = { Icon(painterResource(R.drawable.clear_all), null) },
-                onClick = { showClearSearchHistoryDialog = true },
-            )
-        }
 
-        PreferenceGroupTitle(
-            title = stringResource(R.string.misc),
+        Spacer(modifier = Modifier.height(27.dp))
+
+        IosSettingsGroup(
+            title = "Screen security",
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.screenshot),
+                    title = { Text(stringResource(R.string.disable_screenshot)) },
+                    description = { Text(stringResource(R.string.disable_screenshot_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = disableScreenshot,
+                            onCheckedChange = onDisableScreenshotChange
+                        )
+                    },
+                    onClick = { onDisableScreenshotChange(!disableScreenshot) }
+                )
+            )
         )
-        PreferenceGroup {
-            SwitchPreference(
-                title = { Text(stringResource(R.string.disable_screenshot)) },
-                description = stringResource(R.string.disable_screenshot_desc),
-                icon = { Icon(painterResource(R.drawable.screenshot), null) },
-                checked = disableScreenshot,
-                onCheckedChange = onDisableScreenshotChange,
-            )
-        }
-
+        Spacer(modifier = Modifier.height(16.dp))
     }
-
-    SettingsTopAppBar(
-        title = { Text(stringResource(R.string.privacy)) },
-        navigationIcon = {
-            LiquidBackButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-                icon = R.drawable.chevron_back,
-            )
-        }
-    )
 }

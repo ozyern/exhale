@@ -1,59 +1,49 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.menu
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.foundation.layout.Column
-import com.ozyern.exhale.ui.component.LoadingRing
-import com.ozyern.exhale.ui.component.Next
-import com.ozyern.exhale.ui.component.MenuDividers
-import com.ozyern.exhale.ui.component.MenuSurfaceSection
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.menuBottomInset
 import android.annotation.SuppressLint
-import android.widget.Toast
-import androidx.compose.foundation.clickable
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import com.ozyern.exhale.ui.component.MenuListItem as ListItem
+import androidx.compose.material3.CardDefaults
+import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
-import android.content.res.Configuration
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
+import com.music.innertube.YouTube
 import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalDownloadUtil
 import com.ozyern.exhale.LocalPlayerConnection
@@ -64,16 +54,21 @@ import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.models.toMediaMetadata
-import com.ozyern.exhale.playback.ExoDownloadService
 import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.ui.component.DefaultDialog
+import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.IosMenuItemData
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import com.ozyern.exhale.playback.DownloadTarget
+import com.ozyern.exhale.playback.combinedDownloadState
+import com.ozyern.exhale.playback.cancelDownloads
+import com.ozyern.exhale.playback.downloadSongs
+import com.ozyern.exhale.playback.removeDownloads
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -84,11 +79,13 @@ fun SelectionSongMenu(
     songPosition: List<PlaylistSongMap>? = emptyList(),
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
-    val downloadUtil = LocalDownloadUtil.current
+    val database = LocalDatabase.current.get()
+    val downloadUtil = LocalDownloadUtil.current.get()
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
-    val syncUtils = LocalSyncUtils.current
+    val syncUtils = LocalSyncUtils.current.get()
+    val listenTogetherManager = com.ozyern.exhale.LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isInRoom == true && listenTogetherManager.isHost == false
 
     val allInLibrary by remember {
         mutableStateOf(
@@ -106,27 +103,9 @@ fun SelectionSongMenu(
         )
     }
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
-    }
-
-    LaunchedEffect(songSelection) {
-        if (songSelection.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songSelection.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songSelection.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    val downloadState = remember(songSelection, downloads) {
+        combinedDownloadState(songSelection, downloads) { it.id }
     }
 
     var showChoosePlaylistDialog by rememberSaveable {
@@ -139,20 +118,18 @@ fun SelectionSongMenu(
 
     AddToPlaylistDialog(
         isVisible = showChoosePlaylistDialog,
-        onGetSong = {
+        onGetSong = { playlist ->
+            coroutineScope.launch(Dispatchers.IO) {
+                songSelection.forEach { song ->
+                    playlist.playlist.browseId?.let { browseId ->
+                        YouTube.addToPlaylist(browseId, song.id)
+                    }
+                }
+            }
             songSelection.map { it.id }
         },
         onDismiss = {
             showChoosePlaylistDialog = false
-        },
-        onAddComplete = { songCount, playlistNames ->
-            val message = when {
-                songCount == 1 && playlistNames.size == 1 -> context.getString(R.string.added_to_playlist, playlistNames.first())
-                songCount > 1 && playlistNames.size == 1 -> context.getString(R.string.added_n_songs_to_playlist, songCount, playlistNames.first())
-                songCount == 1 -> context.getString(R.string.added_to_n_playlists, playlistNames.size)
-                else -> context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         },
     )
 
@@ -166,7 +143,7 @@ fun SelectionSongMenu(
             content = {
                 Text(
                     text = stringResource(R.string.remove_download_playlist_confirm, "selection"),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             },
@@ -182,14 +159,7 @@ fun SelectionSongMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songSelection.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.song.id,
-                                false,
-                            )
-                        }
+                        removeDownloads(context, songSelection.map { it.song.id })
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -198,32 +168,23 @@ fun SelectionSongMenu(
         )
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
-
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     LazyColumn(
-        userScrollEnabled = true,
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + com.ozyern.exhale.ui.component.menuBottomInset(),
+            bottom = 8.dp + menuBottomInset(),
         ),
     ) {
         item {
-            // Enhanced Action Grid using NewMenuComponents
             NewActionGrid(
-                actions = listOf(
-                    NewAction(
+                actions = listOfNotNull(
+                    if (!isGuest) NewAction(
                         icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.play),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.play),
                         onClick = {
@@ -236,15 +197,10 @@ fun SelectionSongMenu(
                             )
                             clearAction()
                         }
-                    ),
-                    NewAction(
+                    ) else null,
+                    if (!isGuest) NewAction(
                         icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.shuffle),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.shuffle),
                         onClick = {
@@ -257,15 +213,10 @@ fun SelectionSongMenu(
                             )
                             clearAction()
                         }
-                    ),
+                    ) else null,
                     NewAction(
                         icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.playlist_add),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.add_to_playlist),
                         onClick = {
@@ -277,270 +228,226 @@ fun SelectionSongMenu(
             )
         }
         item {
-            Spacer(Modifier.height(14.dp))
-            MenuSurfaceSection {
-                Column {
-                    val dividers = MenuDividers()
-
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.play)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = "Selection",
-                            items = songSelection.map { it.toMediaItem() },
-                        ),
-                    )
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.shuffle)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = "Selection",
-                            items = songSelection.shuffled().map { it.toMediaItem() },
-                        ),
-                    )
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.add_to_queue)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.queue_music),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.addToQueue(songSelection.map { it.toMediaItem() })
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.add_to_playlist)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.playlist_add),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    showChoosePlaylistDialog = true
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = {
-                    Text(
-                        text = stringResource(
-                            if (allInLibrary) R.string.remove_from_library else R.string.add_to_library
+            IosMenuGroup(
+                items = buildList {
+                    if (!isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.play_next)) },
+                                description = { Text(text = stringResource(R.string.play_next_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.playNext(songSelection.map { it.toMediaItem() })
+                                    clearAction()
+                                }
+                            )
+                        )
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.shuffle)) },
+                                description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("shuffle"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = "Selection",
+                                            items = songSelection.shuffled().map { it.toMediaItem() },
+                                        ),
+                                    )
+                                    clearAction()
+                                }
+                            )
+                        )
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.addToQueue(songSelection.map { it.toMediaItem() })
+                                    clearAction()
+                                }
+                            )
+                        )
+                    }
+                    add(
+                        IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                            description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
+                            },
+                            onClick = {
+                                showChoosePlaylistDialog = true
+                            }
                         )
                     )
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(
-                            if (allInLibrary) R.drawable.library_add_check else R.drawable.library_add
-                        ),
-                        contentDescription = null,
+                    add(
+                        IosMenuItemData(
+                            title = {
+                                Text(
+                                    text = stringResource(
+                                        if (allInLibrary) R.string.remove_from_library else R.string.add_to_library
+                                    )
+                                )
+                            },
+                            icon = {
+                                SymbolIcon(symbol = 
+                                        if (allInLibrary) sf("text.badge.checkmark") else sf("text.badge.plus")
+                                    , contentDescription = null)
+                            },
+                            onClick = {
+                                if (allInLibrary) {
+                                    database.query {
+                                        songSelection.forEach { song ->
+                                            inLibrary(song.id, null)
+                                        }
+                                    }
+                                    coroutineScope.launch {
+                                        songSelection.forEach { song ->
+                                            YouTube.toggleSongLibrary(song.id, false)
+                                        }
+                                    }
+                                } else {
+                                    database.transaction {
+                                        songSelection.forEach { song ->
+                                            insert(song.toMediaMetadata())
+                                            inLibrary(song.id, LocalDateTime.now())
+                                        }
+                                    }
+                                    coroutineScope.launch {
+                                        songSelection.filter { it.song.inLibrary == null }
+                                            .forEach { song ->
+                                                YouTube.toggleSongLibrary(song.id, true)
+                                            }
+                                    }
+                                }
+                            }
+                        )
                     )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    if (allInLibrary) {
-                        database.query {
-                            songSelection.forEach { song ->
-                                update(song.song.toggleLibrary())
-                            }
-                        }
-                    } else {
-                        database.transaction {
-                            songSelection.forEach { song ->
-                                insert(song.toMediaMetadata())
-                                inLibrary(song.id, LocalDateTime.now())
-                            }
-                        }
-                    }
-                    clearAction()
                 }
             )
         }
-        run { dividers.Next()
 
-            when (downloadState) {
-                Download.STATE_COMPLETED -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.remove_download),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.offline),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            showRemoveDownloadDialog = true
-                        }
-                    )
-                }
-                Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text(text = stringResource(R.string.downloading)) },
-                        leadingContent = {
-                            LoadingRing(
-                                modifier = Modifier.size(24.dp),
-                                stroke = 2.dp
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            showRemoveDownloadDialog = true
-                        }
-                    )
-                }
-                else -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text(text = stringResource(R.string.action_download)) },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.download),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            songSelection.forEach { song ->
-                                val downloadRequest =
-                                    DownloadRequest
-                                        .Builder(song.id, song.id.toUri())
-                                        .setCustomCacheKey(song.id)
-                                        .setData(song.song.title.toByteArray())
-                                        .build()
-                                DownloadService.sendAddDownload(
-                                    context,
-                                    ExoDownloadService::class.java,
-                                    downloadRequest,
-                                    false,
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        item {
+            IosMenuGroup(
+                items = buildList {
+                    add(
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> {
+                                IosMenuItemData(
+                                    title = {
+                                        Text(
+                                            text = stringResource(R.string.remove_download)
+                                        )
+                                    },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showRemoveDownloadDialog = true
+                                    }
+                                )
+                            }
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.downloading)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    },
+                                    onClick = {
+                                        cancelDownloads(
+                                            context,
+                                            songSelection.map { it.id },
+                                            downloads,
+                                        )
+                                    }
+                                )
+                            }
+                            else -> {
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_download)) },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        downloadSongs(
+                                            context,
+                                            songSelection.map { DownloadTarget(it.id, it.song.title) },
+                                            downloads,
+                                        )
+                                    }
                                 )
                             }
                         }
                     )
-                }
-            }
-        }
-        run { dividers.Next()
-
-            SaveToDeviceItem(songs = { songSelection.map { it.toMediaMetadata() } }, onDismiss = onDismiss)
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = {
-                    Text(
-                        text = stringResource(
-                            if (allLiked) R.string.dislike_all else R.string.like_all
+                    add(
+                        IosMenuItemData(
+                            title = {
+                                Text(
+                                    text = stringResource(
+                                        if (allLiked) R.string.dislike_all else R.string.like_all
+                                    )
+                                )
+                            },
+                            icon = {
+                                SymbolIcon(symbol = 
+                                        if (allLiked) sf("heart.fill") else sf("heart")
+                                    , contentDescription = null)
+                            },
+                            onClick = {
+                                val allLiked = songSelection.all { it.song.liked }
+                                onDismiss()
+                                database.query {
+                                    songSelection.forEach { song ->
+                                        if ((!allLiked && !song.song.liked) || allLiked) {
+                                            val s = song.song.toggleLike()
+                                            update(s)
+                                            syncUtils.likeSong(s)
+                                        }
+                                    }
+                                }
+                            }
                         )
                     )
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(
-                            if (allLiked) R.drawable.favorite else R.drawable.favorite_border
-                        ),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    val allLiked = songSelection.all { it.song.liked }
-                    onDismiss()
-                    database.query {
-                        songSelection.forEach { song ->
-                            if ((!allLiked && !song.song.liked) || allLiked) {
-                                val s = song.song.toggleLike()
-                                update(s)
-                                syncUtils.likeSong(s)
-                            }
-                        }
+                    if (songPosition?.isNotEmpty() == true) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.delete)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("trash"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    var i = 0
+                                    database.query {
+                                        songPosition.forEach { cur ->
+                                            move(cur.playlistId, cur.position - i, Int.MAX_VALUE)
+                                            delete(cur.copy(position = Int.MAX_VALUE))
+                                            i++
+                                        }
+                                    }
+                                    clearAction()
+                                }
+                            )
+                        )
                     }
                 }
             )
-        }
-        if (songPosition?.size != 0) {
-            run { dividers.Next()
-
-                ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(text = stringResource(R.string.delete)) },
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.delete),
-                            contentDescription = null,
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            database.withTransaction {
-                                var i = 0
-                                songPosition?.forEach { cur ->
-                                    move(cur.playlistId, cur.position - i, Int.MAX_VALUE)
-                                    delete(cur.copy(position = Int.MAX_VALUE))
-                                    i++
-                                }
-                            }
-                            withContext(Dispatchers.Main) {
-                                onDismiss()
-                                clearAction()
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    
-                }
-            }
         }
     }
 }
@@ -554,10 +461,12 @@ fun SelectionMediaMetadataMenu(
     clearAction: () -> Unit,
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
-    val downloadUtil = LocalDownloadUtil.current
+    val database = LocalDatabase.current.get()
+    val downloadUtil = LocalDownloadUtil.current.get()
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
+    val listenTogetherManager = com.ozyern.exhale.LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isInRoom == true && listenTogetherManager.isHost == false
 
     val allLiked by remember(songSelection) {
         mutableStateOf(songSelection.isNotEmpty() && songSelection.all { it.liked })
@@ -579,39 +488,12 @@ fun SelectionMediaMetadataMenu(
                 it.id
             }
         },
-        onDismiss = { showChoosePlaylistDialog = false },
-        onAddComplete = { songCount, playlistNames ->
-            val message = when {
-                songCount == 1 && playlistNames.size == 1 -> context.getString(R.string.added_to_playlist, playlistNames.first())
-                songCount > 1 && playlistNames.size == 1 -> context.getString(R.string.added_n_songs_to_playlist, songCount, playlistNames.first())
-                songCount == 1 -> context.getString(R.string.added_to_n_playlists, playlistNames.size)
-                else -> context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        },
+        onDismiss = { showChoosePlaylistDialog = false }
     )
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
-    }
-
-    LaunchedEffect(songSelection) {
-        if (songSelection.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songSelection.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songSelection.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    val downloadState = remember(songSelection, downloads) {
+        combinedDownloadState(songSelection, downloads) { it.id }
     }
 
     var showRemoveDownloadDialog by remember {
@@ -624,7 +506,7 @@ fun SelectionMediaMetadataMenu(
             content = {
                 Text(
                     text = stringResource(R.string.remove_download_playlist_confirm, "selection"),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             },
@@ -640,14 +522,7 @@ fun SelectionMediaMetadataMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songSelection.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.id,
-                                false,
-                            )
-                        }
+                        removeDownloads(context, songSelection.map { it.id })
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -661,227 +536,190 @@ fun SelectionMediaMetadataMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + com.ozyern.exhale.ui.component.menuBottomInset(),
+            bottom = 8.dp + menuBottomInset(),
         ),
     ) {
         item {
-            Spacer(Modifier.height(14.dp))
-            MenuSurfaceSection {
-                Column {
-                    val dividers = MenuDividers()
-
-        if (currentItems.isNotEmpty()) {
-            run { dividers.Next()
-
-                ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(text = stringResource(R.string.delete)) },
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.delete),
-                            contentDescription = null,
+            IosMenuGroup(
+                items = buildList {
+                    if (currentItems.isNotEmpty() && !isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.delete)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("trash"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    var i = 0
+                                    currentItems.forEach { cur ->
+                                        if (playerConnection.player.availableCommands.contains(
+                                                Player.COMMAND_CHANGE_MEDIA_ITEMS
+                                            )
+                                        ) {
+                                            playerConnection.player.removeMediaItem(cur.firstPeriodIndex - i++)
+                                        }
+                                    }
+                                    clearAction()
+                                }
+                            )
                         )
-                    },
-                    modifier = Modifier.clickable {
-                        onDismiss()
-                        var i = 0
-                        currentItems.forEach { cur ->
-                            if (playerConnection.player.availableCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
-                                playerConnection.player.removeMediaItem(cur.firstPeriodIndex - i++)
-                            }
-                        }
-                        clearAction()
                     }
-                )
-            }
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.play)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = "Selection",
-                            items = songSelection.map { it.toMediaItem() },
-                        ),
-                    )
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.shuffle)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = "Selection",
-                            items = songSelection.shuffled().map { it.toMediaItem() },
-                        ),
-                    )
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.add_to_queue)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.queue_music),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    onDismiss()
-                    playerConnection.addToQueue(songSelection.map { it.toMediaItem() })
-                    clearAction()
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = { Text(text = stringResource(R.string.add_to_playlist)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.playlist_add),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    showChoosePlaylistDialog = true
-                }
-            )
-        }
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = {
-                    Text(
-                        text = stringResource(R.string.like_all)
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(
-                            if (allLiked) R.drawable.favorite else R.drawable.favorite_border
-                        ),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.clickable {
-                    database.query {
-                        if (allLiked) {
-                            songSelection.forEach { song ->
-                                update(song.toSongEntity().toggleLike())
-                            }
-                        } else {
-                            songSelection.filter { !it.liked }.forEach { song ->
-                                update(song.toSongEntity().toggleLike())
-                            }
+                    if (!isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.play)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("play.fill"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = "Selection",
+                                            items = songSelection.map { it.toMediaItem() },
+                                        ),
+                                    )
+                                    clearAction()
+                                }
+                            )
+                        )
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.shuffle)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("shuffle"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = "Selection",
+                                            items = songSelection.shuffled().map { it.toMediaItem() },
+                                        ),
+                                    )
+                                    clearAction()
+                                }
+                            )
+                        )
+                        if (!isGuest) {
+                            add(
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        playerConnection.addToQueue(songSelection.map { it.toMediaItem() })
+                                        clearAction()
+                                    }
+                                )
+                            )
                         }
                     }
+                    add(
+                        IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
+                            },
+                            onClick = {
+                                showChoosePlaylistDialog = true
+                            }
+                        )
+                    )
                 }
             )
         }
-        run { dividers.Next()
 
-            when (downloadState) {
-                Download.STATE_COMPLETED -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.remove_download),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.offline),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            showRemoveDownloadDialog = true
-                        }
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        item {
+            IosMenuGroup(
+                items = buildList {
+                    add(
+                        IosMenuItemData(
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.like_all)
+                                )
+                            },
+                            icon = {
+                                SymbolIcon(symbol = 
+                                        if (allLiked) sf("heart.fill") else sf("heart")
+                                    , contentDescription = null)
+                            },
+                            onClick = {
+                                database.query {
+                                    if (allLiked) {
+                                        songSelection.forEach { song ->
+                                            update(song.toSongEntity().toggleLike())
+                                        }
+                                    } else {
+                                        songSelection.filter { !it.liked }.forEach { song ->
+                                            update(song.toSongEntity().toggleLike())
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     )
-                }
-                Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text(text = stringResource(R.string.downloading)) },
-                        leadingContent = {
-                            LoadingRing(
-                                modifier = Modifier.size(24.dp),
-                                stroke = 2.dp
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            showRemoveDownloadDialog = true
-                        }
-                    )
-                }
-                else -> {
-                    ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text(text = stringResource(R.string.action_download)) },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.download),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            songSelection.forEach { song ->
-                                val downloadRequest =
-                                    DownloadRequest
-                                        .Builder(song.id, song.id.toUri())
-                                        .setCustomCacheKey(song.id)
-                                        .setData(song.title.toByteArray())
-                                        .build()
-                                DownloadService.sendAddDownload(
-                                    context,
-                                    ExoDownloadService::class.java,
-                                    downloadRequest,
-                                    false,
+                    add(
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> {
+                                IosMenuItemData(
+                                    title = {
+                                        Text(
+                                            text = stringResource(R.string.remove_download),
+                                            color = AppTheme.colorScheme.surface
+                                        )
+                                    },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null, tint = AppTheme.colorScheme.surface)
+                                    },
+                                    onClick = {
+                                        showRemoveDownloadDialog = true
+                                    },
+                                )
+                            }
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.downloading)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    },
+                                    onClick = {
+                                        cancelDownloads(
+                                            context,
+                                            songSelection.map { it.id },
+                                            downloads,
+                                        )
+                                    }
+                                )
+                            }
+                            else -> {
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_download)) },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        downloadSongs(
+                                            context,
+                                            songSelection.map { DownloadTarget(it.id, it.title) },
+                                            downloads,
+                                        )
+                                    }
                                 )
                             }
                         }
                     )
                 }
-            }
-        }
-        run { dividers.Next()
-
-            SaveToDeviceItem(songs = { songSelection }, onDismiss = onDismiss)
-        }
-    
-                }
-            }
+            )
         }
     }
 }

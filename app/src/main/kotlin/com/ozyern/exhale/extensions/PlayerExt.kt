@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.extensions
 
@@ -15,12 +12,21 @@ import androidx.media3.common.Player.REPEAT_MODE_ALL
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionParameters
 import com.ozyern.exhale.models.MediaMetadata
 import java.util.ArrayDeque
 
 fun Player.togglePlayPause() {
-    if (!playWhenReady && playbackState == Player.STATE_IDLE) {
-        prepare()
+    if (playbackState == Player.STATE_ENDED) {
+        seekTo(currentMediaItemIndex, 0)
+        playWhenReady = true
+        return
+    }
+    if (!playWhenReady) {
+        when (playbackState) {
+            Player.STATE_IDLE -> prepare()
+            else -> {}
+        }
     }
     playWhenReady = !playWhenReady
 }
@@ -109,4 +115,20 @@ fun Player.findNextMediaItemById(mediaId: String): MediaItem? {
         }
     }
     return null
+}
+
+fun Player.setOffloadEnabled(enabled: Boolean) {
+    trackSelectionParameters = trackSelectionParameters.buildUpon()
+        .setAudioOffloadPreferences(
+            TrackSelectionParameters.AudioOffloadPreferences
+                .Builder()
+                .setAudioOffloadMode(
+                    if (enabled) {
+                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                    } else {
+                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                    }
+                )
+                .build()
+        ).build()
 }

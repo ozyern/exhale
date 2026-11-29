@@ -4,6 +4,9 @@
 *.ap_
 *.aab
 
+# Standalone web portal repo
+exhale-web/
+
 # Files for the ART/Dalvik VM
 *.dex
 
@@ -53,8 +56,11 @@ captures/
 
 # Keystore files
 # Uncomment the following lines if you do not want to check your keystore files in.
-#*.jks
-#*.keystore
+*.jks
+*.keystore
+app/persistent-debug.keystore
+# ^^^ think twice before removing this gitignore, it became so FUCKING
+# annoying to unstage this file every time i want to commit stuff
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
@@ -93,34 +99,95 @@ output-metadata.json
 .vscode/
 
 # Binary files and core dumps
-core
-core.*
+/core
+/core.*
 *.so
 *.bin
-/.trae
+.env
+# Local opencode MCP config — contains Figma API key
+opencode.json
+app/src/main/java/com/vivimusic/music/listentogether/proto/*
 
-# Node server
-/server/node_modules/
-/server/data/
-/server/.env
-/server/package-lock.json
-
-# AI code review
-/.qodo/
-/.github/copilot-instructions.md
-# Local reverse-engineering / scratch tooling
-.tools/
-
-# Release signing. The keystore is the app's identity: publish an update signed
-# with a different key and no existing install can accept it. It lives here for
-# local release builds and in repository secrets for CI, and it is never in git.
-/app/keystore/
-
-# libmpv for the desktop app is ~120 MB; fetched by desktop/scripts/fetch-libmpv.ps1.
-/desktop/resources/windows/*.dll
-*.keystore
+# FFTW third-party library build artifacts
+app/src/main/cpp/vibrafp/third_party/fftw-android/
+app/src/main/cpp/vibrafp/third_party/.build-fftw/
+# Signing material — never commit
+keystore/
+app/keystore/
 *.jks
+*.keystore
 
-# Tooling and IDE assistants
-.claude/
-install.cmd
+# Local-only learning notes (daily Android/Kotlin teaching sessions)
+/learning/
+
+# Local-only notes and design references
+*.md
+!README.md
+!/AGENT_CONTRIBUTION_GUIDE.md
+!/contributor/skills/**/*.md
+!SECURITY.md
+!docs/CODEBASE_REVIEW_2026-10.md
+!docs/NETWORK_STORAGE_PLAYBACK_FIXES.md
+!.github/CONTRIBUTING.md
+!automation/**/*.md
+!.github/pull_request_template.md
+!CODE_OF_CONDUCT.md
+!.github/SUPPORT.md
+!.github/release-notes/*.md
+app/src/main/kotlin/com/designRefrence/
+
+# Upstream marketing/store assets — not used by the build
+NEW-UI/
+
+# Cloned repos with their own .git — never ours to commit.
+ArchiveTune/
+/Flamingo/
+News/
+fastlane/
+merge_strings.py
+
+# Hermes automation scripts (local only)
+.hermes_tmp/
+
+# Perfetto/systrace captures
+*.trace
+
+# Local design reference/prototype, not app source
+stitch_lucid_glass_music/
+app/arm64Gms
+Exhale_GitHub_Analytics.xlsx
+
+# Workspace-local native toolchains and Cargo outputs.
+.tools/
+spotify/native/target/
+
+# Local-only folders: reference assets, resumes, dev scripts, generated/tooling output
+design-reference/
+resume/
+scripts/
+artifacts/
+agent/
+.agents/
+.figma-assets/
+.gradle-user/
+.kiro-prof/
+.shots/
+sh.exe.stackdump
+
+# Release notes read by CI
+!.github/release-notes/
+!.github/release-notes/*.md
+
+# Local data and tooling files
+/Exhale*.csv
+/Exhale*Analytics.xlsx
+skills-lock.json
+renovate.json
+
+!docs/KMP_DESKTOP_PROGRESS.md
+
+__pycache__/
+apk-out/
+
+# libmpv for the Windows app is ~120 MB; fetched by desktop/scripts/fetch-libmpv.ps1.
+/desktop/resources/windows/*.dll

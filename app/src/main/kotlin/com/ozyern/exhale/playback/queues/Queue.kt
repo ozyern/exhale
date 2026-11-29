@@ -1,32 +1,16 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.ozyern.exhale.extensions.ExtraIsMusicVideo
 import com.ozyern.exhale.extensions.metadata
 import com.ozyern.exhale.models.MediaMetadata
 
 interface Queue {
     val preloadItem: MediaMetadata?
-
-    /**
-     * The album or playlist this queue plays, when it plays one: what per-collection settings
-     * (its transition style) are keyed by. Null for radios, mixes and one-off lists.
-     */
-    val sourceId: String? get() = null
-
-    /**
-     * Started from a Shuffle button: the list is already in shuffled order, with the player's own
-     * shuffle mode off. Smart Shuffle treats it the same as shuffle mode.
-     */
-    val shuffled: Boolean get() = false
 
     suspend fun getInitialStatus(): Status
 
@@ -40,22 +24,25 @@ interface Queue {
         val mediaItemIndex: Int,
         val position: Long = 0L,
     ) {
-        fun filterExplicit(enabled: Boolean = true) =
-            if (enabled) {
-                copy(
-                    items = items.filterExplicit(),
-                )
-            } else {
-                this
+        fun filterExplicit(enabled: Boolean = true): Status =
+            if (enabled) filterItems { it.metadata?.explicit != true } else this
+
+        fun filterVideoSongs(disableVideos: Boolean = false): Status =
+            if (disableVideos) filterItems { it.metadata?.isVideoSong != true } else this
+
+        private fun filterItems(keep: (MediaItem) -> Boolean): Status {
+            var selectedIndex = 0
+            val filtered = items.filterIndexed { index, item ->
+                val included = keep(item)
+                if (included && index < mediaItemIndex) selectedIndex++
+                included
             }
-        fun filterVideo(enabled: Boolean = true) =
-            if (enabled) {
-                copy(
-                    items = items.filterVideo(),
-                )
-            } else {
-                this
-            }
+            if (filtered.size == items.size) return this
+            return copy(
+                items = filtered,
+                mediaItemIndex = if (filtered.isEmpty()) 0 else selectedIndex.coerceAtMost(filtered.lastIndex),
+            )
+        }
     }
 }
 
@@ -68,11 +55,9 @@ fun List<MediaItem>.filterExplicit(enabled: Boolean = true) =
         this
     }
 
-fun List<MediaItem>.filterVideo(enabled: Boolean = true) =
-    if (enabled) {
-        filterNot {
-            it.mediaMetadata.extras?.getBoolean(ExtraIsMusicVideo, false) == true
-        }
+fun List<MediaItem>.filterVideoSongs(disableVideos: Boolean = false) =
+    if (disableVideos) {
+        filterNot { it.metadata?.isVideoSong == true }
     } else {
         this
     }

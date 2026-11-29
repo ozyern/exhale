@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.core.content.res.ResourcesCompat
 import com.ozyern.exhale.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,9 +55,9 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * The cold-start sting (the liquid-lens recording and its export): the cross of light under a
- * swelling dome of oil, then AETHER under a long low lens, decoding out of type. [speed] runs the
- * 4-second film faster; a tap skips it; reduced motion shows only its last frame.
+ * The cold-start sting (the liquid-lens recording and its export): the mark under a swelling dome
+ * of oil, and nothing after it. [speed] runs the film faster; a tap skips it; reduced motion shows
+ * only the formed mark.
  */
 @Composable
 fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed: Float = 1.2f) {
@@ -76,24 +76,46 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             finish()
         }
         Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Text(
-                text = WORDMARK_TEXT,
-                color = androidx.compose.ui.graphics.Color.White,
-                fontSize = androidx.compose.ui.unit.TextUnit(64f, androidx.compose.ui.unit.TextUnitType.Sp),
-                fontFamily = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.pinyon_script)),
-                modifier = Modifier.alpha(alpha.value),
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.splash_logo_gold),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(androidx.compose.ui.unit.Dp(120f))
+                    .alpha(alpha.value),
             )
         }
         return
     }
-    val kit = remember { BootKit(context.applicationContext) }
-    var t by remember { mutableFloatStateOf(if (reduce) LensFilm.DURATION else 0f) }
+    // The shader, the glyph atlas and the mark's bitmaps take a moment to build: off the main
+    // thread, while the screen stays the system splash's black. Built in the first frame, they
+    // stalled it, and the film then jumped ahead to catch up.
+    var kit by remember { androidx.compose.runtime.mutableStateOf<BootKit?>(null) }
+    var t by remember { mutableFloatStateOf(if (reduce) LensFilm.SETTLED else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduce) {
-            val start = withFrameNanos { it }
-            while (t < LensFilm.DURATION) withFrameNanos { now -> t = min(LensFilm.DURATION, (now - start) / 1e9f * speed) }
+        val built = kotlinx.coroutines.withTimeoutOrNull(PREPARE_TIMEOUT_MS) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { BootKit(context.applicationContext) }.getOrNull()
+            }
         }
-        delay(if (reduce) 900 else 450)
+        if (built == null) {
+            // A slow or failing device skips the film rather than holding the app behind it.
+            finish()
+            return@LaunchedEffect
+        }
+        kit = built
+        if (!reduce) {
+            // Advanced per frame, at most two frames' worth at a time: a hitch while the app starts
+            // underneath pauses the film for a moment instead of skipping part of it.
+            var last = withFrameNanos { it }
+            while (t < LensFilm.DURATION) {
+                val now = withFrameNanos { it }
+                val step = ((now - last) / 1e9f).coerceAtMost(MAX_STEP_S) * speed
+                last = now
+                t = min(LensFilm.DURATION, t + step)
+            }
+        }
+        // The mark is already falling away at the film's end: dissolve straight onto the app.
+        if (reduce) delay(900)
         finish()
     }
     Canvas(
@@ -101,16 +123,22 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             .fillMaxSize()
             .background(androidx.compose.ui.graphics.Color.Black)
             .pointerInput(Unit) { detectTapGestures { finish() } },
-    ) { kit.draw(this, t) }
+    ) { kit?.draw(this, t) }
 }
+
+/** The most the film moves on in one frame: two frames at 60 Hz. */
+private const val MAX_STEP_S = 0.034f
+
+/** How long the film may take to get ready before the app is shown without it. */
+private const val PREPARE_TIMEOUT_MS = 1_500L
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class BootKit(private val context: Context) {
     private val shader = RuntimeShader(LENS_SHADER)
     private val atlas = GlyphAtlas.charset(context, GlyphAtlas.TYPE_CHARSET, bold = true)
     private val atlasShader = BitmapShader(atlas.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-    private var marks: List<Mark>? = null
-    private var marksFor: Size? = null
+    // Built with the kit, off the main thread; the mark does not depend on the screen's size.
+    private val mark = Mark.symbol(context, LensFilm.SYMBOL)
     private val floor = TypeFloor(atlas)
 
     // One brush for the whole film: a new one every frame was a new object, and a new native
@@ -121,20 +149,16 @@ private class BootKit(private val context: Context) {
     private val rect = FloatArray(4)
 
     fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, t: Float) = with(scope) {
-        if (marks == null || marksFor != size) {
-            marks = listOf(Mark.symbol(context, LensFilm.SYMBOL), Mark.wordmark(context, LensFilm.WORDMARK))
-            marksFor = size
-        }
-        val index = if (t >= LensFilm.WORDMARK.start) 1 else 0
-        val shot = LensFilm.SHOTS[index]
-        val mark = marks!![index]
+        val shot = LensFilm.SYMBOL
         val local = t - shot.start
         val f = LensFilm.frame(shot, local)
         val look = shot.look
         val aspect = size.width / size.height
         val half = LensFilm.viewHalf(aspect)
-        // The symbol falls away into the cut: its rect shrinks about its centre.
-        val k = f.recede
+        // The symbol falls away into the cut: its rect shrinks about its centre. In steps of
+        // [RECEDE_STEP]: each new size rebuilds the type floor on the CPU, which every frame of
+        // the fall was the stutter at the end of the film.
+        val k = if (f.recede >= 1f) 1f else (kotlin.math.round(f.recede / RECEDE_STEP) * RECEDE_STEP).coerceAtLeast(0f)
         rect[0] = mark.rect[0] + mark.rect[2] * (1 - k) / 2
         rect[1] = mark.rect[1] + mark.rect[3] * (1 - k) / 2
         rect[2] = mark.rect[2] * k
@@ -190,6 +214,9 @@ private class BootKit(private val context: Context) {
         drawRect(brush)
     }
 }
+
+/** How finely the receding mark's size is followed by the type floor beneath it. */
+private const val RECEDE_STEP = 0.04f
 
 /**
  * A logo for one shot: its picture (white on transparent) at [TEXELS_PER_UNIT], a small copy for
@@ -251,27 +278,6 @@ private class Mark(val full: Bitmap, val rect: FloatArray) {
                 val from = android.graphics.Rect((source.width - side) / 2, (source.height - side) / 2, (source.width + side) / 2, (source.height + side) / 2)
                 android.graphics.Canvas(bmp).drawBitmap(source, from, android.graphics.Rect(0, 0, px, px), paint)
             }
-            return fit(bmp, shot)
-        }
-
-        /** Exhale, signed in the script. */
-        fun wordmark(context: Context, shot: LensFilm.Shot): Mark {
-            val face = ResourcesCompat.getFont(context, R.font.pinyon_script)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
-                typeface = face
-                // The wordmark as the app signs it (Type.Inscription): the script, letters joined.
-                textSize = TEXELS_PER_UNIT * shot.slotH * 0.62f
-                letterSpacing = 0f
-                textAlign = Paint.Align.CENTER
-            }
-            val text = WORDMARK_TEXT
-            val w = (paint.measureText(text) * 1.08f).roundToInt()
-            val h = (paint.textSize * 1.4f).roundToInt()
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val c = android.graphics.Canvas(bmp)
-            val fm = paint.fontMetrics
-            c.drawText(text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, paint)
             return fit(bmp, shot)
         }
 
@@ -384,8 +390,6 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
     }
 }
 
-private const val WORDMARK_TEXT = "Exhale"
-
 /**
  * The lens film as Exhale's cold-start intro: played over the app, already composed beneath it, and
  * dissolved onto it when it ends (or is tapped away) rather than cut.
@@ -400,11 +404,15 @@ fun LensBootSplash(onFinished: () -> Unit) {
             if (!ended[0]) {
                 ended[0] = true
                 scope.launch {
-                    fade.animateTo(0f, tween(420))
+                    fade.animateTo(0f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                     onFinished()
                 }
             }
         },
-        modifier = Modifier.graphicsLayer { alpha = fade.value },
+        // Alpha applied to the one draw, not an offscreen copy of the whole screen per frame.
+        modifier = Modifier.graphicsLayer {
+            alpha = fade.value
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        },
     )
 }

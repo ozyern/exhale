@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.theme
 
@@ -13,114 +10,34 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-/**
- * Player slider color configuration for consistent styling across all slider types
- * 
- * This object provides standardized color schemes for Default, Squiggly, and Slim sliders
- * used in the music player interface, ensuring visual consistency and proper contrast.
- */
+/** Shared color configuration for the player's slider variants. */
 object PlayerSliderColors {
 
     /**
-     * Standard slider colors for all slider types
-     * 
-     * @param activeColor Color for active track, ticks, and thumb
-     * @param inactiveAlpha Alpha transparency for inactive track (default: 0.15f for subtle appearance)
+     * Standard slider colors for all slider types. The unloaded/inactive track is always a
+     * faded version of [activeColor] itself — not a separate background-dependent color — so
+     * the two halves of the seek bar read as one color at two strengths, whatever [activeColor]
+     * is (including the user's global text/button color when they've set one).
+     *
+     * @param activeColor Color for active (loaded) track, ticks, and thumb
+     * @param inactiveAlpha Strength of the unplayed half. Flamingo's player drops this to a
+     *   hairline (0.05) because its chrome is composited additively — see
+     *   [com.ozyern.exhale.ui.utils.additiveChrome] — where 0.3 white would read as a solid bar.
      * @return SliderColors configuration
      */
     @Composable
-    fun getSliderColors(
-        activeColor: Color,
-        inactiveAlpha: Float = 0.15f
-    ): SliderColors {
+    fun getSliderColors(activeColor: Color, inactiveAlpha: Float = 0.3f): SliderColors {
+        val inactiveTrackColor = activeColor.copy(alpha = inactiveAlpha)
+
         return SliderDefaults.colors(
             activeTrackColor = activeColor,
             activeTickColor = activeColor,
             thumbColor = activeColor,
-            inactiveTrackColor = Color.White.copy(alpha = inactiveAlpha)
+            inactiveTrackColor = inactiveTrackColor,
+            disabledActiveTrackColor = activeColor,
+            disabledInactiveTrackColor = inactiveTrackColor,
+            disabledThumbColor = activeColor
         )
-    }
-
-    /**
-     * Default slider colors using button color scheme
-     * 
-     * @param buttonColor The active button color from player theme
-     * @return SliderColors configuration for default slider
-     */
-    @Composable
-    fun standardSliderColors(buttonColor: Color): SliderColors {
-        return getSliderColors(
-            activeColor = buttonColor,
-            inactiveAlpha = Config.INACTIVE_TRACK_ALPHA
-        )
-    }
-
-    /**
-     * Squiggly slider colors using button color scheme
-     * 
-     * @param buttonColor The active button color from player theme
-     * @return SliderColors configuration for squiggly slider
-     */
-    @Composable
-    fun wavySliderColors(buttonColor: Color): SliderColors {
-        return SliderDefaults.colors(
-            activeTrackColor = buttonColor,
-            activeTickColor = buttonColor,
-            thumbColor = Color.Transparent,
-            inactiveTrackColor = Color.White.copy(alpha = Config.INACTIVE_TRACK_ALPHA),
-            inactiveTickColor = Color.White.copy(alpha = Config.INACTIVE_TICK_ALPHA)
-        )
-    }
-
-    @Composable
-    fun thickSliderColors(buttonColor: Color): SliderColors {
-        return getSliderColors(
-            activeColor = buttonColor,
-            inactiveAlpha = Config.THICK_INACTIVE_TRACK_ALPHA
-        )
-    }
-
-    @Composable
-    fun circularSliderColors(buttonColor: Color): SliderColors {
-        return SliderDefaults.colors(
-            activeTrackColor = buttonColor,
-            activeTickColor = buttonColor,
-            thumbColor = buttonColor,
-            inactiveTrackColor = Color.White.copy(alpha = Config.INACTIVE_TRACK_ALPHA)
-        )
-    }
-
-    @Composable
-    fun simpleSliderColors(buttonColor: Color): SliderColors {
-        return SliderDefaults.colors(
-            activeTrackColor = buttonColor.copy(alpha = Config.SIMPLE_ACTIVE_TRACK_ALPHA),
-            activeTickColor = buttonColor.copy(alpha = Config.SIMPLE_ACTIVE_TRACK_ALPHA),
-            thumbColor = Color.Transparent,
-            inactiveTrackColor = Color.White.copy(alpha = Config.SIMPLE_INACTIVE_TRACK_ALPHA),
-            inactiveTickColor = Color.White.copy(alpha = Config.SIMPLE_INACTIVE_TRACK_ALPHA)
-        )
-    }
-
-    /**
-     * Configuration constants for slider colors
-     */
-    object Config {
-        /** Alpha transparency for inactive track - subtle white appearance */
-        const val INACTIVE_TRACK_ALPHA = 0.15f
-
-        const val THICK_INACTIVE_TRACK_ALPHA = 0.2f
-
-        const val SIMPLE_ACTIVE_TRACK_ALPHA = 0.8f
-
-        const val SIMPLE_INACTIVE_TRACK_ALPHA = 0.1f
-        
-        /** Alpha transparency for inactive ticks */
-        const val INACTIVE_TICK_ALPHA = 0.2f
-        
-        /** Default active color when no theme color is available */
-        val DEFAULT_ACTIVE_COLOR = Color(0xFF1976D2)
-        
-        /** Default inactive color when no theme color is available */
-        val DEFAULT_INACTIVE_COLOR = Color.White.copy(alpha = INACTIVE_TRACK_ALPHA)
     }
 }
+

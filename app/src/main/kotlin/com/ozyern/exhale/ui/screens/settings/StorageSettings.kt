@@ -1,13 +1,11 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,79 +15,80 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.LinearProgressIndicator
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Slider
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
+import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
+import com.ozyern.exhale.playback.ExoDownloadService
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
+import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
-import com.ozyern.exhale.constants.MaxCanvasCacheSizeKey
 import com.ozyern.exhale.constants.MaxImageCacheSizeKey
 import com.ozyern.exhale.constants.MaxSongCacheSizeKey
-import com.ozyern.exhale.constants.SmartTrimmerKey
-import com.ozyern.exhale.extensions.directorySizeBytes
 import com.ozyern.exhale.extensions.tryOrNull
-import com.ozyern.exhale.ui.component.LiquidBackButton
 import com.ozyern.exhale.ui.component.ActionPromptDialog
 import com.ozyern.exhale.ui.component.IconButton
-import com.ozyern.exhale.ui.component.ListPreference
-import com.ozyern.exhale.ui.component.PreferenceEntry
-import com.ozyern.exhale.ui.component.SwitchPreference
-import com.ozyern.exhale.ui.player.CanvasArtworkPlaybackCache
+import com.ozyern.exhale.ui.component.IosSettingsGroup
+import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.ui.utils.formatFileSize
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.encodeUtf8
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
-@OptIn(ExperimentalCoilApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalCoilApi::class, ExperimentalMaterial3Api::class, DelicateCoilApi::class)
 @Composable
 fun StorageSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val context = LocalContext.current
+    val database = LocalDatabase.current.get()
     val imageDiskCache = context.imageLoader.diskCache ?: return
     val playerCache = LocalPlayerConnection.current?.service?.playerCache ?: return
     val downloadCache = LocalPlayerConnection.current?.service?.downloadCache ?: return
 
-    val downloadCacheDir = remember { context.filesDir.resolve("download") }
-    val playerCacheDir = remember { context.filesDir.resolve("exoplayer") }
-
     val coroutineScope = rememberCoroutineScope()
-    val (smartTrimmer, onSmartTrimmerChange) = rememberPreference(
-        key = SmartTrimmerKey,
-        defaultValue = false
-    )
+    val songCacheString = stringResource(R.string.song_cache).lowercase()
+    val imageCacheString = stringResource(R.string.image_cache).lowercase()
     val (maxImageCacheSize, onMaxImageCacheSizeChange) = rememberPreference(
         key = MaxImageCacheSizeKey,
         defaultValue = 512
@@ -98,57 +97,47 @@ fun StorageSettings(
         key = MaxSongCacheSizeKey,
         defaultValue = 1024
     )
-    val (maxCanvasCacheSize, onMaxCanvasCacheSizeChange) = rememberPreference(
-        key = MaxCanvasCacheSizeKey,
-        defaultValue = 256,
-    )
-    var clearCacheDialog by remember { mutableStateOf(false) }
+
     var clearDownloads by remember { mutableStateOf(false) }
+    var clearCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
-    var clearCanvasCacheDialog by remember { mutableStateOf(false) }
+
+    // State for the confirmation dialog
+    var showCacheWarningDialog by remember { mutableStateOf(false) }
+    var cacheType by remember { mutableStateOf("") }
+    var cacheUsage by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var onConfirmAction by remember { mutableStateOf<() -> Unit>({}) }
+
 
     var imageCacheSize by remember {
-        mutableStateOf(imageDiskCache.size)
+        androidx.compose.runtime.mutableLongStateOf(imageDiskCache.size)
     }
     var playerCacheSize by remember {
-        mutableStateOf(0L)
+        androidx.compose.runtime.mutableLongStateOf(tryOrNull { playerCache.cacheSpace } ?: 0)
     }
     var downloadCacheSize by remember {
-        mutableStateOf(0L)
-    }
-    var canvasCacheSize by remember {
-        mutableStateOf(CanvasArtworkPlaybackCache.size())
+        mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
     }
     val imageCacheProgress by animateFloatAsState(
-        targetValue = if (imageDiskCache.maxSize > 0) {
-            (imageCacheSize.toFloat() / imageDiskCache.maxSize).coerceIn(0f, 1f)
-        } else 0f,
+        targetValue = (imageCacheSize.toFloat() / (maxImageCacheSize * 1024 * 1024L)).coerceIn(
+            0f,
+            1f
+        ),
         label = "imageCacheProgress",
     )
-    val maxSongCacheSizeBytes = if (maxSongCacheSize > 0) maxSongCacheSize * 1024 * 1024L else 0L
     val playerCacheProgress by animateFloatAsState(
-        targetValue = if (maxSongCacheSizeBytes > 0) {
-            (playerCacheSize.toFloat() / maxSongCacheSizeBytes).coerceIn(0f, 1f)
-        } else 0f,
+        targetValue = (playerCacheSize.toFloat() / (maxSongCacheSize * 1024 * 1024L)).coerceIn(
+            0f,
+            1f
+        ),
         label = "playerCacheProgress",
     )
-    val canvasCacheProgress by animateFloatAsState(
-        targetValue = if (maxCanvasCacheSize > 0) {
-            (canvasCacheSize.toFloat() / maxCanvasCacheSize).coerceIn(0f, 1f)
-        } else 0f,
-        label = "canvasCacheProgress",
-    )
-
-    val isSmartTrimmerAvailable = maxImageCacheSize != 0 || maxSongCacheSize != 0
-    LaunchedEffect(isSmartTrimmerAvailable) {
-        if (!isSmartTrimmerAvailable && smartTrimmer) onSmartTrimmerChange(false)
-    }
 
     LaunchedEffect(maxImageCacheSize) {
+        SingletonImageLoader.reset()
         if (maxImageCacheSize == 0) {
             coroutineScope.launch(Dispatchers.IO) {
                 imageDiskCache.clear()
-                com.ozyern.exhale.utils.ArtworkStorage.clear(context)
             }
         }
     }
@@ -161,356 +150,278 @@ fun StorageSettings(
             }
         }
     }
-    LaunchedEffect(maxCanvasCacheSize) {
-        CanvasArtworkPlaybackCache.setMaxSize(maxCanvasCacheSize)
-        if (maxCanvasCacheSize == 0) {
-            CanvasArtworkPlaybackCache.clear()
-        }
-    }
 
     LaunchedEffect(imageDiskCache) {
         while (isActive) {
-            com.ozyern.exhale.utils.awaitAppVisible()
             delay(500)
             imageCacheSize = imageDiskCache.size
         }
     }
-    LaunchedEffect(playerCache, playerCacheDir) {
+    LaunchedEffect(playerCache) {
         while (isActive) {
-            com.ozyern.exhale.utils.awaitAppVisible()
             delay(500)
-            playerCacheSize =
-                withContext(Dispatchers.IO) {
-                    val cacheSpace = tryOrNull { playerCache.cacheSpace } ?: 0L
-                    if (cacheSpace == 0L) playerCacheDir.directorySizeBytes() else cacheSpace
-                }
+            playerCacheSize = tryOrNull { playerCache.cacheSpace } ?: 0
         }
     }
-    LaunchedEffect(downloadCache, downloadCacheDir) {
+    LaunchedEffect(downloadCache) {
         while (isActive) {
-            com.ozyern.exhale.utils.awaitAppVisible()
             delay(500)
-            downloadCacheSize =
-                withContext(Dispatchers.IO) {
-                    val cacheSpace = tryOrNull { downloadCache.cacheSpace } ?: 0L
-                    if (cacheSpace == 0L) downloadCacheDir.directorySizeBytes() else cacheSpace
-                }
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            com.ozyern.exhale.utils.awaitAppVisible()
-            delay(500)
-            canvasCacheSize = CanvasArtworkPlaybackCache.size()
+            downloadCacheSize = tryOrNull { downloadCache.cacheSpace } ?: 0
         }
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
-            .verticalScroll(rememberScrollState())
-            // Below the content, not around the viewport: the page scrolls on under the dock.
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
-            // The 16dp every settings page lines its cards up on. 12 here, plus the switches' own 16,
-            // put the switch cards and the storage cards on two different edges.
-            .padding(vertical = 12.dp)
-    ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
-            )
-        )
-
-        // Offline mode by hand, for a plane or a metered connection: Home keeps to what the phone
-        // has. Without it, offline mode still comes on by itself whenever there is no internet.
-        val (offlineMode, onOfflineModeChange) = rememberPreference(com.ozyern.exhale.constants.OfflineModeKey, false)
-        SwitchPreference(
-            title = { Text("Offline mode") },
-            description = "Home shows only songs on your phone: downloaded, saved or fully cached. Comes on by itself whenever there is no internet",
-            icon = { Icon(painterResource(R.drawable.offline), null) },
-            checked = offlineMode,
-            onCheckedChange = onOfflineModeChange,
-        )
-
-        // Save to device as MP3: converted once at 320 kbps, for people whose other players,
-        // cars or speakers want MP3. Off keeps the stream's own M4A, byte for byte.
-        val (saveAsMp3, onSaveAsMp3Change) = rememberPreference(com.ozyern.exhale.constants.SaveAsMp3Key, false)
-        SwitchPreference(
-            title = { Text("Save to device as MP3") },
-            description = if (saveAsMp3) {
-                "Converted to MP3 at 320 kbps with title, artist, album and cover. MP3 is a re-encode, so it is a hair below the original"
-            } else {
-                "Off: songs are saved as the original M4A, no conversion and nothing lost"
-            },
-            icon = { Icon(painterResource(R.drawable.download), null) },
-            checked = saveAsMp3,
-            onCheckedChange = onSaveAsMp3Change,
-        )
-
-        SwitchPreference(
-            title = { Text(stringResource(R.string.smart_trimmer)) },
-            description = stringResource(R.string.smart_trimmer_description),
-            checked = smartTrimmer && isSmartTrimmerAvailable,
-            onCheckedChange = onSmartTrimmerChange,
-            isEnabled = isSmartTrimmerAvailable,
-        )
-
-        // --- Section: Downloads ---
-        CacheCard(
-            icon = R.drawable.ic_download,
-            title = stringResource(R.string.downloaded_songs),
-            description = stringResource(R.string.size_used, formatFileSize(downloadCacheSize)),
-            progress = null,
-            actions = {
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.clear_all_downloads)) },
-                    onClick = { clearDownloads = true },
+    if (clearDownloads) {
+        ActionPromptDialog(
+            title = stringResource(R.string.clear_all_downloads),
+            onDismiss = { clearDownloads = false },
+            onConfirm = {
+                // Route through DownloadService/DownloadManager, not the cache directly:
+                // stomping downloadCache bypasses DownloadManager's own index, which keeps
+                // reporting those songs as downloaded (and can re-trigger them) since it
+                // never saw the removal.
+                DownloadService.sendRemoveAllDownloads(
+                    context,
+                    ExoDownloadService::class.java,
+                    false,
                 )
+                clearDownloads = false
+            },
+            onCancel = { clearDownloads = false },
+            content = {
+                Text(text = stringResource(R.string.clear_downloads_dialog))
             }
         )
-
-        if (clearDownloads) {
-            ActionPromptDialog(
-                title = stringResource(R.string.clear_all_downloads),
-                onDismiss = { clearDownloads = false },
-                onConfirm = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        downloadCache.keys.forEach { key ->
-                            downloadCache.removeResource(key)
-                        }
+    }
+    if (clearCacheDialog) {
+        ActionPromptDialog(
+            title = stringResource(R.string.clear_song_cache),
+            onDismiss = { clearCacheDialog = false },
+            onConfirm = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    playerCache.keys.forEach { key ->
+                        playerCache.removeResource(key)
                     }
-                    clearDownloads = false
-                },
-                onCancel = { clearDownloads = false },
-                content = {
-                    Text(text = stringResource(R.string.clear_downloads_dialog))
                 }
-            )
-        }
-
-        // --- Section: Song cache ---
-        CacheCard(
-            icon = R.drawable.ic_music,
-            title = stringResource(R.string.song_cache),
-            description = if (maxSongCacheSize == -1) {
-                stringResource(R.string.size_used, formatFileSize(playerCacheSize))
-            } else {
-                "${formatFileSize(playerCacheSize)} / ${formatFileSize(maxSongCacheSize * 1024 * 1024L)}"
+                clearCacheDialog = false
             },
-            progress = if (maxSongCacheSize > 0) playerCacheProgress else null,
-            actions = {
-                ListPreference(
-                    title = { Text(stringResource(R.string.max_cache_size)) },
-                    selectedValue = maxSongCacheSize,
-                    values = listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1),
-                    valueText = {
-                        when (it) {
-                            0 -> stringResource(R.string.disable)
-                            -1 -> stringResource(R.string.unlimited)
-                            else -> formatFileSize(it * 1024 * 1024L)
-                        }
-                    },
-                    onValueSelected = onMaxSongCacheSizeChange,
-                )
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.clear_song_cache)) },
-                    onClick = { clearCacheDialog = true },
-                )
+            onCancel = { clearCacheDialog = false },
+            content = {
+                Text(text = stringResource(R.string.clear_song_cache_dialog))
             }
         )
-
-        if (clearCacheDialog) {
-            ActionPromptDialog(
-                title = stringResource(R.string.clear_song_cache),
-                onDismiss = { clearCacheDialog = false },
-                onConfirm = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        playerCache.keys.forEach { key ->
-                            playerCache.removeResource(key)
-                        }
-                    }
-                    clearCacheDialog = false
-                },
-                onCancel = { clearCacheDialog = false },
-                content = {
-                    Text(text = stringResource(R.string.clear_song_cache_dialog))
+    }
+    if (clearImageCacheDialog) {
+        ActionPromptDialog(
+            title = stringResource(R.string.clear_image_cache),
+            onDismiss = { clearImageCacheDialog = false },
+            onConfirm = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    // Let Coil update its journal and cache size atomically.
+                    // Deleting backing files bypasses the live DiskCache index.
+                    imageDiskCache.clear()
+                    context.imageLoader.memoryCache?.clear()
                 }
-            )
-        }
-
-        // --- Section: Image cache ---
-        CacheCard(
-            icon = R.drawable.image,
-            title = stringResource(R.string.image_cache),
-            description = if (maxImageCacheSize > 0) {
-                "${formatFileSize(imageCacheSize)} / ${formatFileSize(imageDiskCache.maxSize)}"
-            } else {
-                stringResource(R.string.disable)
+                clearImageCacheDialog = false
             },
-            progress = if (maxImageCacheSize > 0) imageCacheProgress else null,
-            actions = {
-                ListPreference(
-                    title = { Text(stringResource(R.string.max_cache_size)) },
-                    selectedValue = maxImageCacheSize,
-                    values = listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192),
-                    valueText = {
-                        when (it) {
-                            0 -> stringResource(R.string.disable)
-                            else -> formatFileSize(it * 1024 * 1024L)
-                        }
-                    },
-                    onValueSelected = onMaxImageCacheSizeChange,
-                )
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.clear_image_cache)) },
-                    onClick = { clearImageCacheDialog = true },
-                )
+            onCancel = { clearImageCacheDialog = false },
+            content = {
+                Text(text = stringResource(R.string.clear_image_cache_dialog))
             }
         )
-
-        if (clearImageCacheDialog) {
-            ActionPromptDialog(
-                title = stringResource(R.string.clear_image_cache),
-                onDismiss = { clearImageCacheDialog = false },
-                onConfirm = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        imageDiskCache.clear()
-                        com.ozyern.exhale.utils.ArtworkStorage.clear(context)
-                    }
-                    clearImageCacheDialog = false
-                },
-                onCancel = { clearImageCacheDialog = false },
-                content = {
-                    Text(text = stringResource(R.string.clear_image_cache_dialog))
-                }
-            )
-        }
-
-        // --- Section: Canvas cache ---
-        CacheCard(
-            icon = R.drawable.motion_photos_on,
-            title = stringResource(R.string.canvas_cache),
-            description = if (maxCanvasCacheSize > 0) {
-                stringResource(
-                    R.string.canvas_cache_usage,
-                    stringResource(R.string.canvas_cache_items, canvasCacheSize),
-                    stringResource(R.string.canvas_cache_items, maxCanvasCacheSize),
-                )
-            } else {
-                stringResource(R.string.disable)
-            },
-            progress = if (maxCanvasCacheSize > 0) canvasCacheProgress else null,
-            actions = {
-                ListPreference(
-                    title = { Text(stringResource(R.string.max_cache_size)) },
-                    selectedValue = maxCanvasCacheSize,
-                    values = listOf(0, 64, 128, 256, 512, 1024),
-                    valueText = {
-                        when (it) {
-                            0 -> stringResource(R.string.disable)
-                            else -> stringResource(R.string.canvas_cache_items, it)
-                        }
-                    },
-                    onValueSelected = onMaxCanvasCacheSizeChange,
-                )
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.clear_canvas_cache)) },
-                    onClick = { clearCanvasCacheDialog = true },
-                )
-            }
-        )
-
-        if (clearCanvasCacheDialog) {
-            ActionPromptDialog(
-                title = stringResource(R.string.clear_canvas_cache),
-                onDismiss = { clearCanvasCacheDialog = false },
-                onConfirm = {
-                    CanvasArtworkPlaybackCache.clear()
-                    clearCanvasCacheDialog = false
-                },
-                onCancel = { clearCanvasCacheDialog = false },
-                content = {
-                    Text(text = stringResource(R.string.clear_canvas_cache_dialog))
-                }
-            )
-        }
     }
 
-    SettingsTopAppBar(
-        title = { Text(stringResource(R.string.storage)) },
-        navigationIcon = {
-            LiquidBackButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-                icon = R.drawable.chevron_back,
-            )
-        }
-    )
-}
-
-@Composable
-fun CacheCard(
-    icon: Int,
-    title: String,
-    description: String,
-    progress: Float?,
-    actions: @Composable () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        // Flat and inset, like every other grouped block. `surface` is now the settings PAGE
-        // colour, so a card painted with it would have been invisible against the background —
-        // the group tint is what separates a card from the page here, not a shadow.
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = SettingsDimensions.groupSurfaceColor(),
-        ),
-        shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Card(
-                    modifier = Modifier.padding(end = 12.dp),
-                    shape = MaterialTheme.shapes.small,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+    // Confirmation Dialog
+    if (showCacheWarningDialog) {
+        AlertDialog(
+            onDismissRequest = { showCacheWarningDialog = false },
+            title = { Text(stringResource(R.string.cache_size_warning_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.cache_size_warning_message,
+                        formatFileSize(cacheUsage),
+                        cacheType
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onConfirmAction()
+                        showCacheWarningDialog = false
+                    }
                 ) {
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(icon),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (progress != null) {
-                Spacer(Modifier.padding(top = 8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LinearProgressIndicator(
-                        progress = progress,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        strokeCap = StrokeCap.Round
-                    )
-                    // percent label
                     Text(
-                        text = "${(progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.cache_size_warning_confirm),
+                        color = AppTheme.colorScheme.error
                     )
                 }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCacheWarningDialog = false }) {
+                    Text(stringResource(id = android.R.string.cancel))
+                }
             }
-            Spacer(Modifier.padding(4.dp))
-            actions()
-        }
+        )
+    }
+
+    SettingsPage(
+        navController = navController,
+        title = stringResource(R.string.storage),
+        pageColor = IosTheme.colors.systemGroupedBackground,
+        horizontalPadding = 16.dp,
+    ) {
+        IosSettingsGroup(
+            title = "Usage",
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.storage),
+                    title = { Text(stringResource(R.string.downloaded_songs)) },
+                    description = {
+                        Text(text = formatFileSize(downloadCacheSize))
+                    }
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.clear_all),
+                    title = { Text(stringResource(R.string.clear_all_downloads)) },
+                    onClick = {
+                        clearDownloads = true
+                    }
+                )
+            )
+        )
+
+        IosSettingsGroup(
+            title = stringResource(R.string.song_cache),
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.cached),
+                    title = { Text(stringResource(R.string.max_song_cache_size)) },
+                    description = {
+                        val songCacheValues =
+                            remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
+                        Column {
+                            Text(
+                                text = when (maxSongCacheSize) {
+                                    0 -> stringResource(R.string.disable)
+                                    -1 -> stringResource(R.string.unlimited)
+                                    else -> formatFileSize(maxSongCacheSize * 1024 * 1024L)
+                                }
+                            )
+                            Slider(
+                                value = songCacheValues.indexOf(maxSongCacheSize).toFloat(),
+                                onValueChange = {
+                                    val newValue = songCacheValues[it.roundToInt()]
+                                    val newLimitInBytes = if (newValue == -1) {
+                                        Long.MAX_VALUE
+                                    } else {
+                                        newValue * 1024 * 1024L
+                                    }
+
+                                    if (newLimitInBytes < playerCacheSize) {
+                                        cacheUsage = playerCacheSize
+                                        cacheType = songCacheString
+                                        onConfirmAction = { onMaxSongCacheSizeChange(newValue) }
+                                        showCacheWarningDialog = true
+                                    } else {
+                                        onMaxSongCacheSizeChange(newValue)
+                                    }
+                                },
+                                steps = songCacheValues.size - 2,
+                                valueRange = 0f..(songCacheValues.size - 1).toFloat()
+                            )
+                            LinearProgressIndicator(
+                                progress = { playerCacheProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                                strokeCap = StrokeCap.Round
+                            )
+                            Spacer(modifier = Modifier.padding(2.dp))
+                            Text(
+                                text = if (maxSongCacheSize == -1) {
+                                    formatFileSize(playerCacheSize)
+                                } else {
+                                    "${formatFileSize(playerCacheSize)} / ${
+                                        formatFileSize(
+                                            maxSongCacheSize * 1024 * 1024L
+                                        )
+                                    }"
+                                },
+                                style = AppTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.clear_all),
+                    title = { Text(stringResource(R.string.clear_song_cache)) },
+                    onClick = {
+                        clearCacheDialog = true
+                    }
+                )
+            )
+        )
+
+        IosSettingsGroup(
+            title = stringResource(R.string.image_cache),
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.manage_search),
+                    title = { Text(stringResource(R.string.max_image_cache_size)) },
+                    description = {
+                        val imageCacheValues =
+                            remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
+                        Column {
+                            Text(
+                                text = when (maxImageCacheSize) {
+                                    0 -> stringResource(R.string.disable)
+                                    else -> formatFileSize(maxImageCacheSize * 1024 * 1024L)
+                                }
+                            )
+                            Slider(
+                                value = imageCacheValues.indexOf(maxImageCacheSize).toFloat(),
+                                onValueChange = {
+                                    val newValue = imageCacheValues[it.roundToInt()]
+                                    val newLimitInBytes = newValue * 1024 * 1024L
+
+                                    if (newLimitInBytes < imageCacheSize) {
+                                        cacheUsage = imageCacheSize
+                                        cacheType = imageCacheString
+                                        onConfirmAction = { onMaxImageCacheSizeChange(newValue) }
+                                        showCacheWarningDialog = true
+                                    } else {
+                                        onMaxImageCacheSizeChange(newValue)
+                                    }
+                                },
+                                steps = imageCacheValues.size - 2,
+                                valueRange = 0f..(imageCacheValues.size - 1).toFloat()
+                            )
+                            LinearProgressIndicator(
+                                progress = { imageCacheProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                                strokeCap = StrokeCap.Round
+                            )
+                            Spacer(modifier = Modifier.padding(2.dp))
+                            Text(
+                                text = "${formatFileSize(imageCacheSize)} / ${
+                                    formatFileSize(
+                                        maxImageCacheSize * 1024 * 1024L
+                                    )
+                                }",
+                                style = AppTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.clear_all),
+                    title = { Text(stringResource(R.string.clear_image_cache)) },
+                    onClick = {
+                        clearImageCacheDialog = true
+                    }
+                )
+            )
+        )
+        Spacer(Modifier.padding(bottom = 30.dp))
+    
     }
 }

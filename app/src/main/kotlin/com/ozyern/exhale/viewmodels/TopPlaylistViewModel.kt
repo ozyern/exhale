@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
@@ -12,33 +9,39 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.constants.MyTopFilter
 import com.ozyern.exhale.db.MusicDatabase
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.ozyern.exhale.utils.dataStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
-@HiltViewModel
-class TopPlaylistViewModel
-@Inject
-constructor(
-    @ApplicationContext context: Context,
+class TopPlaylistViewModel(
+    context: Context,
     database: MusicDatabase,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val top = savedStateHandle.get<String>("top")!!
+    val top = requireNotNull(savedStateHandle.get<String>("top")) { "Missing top" }
+    val thumbArg = savedStateHandle.get<String>("thumb")?.takeIf { it.isNotEmpty() }
 
     val topPeriod = MutableStateFlow(MyTopFilter.ALL_TIME)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val topSongs =
-        topPeriod
-            .flatMapLatest { period ->
-                database.mostPlayedSongs(period.toTimeMillis(), top.toInt())
+        combine(
+            topPeriod,
+            context.dataStore.data.map { (it[HideVideoSongsKey] ?: false) || (it[DataSaverEnabledKey] ?: false) }.distinctUntilChanged()
+        ) { period, hideVideoSongs -> period to hideVideoSongs }
+            .flatMapLatest { (period, hideVideoSongs) ->
+                database.mostPlayedSongs(period.toTimeMillis(), top.toInt()).map { songs ->
+                    if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
+                }
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 }

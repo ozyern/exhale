@@ -1,19 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
+    android:tint="?attr/colorOnSurface"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Search, resting: a lens and its handle in one even stroke. -->
     <path
-        android:pathData="M10.6,4.4 A6.2,6.2 0 1 1 10.6,16.8 A6.2,6.2 0 1 1 10.6,4.4 Z"
-        android:strokeColor="@android:color/white"
-        android:strokeWidth="2.1"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M15.4,15.4 L20,20"
-        android:strokeColor="@android:color/white"
-        android:strokeWidth="2.3"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="@android:color/white"
+        android:pathData="m3.028,10.269c0,4.041 3.288,7.328 7.328,7.328 1.598,0 3.058,-0.514 4.261,-1.377l4.518,4.527c0.211,0.211 0.487,0.312 0.781,0.312 0.624,0 1.056,-0.468 1.056,-1.084 0,-0.294 -0.11,-0.56 -0.303,-0.753L16.178,14.704C17.124,13.474 17.684,11.94 17.684,10.269 17.684,6.228 14.397,2.941 10.356,2.941 6.316,2.941 3.028,6.228 3.028,10.269ZM4.598,10.269c0,-3.177 2.58,-5.758 5.758,-5.758 3.177,0 5.758,2.58 5.758,5.758 0,3.177 -2.58,5.758 -5.758,5.758 -3.177,0 -5.758,-2.58 -5.758,-5.758z" />
 </vector>

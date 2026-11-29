@@ -1,36 +1,39 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens
 
-import com.kyant.backdrop.backdrops.layerBackdrop
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.unit.sp
+import com.ozyern.exhale.ui.utils.sharedTitleTarget
+
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.valentinilk.shimmer.shimmer
+import com.ozyern.exhale.ui.utils.Motion
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
+import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -39,1295 +42,836 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.ozyern.exhale.ui.ios.compat.Checkbox
+import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.IconButton
+import com.ozyern.exhale.ui.ios.compat.LocalContentColor
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.ripple
+import com.ozyern.exhale.ui.ios.compat.Surface
+import androidx.compose.foundation.shape.CircleShape
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.core.net.toUri
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ozyern.exhale.ui.utils.readableListWidth
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
-import androidx.compose.ui.util.fastForEachIndexed
-import androidx.compose.ui.zIndex
-import androidx.core.net.toUri
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
-import androidx.navigation.NavController
-import androidx.palette.graphics.Palette
-import coil3.compose.AsyncImage
-import com.ozyern.exhale.ui.component.rememberScrollEdge
-import com.ozyern.exhale.ui.component.scrollEdgeScrim
-import com.ozyern.exhale.ui.component.PlayShuffleButton
-import com.ozyern.exhale.ui.component.LoadingRing
-import com.ozyern.exhale.ui.component.LiquidBackButton
-import com.ozyern.exhale.ui.component.CollectionPlay
-import com.ozyern.exhale.ui.component.CollectionShuffle
-import com.ozyern.exhale.ui.component.heroParallax
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.size.Size
-import coil3.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import android.content.ContentValues
-import android.os.Build
-import android.provider.MediaStore
-import androidx.compose.foundation.border
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Color
+import com.ozyern.exhale.constants.AppBarHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastForEachReversed
+import org.koin.androidx.compose.koinViewModel
+import androidx.media3.exoplayer.offline.Download
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import com.ozyern.exhale.ui.utils.resize
 import com.ozyern.exhale.LocalDatabase
+import com.ozyern.exhale.LocalTabView
 import com.ozyern.exhale.LocalDownloadUtil
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
-import com.ozyern.exhale.ui.component.liquidGlassSurface
-import com.ozyern.exhale.ui.component.lightGlass
-import com.ozyern.exhale.constants.AppBarHeight
-import com.ozyern.exhale.constants.DisableBlurKey
+import com.composables.sfsymbols.SfSymbols
+import androidx.compose.ui.res.painterResource
+import com.composables.sfsymbols.monochrome.SFECircle
+import com.composables.sfsymbols.monochrome.SFXmark
+import com.composables.sfsymbols.monochrome.SFShuffle
+import com.composables.sfsymbols.monochrome.SFSquareStack
+import com.composables.sfsymbols.monochrome.SFStar
 import com.ozyern.exhale.constants.HideExplicitKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.AlbumCanvasEnabledKey
 import com.ozyern.exhale.db.entities.Album
-import com.ozyern.exhale.extensions.togglePlayPause
+import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.playback.ExoDownloadService
+import com.ozyern.exhale.playback.combinedDownloadState
+import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.playback.queues.LocalAlbumRadio
+import com.ozyern.exhale.playback.queues.YouTubeQueue
+import com.ozyern.exhale.ui.component.AlbumGradient
+import com.ozyern.exhale.ui.component.ExpandableText
+import com.ozyern.exhale.ui.component.ContrastCircleButton
+import com.ozyern.exhale.ui.component.GlassCircleButton
+import com.ozyern.exhale.ui.component.HeroCardHeader
 import com.ozyern.exhale.ui.component.IconButton
+import com.ozyern.exhale.ui.component.LinkSegment
+import com.ozyern.exhale.ui.component.LocalAppBackdrop
+import com.ozyern.exhale.ui.component.GlassComponent
+import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
+import com.ozyern.exhale.ui.component.resolvedTextColor
 import com.ozyern.exhale.ui.component.LocalMenuState
+import com.ozyern.exhale.ui.component.isGlassAllowed
+import androidx.compose.ui.graphics.isSpecified
+import com.ozyern.exhale.LocalAmbientBackgroundColor
+import com.ozyern.exhale.ui.component.asSoftIconTint
+import com.ozyern.exhale.ui.utils.additiveChrome
+import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
+import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberBackdropFreeze
+import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.NavigationTitle
 import com.ozyern.exhale.ui.component.SongListItem
 import com.ozyern.exhale.ui.component.YouTubeGridItem
-import com.ozyern.exhale.ui.component.shimmer.ButtonPlaceholder
-import com.ozyern.exhale.ui.component.shimmer.ListItemPlaceHolder
-import com.ozyern.exhale.ui.component.shimmer.ShimmerHost
-import com.ozyern.exhale.ui.component.shimmer.TextPlaceholder
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.menu.AlbumMenu
 import com.ozyern.exhale.ui.menu.SelectionSongMenu
 import com.ozyern.exhale.ui.menu.SongMenu
 import com.ozyern.exhale.ui.menu.YouTubeAlbumMenu
-import com.ozyern.exhale.ui.theme.PlayerColorExtractor
-import com.ozyern.exhale.ui.utils.ItemWrapper
+import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.utils.backToMain
+import com.ozyern.exhale.ui.utils.albumRoute
+import com.ozyern.exhale.ui.utils.artistRoute
+import com.ozyern.exhale.models.toMediaMetadata
+import com.ozyern.exhale.ui.utils.pendingSharedArtworkThumbFor
+import com.ozyern.exhale.ui.component.SongRowSkeleton
+import com.ozyern.exhale.ui.component.ShimmerLine
+import com.ozyern.exhale.ui.component.ThumbThenFullHero
+import com.ozyern.exhale.ui.component.SeededShimmerHero
+import com.ozyern.exhale.ui.component.GlassPillRow
+import com.ozyern.exhale.ui.component.pillGlassBackground
+import com.ozyern.exhale.ui.component.backExitModifier
+import com.ozyern.exhale.ui.component.rememberDetailChromeEntrance
+import com.ozyern.exhale.ui.utils.rememberHeroZoom
+import com.ozyern.exhale.ui.utils.heroPullZoom
+import com.ozyern.exhale.ui.utils.listOverscroll
+import com.ozyern.exhale.ui.utils.fadingEdge
+import com.ozyern.exhale.ui.player.CanvasArtworkPlayer
+import com.ozyern.exhale.ui.theme.HeroTintedContent
+import com.ozyern.exhale.ui.component.rememberHeroTint
+import com.ozyern.exhale.ui.component.rememberHeroTopBlur
+import com.ozyern.exhale.utils.listItemShape
 import com.ozyern.exhale.utils.makeTimeString
 import com.ozyern.exhale.utils.rememberPreference
-import com.ozyern.exhale.viewmodels.AlbumUiState
+import com.ozyern.exhale.ui.component.AnimatedPlayPauseIcon
 import com.ozyern.exhale.viewmodels.AlbumViewModel
-import com.valentinilk.shimmer.shimmer
+import com.ozyern.exhale.ui.component.HeroMergeBand
+import com.ozyern.exhale.ui.component.HeroMergeBandHeight
+import com.ozyern.exhale.ui.component.HeroScrollBlur
+import com.ozyern.exhale.ui.component.HeroTopBlur
+import com.music.innertube.models.SongItem
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import com.ozyern.exhale.ui.theme.albumPagePalette
+import com.ozyern.exhale.ui.theme.rememberDominantArtworkColor
 
-// ============================================================================
-// COVER ARTWORK DOWNLOAD
-// ============================================================================
-
-/**
- * Saves the album's cover art to the gallery at the requested resolution.
- *
- * @param quality edge length in pixels: 512 (small), 768 (medium), 1024 (large).
- */
-suspend fun downloadAlbumCover(
-    context: android.content.Context,
-    imageUrl: String?,
-    albumTitle: String,
-    quality: Int = 1024,
-): Boolean {
-    if (imageUrl.isNullOrEmpty()) return false
-
-    return try {
-        val request = ImageRequest.Builder(context)
-            .data(imageUrl)
-            .size(Size(quality, quality))
-            .allowHardware(false)
-            .build()
-
-        val result = context.imageLoader.execute(request)
-        val bitmap = result.image?.toBitmap() ?: return false
-
-        val qualityLabel = when (quality) {
-            512 -> "small"
-            768 -> "medium"
-            1024 -> "large"
-            else -> "custom"
-        }
-
-        val filename = "${albumTitle.replace("/", "_")}_${qualityLabel}_${System.currentTimeMillis()}.jpg"
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Exhale")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-        }
-
-        val imageUri = context.contentResolver.insert(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            contentValues
-        ) ?: return false
-
-        context.contentResolver.openOutputStream(imageUri)?.use { outputStream ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            contentValues.clear()
-            contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            context.contentResolver.update(imageUri, contentValues, null, null)
-        }
-
-        true
-    } catch (e: Exception) {
-        e.printStackTrace()
-        false
-    }
-}
-
-// ============================================================================
-// COVER QUALITY PICKER
-// ============================================================================
-
-/** One selectable resolution, so the three rows cannot drift apart. */
-private data class CoverQuality(
-    val pixels: Int,
-    val label: String,
-    val approxSize: String,
-)
-
-private val CoverQualities = listOf(
-    CoverQuality(512, "Small", "~50 KB"),
-    CoverQuality(768, "Medium", "~100 KB"),
-    CoverQuality(1024, "Large", "~200 KB"),
-)
-
-/**
- * Resolution picker for "save cover art".
- *
- * Three near-identical `RadioButton` rows was the wrong control for this: the choice is really
- * *how big*, and a radio dot communicates none of that. Each option is now a card that leads with
- * its own pixel dimensions, so the thing being chosen is legible at a glance and the selected state
- * is the card itself lighting up rather than a 20dp dot changing colour.
- */
-@Composable
-private fun QualitySelectionDialog(
-    onDismiss: () -> Unit,
-    onQualitySelected: (Int) -> Unit,
-) {
-    var selectedQuality by remember { mutableStateOf(1024) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        title = {
-            Text(
-                text = "Save cover art",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Pick a resolution. The image is saved to Pictures/Exhale.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
-
-                CoverQualities.forEach { option ->
-                    val selected = selectedQuality == option.pixels
-                    val shape = RoundedCornerShape(18.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
-                                }
-                            )
-                            .border(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                shape = shape,
-                            )
-                            .selectable(
-                                selected = selected,
-                                onClick = { selectedQuality = option.pixels },
-                                role = Role.RadioButton,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        // The dimensions ARE the choice, so they lead the row instead of
-                        // hiding in a parenthetical after the adjective.
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(
-                                    if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = option.pixels.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = option.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "${option.pixels} × ${option.pixels} · ${option.approxSize}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        if (selected) {
-                            Icon(
-                                painter = painterResource(R.drawable.check),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                shape = RoundedCornerShape(percent = 50),
-                onClick = {
-                    onQualitySelected(selectedQuality)
-                    onDismiss()
-                },
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AlbumScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
-    viewModel: AlbumViewModel = hiltViewModel(),
+    viewModel: AlbumViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
-    val database = LocalDatabase.current
+    val database = LocalDatabase.current.get()
     val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val scope = rememberCoroutineScope()
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val currentFormat by playerConnection.currentFormat.collectAsState(initial = null)
 
     val playlistId by viewModel.playlistId.collectAsState()
     val albumWithSongs by viewModel.albumWithSongs.collectAsState()
-    // The "About this album": YouTube's own editorial note, when the release has one.
-    val albumBrowseId = albumWithSongs?.album?.id
-    var albumAbout by remember(albumBrowseId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(albumBrowseId) {
-        val id = albumBrowseId ?: return@LaunchedEffect
-        albumAbout = withContext(Dispatchers.IO) {
-            com.ozyern.exhale.innertube.YouTube.albumDescription(id).getOrNull()
-        }
-    }
-    val uiState by viewModel.uiState.collectAsState()
+    val artistSignatureUrl by viewModel.artistSignatureUrl.collectAsState()
+    val artistBundledLogo by viewModel.artistBundledLogo.collectAsState()
     val otherVersions by viewModel.otherVersions.collectAsState()
+    val releasesForYou by viewModel.releasesForYou.collectAsState()
+    val description by viewModel.description.collectAsState()
+    val descriptionRuns by viewModel.descriptionRuns.collectAsState()
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
+    val dataSaverEnabled by rememberPreference(key = DataSaverEnabledKey, defaultValue = false)
+    val hideVideoSongsPref by rememberPreference(key = HideVideoSongsKey, defaultValue = false)
+    val hideVideoSongs = if (dataSaverEnabled) true else hideVideoSongsPref
+    val albumCanvasEnabledPref by rememberPreference(key = AlbumCanvasEnabledKey, defaultValue = false)
+    val albumCanvasEnabled = if (dataSaverEnabled) false else albumCanvasEnabledPref
 
-    // System bars padding
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    val albumCanvas = rememberAlbumCanvas(
+        albumTitle = albumWithSongs?.album?.title,
+        artistName = albumWithSongs?.artists?.joinToString { it.name }?.takeIf { it.isNotEmpty() },
+        firstSongTitle = albumWithSongs?.songs?.firstOrNull()?.song?.title
+    )
+    val canvasArtwork = albumCanvas.artwork
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
-
-    // Cover-art download state
-    var downloadingCover by remember { mutableStateOf(false) }
-    var showQualityDialog by remember { mutableStateOf(false) }
-
-
-    val wrappedSongs = remember(albumWithSongs, hideExplicit) {
-        val filteredSongs = if (hideExplicit) {
-            albumWithSongs?.songs?.filter { !it.song.explicit } ?: emptyList()
-        } else {
-            albumWithSongs?.songs ?: emptyList()
+    val filteredSongs = remember(albumWithSongs, hideExplicit, hideVideoSongs) {
+        var songs = albumWithSongs?.songs ?: emptyList()
+        if (hideExplicit) {
+            songs = songs.filter { !it.song.explicit }
         }
-        filteredSongs.map { item -> ItemWrapper(item) }.toMutableStateList()
+        if (hideVideoSongs) {
+            songs = songs.filter { !it.song.isVideo }
+        }
+        songs
     }
 
-    var selection by remember { mutableStateOf(false) }
-
-    if (selection) {
-        BackHandler {
-            selection = false
+    var inSelectMode by rememberSaveable { mutableStateOf(false) }
+    val selection = rememberSaveable(
+        saver = listSaver<MutableList<String>, String>(
+            save = { it.toList() },
+            restore = { it.toMutableStateList() }
+        )
+    ) { mutableStateListOf() }
+    val onExitSelectionMode = {
+        inSelectMode = false
+        selection.clear()
+    }
+    if (inSelectMode) {
+        BackHandler(onBack = onExitSelectionMode)
+    }
+    LaunchedEffect(filteredSongs) {
+        selection.fastForEachReversed { songId ->
+            if (filteredSongs.find { it.id == songId } == null) {
+                selection.remove(songId)
+            }
         }
     }
 
-    val downloadUtil = LocalDownloadUtil.current
-    var downloadState by remember { mutableStateOf(Download.STATE_STOPPED) }
+    val downloadUtil = LocalDownloadUtil.current.get()
+    var showRemoveDownloadDialog by rememberSaveable { mutableStateOf(false) }
+    if (showRemoveDownloadDialog) {
+        com.ozyern.exhale.ui.component.ActionPromptDialog(
+            title = stringResource(R.string.remove_download),
+            onDismiss = { showRemoveDownloadDialog = false },
+            onCancel = { showRemoveDownloadDialog = false },
+            onConfirm = {
+                showRemoveDownloadDialog = false
+                com.ozyern.exhale.playback.removeDownloads(context, filteredSongs.map { it.id })
+            },
+        ) { Text(stringResource(R.string.remove_download)) }
+    }
+    var downloadState by remember {
+        mutableIntStateOf(Download.STATE_STOPPED)
+    }
 
     LaunchedEffect(albumWithSongs) {
-        val songs = albumWithSongs?.songs?.map { it.id }
+        val songs = albumWithSongs?.songs
         if (songs.isNullOrEmpty()) return@LaunchedEffect
         downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it]?.state == Download.STATE_QUEUED ||
-                                downloads[it]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
+            downloadState = combinedDownloadState(songs, downloads) { it.id }
         }
     }
 
-    // State for LazyColumn to track scroll
+    val hasExplicitContent = remember(albumWithSongs) {
+        albumWithSongs?.album?.explicit == true
+    }
+
     val lazyListState = rememberLazyListState()
 
-    // The album's motion artwork: iOS's editorial loop for this album,
-    // playing where the cover is. Looked up once per album, and only with animated covers on.
-    val (animatedCovers) = rememberPreference(com.ozyern.exhale.constants.ExhaleCanvasKey, true)
-    var albumMotion by remember(albumWithSongs?.album?.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(albumWithSongs?.album?.id, animatedCovers) {
-        val album = albumWithSongs?.album ?: return@LaunchedEffect
-        if (!animatedCovers) {
-            albumMotion = null
-            return@LaunchedEffect
-        }
-        val artist = albumWithSongs?.artists?.firstOrNull()?.name ?: return@LaunchedEffect
-        albumMotion = withContext(Dispatchers.IO) {
-            runCatching {
-                com.ozyern.exhale.canvas.providers.AppleMusicCanvasProvider
-                    .getByAlbumArtist(album.title, artist)
-                    ?.preferredAnimationUrl
-            }.getOrNull()
-        }
-    }
-    // Only while the header is on screen: a loop playing under a scrolled list is battery for nothing.
-    val headerVisible by remember { derivedStateOf { lazyListState.firstVisibleItemIndex == 0 } }
-
-
-    val showTopBarTitle by remember {
-        derivedStateOf {
-            lazyListState.firstVisibleItemIndex > 0
-        }
-    }
+    // Per-screen Haze source: the artwork head + its tint plane together become the
+    // backdrop that HeroMergeBand/HeroTopBlur sample through, so the hero visibly
+    // dissolves into the page and under the status bar. Self-contained per screen —
+    // no global threading through the composition tree.
+    val hazeState = remember { HazeState() }
 
     val transparentAppBar by remember {
         derivedStateOf {
-            !disableBlur && !selection && !showTopBarTitle
+            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 100
         }
     }
 
-    // The release page: the sleeve's colours for the whole page, the artwork behind the
-    // list, a band of blur across the join, and the track list numbered underneath.
-    val seed = com.ozyern.exhale.ui.utils.LocalCollectionSeed.current
-    val palette = com.ozyern.exhale.ui.component.rememberReleasePalette(seed?.thumbnail ?: albumWithSongs?.album?.thumbnailUrl)
-    val albumBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-    var searching by rememberSaveable(albumBrowseId) { mutableStateOf(false) }
-    var query by rememberSaveable(albumBrowseId) { mutableStateOf("") }
-    val closeSearch = {
-        searching = false
-        query = ""
-    }
-    BackHandler(enabled = searching && !selection) { closeSearch() }
-    val visibleSongs = remember(wrappedSongs.toList(), query) {
-        wrappedSongs.withIndex().filter { (_, w) ->
-            query.isBlank() ||
-                w.item.song.title.contains(query, ignoreCase = true) ||
-                w.item.artists.any { it.name.contains(query, ignoreCase = true) }
+    // How far scrolled past the hero art, 0..1 — same progressive dark scrim
+    // treatment as the Artist screen's floating chrome.
+    val chromeScrimAlpha by remember {
+        derivedStateOf {
+            val scrolledPx = if (lazyListState.firstVisibleItemIndex == 0) {
+                lazyListState.firstVisibleItemScrollOffset.toFloat()
+            } else {
+                300f
+            }
+            (scrolledPx / 300f).coerceIn(0f, 1f)
         }
     }
 
-    // A phone on its side: the sleeve's column (CollectionPanes) draws the ground under the whole page.
-    val bleedPane = com.ozyern.exhale.ui.component.LocalCollectionPane.current?.bleed == true
-    BoxWithConstraints(
+    // Scroll progress driving the heroart progressive blur + the top blur strip:
+    // hoisted so the header artwork and the floating chrome share one value.
+    val heroTopBlurProgress = rememberHeroTopBlur(lazyListState)
+    val chrome = com.ozyern.exhale.ui.component.rememberDetailChromeEntrance(iconCount = 2)
+
+    val instantThumbUrl = viewModel.thumbArg
+        ?: pendingSharedArtworkThumbFor(viewModel.albumId)
+        ?: albumWithSongs?.album?.thumbnailUrl
+    val bgUrl = instantThumbUrl ?: albumWithSongs?.album?.thumbnailUrl
+
+    // Apple Music colours, unified with the artist page: Apple's server-computed bgColor
+    // through pageBackground (99% path); unmatched albums fall back to the on-device
+    // estimateDirect of that bgColor. Flat white text — the foot wash does the contrast work.
+    val appleAlbumState = com.ozyern.exhale.utils.rememberAppleAlbum(
+        albumWithSongs?.album?.title,
+        albumWithSongs?.artists?.firstOrNull()?.name,
+    )
+    val appleAlbumLoading = appleAlbumState.loading
+    val appleAlbum = appleAlbumState.art
+    val albumArtistState = com.ozyern.exhale.utils.rememberAppleArtist(
+        albumWithSongs?.artists?.firstOrNull()?.name.orEmpty(),
+    )
+    // Only estimate from YouTube's art once Apple has settled without a match.
+    val estimatedArtworkBg = com.ozyern.exhale.utils.rememberEstimatedArtworkBg(
+        bgUrl.takeIf { !appleAlbumLoading && appleAlbum == null },
+    )
+    // The page in the record's own colour: a deep tint of the artwork's main colour behind
+    // everything, and the credits, facts and notes in a pale tint of the same hue.
+    // Seeded from the colour the cover is mostly made of, as the reference reads it; Apple's own
+    // background colour only while that is still being read.
+    val dominantArtwork = rememberDominantArtworkColor(bgUrl)
+    val pagePalette = remember(dominantArtwork, appleAlbum?.bgColor, estimatedArtworkBg) {
+        albumPagePalette(dominantArtwork ?: appleAlbum?.bgColor ?: estimatedArtworkBg ?: 0x1C1C1E)
+    }
+    val tint by androidx.compose.animation.animateColorAsState(pagePalette.background, label = "albumPage")
+    val tintVariant by androidx.compose.animation.animateColorAsState(pagePalette.onBackgroundVariant, label = "albumPageText")
+    com.ozyern.exhale.PublishAmbientBackgroundColor(tint)
+    val onTint = androidx.compose.ui.graphics.Color.White
+
+    // "Lossless" only when every song on it will play from a FLAC copy. The archive's uploads are
+    // whole albums, so once the first song's copy turns up the rest come from the same upload
+    // without another search; a song with no copy ends the look-up and the album goes unmarked.
+    val albumLossless by androidx.compose.runtime.produceState(false, filteredSongs) {
+        val songs = filteredSongs
+        fun allKnown() = songs.isNotEmpty() && songs.all { com.ozyern.exhale.playback.ArchiveFlac.known(it.id) != null }
+        value = allKnown()
+        if (value || songs.isEmpty() || !com.ozyern.exhale.playback.ArchiveFlac.enabled) return@produceState
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (song in songs) {
+                if (com.ozyern.exhale.playback.ArchiveFlac.known(song.id) != null) continue
+                com.ozyern.exhale.playback.ArchiveFlac.find(song.toMediaMetadata()) ?: break
+            }
+        }
+        value = allKnown()
+    }
+
+    val glassConfig = LocalGlassEffectConfig.current
+    val useGlass = glassConfig.isEnabledFor(GlassComponent.NAV_BAR) && isGlassAllowed()
+    val chromeShape = ContinuousRoundedRectangle(percent = 50)
+    val chromeContentColor = if (useGlass) glassConfig.resolvedTextColor() else AppTheme.colorScheme.onSurface
+
+    // The unattached backdrop avoids a RenderNode cycle in the floating chrome.
+    val heroBackdrop = rememberLayerBackdrop()
+
+    // The chrome samples this attached sibling backdrop, not its own draw pass.
+    // Include the page tint so the blurred surface matches the visible page.
+    val listBackdrop = rememberLayerBackdrop(
+        onDraw = remember(tint) {
+            val bg = tint
+            { drawRect(bg); drawContent() }
+        }
+    )
+    val backdropFreeze = rememberBackdropFreeze()
+    val heroZoom = rememberHeroZoom()
+
+    // Blend the artwork tint into the page background below the hero to hide the color seam.
+    val screenBackground = AppTheme.colorScheme.background
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (bleedPane) Modifier else Modifier.background(palette.background)),
+            .background(tint)
     ) {
-        val artHeight = (maxWidth / com.ozyern.exhale.ui.component.ReleaseSleeveRatio)
-            .coerceAtMost(maxHeight * 0.6f)
-        val artworkUrl = albumWithSongs?.album?.thumbnailUrl
-        if (albumWithSongs?.songs?.isNotEmpty() == true && !bleedPane) {
-            // Upright, the page is the sleeve on a flat ground of its own colour. Recorded for the
-            // page's glass, which bends whatever is behind it.
-            Box(Modifier.matchParentSize().layerBackdrop(albumBackdrop).background(palette.background))
-        } else if (albumWithSongs?.songs?.isNotEmpty() == true) {
-            com.ozyern.exhale.ui.component.ReleaseBackground(
-                artworkUrl = artworkUrl,
-                palette = palette,
-                artHeight = artHeight,
-                listState = lazyListState,
-                // Recorded for this page's own glass: the back button bends the sleeve it sits on.
-                modifier = Modifier.matchParentSize().layerBackdrop(albumBackdrop),
-            ) {
-                albumMotion?.let { motion ->
-                    com.ozyern.exhale.ui.player.CanvasArtworkPlayer(
-                        primaryUrl = motion,
-                        fallbackUrl = null,
-                        isPlaying = headerVisible,
-                        modifier = Modifier.fillMaxSize(),
-                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                    )
-                }
-            }
-            com.ozyern.exhale.ui.component.ReleaseMergeBand(
-                artworkUrl = artworkUrl,
-                palette = palette,
-                artHeight = artHeight,
-                listState = lazyListState,
-                enabled = !disableBlur,
-            )
-        }
+    HeroTintedContent(tint = tint, backdrop = heroBackdrop) {
+    // Capture through a plain Box; LazyColumn's recycled item layers do not flatten reliably.
+    Box(modifier = Modifier
+            .nestedScroll(backdropFreeze.connection)
 
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.readableListWidth(),
-            contentPadding = PaddingValues(
-                bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-                    .calculateBottomPadding(),
-            ),
-        ) {
-            val albumWithSongs = albumWithSongs
-            val hasSongs = albumWithSongs?.songs?.isNotEmpty() == true
-            if (hasSongs) {
-                item(key = "header") {
-                    val typeStr = when (wrappedSongs.size) {
-                        1 -> "Single"
-                        in 2..6 -> "EP"
-                        else -> "Album"
-                    }
-                    val meta = buildList {
-                        add(typeStr)
-                        albumWithSongs.album.year?.let { add(it.toString()) }
-                    }.joinToString(" \u2022 ")
-                    val isExplicit = albumWithSongs.album.explicit || albumWithSongs.songs.any { it.song.explicit }
-                    val isPlayingThisAlbum = mediaMetadata?.album?.id == albumWithSongs.album.id
-                    val losslessLabel = if (isPlayingThisAlbum && currentFormat != null &&
-                        com.ozyern.exhale.ui.component.audioBadgesFor(currentFormat).any { it == com.ozyern.exhale.ui.component.AudioBadge.HIRES_LOSSLESS }) {
-                        "Hi-Res Lossless"
-                    } else {
-                        "Lossless"
-                    }
-                    if (!bleedPane) {
-                        val total = albumWithSongs.songs.sumOf { it.song.duration }
-                        AlbumSleeveHeader(
-                            artworkUrl = albumWithSongs.album.thumbnailUrl,
-                            artist = albumWithSongs.artists.joinToString(", ") { it.name },
-                            title = albumWithSongs.album.title,
-                            meta = buildList {
-                                albumWithSongs.album.year?.let { add(it.toString()) }
-                                add(pluralStringResource(R.plurals.n_song, wrappedSongs.size, wrappedSongs.size))
-                                if (total > 0) add(makeTimeString(total * 1000L))
-                            }.joinToString(" \u00B7 "),
-                            palette = palette,
-                            downloaded = downloadState == Download.STATE_COMPLETED,
-                            onArtist = albumWithSongs.artists.firstOrNull()?.let { artist ->
-                                { navController.navigate("artist/${artist.id}") }
-                            },
-                            onPlay = {
-                                playerConnection.service.getAutomix(playlistId)
-                                playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
-                            },
-                            onShuffle = {
-                                playerConnection.service.getAutomix(playlistId)
-                                playerConnection.playQueue(
-                                    LocalAlbumRadio(albumWithSongs.copy(songs = albumWithSongs.songs.shuffled()), shuffled = true),
-                                )
-                            },
-                            onDownload = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                albumWithSongs.songs.forEach { song ->
-                                    if (downloadState == Download.STATE_COMPLETED) {
-                                        androidx.media3.exoplayer.offline.DownloadService.sendRemoveDownload(
-                                            context, com.ozyern.exhale.playback.ExoDownloadService::class.java, song.id, false,
-                                        )
-                                    } else {
-                                        val request = androidx.media3.exoplayer.offline.DownloadRequest
-                                            .Builder(song.id, android.net.Uri.parse(song.id))
-                                            .setCustomCacheKey(song.id)
-                                            .setData(song.song.title.toByteArray())
-                                            .build()
-                                        androidx.media3.exoplayer.offline.DownloadService.sendAddDownload(
-                                            context, com.ozyern.exhale.playback.ExoDownloadService::class.java, request, false,
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                    } else
-                    com.ozyern.exhale.ui.component.ReleaseHeader(
-                        title = albumWithSongs.album.title,
-                        credit = albumWithSongs.artists.joinToString(", ") { it.name },
-                        meta = meta,
-                        palette = palette,
-                        artHeight = artHeight,
-                        artworkUrl = albumWithSongs.album.thumbnailUrl,
-                        explicit = isExplicit,
-                        lossless = true,
-                        losslessLabel = losslessLabel,
-                        about = albumAbout,
-                        onCreditClick = albumWithSongs.artists.firstOrNull()?.let { artist ->
-                            { navController.navigate("artist/${artist.id}") }
-                        },
-                        badges = {},
-                    ) {
-                        val circle = if (bleedPane) 44.dp else 50.dp
-                        val saved = albumWithSongs.album.bookmarkedAt != null
-                        val toggleSaved: () -> Unit = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            database.query { update(albumWithSongs.album.toggleLike()) }
+            // Cache list content so sibling redraws do not re-record the backdrop.
+            .graphicsLayer()
+            .layerBackdrop(listBackdrop, frozen = backdropFreeze.frozen)
+            .graphicsLayer()
+            .hazeSource(hazeState)) {
+    LazyColumn(
+        state = lazyListState,
+        overscrollEffect = heroZoom.listOverscroll(),
+        modifier = Modifier.heroPullZoom(heroZoom),
+        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+    ) {
+        val albumWithSongs = albumWithSongs
+        if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
+             item(key = "album_header", contentType = "header") {
+                val title = albumWithSongs.album.title
+                val artistName = albumWithSongs.artists.joinToString { it.name }
+                val year = albumWithSongs.album.year?.toString()
+                AlbumHeroHeader(
+                    title = title,
+                    artist = artistName,
+                    artwork = instantThumbUrl ?: albumWithSongs.album.thumbnailUrl,
+                    appleArtwork = appleAlbum?.sized(1200),
+                    pageColor = tint,
+                    heroScale = { heroZoom.scale },
+                    facts = run {
+                        // "Album · 2026 · 32 Tracks · 2h 6m"
+                        val seconds = filteredSongs.sumOf { it.song.duration.coerceAtLeast(0).toLong() }
+                        val minutes = (seconds + 30) / 60
+                        val length = when {
+                            seconds <= 0L -> null
+                            minutes >= 60 -> stringResource(R.string.album_length_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
+                            else -> stringResource(R.string.album_length_minutes, minutes.toInt())
                         }
-                        val play: () -> Unit = {
+                        listOfNotNull(
+                            stringResource(R.string.album_kind),
+                            year,
+                            filteredSongs.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.album_track_count, it, it) },
+                            length,
+                        )
+                    },
+                    secondaryColor = tintVariant,
+                    lossless = albumLossless,
+                    playing = isPlaying && filteredSongs.any { it.id == mediaMetadata?.id },
+                    enabled = filteredSongs.isNotEmpty(),
+                    inLibrary = albumWithSongs.album.bookmarkedAt != null,
+                    onArtistClick = albumWithSongs.artists.firstOrNull()?.let { artist ->
+                        { navController.navigate(artistRoute(artist.id, artist.thumbnailUrl)) }
+                    },
+                    onToggleLibrary = {
+                        database.query { update(albumWithSongs.album.toggleLike()) }
+                    },
+                    description = description,
+                    descriptionRuns = descriptionRuns?.map { LinkSegment(it.text, it.navigationEndpoint?.urlEndpoint?.url) },
+                    onPlay = {
+                        if (filteredSongs.any { it.id == mediaMetadata?.id }) playerConnection.togglePlayPause()
+                        else {
                             playerConnection.service.getAutomix(playlistId)
                             playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
                         }
-                        val shuffle: () -> Unit = {
-                            playerConnection.service.getAutomix(playlistId)
-                            playerConnection.playQueue(
-                                LocalAlbumRadio(albumWithSongs.copy(songs = albumWithSongs.songs.shuffled()), shuffled = true),
-                            )
+                    },
+                    onShuffle = {
+                        playerConnection.service.getAutomix(playlistId)
+                        playerConnection.playQueue(LocalAlbumRadio(albumWithSongs.copy(songs = albumWithSongs.songs.shuffled())))
+                    },
+                    artworkOverlay = {
+                        if (albumCanvasEnabled && canvasArtwork != null) {
+                            CanvasArtworkPlayer(primaryUrl = canvasArtwork.animated, fallbackUrl = canvasArtwork.videoUrl,
+                                isPlaying = !com.ozyern.exhale.ui.utils.artworkTransitionRunning(),
+                                onExhausted = albumCanvas.onError, onReady = albumCanvas.onReady,
+                                modifier = Modifier.fillMaxSize())
                         }
-                        if (bleedPane) {
-                            // On its side the column is half a phone wide: Shuffle · Play · Save, as the
-                            // iPhone sets it there, with one capsule wide enough for its word.
-                            com.ozyern.exhale.ui.component.ReleaseCircle(
-                                icon = R.drawable.shuffle,
-                                contentDescription = stringResource(R.string.shuffle),
-                                palette = palette,
-                                size = circle,
-                                onClick = shuffle,
-                            )
-                            CollectionPlay(contentDescription = stringResource(R.string.play), onClick = play)
-                            com.ozyern.exhale.ui.component.ReleaseCircle(
-                                icon = if (saved) R.drawable.check else R.drawable.add,
-                                contentDescription = null,
-                                palette = palette,
-                                size = circle,
-                                onClick = toggleSaved,
-                            )
+                    },
+                )
+            }
+
+            if (filteredSongs.isNotEmpty()) {
+
+
+                itemsIndexed(
+                    items = filteredSongs,
+                    key = { _, song -> song.id },
+                    contentType = { _, _ -> "song_row" },
+                ) { index, song ->
+                    val onCheckedChange: (Boolean) -> Unit = {
+                        if (it) {
+                            selection.add(song.id)
                         } else {
-                            // Save · Play · Shuffle · More, as Apple Music sets a release: the two capsules
-                            // between the round controls. Search sits in the bar above; downloading in More.
-                            com.ozyern.exhale.ui.component.ReleaseCircle(
-                                icon = if (saved) R.drawable.check else R.drawable.add,
-                                contentDescription = null,
-                                palette = palette,
-                                size = circle,
-                                onClick = toggleSaved,
-                            )
-                            CollectionPlay(contentDescription = stringResource(R.string.play), onClick = play)
-                            CollectionShuffle(contentDescription = stringResource(R.string.shuffle), onClick = shuffle)
+                            selection.remove(song.id)
                         }
-                        com.ozyern.exhale.ui.component.ReleaseCircle(
-                            icon = R.drawable.more_horiz,
-                            contentDescription = null,
-                            palette = palette,
-                            size = circle,
+                    }
+
+                    SongListItem(
+                        song = song,
+                        albumIndex = index + 1,
+                        subtitleColor = tintVariant,
+                        subtitleAdditiveChrome = false,
+                        leadingDivider = index == 0,
+                        thumbnailStartInset = 0.dp,
+                        isActive = song.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        showInLibraryIcon = true,
+                        shape = listItemShape(index, filteredSongs.size),
+                        flat = true,
+                        trailingContent = {
+                            if (inSelectMode) {
+                                Checkbox(
+                                    checked = song.id in selection,
+                                    onCheckedChange = onCheckedChange
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            SongMenu(
+                                                originalSong = song,
+                                                navController = navController,
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    SymbolIcon(symbol = sf("ellipsis"), contentDescription = null)
+                                }
+                            }
+                        },
+                        modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .animateItem()
+                            .combinedBounceClick(
+                                onClick = {
+                                    if (inSelectMode) {
+                                        onCheckedChange(song.id !in selection)
+                                    } else if (song.id == mediaMetadata?.id) {
+                                        playerConnection.togglePlayPause()
+                                    } else {
+                                        playerConnection.service.getAutomix(playlistId)
+                                        playerConnection.playQueue(
+                                            LocalAlbumRadio(albumWithSongs, startIndex = index),
+                                        )
+                                    }
+                                },
+                                onLongClick = {
+                                    if (!inSelectMode) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        inSelectMode = true
+                                        onCheckedChange(true)
+                                    }
+                                },
+                            ),
+                    )
+                }
+            }
+
+            if (filteredSongs.isNotEmpty()) {
+                // Apple's foot of the track list: how many songs, how long.
+                item(key = "album_footer") {
+                    val minutes = (filteredSongs.sumOf { it.song.duration } + 59) / 60
+                    Text(
+                        text = buildString {
+                            append(pluralStringResource(R.plurals.n_song, filteredSongs.size, filteredSongs.size))
+                            if (minutes > 0) append(", ").append(pluralStringResource(R.plurals.minute, minutes, minutes))
+                        },
+                        style = com.ozyern.exhale.ui.screens.library.apple.SfStyle(15.sp, 20.sp),
+                        color = onTint.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp).animateItem(),
+                    )
+                }
+            }
+
+            if (otherVersions.isNotEmpty()) {
+                item(key = "other_versions_title") {
+                    NavigationTitle(
+                        title = stringResource(R.string.other_versions),
+                        modifier = Modifier.animateItem()
+                    )
+                }
+                item(key = "other_versions_list") {
+                    LazyRow(
+                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                    ) {
+                        items(
+                            items = otherVersions.distinctBy { it.id },
+                            key = { it.id },
+                        ) { item ->
+                            YouTubeGridItem(
+                                item = item,
+                                isActive = mediaMetadata?.album?.id == item.id,
+                                isPlaying = isPlaying,
+                                coroutineScope = scope,
+                                modifier =
+                                Modifier
+                                    .combinedBounceClick(
+                                        onClick = { navController.navigate(albumRoute(item.id, item.thumbnail)) },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                YouTubeAlbumMenu(
+                                                    albumItem = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        },
+                                    )
+                                    .animateItem(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (releasesForYou.isNotEmpty()) {
+                item(key = "releases_for_you_title") {
+                    NavigationTitle(
+                        title = stringResource(R.string.releases_for_you),
+                        modifier = Modifier.animateItem()
+                    )
+                }
+                item(key = "releases_for_you_list") {
+                    LazyRow(
+                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                    ) {
+                        items(
+                            items = releasesForYou.distinctBy { it.id },
+                            key = { it.id },
+                        ) { item ->
+                            YouTubeGridItem(
+                                item = item,
+                                isActive = mediaMetadata?.album?.id == item.id,
+                                isPlaying = isPlaying,
+                                coroutineScope = scope,
+                                modifier =
+                                Modifier
+                                    .combinedBounceClick(
+                                        onClick = { navController.navigate(albumRoute(item.id, item.thumbnail)) },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                YouTubeAlbumMenu(
+                                                    albumItem = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        },
+                                    )
+                                    .animateItem(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "bottom_spacer") {
+                Spacer(Modifier.height(50.dp))
+            }
+        } else {
+            // Loading mirrors loaded: same hero size/offset/foot-fade/merge band on
+            // the seeded bg, skeleton lines standing where title/artist/actions/
+            // about/songs will land — so arrival swaps content, never layout.
+            item(key = "shimmer_header", contentType = "header") {
+                AlbumHeroHeader(
+                    title = com.ozyern.exhale.ui.utils.selectedArtworkTitle().orEmpty(),
+                    artist = "",
+                    artwork = instantThumbUrl,
+                    appleArtwork = null,
+                    pageColor = tint,
+                    heroScale = { heroZoom.scale },
+                    facts = emptyList(),
+                    lossless = false,
+                    playing = false,
+                    enabled = false,
+                    inLibrary = false,
+                    loading = true,
+                    onPlay = {},
+                    onShuffle = {},
+                )
+            }
+            item(key = "shimmer_songs_title") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    ShimmerLine(fraction = 0.25f, height = 20.dp)
+                }
+            }
+            items(8) { index ->
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    SongRowSkeleton(index = index)
+                }
+            }
+        }
+    }
+    }
+
+        // Float navigation and selection actions over the hero; the scrim darkens as the list scrolls.
+        CompositionLocalProvider(LocalAppBackdrop provides listBackdrop) {
+        // Draw the blur before the chrome row so it stays behind the buttons.
+        com.ozyern.exhale.ui.component.TopFadeBlur(
+            hazeState = hazeState,
+            pageColor = tint,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(AppBarHeight * 2.5f)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.55f * chromeScrimAlpha),
+                            0.35f to Color.Black.copy(alpha = 0.4f * chromeScrimAlpha),
+                            0.7f to Color.Black.copy(alpha = 0.12f * chromeScrimAlpha),
+                            1f to Color.Transparent,
+                        )
+                    )
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(appTopBarWindowInsets())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            val ambientColor = LocalAmbientBackgroundColor.current.value
+            val pillIconTint = if (useGlass && ambientColor.isSpecified) ambientColor.asSoftIconTint() else chromeContentColor
+            if (inSelectMode) {
+                GlassCircleButton(onClick = onExitSelectionMode) {
+                    SymbolIcon(symbol = sf("SFXmark"), contentDescription = null)
+                }
+
+                Text(
+                    text = pluralStringResource(R.plurals.n_selected, selection.size, selection.size),
+                    style = AppTheme.typography.titleMedium,
+                    color = chromeContentColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+
+                GlassPillRow(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(chromeShape)
+                        .then(pillGlassBackground(chromeShape))
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Checkbox(
+                        checked = selection.size == filteredSongs.size && selection.isNotEmpty(),
+                        onCheckedChange = {
+                            if (selection.size == filteredSongs.size) {
+                                selection.clear()
+                            } else {
+                                selection.clear()
+                                selection.addAll(filteredSongs.map { it.id })
+                            }
+                        }
+                    )
+                    IconButton(
+                        enabled = selection.isNotEmpty(),
+                        onClick = {
+                            menuState.show {
+                                SelectionSongMenu(
+                                    songSelection = selection.mapNotNull { songId ->
+                                        filteredSongs.find { it.id == songId }
+                                    },
+                                    onDismiss = menuState::dismiss,
+                                    clearAction = onExitSelectionMode
+                                )
+                            }
+                        }
+                    ) {
+                        SymbolIcon(symbol = sf("ellipsis"), contentDescription = null, modifier = Modifier.additiveChrome(useGlass && ambientColor.isSpecified), tint = pillIconTint)
+                    }
+                }
+            } else {
+                GlassCircleButton(
+                    onClick = { navController.navigateUp() },
+                    onLongClick = { navController.backToMain() },
+                    modifier = with(chrome) { Modifier.backEnter().then(backExitModifier()) },
+                ) {
+                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = null)
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                albumWithSongs?.let { albumWithSongs ->
+                    GlassPillRow(
+                        modifier = with(chrome) { Modifier.containerEnter() }
+                            .height(48.dp)
+                            .clip(chromeShape)
+                            .then(pillGlassBackground(chromeShape))
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        android.content.Intent.EXTRA_TEXT,
+                                        com.ozyern.exhale.utils.ShareUtils.albumUrl(albumWithSongs.album.playlistId ?: albumWithSongs.album.id)
+                                    )
+                                }
+                                context.startActivity(
+                                    android.content.Intent.createChooser(
+                                        intent,
+                                        null
+                                    )
+                                )
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = stringResource(R.string.share), size = 20.dp, modifier = with(chrome) {
+                                    Modifier.iconEnter(0)
+                                        
+                                        .additiveChrome(useGlass && ambientColor.isSpecified)
+                                }, tint = pillIconTint)
+                        }
+
+                        IconButton(
                             onClick = {
                                 menuState.show {
                                     AlbumMenu(
-                                        originalAlbum = Album(albumWithSongs.album, albumWithSongs.artists),
+                                        originalAlbum = Album(
+                                            albumWithSongs.album,
+                                            albumWithSongs.artists
+                                        ),
                                         navController = navController,
                                         onDismiss = menuState::dismiss,
                                     )
                                 }
                             },
-                        )
-                    }
-                }
-
-                if (searching) {
-                    item(key = "search") {
-                        com.ozyern.exhale.ui.component.ReleaseSearchField(
-                            query = query,
-                            onQueryChange = { query = it },
-                            onClose = closeSearch,
-                            palette = palette,
-                            placeholder = "Search this album",
-                        )
-                    }
-                }
-
-                albumAbout?.takeIf { it.isNotBlank() && !searching && !bleedPane }?.let { about ->
-                    item(key = "about_album") {
-                        com.ozyern.exhale.ui.component.ReleaseAbout(
-                            title = "About the album",
-                            text = about,
-                            palette = palette,
-                        )
-                    }
-                }
-
-                if (visibleSongs.isEmpty()) {
-                    item(key = "no_matches") {
-                        Text(
-                            text = "Nothing matches \u201c$query\u201d",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = palette.onBackgroundVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        )
-                    }
-                }
-
-                itemsIndexed(
-                    items = visibleSongs,
-                    key = { _, entry -> entry.value.item.id },
-                ) { position, entry ->
-                    val index = entry.index
-                    val songWrapper = entry.value
-                    val song = songWrapper.item
-                    val isCurrent = song.id == mediaMetadata?.id
-                    com.ozyern.exhale.ui.component.ReleaseTrackRow(
-                        number = index + 1,
-                        title = song.song.title,
-                        // Only a credit that differs from the album's, as Apple Music sets a track list:
-                        // "Megan Moroney & Ed Sheeran" under a duet, nothing under the rest.
-                        subtitle = if (!bleedPane) {
-                            // Upright: the credit and the running time together under the title.
-                            buildList {
-                                add(song.artists.joinToString(", ") { it.name })
-                                song.song.duration.takeIf { it > 0 }?.let { add(makeTimeString(it * 1000L)) }
-                            }.joinToString(" \u2022 ")
-                        } else {
-                            song.artists.joinToString(", ") { it.name }
-                                .takeIf { credit -> credit != albumWithSongs.artists.joinToString(", ") { it.name } }
-                                .orEmpty()
-                        },
-                        duration = if (!bleedPane) null else song.song.duration.takeIf { it > 0 }?.let { makeTimeString(it * 1000L) },
-                        explicit = song.song.explicit,
-                        palette = palette,
-                        isCurrent = isCurrent,
-                        isPlaying = isCurrent && isPlaying,
-                        selected = songWrapper.isSelected && selection,
-                        onClick = {
-                            if (!selection) {
-                                if (isCurrent) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.service.getAutomix(playlistId)
-                                    playerConnection.playQueue(LocalAlbumRadio(albumWithSongs, startIndex = index))
-                                }
-                            } else {
-                                songWrapper.isSelected = !songWrapper.isSelected
-                            }
-                        },
-                        onLongClick = {
-                            // Held: the song's options, as everywhere else in the app. Select mode is a
-                            // long press on the back button.
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                )
-                            }
-                        },
-                        onMore = {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                )
-                            }
-                        },
-                    )
-                    if (position < visibleSongs.lastIndex) {
-                        com.ozyern.exhale.ui.component.ReleaseRowDivider(palette)
-                    }
-                }
-
-                // The release signs off with its running time.
-                item(key = "footer") {
-                    val total = albumWithSongs.songs.sumOf { it.song.duration }
-                    Text(
-                        text = buildList {
-                            add(pluralStringResource(R.plurals.n_song, wrappedSongs.size, wrappedSongs.size))
-                            if (total > 0) add("${(total + 30) / 60} minutes")
-                        }.joinToString(", "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.onBackgroundVariant,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp),
-                    )
-                }
-
-                // Other Versions Section
-                if (otherVersions.isNotEmpty()) {
-                    item(key = "other_versions_header") {
-                        com.ozyern.exhale.ui.component.ReleaseSectionHeading(
-                            title = stringResource(R.string.other_versions),
-                            palette = palette,
-                        )
-                    }
-                    item(key = "other_versions_list") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            items(
-                                items = otherVersions.distinctBy { it.id },
-                                key = { it.id },
-                            ) { item ->
-                                YouTubeGridItem(
-                                    item = item,
-                                    isActive = mediaMetadata?.album?.id == item.id,
-                                    isPlaying = isPlaying,
-                                    coroutineScope = scope,
-                                    modifier = Modifier
-                                        .combinedClickable(
-                                            onClick = { navController.navigate("album/${item.id}") },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuState.show {
-                                                    YouTubeAlbumMenu(
-                                                        albumItem = item,
-                                                        navController = navController,
-                                                        onDismiss = menuState::dismiss,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        .animateItem(),
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                when (val state = uiState) {
-                    AlbumUiState.Loading,
-                    AlbumUiState.Content -> if (seed != null) {
-                        // The tile's hero stands in above the list; see below.
-                    } else {
-                        item(key = "shimmer") {
-                            ShimmerHost {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = systemBarsTopPadding + AppBarHeight),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(top = 8.dp, bottom = 20.dp)
-                                            .size(240.dp)
-                                            .shimmer()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(MaterialTheme.colorScheme.onSurface)
-                                    )
-
-                                    TextPlaceholder(
-                                        height = 28.dp,
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.6f)
-                                            .padding(horizontal = 32.dp)
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    TextPlaceholder(
-                                        height = 20.dp,
-                                        modifier = Modifier.fillMaxWidth(0.4f)
-                                    )
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 48.dp),
-                                        horizontalArrangement = Arrangement.SpaceEvenly
-                                    ) {
-                                        repeat(3) {
-                                            TextPlaceholder(
-                                                height = 32.dp,
-                                                modifier = Modifier.width(70.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(24.dp))
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 24.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .shimmer()
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onSurface)
-                                        )
-                                        ButtonPlaceholder(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                        )
-                                        ButtonPlaceholder(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .shimmer()
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onSurface)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                }
-
-                                repeat(6) {
-                                    ListItemPlaceHolder()
-                                }
-                            }
-                        }
-                    }
-
-                    AlbumUiState.Empty -> {
-                        item(key = "empty") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = systemBarsTopPadding + AppBarHeight)
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.empty_album),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = stringResource(R.string.empty_album_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-
-                    is AlbumUiState.Error -> {
-                        item(key = "error") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = systemBarsTopPadding + AppBarHeight)
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = if (state.isNotFound) stringResource(R.string.album_not_found) else stringResource(R.string.error_unknown),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (state.isNotFound) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = if (state.isNotFound) stringResource(R.string.album_not_found_desc) else stringResource(R.string.error_unknown),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(onClick = { viewModel.retry() }) {
-                                    Text(stringResource(R.string.retry))
-                                }
-                            }
+                            SymbolIcon(symbol = sf("ellipsis"), contentDescription = stringResource(R.string.more_options), size = 20.dp, modifier = with(chrome) {
+                                    Modifier.iconEnter(1)
+                                        
+                                        .additiveChrome(useGlass && ambientColor.isSpecified)
+                                }, tint = pillIconTint)
                         }
                     }
                 }
             }
         }
-
-        // Opened out of a tile: the tile's hero over the list until the page's own has loaded in
-        // underneath, then it lets go. Kept out of the list, so nothing in view is built twice.
-        if (seed != null) {
-            var seedShown by remember { mutableStateOf(uiState == AlbumUiState.Loading || albumWithSongs?.songs.isNullOrEmpty()) }
-            val seedAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (seedShown) 1f else 0f,
-                animationSpec = androidx.compose.animation.core.tween(150),
-                label = "seedHero",
-            )
-            LaunchedEffect(uiState == AlbumUiState.Loading || albumWithSongs?.songs.isNullOrEmpty()) {
-                if (!(uiState == AlbumUiState.Loading || albumWithSongs?.songs.isNullOrEmpty())) {
-                    kotlinx.coroutines.delay(150)
-                    seedShown = false
-                }
-            }
-            if (seedAlpha > 0f) {
-                Box(Modifier.readableListWidth().alpha(seedAlpha)) {
-                    com.ozyern.exhale.ui.component.SeededCollectionHero(
-                        seed = seed,
-                        meta = "Album",
-                        lazyListState = rememberLazyListState(),
-                        palette = palette,
-                        placeholderIcon = R.drawable.album,
-                    )
-                }
-            }
         }
-
-        // Top App Bar
-        val topAppBarColors = if (transparentAppBar) {
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-                titleContentColor = MaterialTheme.colorScheme.onBackground,
-                actionIconContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        } else {
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            )
-        }
-
-        val scrollEdge = rememberScrollEdge(!transparentAppBar)
-        TopAppBar(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .scrollEdgeScrim(palette.background) { scrollEdge.value },
-            colors = topAppBarColors,
-            scrollBehavior = scrollBehavior,
-            title = { com.ozyern.exhale.ui.component.HeadingStyle {
-                if (selection) {
-                    val count = wrappedSongs.count { it.isSelected }
-                    Text(
-                        text = pluralStringResource(R.plurals.n_song, count, count),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                } else if (showTopBarTitle && com.ozyern.exhale.ui.component.LocalCollectionPane.current == null) {
-                    Text(
-                        text = albumWithSongs?.album?.title.orEmpty(),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            } },
-            navigationIcon = {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    com.ozyern.exhale.ui.component.liquid.LocalPageBackdrop provides albumBackdrop,
-                ) {
-                LiquidBackButton(
-                    onClick = {
-                        if (selection) {
-                            selection = false
-                        } else {
-                            navController.navigateUp()
-                        }
-                    },
-                    onLongClick = {
-                        if (!selection) {
-                            navController.backToMain()
-                        }
-                    },
-                    icon = if (selection) R.drawable.close else R.drawable.chevron_back,
-                )
-                }
-            },
-            actions = {
-                if (selection) {
-                    val count = wrappedSongs.count { it.isSelected }
-                    IconButton(
-                        onClick = {
-                            if (count == wrappedSongs.size) {
-                                wrappedSongs.forEach { it.isSelected = false }
-                            } else {
-                                wrappedSongs.forEach { it.isSelected = true }
-                            }
-                        },
-                        onLongClick = {}
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all
-                            ),
-                            contentDescription = null
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            menuState.show {
-                                SelectionSongMenu(
-                                    songSelection = wrappedSongs.filter { it.isSelected }
-                                        .map { it.item },
-                                    onDismiss = menuState::dismiss,
-                                    clearAction = { selection = false }
-                                )
-                            }
-                        },
-                        onLongClick = {}
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null
-                        )
-                    }
-                } else {
-                    com.ozyern.exhale.ui.component.LiquidGlassIconButton(
-                        onClick = { if (searching) closeSearch() else searching = true },
-                        icon = if (searching) R.drawable.close else R.drawable.search,
-                    )
-                }
-            }
-        )
-
-        // Cover-art resolution picker
-        if (showQualityDialog) {
-            QualitySelectionDialog(
-                onDismiss = { showQualityDialog = false },
-                onQualitySelected = { quality ->
-                    downloadingCover = true
-                    scope.launch {
-                        try {
-                            downloadAlbumCover(
-                                context = context,
-                                imageUrl = albumWithSongs?.album?.thumbnailUrl,
-                                albumTitle = albumWithSongs?.album?.title ?: "album",
-                                quality = quality
-                            )
-                        } finally {
-                            downloadingCover = false
-                        }
-                    }
-                }
-            )
         }
     }
-}
-
-/**
- * The album as its sleeve: the cover square and centred on a flat ground of its own colour, the
- * artist large under it, then the album's name, its year, length and running time, and three
- * controls in a row: shuffle, Play, download.
- */
-@Composable
-private fun AlbumSleeveHeader(
-    artworkUrl: String?,
-    artist: String,
-    title: String,
-    meta: String,
-    palette: com.ozyern.exhale.ui.component.ArtworkPalette,
-    downloaded: Boolean,
-    onArtist: (() -> Unit)?,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    onDownload: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = 76.dp, bottom = 18.dp),
-    ) {
-        AsyncImage(
-            model = artworkUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth(0.68f)
-                .aspectRatio(1f)
-                .shadow(24.dp, RoundedCornerShape(14.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(RoundedCornerShape(14.dp)),
-        )
-        Spacer(Modifier.height(34.dp))
-        Text(
-            text = artist,
-            color = palette.onBackground,
-            fontSize = 32.sp,
-            lineHeight = 36.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .then(if (onArtist != null) Modifier.clickable(onClick = onArtist) else Modifier),
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = title,
-            color = palette.onBackground.copy(alpha = 0.92f),
-            fontSize = 20.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 28.dp),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(text = meta, color = palette.onBackgroundVariant, fontSize = 15.sp, maxLines = 1)
-        Spacer(Modifier.height(22.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            com.ozyern.exhale.ui.component.ReleaseCircle(
-                icon = R.drawable.shuffle,
-                contentDescription = stringResource(R.string.shuffle),
-                palette = palette,
-                size = 54.dp,
-                onClick = onShuffle,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .height(54.dp)
-                    .width(150.dp)
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(Color.White.copy(alpha = 0.88f))
-                    .clickable(onClick = onPlay),
-            ) {
-                Icon(painterResource(R.drawable.play), contentDescription = null, tint = Color.Black, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.play), color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
-            com.ozyern.exhale.ui.component.ReleaseCircle(
-                icon = if (downloaded) R.drawable.offline else R.drawable.download,
-                contentDescription = null,
-                palette = palette,
-                size = 54.dp,
-                onClick = onDownload,
-            )
-        }
     }
 }
-
-@Composable
-private fun MetadataChip(
-    icon: Int,
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
-

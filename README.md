@@ -127,6 +127,8 @@ A massive thanks to the original developer of **OpenTune**. Exhale is built dire
 work — without it, this project wouldn't exist. Check out the OG repo:
 [OpenTune by Arturo254](https://github.com/Arturo254/OpenTune).
 
+This branch is built on **[Convx](https://github.com/cosmictaserdev-creator/Convx)** by CosmicTaser and its contributors.
+
 ## Contributing
 
 Pull requests are always welcome — a bug fix, a UI tweak, even a typo. Check out the

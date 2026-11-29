@@ -1,15 +1,14 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.models
 
+import androidx.compose.runtime.Immutable
 import java.io.Serializable
 
+@Immutable
 data class PersistPlayerState(
     val playWhenReady: Boolean,
     val repeatMode: Int,
@@ -19,8 +18,4 @@ data class PersistPlayerState(
     val currentMediaItemIndex: Int,
     val playbackState: Int,
     val timestamp: Long = System.currentTimeMillis()
-) : Serializable {
-    companion object {
-        private const val serialVersionUID = 1L
-    }
-}
+) : Serializable

@@ -1,550 +1,477 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale
 
 import android.app.Application
-import android.app.ActivityManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.os.StrictMode
 import android.widget.Toast
-import android.widget.Toast.LENGTH_SHORT
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
+import android.graphics.Bitmap
 import coil3.request.allowHardware
+import coil3.request.bitmapConfig
 import coil3.request.crossfade
+import com.ozyern.exhale.utils.ArtworkQualityInterceptor
+import com.music.innertube.YouTube
+import com.music.innertube.InnertubeProxySettings
+import com.music.innertube.ProxyType
+import com.music.innertube.models.IpVersion
+import com.music.innertube.models.YouTubeLocale
+import com.music.lastfm.LastFM
 import com.ozyern.exhale.constants.*
-import com.ozyern.exhale.extensions.*
-import com.ozyern.exhale.ui.screens.settings.ThemePalettes
-import com.ozyern.exhale.ui.theme.ThemeSeedPalette
-import com.ozyern.exhale.ui.theme.ThemeSeedPaletteCodec
+import com.ozyern.exhale.di.ValueProvider
+import com.ozyern.exhale.di.appModules
+import com.ozyern.exhale.extensions.toEnum
+import com.ozyern.exhale.extensions.toInetSocketAddress
+import com.ozyern.exhale.utils.CrashHandler
+import com.ozyern.exhale.utils.DebugLogs
+import com.ozyern.exhale.utils.cipher.CipherDeobfuscator
 import com.ozyern.exhale.utils.dataStore
-import com.ozyern.exhale.utils.PreferenceStore
 import com.ozyern.exhale.utils.get
+import com.ozyern.exhale.utils.migrateSharedPreferencesToMMKV
+import com.ozyern.exhale.utils.warmPreferenceMirror
 import com.ozyern.exhale.utils.reportException
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.YouTubeLocale
-import com.ozyern.exhale.kugou.KuGou
-import com.ozyern.exhale.lastfm.LastFM
-import com.ozyern.exhale.ui.player.CanvasArtworkPlaybackCache
-import dagger.hilt.android.HiltAndroidApp
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.SupervisorJob
+import com.tencent.mmkv.MMKV
+import com.ozyern.storage.data.NetworkMusicRepository
+import org.koin.core.context.GlobalContext
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import android.content.Intent
-import java.io.PrintWriter
-import java.io.StringWriter
-import kotlin.system.exitProcess
+import okhttp3.Credentials
 import timber.log.Timber
+import java.net.Authenticator
+import java.net.PasswordAuthentication
 import java.net.Proxy
-import java.util.*
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
-@HiltAndroidApp
 class App : Application(), SingletonImageLoader.Factory {
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    @Volatile private var isInitialized = false
-    private val didRunImageCacheTrim = AtomicBoolean(false)
 
-    private fun currentProcessName(): String? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName()
-        } else {
-            val pid = android.os.Process.myPid()
-            val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            activityManager?.runningAppProcesses
-                ?.firstOrNull { it.pid == pid }
-                ?.processName
-        }
-    }
+    lateinit var applicationScope: CoroutineScope
 
+    private lateinit var networkRepository: ValueProvider<NetworkMusicRepository>
 
-    
-    @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
-        instance = this
-        com.ozyern.exhale.utils.NetworkStatus.start(this)
-        if (currentProcessName()?.endsWith(":crash") == true) {
-            Timber.plant(Timber.DebugTree())
-            return
+        com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = BuildConfig.JAMENDO_CLIENT_ID
+        com.ozyern.exhale.openflac.OpenFlac.itemMemory = com.ozyern.exhale.utils.FlacItemMemory(this)
+        startKoin {
+            androidContext(this@App)
+            modules(appModules)
         }
-        PreferenceStore.start(this)
-        Timber.plant(Timber.DebugTree())
-        try {
-            Timber.plant(com.ozyern.exhale.utils.GlobalLogTree())
-        } catch (_: Exception) {}
+        val appKoin = GlobalContext.get()
+        applicationScope = appKoin.get()
+        networkRepository = ValueProvider { appKoin.get() }
+        com.music.spotify.SpotifyAuth.initialize(this)
+        // The recovery activity runs in its own process. Do not reopen the database,
+        // preferences, native caches or playback integrations that may have crashed.
+        val processName = if (Build.VERSION.SDK_INT >= 28) {
+            Application.getProcessName()
+        } else {
+            (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .runningAppProcesses?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
+        }
+        if (processName == "$packageName:crash") return
+        com.ozyern.exhale.canvas.AppleMusicCatalog.cacheDir = filesDir.resolve("apple_catalog")
+        com.ozyern.exhale.core.UpdateNotificationHelper.cancelUpdateNotification(this)
+        // Eclipse addons identify clients by UA; they require "Exhale/<app-version>".
+        com.music.spine.ModuleManager.userAgent = "Exhale/${BuildConfig.VERSION_NAME}"
 
-        initializeCriticalSync()
-        initializeDeferredAsync()
+        // StrictMode: debug-only, catches main-thread IO before it ships.
+        // Release untouched — zero behavior change there.
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .detectCustomSlowCalls()
+                    .penaltyLog()
+                    .build()
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects()
+                    .detectActivityLeaks()
+                    .penaltyLog()
+                    .build()
+            )
+        }
+
+        // Initialize MMKV before migrating preferences or restoring session state.
+        MMKV.initialize(this)
+        com.ozyern.exhale.ui.theme.colorengine.ColorEngine.init(this)
+        // Avoid per-artwork diagnostic work in release builds.
+        com.ozyern.exhale.ui.theme.colorengine.ColorEngine.setDebugEnabled(BuildConfig.DEBUG)
+        migrateSharedPreferencesToMMKV(this, "widget_config")
+        migrateSharedPreferencesToMMKV(this, "nanosonic_eq_profiles")
+        migrateSharedPreferencesToMMKV(this, "vivi_eq_prefs")
+        migrateSharedPreferencesToMMKV(this, "settings")
+
+        // Seed auth before DataStore emits. MusicService can start playback first; a null
+        // cookie would trigger guest fallback and overwrite the saved visitorData.
+        // authSeed() provides this synchronous read.
+        YouTube.cookie = authSeed(InnerTubeCookieKey)
+        YouTube.visitorData = authSeed(VisitorDataKey)
+        YouTube.dataSyncId = authSeed(DataSyncIdKey)
+
+        // Warm the preference mirror off Main so the first composition avoids its blocking read.
+        applicationScope.launch(Dispatchers.IO) { dataStore.warmPreferenceMirror() }
+        // Exhale Connect: keeps the link to a paired PC on the same Wi-Fi, reconnecting by itself.
+        com.ozyern.exhale.phoneconnect.PhoneConnect.init(this)
+        applicationScope.launch(Dispatchers.IO) {
+            com.ozyern.exhale.utils.AppIcon.reconcile(
+                this@App,
+                dataStore.data.first()[com.ozyern.exhale.constants.AppIconKey],
+            )
+        }
+        applicationScope.launch(Dispatchers.IO) { com.ozyern.exhale.ai.AiDefaults.keepLegacyProvider(this@App) }
+
+        CrashHandler.install(this)
+
+        CipherDeobfuscator.initialize(this)
+
+        if (BuildConfig.DEBUG) {
+            Timber.plant(Timber.DebugTree())
+            Timber.plant(DebugLogs.tree(this))
+        }
+
+        // Load the coil cache size on a background thread so the first image
+        // render never blocks on a DataStore read.
+        applicationScope.launch(Dispatchers.IO) {
+            cachedCoilCacheSize = dataStore.data.map { it[MaxImageCacheSizeKey] ?: 512 }.first()
+        }
+
+        applicationScope.launch(Dispatchers.IO) {
+            initializeSettings()
+            observeSettingsChanges()
+        }
+
+        // Only the listener's own TIDAL sign-in is used; a session left by the old shared token is dropped.
+        applicationScope.launch(Dispatchers.IO) {
+            com.ozyern.exhale.utils.tidal.TidalAccount.dropSharedSession(this@App)
+            com.ozyern.exhale.utils.tidal.TidalAccount.warmUp(this@App)
+        }
     }
 
-    private fun initializeCriticalSync() {
-        CanvasArtworkPlaybackCache.init(this)
+    private val deferredInitializationStarted = AtomicBoolean(false)
 
+    /** Optional integrations start only after the activity has drawn and Main is idle. */
+    internal fun initializeAfterFirstDraw() {
+        if (!deferredInitializationStarted.compareAndSet(false, true)) return
+        applicationScope.launch(Dispatchers.IO) {
+            val loaded = runCatching { com.music.spotify.nativecore.NativeBridge.initContext(this@App) }
+            Timber.tag("SpotifyEngine").i(
+                if (loaded.isSuccess) "native engine loaded" else "native engine unavailable: ${loaded.exceptionOrNull()}",
+            )
+            com.ozyern.exhale.playback.smart.DemucsModel.autoDownloadIfWanted(this@App)
+        }
+    }
+
+    /** Mirrors session keys in MMKV to avoid a blocking DataStore read during startup. */
+    private val authCache: MMKV by lazy { MMKV.mmkvWithID(AUTH_CACHE_ID) }
+
+    /** Reads DataStore once when the MMKV mirror has no value yet, such as after an upgrade. */
+    private fun authSeed(key: Preferences.Key<String>): String? {
+        val raw = if (authCache.containsKey(key.name)) {
+            authCache.decodeString(key.name, "").orEmpty()
+        } else {
+            dataStore.get(key, "").also { authCache.encode(key.name, it) }
+        }
+        // A blank or literal "null" is a broken value, not a session — same test the
+        // collectors apply, kept identical so a restore and a live update agree.
+        return raw.takeIf { it.isNotBlank() && it != "null" }
+    }
+
+    /** Mirrors one session key into [authCache]. Called from the collectors. */
+    private fun cacheAuthValue(key: Preferences.Key<String>, value: String?) {
+        authCache.encode(key.name, value.orEmpty())
+    }
+
+    private suspend fun initializeSettings() {
+        val settings = dataStore.data.first()
         val locale = Locale.getDefault()
-        val languageTag = locale.toLanguageTag().replace("-Hant", "")
+        val languageTag = locale.language
+
         YouTube.locale = YouTubeLocale(
-            gl = locale.country.takeIf { it in CountryCodeToName } ?: "US",
-            hl = locale.language.takeIf { it in LanguageCodeToName }
+            gl = settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
+                ?: locale.country.takeIf { it in CountryCodeToName }
+                ?: "US",
+            hl = settings[ContentLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }
+                ?: locale.language.takeIf { it in LanguageCodeToName }
                 ?: languageTag.takeIf { it in LanguageCodeToName }
                 ?: "en"
         )
-        // STRICT locale must be live BEFORE the first Innertube request leaves the process —
-        // HomeViewModel fires its feed load as soon as MainActivity composes, and if the
-        // forced hl/gl only lands in the deferred async init, that first home/charts batch
-        // still goes out with the IP-derived region (= the "India's biggest hits in an
-        // English-only feed" leak). The one-shot blocking DataStore read here is cheap on a
-        // warm page cache but it is the ONLY hard main-thread wait in cold start, so it is
-        // bounded: if the preferences file is slow (first run, cold flash storage, OS I/O
-        // contention) we give up after 500ms and let the deferred collector below apply the
-        // strict locale instead of pinning the splash screen on a disk read.
-        runCatching {
-            val prefs = runBlocking {
-                withTimeoutOrNull(500) { dataStore.data.first() }
-            }
-            if (prefs != null) {
-                applyStrictLocale(
-                    lang = prefs[ContentLanguageKey] ?: SYSTEM_DEFAULT,
-                    country = prefs[ContentCountryKey] ?: SYSTEM_DEFAULT,
-                    preferredCsv = prefs[PreferredAudioLanguagesKey].orEmpty(),
-                )
-            } else {
-                Timber.w("Strict locale early-init timed out; deferring to async init")
-            }
-        }.onFailure { Timber.e(it, "Strict locale early-init failed") }
-        if (languageTag == "zh-TW") {
-            KuGou.useTraditionalChinese = true
-        }
+
         LastFM.initialize(
-            apiKey = BuildConfig.LASTFM_API_KEY,
-            secret = BuildConfig.LASTFM_SECRET
+            apiKey = BuildConfig.LASTFM_API_KEY.takeIf { it.isNotEmpty() } ?: "",
+            secret = BuildConfig.LASTFM_SECRET.takeIf { it.isNotEmpty() } ?: ""
         )
-        com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = BuildConfig.JAMENDO_CLIENT_ID
-        com.ozyern.exhale.openflac.OpenFlac.itemMemory = com.ozyern.exhale.utils.FlacItemMemory(this)
-        // The listener's own music servers, read once so the first song can be looked up on them.
-        com.ozyern.exhale.playback.lossless.ServerLibrary.init(this)
-        com.ozyern.exhale.playback.lossless.sources.LosslessSources.start(this, applicationScope)
-    }
 
-    /**
-     * Forces YouTube.locale (→ the `hl`/`gl` fields Innertube injects into every request
-     * context) to strictly honor the user's selected language, never the IP region.
-     *
-     *  - Explicit country selected → that wins for `gl`.
-     *  - Otherwise, if ANY language is selected (Content language or onboarding picks),
-     *    `gl` is pinned to that language's canonical anchor region so Innertube stops
-     *    geo-localizing the feed (en → US, hi → IN, ja → JP, …).
-     *  - `hl` always tracks the selected content language when set.
-     */
-    private fun applyStrictLocale(lang: String, country: String, preferredCsv: String) {
-        val effectiveLang = lang.takeIf { it != SYSTEM_DEFAULT }
-            ?: preferredCsv.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        if (settings[ProxyEnabledKey] == true) {
+            val username = settings[ProxyUsernameKey].orEmpty()
+            val password = settings[ProxyPasswordKey].orEmpty()
+            val type = settings[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP)
 
-        var locale = YouTube.locale
-        effectiveLang?.let { locale = locale.copy(hl = it) }
-
-        val forcedGl = when {
-            country != SYSTEM_DEFAULT -> country
-            effectiveLang != null -> anchorRegionFor(effectiveLang)
-            else -> null
-        }
-        forcedGl?.let { locale = locale.copy(gl = it) }
-        YouTube.locale = locale
-    }
-
-    /**
-     * Drops the cached visitor id when the user's locale no longer matches the one it was minted
-     * under, so the next request mints a fresh one.
-     *
-     * A visitor id is not a random string — YouTube issues it against the session it first saw,
-     * and it is presented on every later request. Minting one on first launch and then keeping it
-     * forever means a user who installs in one region and *then* picks a language keeps
-     * introducing themselves with the identity from before the choice.
-     *
-     * Skipped when a cookie or a poToken is present: a poToken is cryptographically bound to the
-     * visitor id it was generated for, so re-minting underneath one trades a localization
-     * annoyance for broken playback.
-     */
-    private suspend fun remintVisitorDataIfLocaleChanged() {
-        val signature = "${YouTube.locale.hl}|${YouTube.locale.gl}"
-        val prefs = dataStore.data.first()
-        if (prefs[VisitorDataLocaleKey] == signature) return
-
-        val boundToCredentials = !prefs[InnerTubeCookieKey].isNullOrBlank() ||
-            !prefs[PoTokenKey].isNullOrBlank() ||
-            !prefs[PoTokenPlayerKey].isNullOrBlank()
-
-        dataStore.edit { settings ->
-            settings[VisitorDataLocaleKey] = signature
-            if (!boundToCredentials) settings.remove(VisitorDataKey)
-        }
-    }
-
-    /** Canonical `gl` anchor region per language — overrides the IP-derived region. */
-    private fun anchorRegionFor(lang: String): String = when (lang.lowercase().substringBefore("-")) {
-        "en" -> "US"
-        "es" -> "ES"
-        "fr" -> "FR"
-        "de" -> "DE"
-        "it" -> "IT"
-        "pt" -> "BR"
-        "ru" -> "RU"
-        "ja" -> "JP"
-        "ko" -> "KR"
-        "zh" -> "TW"
-        "hi", "bn", "pa", "gu", "ta", "te", "kn", "ml", "mr" -> "IN"
-        "ar" -> "SA"
-        "tr" -> "TR"
-        "nl" -> "NL"
-        "pl" -> "PL"
-        "sv" -> "SE"
-        "no", "nb" -> "NO"
-        "da" -> "DK"
-        "fi" -> "FI"
-        "id" -> "ID"
-        "vi" -> "VN"
-        "th" -> "TH"
-        "uk" -> "UA"
-        "el" -> "GR"
-        "he", "iw" -> "IL"
-        "cs" -> "CZ"
-        "hu" -> "HU"
-        "ro" -> "RO"
-        else -> "US"
-    }
-
-    private fun initializeDeferredAsync() {
-        applicationScope.launch(Dispatchers.IO) {
+            if (username.isNotEmpty() || password.isNotEmpty()) {
+                if (type == Proxy.Type.HTTP) {
+                    YouTube.proxyAuth = Credentials.basic(username, password)
+                } else {
+                    Authenticator.setDefault(object : Authenticator() {
+                        override fun getPasswordAuthentication(): PasswordAuthentication =
+                            PasswordAuthentication(username, password.toCharArray())
+                    })
+                }
+            }
             try {
-                val prefs = dataStore.data.first()
-                
-                applyStrictLocale(
-                    lang = prefs[ContentLanguageKey] ?: SYSTEM_DEFAULT,
-                    country = prefs[ContentCountryKey] ?: SYSTEM_DEFAULT,
-                    preferredCsv = prefs[PreferredAudioLanguagesKey].orEmpty(),
-                )
-                
-                LastFM.sessionKey = prefs[LastFMSessionKey]
-
-                if (prefs[ProxyEnabledKey] == true) {
-                    try {
-                        YouTube.proxy = Proxy(
-                            prefs[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP),
-                            prefs[ProxyUrlKey]!!.toInetSocketAddress()
-                        )
-                    } catch (e: Exception) {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@App, "Failed to parse proxy url.", LENGTH_SHORT).show()
-                        }
-                        reportException(e)
-                    }
-                    YouTube.streamBypassProxy = prefs[StreamBypassProxyKey] == true
-                }
-
-                if (prefs[UseLoginForBrowse] != false) {
-                    YouTube.useLoginForBrowse = true
-                }
-                
-                // Apply random theme on startup if enabled.
-                //
-                // Skipped while the Sabrina palette is on. Sabrina already wins at render time, so
-                // this would not change what you see — it would quietly overwrite the palette you
-                // had saved, and you would find it gone the moment you switched Sabrina back off.
-                if (prefs[RandomThemeOnStartupKey] == true && prefs[SabrinaThemeKey] != true) {
-                    val randomPalette = ThemePalettes.generateRandomPalette()
-                    val seedPalette = ThemeSeedPalette(
-                        primary = randomPalette.primary,
-                        secondary = randomPalette.secondary,
-                        tertiary = randomPalette.tertiary,
-                        neutral = randomPalette.neutral
+                settings[ProxyUrlKey]?.takeIf { it.isNotBlank() }?.let {
+                    val address = it.toInetSocketAddress()
+                    YouTube.proxy = InnertubeProxySettings(
+                        type = if (type == Proxy.Type.SOCKS) ProxyType.SOCKS else ProxyType.HTTP,
+                        host = address.hostString,
+                        port = address.port,
                     )
-                    val encodedPalette = ThemeSeedPaletteCodec.encodeForPreference(seedPalette, "Random")
-                    dataStore.edit { settings ->
-                        settings[CustomThemeColorKey] = encodedPalette
-                    }
                 }
-                
-                isInitialized = true
             } catch (e: Exception) {
-                Timber.e(e, "Error during deferred initialization")
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@App, getString(R.string.failed_to_parse_proxy), Toast.LENGTH_SHORT).show()
+                }
                 reportException(e)
             }
         }
 
-        // STRICT locale injection: keep the Innertube hl/gl parameters in lockstep with the
-        // DataStore content preferences, so changing the language in onboarding or
-        // Settings → Content re-scopes every subsequent home/search/browse request immediately.
-        //
-        // CRITICAL: Innertube defaults `gl` to the caller's IP region. If the user explicitly
-        // selected a language (e.g. English) but never picked a country, we must NOT leave the
-        // IP-derived region in place — that is exactly what leaks "India's biggest hits"-style
-        // regional shelves into an English-only feed. So whenever a language is chosen without
-        // an explicit country override, we force `gl` to that language's canonical anchor
-        // region (en→US, es→ES, fr→FR, …) on EVERY request context.
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map {
-                    Triple(
-                        it[ContentLanguageKey] ?: SYSTEM_DEFAULT,
-                        it[ContentCountryKey] ?: SYSTEM_DEFAULT,
-                        it[PreferredAudioLanguagesKey].orEmpty(),
-                    )
-                }
-                .distinctUntilChanged()
-                .collect { (lang, country, preferredCsv) ->
-                    applyStrictLocale(lang, country, preferredCsv)
-                    remintVisitorDataIfLocaleChanged()
-                }
-        }
+        YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
+        YouTube.ipVersion = settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.IPV4) ?: IpVersion.IPV4
 
-        // The player mints a fresh visitor id when YouTube bot-checks every client; keep it.
-        com.ozyern.exhale.utils.YTPlayerUtils.onVisitorSessionReminted = { fresh ->
-            applicationScope.launch(Dispatchers.IO) {
-                dataStore.edit { settings -> settings[VisitorDataKey] = fresh }
-            }
+        val channel = NotificationChannel(
+            "updates",
+            getString(R.string.update_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = getString(R.string.update_channel_desc)
         }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(channel)
+    }
 
+    private fun observeSettingsChanges() {
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[VisitorDataKey] }
                 .distinctUntilChanged()
                 .collect { visitorData ->
-                    YouTube.visitorData = visitorData
-                        ?.takeIf { it != "null" }
-                        ?: YouTube.visitorData().onFailure {
-                            reportException(it)
-                        }.getOrNull()?.also { newVisitorData ->
+                    // A blank value is not "no account", it is a broken one: it still
+                    // gets sent as an empty X-Goog-Visitor-Id and YouTube rejects every
+                    // request. Treat it as absent so a fresh one is fetched and stored.
+                    YouTube.visitorData = visitorData?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
                             dataStore.edit { settings ->
                                 settings[VisitorDataKey] = newVisitorData
                             }
                         }
+                    cacheAuthValue(VisitorDataKey, YouTube.visitorData)
                 }
         }
 
-        try {
-            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                try {
-                    val sw = StringWriter()
-                    val pw = PrintWriter(sw)
-                    throwable.printStackTrace(pw)
-                    val stack = sw.toString()
-
-                    val intent = Intent(this@App, DebugActivity::class.java).apply {
-                        putExtra(DebugActivity.EXTRA_STACK_TRACE, stack)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }
-                    startActivity(intent)
-                    try { Thread.sleep(100) } catch (_: InterruptedException) {}
-                } catch (e: Exception) {
-                    reportException(e)
-                } finally {
-                    android.os.Process.killProcess(android.os.Process.myPid())
-                    exitProcess(2)
-                }
-            }
-        } catch (e: Exception) {
-            reportException(e)
-        }
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[DataSyncIdKey] }
                 .distinctUntilChanged()
                 .collect { dataSyncId ->
-                    YouTube.dataSyncId = dataSyncId?.let {
-                        it.takeIf { !it.contains("||") }
-                            ?: it.takeIf { it.endsWith("||") }?.substringBefore("||")
-                            ?: it.substringAfter("||")
-                    }
+                    // Keep the full sync ID; truncating it resets channel selection.
+                    YouTube.dataSyncId = dataSyncId
+                    cacheAuthValue(DataSyncIdKey, dataSyncId)
                 }
         }
+
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[InnerTubeCookieKey] }
                 .distinctUntilChanged()
                 .collect { cookie ->
                     try {
-                        YouTube.cookie = cookie
+                        YouTube.cookie = cookie?.takeIf { it.isNotBlank() && it != "null" }
+                        cacheAuthValue(InnerTubeCookieKey, cookie)
                     } catch (e: Exception) {
-                        Timber.e("Could not parse cookie. Clearing existing cookie. %s", e.message)
+                        Timber.e(e, "Could not parse cookie. Clearing existing cookie.")
                         forgetAccount(this@App)
                     }
                 }
         }
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[WebClientPoTokenEnabledKey] ?: false }
-                .distinctUntilChanged()
-                .collect { enabled ->
-                    YouTube.webClientPoTokenEnabled = enabled
-                }
-        }
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[PoTokenKey] }
-                .distinctUntilChanged()
-                .collect { token ->
-                    YouTube.poToken = token?.takeIf { it.isNotBlank() }
-                }
-        }
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[PoTokenGvsKey] }
-                .distinctUntilChanged()
-                .collect { token ->
-                    YouTube.poTokenGvs = token?.takeIf { it.isNotBlank() }
-                }
-        }
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[PoTokenPlayerKey] }
-                .distinctUntilChanged()
-                .collect { token ->
-                    YouTube.poTokenPlayer = token?.takeIf { it.isNotBlank() }
-                }
-        }
+
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[LastFMSessionKey] }
                 .distinctUntilChanged()
-                .collect { sessionKey ->
-                    LastFM.sessionKey = sessionKey
+                .collect { session ->
+                    try {
+                        LastFM.sessionKey = session
+                    } catch (e: Exception) {
+                        Timber.e("Error while loading last.fm session key. %s", e.message)
+                    }
                 }
         }
+
+        applicationScope.launch(Dispatchers.IO) {
+            dataStore.data
+                .map { Triple(it[ContentCountryKey], it[ContentLanguageKey], it[AppLanguageKey]) }
+                .distinctUntilChanged()
+                .collect { (contentCountry, contentLanguage, appLanguage) ->
+                    val systemLocale = Locale.getDefault()
+                    val effectiveAppLocale = appLanguage
+                        ?.takeUnless { it == SYSTEM_DEFAULT }
+                        ?.let { Locale.forLanguageTag(it) }
+                        ?: systemLocale
+
+                    YouTube.locale = YouTubeLocale(
+                        gl = contentCountry?.takeIf { it != SYSTEM_DEFAULT }
+                            ?: effectiveAppLocale.country.takeIf { it in CountryCodeToName }
+                            ?: systemLocale.country.takeIf { it in CountryCodeToName }
+                            ?: "US",
+                        hl = contentLanguage?.takeIf { it != SYSTEM_DEFAULT }
+                            ?: effectiveAppLocale.toLanguageTag().takeIf { it in LanguageCodeToName }
+                            ?: effectiveAppLocale.language.takeIf { it in LanguageCodeToName }
+                            ?: "en"
+                    )
+                }
+        }
+
+        applicationScope.launch(Dispatchers.IO) {
+            dataStore.data
+                .map { it[IpVersionKey] }
+                .distinctUntilChanged()
+                .collect { ipVersion ->
+                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
+                }
+        }
+
+        applicationScope.launch(Dispatchers.IO) {
+            dataStore.data
+                .map { (it[AppleArtworkKey] ?: true) && it[DataSaverEnabledKey] != true }
+                .distinctUntilChanged()
+                .collect { com.ozyern.exhale.utils.AppleArt.enabled = it }
+        }
     }
+
+    @Volatile
+    private var cachedCoilCacheSize: Int? = null
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val smartTrimmer = dataStore[SmartTrimmerKey] ?: false
-        val imageCacheConfig = resolveImageDiskCacheConfig(dataStore[MaxImageCacheSizeKey])
-
-        val diskCache = DiskCache.Builder()
-            .directory(cacheDir.resolve("coil"))
-            .maxSizeBytes(imageCacheConfig.maxSizeBytes)
-            .build()
-
-        if (smartTrimmer && imageCacheConfig.policy == CachePolicy.ENABLED && didRunImageCacheTrim.compareAndSet(false, true)) {
-            applicationScope.launch(Dispatchers.IO) { trimImageDiskCache(diskCache) }
-        }
-
-        return ImageLoader.Builder(this)
-            // A stated duration, not `true`.
-            //
-            // Coil's default is 100ms, which on a grid of covers reads as a flicker: tiles blink in
-            // one after another as the decoder catches up. 220ms is long enough to register as a
-            // fade and short enough that a cached image still feels instant.
-            .crossfade(220)
-            .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-            // Heavy in-memory caching: a quarter of the app heap keeps every on-screen
-            // thumbnail (home shelves, search category artwork, player art) hot so scroll
-            // and tab switches never re-decode from disk.
-            .memoryCache {
+        // Use the startup-seeded value to avoid a synchronous DataStore read on Main.
+        val cacheSize = cachedCoilCacheSize ?: 512
+        return ImageLoader.Builder(this).apply {
+            crossfade(false)
+            // Use HARDWARE bitmap configuration for direct zero-copy GPU texture uploads
+            allowHardware(true)
+            bitmapConfig(Bitmap.Config.HARDWARE)
+            // Animated GIF backgrounds (Home background picker allows GIF): the
+            // platform decoder needs API 28+, GifDecoder covers everything below.
+            components {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    add(AnimatedImageDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+                // User-supplied SVGs (player icons, DIY stickers). Vectors rasterise at the
+                // size they are drawn at, so a custom icon never goes soft when scaled up.
+                add(SvgDecoder.Factory())
+                // Steps YouTube artwork down a size when the requested filename 404s, so
+                // asking for maxresdefault is safe on the videos that do not have one.
+                add(ArtworkQualityInterceptor())
+                // Cover art that lives on an SMB or WebDAV source.
+                add(com.ozyern.exhale.utils.NetworkArtworkFetcher.Factory { networkRepository.get() })
+            }
+            // Reuse decoded images while scrolling.
+            memoryCache {
+                // Limit memory use more on low-RAM devices.
+                val activityManager = getSystemService(android.app.ActivityManager::class.java)
+                val percent = if (activityManager?.isLowRamDevice == true) 0.15 else 0.25
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.25)
+                    .maxSizePercent(context, percent)
                     .build()
             }
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCache(diskCache)
-            .diskCachePolicy(imageCacheConfig.policy)
-            .components { add(MaxResFallbackInterceptor) }
-            .build()
+            if (cacheSize == 0) {
+                diskCachePolicy(CachePolicy.DISABLED)
+            } else {
+                diskCache {
+                    DiskCache.Builder()
+                        // Keep artwork in filesDir: Android can clear cacheDir under storage pressure,
+                        // including downloaded thumbnails. Coil still enforces the configured size cap.
+                        .directory(filesDir.resolve("coil"))
+                        .maxSizeBytes(cacheSize * 1024 * 1024L)
+                        .build()
+                }
+            }
+        }.build()
     }
 
-    /**
-     * The players ask for YouTube covers at `maxresdefault.jpg`, which plenty of videos don't
-     * have: the request 404s and the cover simply isn't there — the the iOS music app player was a flat
-     * colour while the mini player showed the art. Every video has `hqdefault.jpg`, so a failed
-     * max-res request is tried again at that before anything gives up.
-     */
-    private object MaxResFallbackInterceptor : coil3.intercept.Interceptor {
-        override suspend fun intercept(chain: coil3.intercept.Interceptor.Chain): coil3.request.ImageResult {
-            val result = chain.proceed()
-            if (result !is coil3.request.ErrorResult) return result
-            // Asked for as a String by the app's own images, but as an android.net.Uri by the media
-            // session's bitmap loader — which is what the notification, lock screen and car show.
-            // Matching only a String left every system surface without a cover.
-            val url = when (val data = chain.request.data) {
-                is String, is android.net.Uri, is coil3.Uri, is okhttp3.HttpUrl -> data.toString()
-                else -> return result
-            }
-            if (!url.contains("maxresdefault.jpg")) return result
-            val fallback = chain.request.newBuilder()
-                .data(url.replace("maxresdefault.jpg", "hqdefault.jpg"))
-                .build()
-            return chain.withRequest(fallback).proceed()
-        }
-    }
-
-    private fun trimImageDiskCache(diskCache: DiskCache) {
-        try {
-            val limitBytes = diskCache.maxSize
-            if (limitBytes <= 0L || limitBytes == Long.MAX_VALUE) return
-
-            val dir = java.io.File(diskCache.directory.toString())
-            if (!dir.exists()) return
-
-            val files = dir.walkTopDown().filter { it.isFile }.sortedBy { it.lastModified() }.toList()
-            var currentSize = files.sumOf { it.length() }
-            if (currentSize <= limitBytes) return
-
-            for (file in files) {
-                if (currentSize <= limitBytes) break
-                val size = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) currentSize -= size
-            }
-        } catch (_: Exception) {
+    // Best-effort memory relief. Coil re-fetches from disk cache — no state lost.
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching { coil3.SingletonImageLoader.get(this).memoryCache?.clear() }
         }
     }
 
     companion object {
-        lateinit var instance: App
-            private set
+        /** MMKV file backing [authSeed]. Cache only — DataStore owns these values. */
+        private const val AUTH_CACHE_ID = "auth_seed"
 
-        fun forgetAccount(context: Context) {
-            CoroutineScope(Dispatchers.IO).launch {
-                context.dataStore.edit { settings ->
-                    settings.remove(InnerTubeCookieKey)
-                    settings.remove(PoTokenKey)
-                    settings.remove(VisitorDataKey)
-                    settings.remove(DataSyncIdKey)
-                    settings.remove(AccountNameKey)
-                    settings.remove(AccountEmailKey)
-                    settings.remove(AccountChannelHandleKey)
+        suspend fun forgetAccount(context: Context) {
+            Timber.d("forgetAccount: Starting logout process")
+
+            Timber.d("forgetAccount: Clearing DataStore preferences")
+            context.dataStore.edit { settings ->
+                settings.remove(InnerTubeCookieKey)
+                settings.remove(VisitorDataKey)
+                settings.remove(DataSyncIdKey)
+                settings.remove(AccountNameKey)
+                settings.remove(AccountEmailKey)
+                settings.remove(AccountChannelHandleKey)
+            }
+            Timber.d("forgetAccount: DataStore preferences cleared")
+
+            Timber.d("forgetAccount: Clearing YouTube object auth state")
+            YouTube.cookie = null
+            YouTube.visitorData = null
+            YouTube.dataSyncId = null
+            Timber.d("forgetAccount: YouTube auth state cleared")
+
+            // Remove WebView cookies so logout does not silently sign back in.
+            Timber.d("forgetAccount: Clearing WebView CookieManager")
+            withContext(Dispatchers.Main) {
+                android.webkit.CookieManager.getInstance().apply {
+                    removeAllCookies { removed ->
+                        Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
+                    }
+                    flush()
                 }
             }
+            Timber.d("forgetAccount: Logout process complete")
         }
     }
-}
-
-internal data class ImageDiskCacheConfig(
-    val policy: CachePolicy,
-    val maxSizeBytes: Long,
-)
-
-internal fun resolveImageDiskCacheConfig(maxImageCacheSizeMb: Int?): ImageDiskCacheConfig {
-    val sizeMb = maxImageCacheSizeMb ?: 512
-    if (sizeMb == 0) return ImageDiskCacheConfig(policy = CachePolicy.DISABLED, maxSizeBytes = 1L)
-    if (sizeMb < 0) return ImageDiskCacheConfig(policy = CachePolicy.ENABLED, maxSizeBytes = Long.MAX_VALUE)
-    val bytesPerMb = 1024L * 1024L
-    val safeSizeMb = sizeMb.toLong().coerceAtMost(Long.MAX_VALUE / bytesPerMb)
-    return ImageDiskCacheConfig(policy = CachePolicy.ENABLED, maxSizeBytes = safeSizeMb * bytesPerMb)
 }

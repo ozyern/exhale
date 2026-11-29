@@ -1,231 +1,215 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
-
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package com.ozyern.exhale.ui.player
 
-import android.content.Intent
-import android.net.Uri
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.ozyern.exhale.ui.ios.compat.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
-import android.widget.Toast
-import androidx.compose.foundation.layout.Spacer
-import com.ozyern.exhale.MainActivity
+import androidx.media3.datasource.HttpDataSource
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFArrowCounterclockwise
+import com.composables.sfsymbols.monochrome.SFExclamationmarkTriangle
+import com.composables.sfsymbols.monochrome.SFSquareOnSquare
 import com.ozyern.exhale.R
 
 @Composable
 fun PlaybackError(
     error: PlaybackException,
-    mediaId: String?,
     retry: () -> Unit,
 ) {
+    // ExoPlayer wraps network errors, so inspect nested causes too.
+    val causeChain = remember(error) {
+        generateSequence(error as Throwable) { it.cause }.take(8).toList()
+    }
+    val httpStatus = remember(causeChain) {
+        causeChain.filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()?.responseCode
+    }
+    // Prefer the deepest available error message.
+    val chainMessage = remember(causeChain) {
+        causeChain.reversed().firstNotNullOfOrNull { it.message?.takeIf { m -> m.isNotBlank() } }
+    }
+    // Exception types still identify failures with no message.
+    val chainTypes = remember(causeChain) {
+        causeChain.map { it.javaClass.simpleName }.distinct().joinToString(" <- ")
+    }
+    val unknownLabel = stringResource(R.string.error_unknown)
+    val rawErrorMessage = when {
+        httpStatus != null && chainMessage != null -> "HTTP $httpStatus - $chainMessage"
+        httpStatus != null -> "HTTP $httpStatus"
+        chainMessage != null -> chainMessage
+        chainTypes.isNotBlank() -> chainTypes
+        else -> unknownLabel
+    }
+
+    // Copy the full error details, even when the on-screen message is truncated.
+    val copyDetails = remember(error, rawErrorMessage) {
+        buildString {
+            appendLine("Exhale playback error")
+            appendLine("code: ${getErrorCodeName(error.errorCode)} (${error.errorCode})")
+            httpStatus?.let { appendLine("http: $it") }
+            appendLine("detail: $rawErrorMessage")
+            appendLine("chain: $chainTypes")
+        }
+    }
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
-    val fallbackUnknown = stringResource(R.string.error_unknown)
-    val fallbackNoInternet = stringResource(R.string.error_no_internet)
-    val fallbackTimeout = stringResource(R.string.error_timeout)
-    val fallbackNoStream = stringResource(R.string.error_no_stream)
-    val retryText = stringResource(R.string.retry)
-    val fallbackMalformedStream = stringResource(R.string.error_malformed_stream)
-    val copyText = stringResource(R.string.copy)
-    val copiedText = stringResource(R.string.copied)
-    val openYouTubeMusicText = stringResource(R.string.open_youtube_music)
-    val errorInfo = remember(error, mediaId) { error.toPlaybackErrorInfo(mediaId) }
-    val httpCode = errorInfo.httpCode
-    val title =
-        when (errorInfo.kind) {
-            PlaybackErrorKind.LoginRefreshRequired -> stringResource(R.string.playback_login_refresh_required)
-            PlaybackErrorKind.ConfirmationRequired -> stringResource(R.string.playback_confirmation_required)
-            else -> fallbackUnknown
-        }
-    val reason =
-        when (errorInfo.kind) {
-            PlaybackErrorKind.LoginRefreshRequired -> stringResource(R.string.playback_requires_youtube_music_login_refresh)
-            PlaybackErrorKind.ConfirmationRequired -> stringResource(R.string.playback_requires_youtube_music_confirmation)
-            PlaybackErrorKind.NoInternet -> fallbackNoInternet
-            PlaybackErrorKind.Timeout -> fallbackTimeout
-            PlaybackErrorKind.NoStream -> fallbackNoStream
-            PlaybackErrorKind.MalformedStream -> fallbackMalformedStream
-            PlaybackErrorKind.Decoder -> "$fallbackUnknown (code ${error.errorCode})"
-            PlaybackErrorKind.Http -> "$fallbackUnknown (HTTP $httpCode)"
-            PlaybackErrorKind.Unknown -> error.cause?.message?.takeIf { it.isNotBlank() }
-                ?: error.message?.takeIf { it.isNotBlank() }
-                ?: fallbackUnknown
-        }
 
-    val details =
-        remember(error, reason, httpCode) {
-            buildString {
-                appendLine(reason)
-                appendLine("Code: ${error.errorCode}")
-                if (httpCode != null) appendLine("HTTP: $httpCode")
-
-                val rootMessage = error.message?.trim().orEmpty()
-                if (rootMessage.isNotBlank() && rootMessage != reason) {
-                    appendLine()
-                    appendLine("Message: $rootMessage")
-                }
-
-                var t: Throwable? = error.cause
-                var depth = 0
-                while (t != null && depth < 6) {
-                    val name = t.javaClass.simpleName.ifBlank { t.javaClass.name }
-                    val msg = t.message?.trim().orEmpty()
-                    appendLine()
-                    appendLine("Cause: $name${if (msg.isNotBlank()) ": $msg" else ""}")
-                    t = t.cause
-                    depth++
-                }
-            }.trim()
-        }
-
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.86f),
-        tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+    // Age-restricted content typically returns 403 Forbidden or contains age-related messages
+    val isAgeRestricted = rawErrorMessage.contains("age", ignoreCase = true) ||
+            rawErrorMessage.contains("Sign in to confirm your age", ignoreCase = true) ||
+            rawErrorMessage.contains("LOGIN_REQUIRED", ignoreCase = true) ||
+            rawErrorMessage.contains("confirm your age", ignoreCase = true) ||
+            rawErrorMessage.contains("403", ignoreCase = true) ||
+            rawErrorMessage.contains("Response code: 403", ignoreCase = true) ||
+            // Only a real 403 means age-gated. IO_BAD_HTTP_STATUS on its own
+            // covers 404/429/5xx too, and claiming "age-restricted" for those
+            // sent people chasing the wrong problem.
+            httpStatus == 403
+    
+    val errorMessage = if (isAgeRestricted) {
+        "This app does not support playing age-restricted songs. We are working on fixing this issue."
+    } else {
+        rawErrorMessage
+    }
+    
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        SymbolIcon(symbol = sf("SFExclamationmarkTriangle"), contentDescription = null, size = 48.dp, tint = AppTheme.colorScheme.error)
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        Text(
+            text = stringResource(R.string.error_playback_failed),
+            style = AppTheme.typography.titleMedium,
+            color = AppTheme.colorScheme.error,
+            textAlign = TextAlign.Center
+        )
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        Text(
+            text = errorMessage,
+            style = AppTheme.typography.bodyMedium,
+            color = AppTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        
+        Spacer(modifier = Modifier.height(4.dp))
+        
+        Text(
+            text = "Code: ${getErrorCodeName(error.errorCode)} (${error.errorCode})",
+            style = AppTheme.typography.bodySmall.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp
+            ),
+            color = AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center
+        )
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.info),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+            Button(
+                onClick = retry,
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppTheme.colorScheme.primary
                 )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.06f),
-                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = details,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.92f),
-                    modifier = Modifier.padding(12.dp),
-                    maxLines = 12,
-                    overflow = TextOverflow.Clip,
-                )
+                SymbolIcon(symbol = sf("SFArrowCounterclockwise"), contentDescription = null, size = 18.dp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.retry))
             }
 
-            errorInfo.loginRecoveryUrl?.let { targetUrl ->
-                Button(
-                    onClick = {
-                        val deepLink = Uri.parse("archivetune://login?url=${Uri.encode(targetUrl)}")
-                        val loginIntent =
-                            Intent(Intent.ACTION_VIEW, deepLink, context, MainActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            }
-                        val fallbackIntent =
-                            Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-
-                        runCatching { context.startActivity(loginIntent) }
-                            .recoverCatching { context.startActivity(fallbackIntent) }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onErrorContainer,
-                            contentColor = MaterialTheme.colorScheme.errorContainer,
-                        ),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = openYouTubeMusicText)
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+            TextButton(
+                onClick = { clipboard.setText(AnnotatedString(copyDetails)) },
+                shape = RoundedCornerShape(20.dp),
             ) {
-                OutlinedButton(
-                    onClick = retry,
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = retryText)
-                }
-
-                Button(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(details))
-                        Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.select_all),
-                        contentDescription = null,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = copyText)
-                }
+                SymbolIcon(symbol = sf("SFSquareOnSquare"), contentDescription = null, size = 18.dp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.error_copy_details))
             }
         }
+    }
+}
+
+private fun getErrorCodeName(errorCode: Int): String {
+    return when (errorCode) {
+        PlaybackException.ERROR_CODE_UNSPECIFIED -> "UNSPECIFIED"
+        PlaybackException.ERROR_CODE_REMOTE_ERROR -> "REMOTE_ERROR"
+        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "BEHIND_LIVE_WINDOW"
+        PlaybackException.ERROR_CODE_TIMEOUT -> "TIMEOUT"
+        PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK -> "FAILED_RUNTIME_CHECK"
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> "IO_UNSPECIFIED"
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "IO_NETWORK_CONNECTION_FAILED"
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "IO_NETWORK_CONNECTION_TIMEOUT"
+        PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> "IO_INVALID_HTTP_CONTENT_TYPE"
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "IO_BAD_HTTP_STATUS"
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "IO_FILE_NOT_FOUND"
+        PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "IO_NO_PERMISSION"
+        PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> "IO_CLEARTEXT_NOT_PERMITTED"
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE -> "IO_READ_POSITION_OUT_OF_RANGE"
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> "PARSING_CONTAINER_MALFORMED"
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "PARSING_MANIFEST_MALFORMED"
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "PARSING_CONTAINER_UNSUPPORTED"
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> "PARSING_MANIFEST_UNSUPPORTED"
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> "DECODER_INIT_FAILED"
+        PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED -> "DECODER_QUERY_FAILED"
+        PlaybackException.ERROR_CODE_DECODING_FAILED -> "DECODING_FAILED"
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "DECODING_FORMAT_EXCEEDS_CAPABILITIES"
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "DECODING_FORMAT_UNSUPPORTED"
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED -> "AUDIO_TRACK_INIT_FAILED"
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED -> "AUDIO_TRACK_WRITE_FAILED"
+        PlaybackException.ERROR_CODE_DRM_UNSPECIFIED -> "DRM_UNSPECIFIED"
+        PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED -> "DRM_SCHEME_UNSUPPORTED"
+        PlaybackException.ERROR_CODE_DRM_PROVISIONING_FAILED -> "DRM_PROVISIONING_FAILED"
+        PlaybackException.ERROR_CODE_DRM_CONTENT_ERROR -> "DRM_CONTENT_ERROR"
+        PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED -> "DRM_LICENSE_ACQUISITION_FAILED"
+        PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION -> "DRM_DISALLOWED_OPERATION"
+        PlaybackException.ERROR_CODE_DRM_SYSTEM_ERROR -> "DRM_SYSTEM_ERROR"
+        PlaybackException.ERROR_CODE_DRM_DEVICE_REVOKED -> "DRM_DEVICE_REVOKED"
+        PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED -> "DRM_LICENSE_EXPIRED"
+        else -> "UNKNOWN_ERROR_$errorCode"
     }
 }

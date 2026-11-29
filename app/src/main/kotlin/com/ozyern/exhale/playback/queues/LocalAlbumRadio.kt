@@ -1,16 +1,13 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.WatchEndpoint
+import com.music.innertube.YouTube
+import com.music.innertube.models.WatchEndpoint
 import com.ozyern.exhale.db.entities.AlbumWithSongs
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.models.MediaMetadata
@@ -20,43 +17,64 @@ import kotlinx.coroutines.withContext
 class LocalAlbumRadio(
     private val albumWithSongs: AlbumWithSongs,
     private val startIndex: Int = 0,
-    override val shuffled: Boolean = false,
+    @Volatile private var playlistId: String? = null,
+    @Volatile private var continuation: String? = null,
+    @Volatile private var firstTimeLoaded: Boolean = false,
+    private var restoredStatus: Queue.Status? = null,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
 
-    override val sourceId: String = albumWithSongs.album.id
-
-    private lateinit var playlistId: String
     private val endpoint: WatchEndpoint
         get() = WatchEndpoint(
-            playlistId = playlistId,
-            params = "wAEB"
+            playlistId = requireNotNull(playlistId)
         )
 
-    private var continuation: String? = null
-    private var firstTimeLoaded: Boolean = false
+    override suspend fun getInitialStatus(): Queue.Status {
+        restoredStatus?.let {
+            restoredStatus = null
+            return it
+        }
 
-    override suspend fun getInitialStatus(): Queue.Status = withContext(IO) {
-        Queue.Status(
-            title = albumWithSongs.album.title,
-            items = albumWithSongs.songs.map { it.toMediaItem() },
-            mediaItemIndex = startIndex
-        )
+        return withContext(IO) {
+            Queue.Status(
+                title = albumWithSongs.album.title,
+                items = albumWithSongs.songs.map { it.toMediaItem() },
+                mediaItemIndex = startIndex
+            )
+        }
     }
 
     override fun hasNextPage(): Boolean = !firstTimeLoaded || continuation != null
 
+    fun persistenceData() = QueueState(
+        albumId = albumWithSongs.album.id,
+        startIndex = startIndex,
+        playlistId = playlistId,
+        continuation = continuation,
+        firstTimeLoaded = firstTimeLoaded,
+    )
+
     override suspend fun nextPage(): List<MediaItem> = withContext(IO) {
         if (!firstTimeLoaded) {
-            playlistId = YouTube.album(albumWithSongs.album.id).getOrThrow().album.playlistId
+            playlistId = playlistId ?: YouTube.album(albumWithSongs.album.id).getOrThrow().album.playlistId
             val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
             continuation = nextResult.continuation
             firstTimeLoaded = true
-            // The radio repeats the album first; skip those, however many of them actually came back.
-            return@withContext nextResult.items.drop(albumWithSongs.songs.size).map { it.toMediaItem() }
+            return@withContext nextResult.items.subList(
+                albumWithSongs.songs.size.coerceAtMost(nextResult.items.size),
+                nextResult.items.size
+            ).map { it.toMediaItem() }
         }
         val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
         continuation = nextResult.continuation
         nextResult.items.map { it.toMediaItem() }
     }
+
+    data class QueueState(
+        val albumId: String,
+        val startIndex: Int,
+        val playlistId: String?,
+        val continuation: String?,
+        val firstTimeLoaded: Boolean,
+    )
 }

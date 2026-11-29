@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
@@ -12,37 +9,37 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.BrowseEndpoint
-import com.ozyern.exhale.innertube.models.filterExplicit
-import com.ozyern.exhale.innertube.models.filterVideo
+import com.music.innertube.YouTube
+import com.music.innertube.models.BrowseEndpoint
+import com.music.innertube.models.filterExplicit
+import com.music.innertube.models.filterVideoSongs
 import com.ozyern.exhale.constants.HideExplicitKey
-import com.ozyern.exhale.constants.HideVideoKey
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.models.ItemsPage
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.get
 import com.ozyern.exhale.utils.reportException
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltViewModel
-class ArtistItemsViewModel
-@Inject
-constructor(
-    @ApplicationContext val context: Context,
+class ArtistItemsViewModel(
+    val context: Context,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    private val browseId = savedStateHandle.get<String>("browseId")!!
+    private val browseId = requireNotNull(savedStateHandle.get<String>("browseId")) { "Missing browseId" }
     private val params = savedStateHandle.get<String>("params")
 
     val title = MutableStateFlow("")
     val itemsPage = MutableStateFlow<ItemsPage?>(null)
 
     init {
+        refresh()
+    }
+
+    /** Re-fetches this artist item list. Bound to the pull-to-refresh gesture. */
+    fun refresh() {
         viewModelScope.launch {
             YouTube
                 .artistItems(
@@ -51,13 +48,15 @@ constructor(
                         params = params,
                     ),
                 ).onSuccess { artistItemsPage ->
+                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
                     title.value = artistItemsPage.title
                     itemsPage.value =
                         ItemsPage(
                             items = artistItemsPage.items
                                 .distinctBy { it.id }
-                                .filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                                .filterVideo(context.dataStore.get(HideVideoKey, false)),
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs),
                             continuation = artistItemsPage.continuation,
                         )
                 }.onFailure {
@@ -73,12 +72,15 @@ constructor(
             YouTube
                 .artistItemsContinuation(continuation)
                 .onSuccess { artistItemsContinuationPage ->
+                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
                     itemsPage.update {
                         ItemsPage(
                             items =
                             (oldItemsPage.items + artistItemsContinuationPage.items)
                                 .distinctBy { it.id }
-                                .filterExplicit(context.dataStore.get(HideExplicitKey, false)),
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs),
                             continuation = artistItemsContinuationPage.continuation,
                         )
                     }

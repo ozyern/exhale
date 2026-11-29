@@ -6,6 +6,9 @@
 
 package com.ozyern.exhale.ui.component
 
+import androidx.compose.ui.graphics.asImageBitmap
+
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
@@ -34,6 +37,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.platform.LocalContext
 import coil3.imageLoader
+import com.ozyern.exhale.constants.ReduceDynamicBlurKey
+import com.ozyern.exhale.ui.utils.Motion
+import com.ozyern.exhale.utils.rememberPreference
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.transformations
@@ -127,6 +133,7 @@ half4 main(float2 fragCoord) {
 
 /** A cover and the texture the shader reads it through, made once rather than every frame. */
 private class Cover(bitmap: Bitmap) {
+    val image = bitmap.asImageBitmap()
     val shader: BitmapShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
         setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
     }
@@ -136,7 +143,7 @@ private class Cover(bitmap: Bitmap) {
  * The cover at [url] as a slowly moving field of its own colours. A new cover cross-fades in over 1.4s
  * rather than cutting.
  *
- * It moves only while music plays, and at 30 frames a second: the field drifts slowly enough that a
+ * It moves only while music plays (and never under Reduce live blur or with system animations off), and at 30 frames a second: the field drifts slowly enough that a
  * phone's 120 Hz adds nothing to see, and every frame it moves is a full-screen shader pass — plus,
  * behind the pages, every piece of glass chrome that samples it redrawing too. Paused, in the
  * background, or [paused] by the caller, the clock stops and nothing is drawn again until it moves.
@@ -154,14 +161,16 @@ fun FluidArtworkBackground(
     var previous by remember { mutableStateOf<Cover?>(null) }
     val blend = remember { Animatable(1f) }
     val clock = remember { mutableFloatStateOf(0f) }
-    // Inside the player while it is only pre-built behind the dock, nobody can see it move.
-    val shown = LocalPlayerShown.current
-    val isPaused by rememberUpdatedState(paused || !shown)
+    // Low-power and reduced-motion settings keep the field as a still picture: every frame it
+    // moves is a full-screen shader pass plus a redraw of the glass that samples it.
+    val (reduceMotion) = rememberPreference(ReduceDynamicBlurKey, false)
+    val still = reduceMotion || !ValueAnimator.areAnimatorsEnabled()
+    val isPaused by rememberUpdatedState(paused || still)
 
     LaunchedEffect(url) {
         if (url == null) return@LaunchedEffect
         val request = ImageRequest.Builder(context).data(url).size(Side, Side).allowHardware(false)
-            .transformations(TrimVideoBars).build()
+            .build()
         val bitmap = runCatching { withContext(Dispatchers.IO) { context.imageLoader.execute(request).image?.toBitmap() } }
             .getOrNull() ?: return@LaunchedEffect
         // Exactly Side × Side, in software memory: the shader indexes it in pixels.
@@ -169,7 +178,7 @@ fun FluidArtworkBackground(
         previous = current ?: Cover(small)
         current = Cover(small)
         blend.snapTo(0f)
-        blend.animateTo(1f, tween(1_400, easing = LinearOutSlowInEasing))
+        blend.animateTo(1f, Motion.gate(still, tween(1_400, easing = LinearOutSlowInEasing)))
     }
 
     // One frame clock; drawing reads it, composition never does. Stepped, and asleep while still.
@@ -187,12 +196,21 @@ fun FluidArtworkBackground(
                 if (last != 0L) clock.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
                 last = now
             }
-            com.ozyern.exhale.utils.awaitAmbientStep()
+            // Stepped at about 30 a second: the field drifts too slowly for more to show.
+            kotlinx.coroutines.delay(AMBIENT_STEP_MS)
         }
     }
 
     // A shader that fails to compile on some driver must cost the background, not the player.
-    val shader = remember { runCatching { RuntimeShader(FluidAgsl) }.getOrNull() }
+    // The field needs a runtime shader (Android 13); before that the cover itself, stretched soft,
+    // stands in for it.
+    val shader = remember {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            runCatching { RuntimeShader(FluidAgsl) }.getOrNull()
+        } else {
+            null
+        }
+    }
     val brush = remember(shader) { shader?.let { ShaderBrush(it) } }
 
     Box(
@@ -231,7 +249,14 @@ fun FluidArtworkBackground(
                 }
                 .drawBehind {
                     val now = current ?: return@drawBehind
-                    if (shader == null || brush == null) return@drawBehind
+                    if (shader == null || brush == null) {
+                        drawImage(
+                            image = now.image,
+                            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                            alpha = brightness.coerceIn(0f, 1f),
+                        )
+                        return@drawBehind
+                    }
                     shader.setInputShader("cover", now.shader)
                     shader.setInputShader("previous", (previous ?: now).shader)
                     shader.setFloatUniform("size", size.width, size.height)
@@ -243,6 +268,8 @@ fun FluidArtworkBackground(
         )
     }
 }
+
+private const val AMBIENT_STEP_MS = 33L
 
 /** How many screen pixels each side of one field pixel covers. */
 private const val RenderScale = 2

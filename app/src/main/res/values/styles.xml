@@ -6,16 +6,21 @@
         <item name="android:windowMinWidthMinor">100%</item>
         <item name="android:windowMinWidthMajor">100%</item>
         <item name="android:windowNoTitle">true</item>
-        <!-- Pure black under the first frame so cold start never flashes white before the
-             Compose BootSplash layer composes — the system splash, the window and the
-             Compose splash are all the same color, reading as ONE seamless boot screen. -->
-        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:windowBackground">#ffffff</item>
         <item name="android:enforceNavigationBarContrast" tools:ignore="NewApi">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <!-- Android 12+ SplashScreen API (minSdk 33): plain black. BootSplash's disc springs in
-             out of nothing, so the launch window shows nothing but the black it springs out of. -->
-        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_none</item>
+    </style>
+
+    <!-- Launch theme: a plain black system splash that ExhaleIntro picks up from seamlessly. -->
+    <style name="Theme.Exhale.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#000000</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_exhale</item>
+        <item name="postSplashScreenTheme">@style/Theme.Exhale</item>
+    </style>
+
+    <!-- Widget Theme with Material 3 colors fallback for API < 31 -->
+    <style name="Theme.Widget.Exhale" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorBackground">#E6E1E5</item>
     </style>
 </resources>

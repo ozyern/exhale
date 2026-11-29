@@ -1,38 +1,48 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.library
 
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.background
+import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.ozyern.exhale.ui.ios.compat.Button
+import androidx.compose.material3.ButtonDefaults
+import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.ozyern.exhale.ui.ios.compat.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.IconButton
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFArrowClockwise
+import com.composables.sfsymbols.monochrome.SFXmark
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,16 +52,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ozyern.exhale.ui.utils.readableListWidth
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
@@ -60,6 +67,9 @@ import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.CONTENT_TYPE_HEADER
 import com.ozyern.exhale.constants.CONTENT_TYPE_SONG
 import com.ozyern.exhale.constants.HideExplicitKey
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
+import com.ozyern.exhale.constants.LibraryIconsOnlyKey
 import com.ozyern.exhale.constants.SongFilter
 import com.ozyern.exhale.constants.SongFilterKey
 import com.ozyern.exhale.constants.SongSortDescendingKey
@@ -67,33 +77,42 @@ import com.ozyern.exhale.constants.SongSortType
 import com.ozyern.exhale.constants.SongSortTypeKey
 import com.ozyern.exhale.constants.YtmSyncKey
 import com.ozyern.exhale.extensions.toMediaItem
-import com.ozyern.exhale.extensions.togglePlayPause
 import com.ozyern.exhale.playback.queues.ListQueue
+import com.ozyern.exhale.ui.component.ListScrollRail
+import com.ozyern.exhale.ui.component.LargeScreenTitle
+import com.ozyern.exhale.ui.component.TopFadeBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import com.ozyern.exhale.ui.component.buildAlphabetSectionIndex
 import com.ozyern.exhale.ui.component.ChipsRow
 import com.ozyern.exhale.ui.component.HideOnScrollFAB
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.SongListItem
-import com.ozyern.exhale.ui.component.SortHeader
-import com.ozyern.exhale.ui.menu.SelectionSongMenu
+import com.ozyern.exhale.ui.component.SortOption
+import com.ozyern.exhale.ui.component.SortPopupButton
 import com.ozyern.exhale.ui.menu.SongMenu
-import com.ozyern.exhale.ui.utils.ItemWrapper
+import com.ozyern.exhale.utils.listItemShape
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.LibrarySongsViewModel
+import com.ozyern.exhale.ui.theme.AppleTokens
+import com.ozyern.exhale.ui.utils.heroPullZoom
+import com.ozyern.exhale.ui.utils.listOverscroll
+import com.ozyern.exhale.ui.utils.rememberHeroZoom
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LibrarySongsScreen(
     navController: NavController,
     onDeselect: () -> Unit,
-    viewModel: LibrarySongsViewModel = hiltViewModel(),
+    viewModel: LibrarySongsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
-    val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         SongSortTypeKey,
@@ -103,20 +122,32 @@ fun LibrarySongsScreen(
 
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
+    val hideVideoSongs by rememberPreference(key = HideVideoSongsKey, defaultValue = false)
+    val dataSaverEnabled by rememberPreference(key = DataSaverEnabledKey, defaultValue = false)
+    val (libraryIconsOnly) = rememberPreference(LibraryIconsOnlyKey, defaultValue = true)
 
-    val songs by viewModel.allSongs.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val songsSnapshot by viewModel.allSongs.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val scanResult by viewModel.scanResult.collectAsStateWithLifecycle()
 
-    var filter by rememberEnumPreference(SongFilterKey, SongFilter.LIKED)
+    var storedFilter by rememberEnumPreference(SongFilterKey, SongFilter.LIKED)
+    val localOnly = com.ozyern.exhale.LocalLocalOnlyMode.current
+    // Mirrors what the view model actually queries while local-only mode is on.
+    val filter = if (localOnly) SongFilter.LOCAL else storedFilter
+    // Pull-to-refresh only: no hero artwork on this screen, so heroZoom.scale
+    // goes unread and the modifier contributes just the rubber-band stretch.
+    val heroZoom = rememberHeroZoom()
+    // Progressive top blur so the list dissolves under the status bar instead
+    // of cutting off hard — same technique as the rest of the app's screens.
+    val hazeState = remember { HazeState() }
 
-    // Music on this phone needs the audio permission, asked for here, when it is first wanted.
-    val screenContext = androidx.compose.ui.platform.LocalContext.current
-    var localAllowed by remember { mutableStateOf(com.ozyern.exhale.utils.LocalMediaScanner.hasPermission(screenContext)) }
-    val askForLocal = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> localAllowed = granted }
-    LaunchedEffect(filter, localAllowed) {
-        if (filter == SongFilter.LOCAL && localAllowed) viewModel.scanLocal()
+
+    var hasStoragePermission by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasStoragePermission = granted
     }
 
     LaunchedEffect(Unit) {
@@ -124,22 +155,29 @@ fun LibrarySongsScreen(
             when (filter) {
                 SongFilter.LIKED -> viewModel.syncLikedSongs()
                 SongFilter.LIBRARY -> viewModel.syncLibrarySongs()
+                SongFilter.UPLOADED -> viewModel.syncUploadedSongs()
                 else -> return@LaunchedEffect
             }
         }
     }
 
-    val wrappedSongs = songs.map { item -> ItemWrapper(item) }.toMutableList()
-    var selection by remember {
-        mutableStateOf(false)
+    LaunchedEffect(filter) {
+        if (filter == SongFilter.LOCAL) {
+            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Manifest.permission.READ_MEDIA_AUDIO
+            } else {
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+            hasStoragePermission = context.checkSelfPermission(permission) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
     }
 
     val lazyListState = rememberLazyListState()
-    val pullRefreshState = rememberPullToRefreshState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val scrollToTop =
-        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsState()
+        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsStateWithLifecycle()
 
     LaunchedEffect(scrollToTop?.value) {
         if (scrollToTop?.value == true) {
@@ -148,82 +186,180 @@ fun LibrarySongsScreen(
         }
     }
 
+    val filteredSongs = remember(
+        songsSnapshot,
+        filter,
+        sortType,
+        sortDescending,
+        hideExplicit,
+        hideVideoSongs,
+        dataSaverEnabled,
+    ) {
+        val snapshotMatchesScreen = songsSnapshot.filter == filter &&
+            songsSnapshot.sortType == sortType &&
+            songsSnapshot.descending == sortDescending &&
+            songsSnapshot.hideExplicit == hideExplicit &&
+            songsSnapshot.hideVideoSongs == (hideVideoSongs || dataSaverEnabled)
+        if (snapshotMatchesScreen) songsSnapshot.songs else emptyList()
+    }
+
     Box(
-        modifier =
-            Modifier.fillMaxSize()
-                .pullToRefresh(
-                    state = pullRefreshState,
-                    isRefreshing = isRefreshing,
-                    onRefresh = { if (ytmSync) viewModel.refresh(filter) }
-                ),
+        modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
             state = lazyListState,
-            // Centred at a readable measure on a tablet; the whole width on a phone.
-            modifier = Modifier.readableListWidth(),
+            overscrollEffect = heroZoom.listOverscroll(),
+            modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
+            item(
+                key = "title",
+                contentType = CONTENT_TYPE_HEADER,
+            ) {
+                LargeScreenTitle(title = stringResource(R.string.songs))
+            }
+
             item(
                 key = "filter",
                 contentType = CONTENT_TYPE_HEADER,
             ) {
                 Row {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(AppleTokens.Gutter))
                     FilterChip(
                         label = { Text(stringResource(R.string.songs)) },
                         selected = true,
-                        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = FilterChipDefaults.filterChipColors(containerColor = AppTheme.colorScheme.surface),
                         onClick = onDeselect,
                         shape = RoundedCornerShape(16.dp),
                         leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = ""
-                            )
+                            SymbolIcon(bounceOnEnter = true, symbol = sf("SFXmark"), contentDescription = "")
                         },
                     )
-                    ChipsRow(
-                        chips =
-                        listOf(
-                            SongFilter.LIKED to stringResource(R.string.filter_liked),
-                            SongFilter.LIBRARY to stringResource(R.string.filter_library),
-                            SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
-                            SongFilter.LOCAL to stringResource(R.string.filter_local),
-                        ),
-                        currentValue = filter,
-                        onValueUpdate = {
-                            filter = it
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
+                    // Local-only mode pins the filter to LOCAL in the view model, so
+                    // the chips would be inert controls promising something else.
+                    if (!localOnly) {
+                        ChipsRow(
+                            chips =
+                            listOf(
+                                SongFilter.LIKED to stringResource(R.string.filter_liked),
+                                SongFilter.LIBRARY to stringResource(R.string.filter_library),
+                                SongFilter.UPLOADED to stringResource(R.string.filter_uploaded),
+                                SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
+                                SongFilter.LOCAL to stringResource(R.string.filter_local),
+                            ),
+                            currentValue = filter,
+                            onValueUpdate = {
+                                storedFilter = it
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
-            if (filter == SongFilter.LOCAL && !localAllowed) {
-                item(key = "local_permission", contentType = CONTENT_TYPE_HEADER) {
-                    androidx.compose.foundation.layout.Column(
-                        Modifier
+            if (filter == SongFilter.LOCAL && filteredSongs.isEmpty() && !isScanning) {
+                item(
+                    key = "local_empty",
+                    contentType = CONTENT_TYPE_HEADER,
+                ) {
+                    Column(
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(20.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        if (!hasStoragePermission) {
+                            Text(
+                                text = stringResource(R.string.local_audio_permission_needed),
+                                style = AppTheme.typography.bodyLarge,
+                                color = AppTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        Manifest.permission.READ_MEDIA_AUDIO
+                                    } else {
+                                        Manifest.permission.READ_EXTERNAL_STORAGE
+                                    }
+                                    permissionLauncher.launch(permission)
+                                },
+                            ) {
+                                Text(stringResource(R.string.enable))
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.no_local_files),
+                                style = AppTheme.typography.bodyLarge,
+                                color = AppTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = { viewModel.scanLocalFiles() },
+                            ) {
+                                Text(stringResource(R.string.scan_local_files))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (filter == SongFilter.LOCAL && isScanning) {
+                item(
+                    key = "local_scanning",
+                    contentType = CONTENT_TYPE_HEADER,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text(
-                            "Play the music on this phone",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            text = stringResource(R.string.scanning_local_files),
+                            style = AppTheme.typography.bodyLarge,
+                            color = AppTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            "Exhale needs to see your audio files to list them here. They stay on your phone.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        androidx.compose.material3.Button(
-                            onClick = { askForLocal.launch(com.ozyern.exhale.utils.LocalMediaScanner.PermissionName) },
-                            shape = RoundedCornerShape(16.dp),
-                        ) { Text("Allow access") }
+                    }
+                }
+            }
+
+            // Keep rescan available after the first local scan.
+            if (filter == SongFilter.LOCAL && hasStoragePermission &&
+                filteredSongs.isNotEmpty() && !isScanning
+            ) {
+                item(
+                    key = "local_rescan",
+                    contentType = CONTENT_TYPE_HEADER,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        scanResult?.let { result ->
+                            Text(
+                                text = stringResource(
+                                    R.string.local_files_found,
+                                    result.totalFound
+                                ),
+                                style = AppTheme.typography.bodyMedium,
+                                color = AppTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = { viewModel.scanLocalFiles() }) {
+                            SymbolIcon(bounceOnEnter = true, symbol = sf("SFArrowClockwise"), contentDescription = null, size = 18.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.scan_local_files))
+                        }
                     }
                 }
             }
@@ -234,183 +370,136 @@ fun LibrarySongsScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(
+                        start = AppleTokens.Gutter,
+                        end = AppleTokens.Gutter - 8.dp,
+                    ),
                 ) {
-                    if (selection) {
-                        val count = wrappedSongs.count { it.isSelected }
-                        IconButton(
-                            onClick = { selection = false },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = null,
-                            )
-                        }
-                        Text(
-                            text = pluralStringResource(R.plurals.n_song, count, count),
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(
-                            onClick = {
-                                if (count == wrappedSongs.size) {
-                                    wrappedSongs.forEach { it.isSelected = false }
-                                } else {
-                                    wrappedSongs.forEach { it.isSelected = true }
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all),
-                                contentDescription = null,
-                            )
-                        }
+                    // The current sort reads from this label rather than from the control,
+                    // which is what lets the control itself shrink to an icon.
+                    Text(
+                        text = stringResource(
+                            when (sortType) {
+                                SongSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                SongSortType.NAME -> R.string.sort_by_name
+                                SongSortType.ARTIST -> R.string.sort_by_artist
+                                SongSortType.PLAY_TIME -> R.string.sort_by_play_time
+                            }
+                        ),
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colorScheme.onSurface,
+                    )
 
-                        IconButton(
-                            onClick = {
-                                menuState.show {
-                                    SelectionSongMenu(
-                                        songSelection = wrappedSongs.filter { it.isSelected }
-                                            .map { it.item },
-                                        onDismiss = menuState::dismiss,
-                                        clearAction = { selection = false },
-                                    )
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
-                            )
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            SortHeader(
-                                sortType = sortType,
-                                sortDescending = sortDescending,
-                                onSortTypeChange = onSortTypeChange,
-                                onSortDescendingChange = onSortDescendingChange,
-                                sortTypeText = { sortType ->
-                                    when (sortType) {
-                                        SongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                        SongSortType.NAME -> R.string.sort_by_name
-                                        SongSortType.ARTIST -> R.string.sort_by_artist
-                                        SongSortType.PLAY_TIME -> R.string.sort_by_play_time
-                                    }
-                                },
-                            )
+                    Spacer(Modifier.weight(1f))
 
-                            Spacer(Modifier.weight(1f))
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.n_song,
+                            filteredSongs.size,
+                            filteredSongs.size
+                        ),
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colorScheme.secondary,
+                    )
 
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.n_song,
-                                    songs.size,
-                                    songs.size
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                    }
+                    SortPopupButton(
+                        options = songSortOptions,
+                        selected = sortType,
+                        descending = sortDescending,
+                        onSelectedChange = onSortTypeChange,
+                        onDescendingChange = onSortDescendingChange,
+                    )
                 }
             }
 
-            val filteredSongs = if (hideExplicit) {
-                wrappedSongs.filter { !it.item.song.explicit }
-            } else {
-                wrappedSongs
-            }
             itemsIndexed(
                 items = filteredSongs,
-                key = { _, item -> item.item.song.id },
+                key = { _, item -> item.song.id },
                 contentType = { _, _ -> CONTENT_TYPE_SONG },
-            ) { index, songWrapper ->
+            ) { index, song ->
                 SongListItem(
-                    song = songWrapper.item,
+                    song = song,
                     showInLibraryIcon = true,
-                    isActive = songWrapper.item.id == mediaMetadata?.id,
+                    isActive = song.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
-
+                    showIconOnly = libraryIconsOnly,
+                    showLikedIcon = filter != SongFilter.LOCAL,
+                    showDownloadIcon = filter != SongFilter.DOWNLOADED && filter != SongFilter.LOCAL,
+                    shape = listItemShape(index, filteredSongs.size),
                     trailingContent = {
                         IconButton(
                             onClick = {
                                 menuState.show {
                                     SongMenu(
-                                        originalSong = songWrapper.item,
+                                        originalSong = song,
                                         navController = navController,
                                         onDismiss = menuState::dismiss,
                                     )
                                 }
                             },
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
-                            )
+                            SymbolIcon(bounceOnEnter = true, symbol = sf("ellipsis"), contentDescription = null)
                         }
                     },
-                    isSelected = songWrapper.isSelected && selection,
                     modifier =
                     Modifier
                         .fillMaxWidth()
-                        .combinedClickable(
-                            onClick = {
-                                if (!selection) {
-                                    if (songWrapper.item.id == mediaMetadata?.id) {
-                                        playerConnection.player.togglePlayPause()
-                                    } else {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = context.getString(R.string.queue_all_songs),
-                                                items = songs.map { it.toMediaItem() },
-                                                startIndex = index,
-                                            ),
-                                        )
-                                    }
-                                } else {
-                                    songWrapper.isSelected = !songWrapper.isSelected
-                                }
-                            },
-                            onLongClick = {
-                                // Held: the song's options, as everywhere else in the app. Select mode is a
-                                // long press on the back button.
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menuState.show {
-                                    SongMenu(
-                                        originalSong = songWrapper.item,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        )
-                        .animateItem(),
+                        .bounceClick {
+                            if (song.id == mediaMetadata?.id) {
+                                playerConnection.togglePlayPause()
+                            } else {
+                                playerConnection.playQueue(
+                                    ListQueue(
+                                        title = context.getString(R.string.queue_all_songs),
+                                        items = filteredSongs.map { it.toMediaItem() },
+                                        startIndex = index,
+                                    ),
+                                )
+                            }
+                        }
                 )
             }
         }
 
+        TopFadeBlur(
+            hazeState = hazeState,
+            pageColor = AppTheme.colorScheme.background,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        // Fast-scrub rail. Present at every sort: letters when the list is ordered by
+        // name, a proportional thumb otherwise. A scrubber that vanishes when you change
+        // the sort order is one nobody can rely on.
+        ListScrollRail(
+            lazyListState = lazyListState,
+            itemCount = filteredSongs.size,
+            sectionIndexMap = if (sortType == SongSortType.NAME) {
+                remember(filteredSongs) { buildAlphabetSectionIndex(filteredSongs) { it.title } }
+            } else {
+                null
+            },
+        )
+
         HideOnScrollFAB(
-            visible = songs.isNotEmpty() == true,
+            visible = filteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(
                         title = context.getString(R.string.queue_all_songs),
-                        items = songs.shuffled().map { it.toMediaItem() },
+                        items = filteredSongs.shuffled().map { it.toMediaItem() },
                     ),
                 )
             },
-        )
-
-        PullToRefreshDefaults.Indicator(
-            isRefreshing = isRefreshing,
-            state = pullRefreshState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues()),
+            hazeState = hazeState,
         )
     }
 }
+
+private val songSortOptions = listOf(
+    SortOption(SongSortType.CREATE_DATE, R.string.sort_by_create_date),
+    SortOption(SongSortType.NAME, R.string.sort_by_name),
+    SortOption(SongSortType.ARTIST, R.string.sort_by_artist),
+    SortOption(SongSortType.PLAY_TIME, R.string.sort_by_play_time),
+)

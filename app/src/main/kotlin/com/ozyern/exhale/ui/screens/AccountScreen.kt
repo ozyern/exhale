@@ -1,24 +1,22 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,12 +28,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.utils.rememberGridColumns
+import com.ozyern.exhale.constants.GridItemSize
+import com.ozyern.exhale.constants.GridItemsSizeKey
 import com.ozyern.exhale.constants.GridThumbnailHeight
-import com.ozyern.exhale.ui.component.LiquidBackButton
 import com.ozyern.exhale.ui.component.ChipsRow
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.LocalMenuState
@@ -46,30 +46,58 @@ import com.ozyern.exhale.ui.menu.YouTubeAlbumMenu
 import com.ozyern.exhale.ui.menu.YouTubeArtistMenu
 import com.ozyern.exhale.ui.menu.YouTubePlaylistMenu
 import com.ozyern.exhale.ui.utils.backToMain
-import com.ozyern.exhale.viewmodels.AccountViewModel
+import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+import com.ozyern.exhale.ui.utils.albumRoute
+import com.ozyern.exhale.ui.utils.artistRoute
+import com.ozyern.exhale.ui.utils.onlinePlaylistRoute
+import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.viewmodels.AccountContentType
+import com.ozyern.exhale.viewmodels.AccountViewModel
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.ozyern.exhale.ui.component.ScreenLargeTitle
+import com.ozyern.exhale.ui.component.ScreenScaffold
+import com.ozyern.exhale.ui.component.rememberTitleCollapseProgressState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AccountScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
-    viewModel: AccountViewModel = hiltViewModel(),
+    viewModel: AccountViewModel = koinViewModel(),
 ) {
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
 
     val coroutineScope = rememberCoroutineScope()
 
-    val playlists by viewModel.playlists.collectAsState()
-    val albums by viewModel.albums.collectAsState()
-    val artists by viewModel.artists.collectAsState()
-    val selectedContentType by viewModel.selectedContentType.collectAsState()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val selectedContentType by viewModel.selectedContentType.collectAsStateWithLifecycle()
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
+    val gridState = rememberLazyGridState()
+    val accountTitleProgress = rememberTitleCollapseProgressState(gridState)
+
+    ScreenScaffold(
+        title = stringResource(R.string.account),
+        titleAlpha = 0f,
+        titleAlphaProvider = { accountTitleProgress.value },
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
+    ) { chrome ->
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
+        state = gridState,
+        columns = rememberGridColumns(),
+        modifier = chrome.contentModifier(),
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
     ) {
+        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+            ScreenLargeTitle(stringResource(R.string.account))
+        }
+
         item(span = { GridItemSpan(maxLineSpan) }) {
             ChipsRow(
                 chips = listOf(
@@ -92,9 +120,9 @@ fun AccountScreen(
                         item = item,
                         fillMaxWidth = true,
                         modifier = Modifier
-                            .combinedClickable(
+                            .combinedBounceClick(
                                 onClick = {
-                                    navController.navigate("online_playlist/${item.id}")
+                                    navController.navigate(onlinePlaylistRoute(item.id, item.title, item.thumbnail))
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -128,9 +156,9 @@ fun AccountScreen(
                         item = item,
                         fillMaxWidth = true,
                         modifier = Modifier
-                            .combinedClickable(
+                            .combinedBounceClick(
                                 onClick = {
-                                    navController.navigate("album/${item.id}")
+                                    navController.navigate(albumRoute(item.id, item.thumbnail))
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -164,9 +192,9 @@ fun AccountScreen(
                         item = item,
                         fillMaxWidth = true,
                         modifier = Modifier
-                            .combinedClickable(
+                            .combinedBounceClick(
                                 onClick = {
-                                    navController.navigate("artist/${item.id}")
+                                    navController.navigate(artistRoute(item.id, item.thumbnail))
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -191,16 +219,5 @@ fun AccountScreen(
             }
         }
     }
-
-    TopAppBar(
-        colors = com.ozyern.exhale.ui.component.transparentTopBarColors(),
-        title = { com.ozyern.exhale.ui.component.HeadingStyle { Text(stringResource(R.string.account)) } },
-        navigationIcon = {
-            LiquidBackButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-                icon = R.drawable.chevron_back,
-            )
-        },
-    )
+}
 }

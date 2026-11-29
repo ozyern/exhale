@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.extensions
 
@@ -12,12 +9,19 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import java.net.InetSocketAddress
 import java.net.InetSocketAddress.createUnresolved
 
+/** Enum names persisted before their constants were renamed, mapped to the current names. */
+@PublishedApi
+internal val legacyEnumNames = mapOf(
+    "VIVIMUSIC_1" to "EXHALE_1",
+    "VIVIMUSIC" to "EXHALE",
+)
+
 inline fun <reified T : Enum<T>> String?.toEnum(defaultValue: T): T =
     if (this == null) {
         defaultValue
     } else {
         try {
-            enumValueOf(this)
+            enumValueOf(legacyEnumNames[this] ?: this)
         } catch (e: IllegalArgumentException) {
             defaultValue
         }
@@ -26,6 +30,13 @@ inline fun <reified T : Enum<T>> String?.toEnum(defaultValue: T): T =
 fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)
 
 fun String.toInetSocketAddress(): InetSocketAddress {
+    // Bracketed IPv6 literal: colons in the address would clash with the port split.
+    if (startsWith("[")) {
+        val closeBracket = indexOf(']')
+        val host = substring(1, closeBracket)
+        val port = substring(closeBracket + 2) // skip "]:"
+        return createUnresolved(host, port.toInt())
+    }
     val (host, port) = split(":")
     return createUnresolved(host, port.toInt())
 }

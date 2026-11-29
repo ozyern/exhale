@@ -1,20 +1,18 @@
-/*
+﻿/*
  * Ported from Orchard (https://github.com/SFG5453/Orchard), whose native
  * analyzer this file is adapted from almost unchanged: the mix-out budget,
  * phrase detection and cue scoring below were tuned against real material,
  * and reimplementing them from a description would produce different numbers
- * that BitChord's transition policy is not calibrated for.
+ * that the reference app's transition policy is not calibrated for.
  *
  * Copyright (C) 2026 SFG545 (original Orchard implementation)
- * Copyright (C) 2026 Kushagra Singh (BitChord adaptation)
- * Copyright (C) 2026 ozyern (Exhale adaptation)
+ * Copyright (C) 2026 Convx contributors (adapted from an open-source base)
  *
  * Orchard's original source is licensed under the GNU Affero General Public
  * License, version 3 or later. Per AGPLv3 section 13, this file is combined
- * here into BitChord -- a work licensed under the GNU General Public
+ * here into the reference app -- a work licensed under the GNU General Public
  * License, version 3 or later -- and remains itself governed by the AGPLv3
- * as part of that combination. Exhale, also licensed under the GNU General
- * Public License version 3, carries it on the same terms.
+ * as part of that combination.
  *
  * This program is distributed in the hope that it will be useful, but
  * WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -45,7 +43,7 @@
 #include <string>
 #include <vector>
 
-namespace exhale::automix {
+namespace exhale::smart {
 
 // Times are seconds, confidence/probability values are nominally in [0, 1],
 // and ordered event vectors use playback order unless stated otherwise.
@@ -149,4 +147,4 @@ TempoResult AnalyzeTempo(
   double audible_start
 );
 
-}  // namespace exhale::automix
+}  // namespace exhale::smart

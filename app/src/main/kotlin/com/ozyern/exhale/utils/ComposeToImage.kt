@@ -1,177 +1,561 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.ozyern.exhale.utils
 
 import android.content.ContentValues
 import android.content.Context
-import android.content.ContextWrapper
-import android.app.Activity
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.TextUtils
-import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
-import androidx.palette.graphics.Palette
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.graphics.withClip
-import androidx.core.graphics.withTranslation
+import androidx.palette.graphics.Palette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import android.view.View
-import android.view.PixelCopy
-import androidx.core.view.drawToBitmap
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.component.LyricsBackgroundStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.coroutines.resume
-import kotlin.math.max
+import kotlin.math.roundToInt
 
 object ComposeToImage {
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Internal helpers
-    // ─────────────────────────────────────────────────────────────────────────
-
-    private tailrec fun Context.findActivity(): Activity? = when (this) {
-        is Activity      -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else             -> null
-    }
-
-    private fun ensureSoftwareBitmap(bitmap: Bitmap): Bitmap {
-        val config = bitmap.config
-        if (config != Bitmap.Config.HARDWARE && config != null) return bitmap
-        return runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: bitmap
-    }
-
-    @RequiresApi(Build.VERSION_CODES.O)
-    private suspend fun pixelCopyViewBitmap(view: View): Bitmap? {
-        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return null
-        val activity = view.context.findActivity() ?: return null
-        val window   = activity.window ?: return null
-        val location = IntArray(2)
-        view.getLocationInWindow(location)
-        val rect   = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        val result = suspendCancellableCoroutine { cont ->
-            PixelCopy.request(window, rect, bitmap, { cont.resume(it) }, Handler(Looper.getMainLooper()))
-        }
-        return if (result == PixelCopy.SUCCESS) bitmap else null
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Public API: capturing a View
-    // ─────────────────────────────────────────────────────────────────────────
-
-    suspend fun captureViewBitmap(
-        view: View,
-        targetWidth: Int? = null,
-        targetHeight: Int? = null,
+    suspend fun createLyricsImage(
+        context: Context,
+        coverArtUrl: String?,
+        songTitle: String,
+        artistName: String,
+        lyrics: String,
+        width: Int,
+        height: Int,
         backgroundColor: Int? = null,
-    ): Bitmap {
-        val fallbackBitmap = runCatching { view.drawToBitmap() }.getOrElse {
-            val w = view.width.coerceAtLeast(1)
-            val h = view.height.coerceAtLeast(1)
-            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bmp ->
-                backgroundColor?.let { Canvas(bmp).drawColor(it) }
+        backgroundStyle: LyricsBackgroundStyle = LyricsBackgroundStyle.SOLID,
+        textColor: Int? = null,
+        secondaryTextColor: Int? = null,
+        lyricsAlignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER
+    ): Bitmap = withContext(Dispatchers.Default) {
+        // Keep exported images at the same resolution on every device.
+        val imageWidth = 2160
+        val imageHeight = 2160
+        
+        val bitmap = createBitmap(imageWidth, imageHeight)
+        val canvas = Canvas(bitmap)
+
+        val defaultBackgroundColor = 0xFF121212.toInt()
+        val defaultTextColor = 0xFFFFFFFF.toInt()
+        val defaultSecondaryTextColor = 0xB3FFFFFF.toInt()
+
+        val bgColor = backgroundColor ?: defaultBackgroundColor
+        val mainTextColor = textColor ?: defaultTextColor
+        val secondaryTxtColor = secondaryTextColor ?: defaultSecondaryTextColor
+
+        // Pre-load cover art if needed for Blur/Gradient or just for the header
+        var coverArtBitmap: Bitmap? = null
+        if (coverArtUrl != null) {
+            try {
+                val imageLoader = ImageLoader(context)
+                val request = ImageRequest.Builder(context)
+                    .data(coverArtUrl)
+                    .size(1024) 
+                    .allowHardware(false)
+                    .build()
+                val result = imageLoader.execute(request)
+                coverArtBitmap = result.image?.toBitmap()
+            } catch (_: Exception) {
+                // Keep the default background when cover art cannot be loaded.
             }
         }
-        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            pixelCopyViewBitmap(view) ?: fallbackBitmap
-        } else fallbackBitmap
 
-        val needsScale = (targetWidth  != null && targetWidth  > 0 && targetWidth  != original.width) ||
-                (targetHeight != null && targetHeight > 0 && targetHeight != original.height)
-        val base = if (needsScale) {
-            val safeOriginal = ensureSoftwareBitmap(original)
-            val tw = targetWidth  ?: original.width
-            val th = targetHeight ?: (original.height * tw / original.width)
-            ensureSoftwareBitmap(Bitmap.createScaledBitmap(safeOriginal, tw, th, true))
-        } else ensureSoftwareBitmap(original)
-
-        if (backgroundColor != null) {
-            val out = Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)
-            Canvas(out).apply { drawColor(backgroundColor); drawBitmap(base, 0f, 0f, null) }
-            return out
+        val backgroundRect = RectF(0f, 0f, imageWidth.toFloat(), imageHeight.toFloat())
+        val backgroundPaint = Paint().apply {
+            isAntiAlias = true
         }
-        return base
+
+        when (backgroundStyle) {
+            LyricsBackgroundStyle.SOLID -> {
+                backgroundPaint.color = bgColor
+                canvas.drawRect(backgroundRect, backgroundPaint)
+            }
+            LyricsBackgroundStyle.BLUR -> {
+                backgroundPaint.color = 0xFF000000.toInt()
+                canvas.drawRect(backgroundRect, backgroundPaint)
+
+                if (coverArtBitmap != null) {
+                    try {
+                        val scaledBitmap = Bitmap.createScaledBitmap(coverArtBitmap, imageWidth / 10, imageHeight / 10, true)
+                        val blurredBitmap = fastBlur(scaledBitmap, 1f, 20) // Radius 20 on small image is large blur
+                        
+                        if (blurredBitmap != null) {
+                            val blurRect = RectF(0f, 0f, imageWidth.toFloat(), imageHeight.toFloat())
+                            canvas.drawBitmap(blurredBitmap, null, blurRect, null)
+                            
+                            val overlayPaint = Paint().apply {
+                                color = 0x4D000000 // 30% black overlay
+                            }
+                            canvas.drawRect(blurRect, overlayPaint)
+                        }
+                    } catch (e: Exception) {
+                        backgroundPaint.color = bgColor
+                        canvas.drawRect(backgroundRect, backgroundPaint)
+                    }
+                } else {
+                    backgroundPaint.color = bgColor
+                    canvas.drawRect(backgroundRect, backgroundPaint)
+                }
+            }
+            LyricsBackgroundStyle.GRADIENT -> {
+                if (coverArtBitmap != null) {
+                    val palette = Palette.from(coverArtBitmap).generate()
+                    val vibrant = palette.getVibrantColor(bgColor)
+                    val darkVibrant = palette.getDarkVibrantColor(bgColor)
+                    
+                    val gradient = LinearGradient(
+                        0f, 0f, imageWidth.toFloat(), imageHeight.toFloat(),
+                        intArrayOf(vibrant, darkVibrant),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                    backgroundPaint.shader = gradient
+                    canvas.drawRect(backgroundRect, backgroundPaint)
+                } else {
+                    backgroundPaint.color = bgColor
+                    canvas.drawRect(backgroundRect, backgroundPaint)
+                }
+            }
+        }
+        
+        // Base scale on width relative to the reference design (340dp)
+        // 2160 / 340 ≈ 6.35
+        val scale = imageWidth / 340f
+        
+        val cornerRadius = 20f * scale
+
+        val borderPaint = Paint().apply {
+            color = mainTextColor
+            alpha = (255 * 0.09).toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * scale
+            isAntiAlias = true
+        }
+        canvas.drawRoundRect(backgroundRect, cornerRadius, cornerRadius, borderPaint)
+
+        val padding = 28f * scale
+        
+        // Header.
+        val coverArtSize = 64f * scale
+        val headerBottomPadding = 12f * scale
+        
+        val coverCornerRadius = 3f * scale
+        coverArtBitmap?.let {
+            val rect = RectF(padding, padding, padding + coverArtSize, padding + coverArtSize)
+            val path = Path().apply {
+                addRoundRect(rect, coverCornerRadius, coverCornerRadius, Path.Direction.CW)
+            }
+            
+            val coverBorderPaint = Paint().apply {
+                color = mainTextColor
+                alpha = (255 * 0.16).toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 1f * scale
+                isAntiAlias = true
+            }
+
+            canvas.save()
+            canvas.clipPath(path)
+            canvas.drawBitmap(it, null, rect, null)
+            canvas.restore()
+            canvas.drawRoundRect(rect, coverCornerRadius, coverCornerRadius, coverBorderPaint)
+        }
+
+        val textStartX = padding + coverArtSize + (16f * scale)
+        val textMaxWidth = imageWidth - textStartX - padding
+        
+        val titlePaint = TextPaint().apply {
+            color = mainTextColor
+            textSize = 20f * scale
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+        }
+        
+        val artistPaint = TextPaint().apply {
+            color = secondaryTxtColor
+            textSize = 16f * scale
+            typeface = Typeface.DEFAULT
+            isAntiAlias = true
+        }
+
+        val titleLayout = StaticLayout.Builder.obtain(songTitle, 0, songTitle.length, titlePaint, textMaxWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(1)
+            .setEllipsize(android.text.TextUtils.TruncateAt.END)
+            .build()
+            
+        val artistLayout = StaticLayout.Builder.obtain(artistName, 0, artistName.length, artistPaint, textMaxWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(1)
+            .setEllipsize(android.text.TextUtils.TruncateAt.END)
+            .build()
+
+        val headerTextHeight = titleLayout.height + artistLayout.height + (2f * scale) // +2dp padding between title and artist
+        val headerCenterY = padding + coverArtSize / 2f
+        val titleY = headerCenterY - headerTextHeight / 2f
+        
+        canvas.save()
+        canvas.translate(textStartX, titleY)
+        titleLayout.draw(canvas)
+        canvas.translate(0f, titleLayout.height.toFloat() + (2f * scale))
+        artistLayout.draw(canvas)
+        canvas.restore()
+
+        // Footer.
+        val logoBoxSize = 22f * scale
+        val footerY = imageHeight - padding - logoBoxSize
+        
+        // The GTA VI splash mark, in full colour, as in the LyricsImageCard preview.
+        val logoBoxRect = RectF(padding, footerY, padding + logoBoxSize, footerY + logoBoxSize)
+        context.getDrawable(R.drawable.exhale_gtavi_mark)?.toBitmap()?.let {
+            val logoPaint = Paint().apply {
+                isAntiAlias = true
+                isFilterBitmap = true
+            }
+            canvas.drawBitmap(it, null, logoBoxRect, logoPaint)
+        }
+
+        val appName = context.getString(R.string.app_name)
+        val appNamePaint = TextPaint().apply {
+            color = secondaryTxtColor
+            textSize = 14f * scale
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+        }
+        
+        val appNameX = padding + logoBoxSize + (8f * scale)
+        val appNameY = footerY + logoBoxSize/2f - (appNamePaint.descent() + appNamePaint.ascent()) / 2f
+        canvas.drawText(appName, appNameX, appNameY, appNamePaint)
+
+        // Lyrics.
+        val lyricsTop = padding + coverArtSize + headerBottomPadding
+        val lyricsBottom = footerY - (12f * scale)
+        val lyricsHeight = lyricsBottom - lyricsTop
+        val lyricsWidth = imageWidth - (padding * 2)
+
+        val lyricsPaint = TextPaint().apply {
+            color = mainTextColor
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            isAntiAlias = true
+            letterSpacing = 0.005f
+        }
+
+        // Reduce text size until the lyrics fit between the header and footer.
+        var lyricsTextSize = 50f * scale 
+        val minLyricsSize = 13f * scale 
+        var fittingLayout: StaticLayout? = null
+
+        while (lyricsTextSize > minLyricsSize) {
+            lyricsPaint.textSize = lyricsTextSize
+            val candidate = StaticLayout.Builder.obtain(lyrics, 0, lyrics.length, lyricsPaint, lyricsWidth.toInt())
+                .setAlignment(lyricsAlignment)
+                .setLineSpacing(0f, 1.2f)
+                .setIncludePad(false)
+                .build()
+            
+            if (candidate.height <= lyricsHeight) {
+                fittingLayout = candidate
+                break
+            }
+            
+            lyricsTextSize -= 1f * scale // Decrease by ~1sp equivalent steps
+        }
+        
+        lyricsPaint.textSize = lyricsTextSize
+        val lyricsLayout = fittingLayout ?: StaticLayout.Builder.obtain(
+            lyrics,
+            0,
+            lyrics.length,
+            lyricsPaint,
+            lyricsWidth.toInt(),
+        ).setAlignment(lyricsAlignment)
+            .setLineSpacing(0f, 1.2f)
+            .setIncludePad(false)
+            .build()
+
+        val lyricsContentHeight = lyricsLayout.height
+        val lyricsY = if (lyricsContentHeight < lyricsHeight) {
+             lyricsTop + (lyricsHeight - lyricsContentHeight) / 2f
+        } else {
+            lyricsTop
+        }
+
+        canvas.save()
+        canvas.translate(padding, lyricsY)
+        lyricsLayout.draw(canvas)
+        canvas.restore()
+
+        return@withContext bitmap
     }
 
-    fun cropBitmap(source: Bitmap, left: Int, top: Int, width: Int, height: Int): Bitmap {
-        val safeSource = ensureSoftwareBitmap(source)
-        val safeLeft   = left.coerceIn(0, safeSource.width.coerceAtLeast(1) - 1)
-        val safeTop    = top.coerceIn(0, safeSource.height.coerceAtLeast(1) - 1)
-        val safeWidth  = width.coerceIn(1, safeSource.width - safeLeft)
-        val safeHeight = height.coerceIn(1, safeSource.height - safeTop)
-        return ensureSoftwareBitmap(Bitmap.createBitmap(safeSource, safeLeft, safeTop, safeWidth, safeHeight))
+    // Stack Blur v1.0 from http://www.quasimondo.com/StackBlurForCanvas/StackBlurDemo.html
+    // Java Author: Mario Klingemann <mario at quasimondo.com>
+    // http://incubator.quasimondo.com
+    // created Feburary 29, 2004
+    // Android port : Yahel Bouaziz <yahel at kayenko.com>
+    // http://www.kayenko.com
+    // ported to Kotlin and adapted
+    private fun fastBlur(sentBitmap: Bitmap, scale: Float, radius: Int): Bitmap? {
+        val width = (sentBitmap.width * scale).roundToInt()
+        val height = (sentBitmap.height * scale).roundToInt()
+        
+        if (width <= 0 || height <= 0) return null
+        
+        val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false)
+        val w = bitmap.width
+        val h = bitmap.height
+        val pix = IntArray(w * h)
+        bitmap.getPixels(pix, 0, w, 0, 0, w, h)
+        val wm = w - 1
+        val hm = h - 1
+        val wh = w * h
+        val div = radius + radius + 1
+        val r = IntArray(wh)
+        val g = IntArray(wh)
+        val b = IntArray(wh)
+        var rsum: Int
+        var gsum: Int
+        var bsum: Int
+        var x: Int
+        var y: Int
+        var i: Int
+        var p: Int
+        var yp: Int
+        var yi: Int
+        var yw: Int
+        val vmin = IntArray(Math.max(w, h))
+        var divsum = div + 1 shr 1
+        divsum *= divsum
+        val dv = IntArray(256 * divsum)
+        i = 0
+        while (i < 256 * divsum) {
+            dv[i] = i / divsum
+            i++
+        }
+        yw = 0
+        yi = 0
+        val stack = Array(div) { IntArray(3) }
+        var stackpointer: Int
+        var stackstart: Int
+        var sir: IntArray
+        var rbs: Int
+        var r1 = radius + 1
+        var routsum: Int
+        var goutsum: Int
+        var boutsum: Int
+        var rinsum: Int
+        var ginsum: Int
+        var binsum: Int
+        y = 0
+        while (y < h) {
+            bsum = 0
+            gsum = 0
+            rsum = 0
+            boutsum = 0
+            goutsum = 0
+            routsum = 0
+            binsum = 0
+            ginsum = 0
+            rinsum = 0
+            i = -radius
+            while (i <= radius) {
+                p = pix[yi + Math.min(wm, Math.max(i, 0))]
+                sir = stack[i + radius]
+                sir[0] = p and 0xff0000 shr 16
+                sir[1] = p and 0x00ff00 shr 8
+                sir[2] = p and 0x0000ff
+                rbs = r1 - Math.abs(i)
+                rsum += sir[0] * rbs
+                gsum += sir[1] * rbs
+                bsum += sir[2] * rbs
+                if (i > 0) {
+                    rinsum += sir[0]
+                    ginsum += sir[1]
+                    binsum += sir[2]
+                } else {
+                    routsum += sir[0]
+                    goutsum += sir[1]
+                    boutsum += sir[2]
+                }
+                i++
+            }
+            stackpointer = radius
+            x = 0
+            while (x < w) {
+                r[yi] = dv[rsum]
+                g[yi] = dv[gsum]
+                b[yi] = dv[bsum]
+                rsum -= routsum
+                gsum -= goutsum
+                bsum -= boutsum
+                stackstart = stackpointer - radius + div
+                sir = stack[stackstart % div]
+                routsum -= sir[0]
+                goutsum -= sir[1]
+                boutsum -= sir[2]
+                if (y == 0) {
+                    vmin[x] = Math.min(x + radius + 1, wm)
+                }
+                p = pix[yw + vmin[x]]
+                sir[0] = p and 0xff0000 shr 16
+                sir[1] = p and 0x00ff00 shr 8
+                sir[2] = p and 0x0000ff
+                rinsum += sir[0]
+                ginsum += sir[1]
+                binsum += sir[2]
+                rsum += rinsum
+                gsum += ginsum
+                bsum += binsum
+                stackpointer = (stackpointer + 1) % div
+                sir = stack[stackpointer % div]
+                routsum += sir[0]
+                goutsum += sir[1]
+                boutsum += sir[2]
+                rinsum -= sir[0]
+                ginsum -= sir[1]
+                binsum -= sir[2]
+                yi++
+                x++
+            }
+            yw += w
+            y++
+        }
+        x = 0
+        while (x < w) {
+            bsum = 0
+            gsum = 0
+            rsum = 0
+            boutsum = 0
+            goutsum = 0
+            routsum = 0
+            binsum = 0
+            ginsum = 0
+            rinsum = 0
+            yp = -radius * w
+            i = -radius
+            while (i <= radius) {
+                yi = Math.max(0, yp) + x
+                sir = stack[i + radius]
+                sir[0] = r[yi]
+                sir[1] = g[yi]
+                sir[2] = b[yi]
+                rbs = r1 - Math.abs(i)
+                rsum += sir[0] * rbs
+                gsum += sir[1] * rbs
+                bsum += sir[2] * rbs
+                if (i > 0) {
+                    rinsum += sir[0]
+                    ginsum += sir[1]
+                    binsum += sir[2]
+                } else {
+                    routsum += sir[0]
+                    goutsum += sir[1]
+                    boutsum += sir[2]
+                }
+                if (i < hm) {
+                    yp += w
+                }
+                i++
+            }
+            yi = x
+            stackpointer = radius
+            y = 0
+            while (y < h) {
+                pix[yi] = -0x1000000 or (dv[rsum] shl 16) or (dv[gsum] shl 8) or dv[bsum]
+                rsum -= routsum
+                gsum -= goutsum
+                bsum -= boutsum
+                stackstart = stackpointer - radius + div
+                sir = stack[stackstart % div]
+                routsum -= sir[0]
+                goutsum -= sir[1]
+                boutsum -= sir[2]
+                if (x == 0) {
+                    vmin[y] = Math.min(y + r1, hm) * w
+                }
+                p = x + vmin[y]
+                sir[0] = r[p]
+                sir[1] = g[p]
+                sir[2] = b[p]
+                rinsum += sir[0]
+                ginsum += sir[1]
+                binsum += sir[2]
+                rsum += rinsum
+                gsum += ginsum
+                bsum += binsum
+                stackpointer = (stackpointer + 1) % div
+                sir = stack[stackpointer % div]
+                routsum += sir[0]
+                goutsum += sir[1]
+                boutsum += sir[2]
+                rinsum -= sir[0]
+                ginsum -= sir[1]
+                binsum -= sir[2]
+                yi += w
+                y++
+            }
+            x++
+        }
+        bitmap.setPixels(pix, 0, w, 0, 0, w, h)
+        return bitmap
     }
 
-    fun fitBitmap(source: Bitmap, targetWidth: Int, targetHeight: Int, backgroundColor: Int): Bitmap {
-        val safeSource = ensureSoftwareBitmap(source)
-        val out    = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawColor(backgroundColor)
-        val scale   = minOf(targetWidth.toFloat() / safeSource.width.coerceAtLeast(1),
-            targetHeight.toFloat() / safeSource.height.coerceAtLeast(1))
-        val scaledW = (safeSource.width  * scale).toInt().coerceAtLeast(1)
-        val scaledH = (safeSource.height * scale).toInt().coerceAtLeast(1)
-        val scaled  = if (scaledW != safeSource.width || scaledH != safeSource.height) {
-            ensureSoftwareBitmap(Bitmap.createScaledBitmap(safeSource, scaledW, scaledH, true))
-        } else safeSource
-        canvas.drawBitmap(scaled, ((targetWidth - scaled.width) / 2f), ((targetHeight - scaled.height) / 2f), null)
-        return out
-    }
-
-    fun lyricCardColors(art: Bitmap?): Pair<Int, Int> {
-        val fallback = 0xFF3A3A3C.toInt() to 0xFF1C1C1E.toInt()
-        val palette = art?.let { runCatching { Palette.from(ensureSoftwareBitmap(it)).maximumColorCount(16).generate() }.getOrNull() }
-            ?: return fallback
-        val base = (palette.vibrantSwatch ?: palette.dominantSwatch ?: palette.mutedSwatch)?.rgb ?: return fallback
-        val deep = (palette.darkVibrantSwatch ?: palette.darkMutedSwatch)?.rgb ?: base
-        return legibleUnderWhite(base, 0.42f) to legibleUnderWhite(deep, 0.2f)
-    }
-
-    private fun legibleUnderWhite(color: Int, maxLightness: Float): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color, hsl)
-        hsl[1] = hsl[1].coerceAtMost(0.8f)
-        hsl[2] = hsl[2].coerceAtMost(maxLightness)
-        return ColorUtils.HSLToColor(hsl)
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Saving a bitmap
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * A private copy of [bitmap] for a share sheet. On Android 10 and up this used to go into
-     * Pictures/Exhale, so every image shared also landed in the gallery; sharing is not saving.
-     */
     fun saveBitmapAsFile(context: Context, bitmap: Bitmap, fileName: String): Uri {
-        val safeBitmap = ensureSoftwareBitmap(bitmap)
-        val cachePath = File(context.cacheDir, "images").also { it.mkdirs() }
-        val imageFile = File(cachePath, "$fileName.png")
-        FileOutputStream(imageFile).use { safeBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", imageFile)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$fileName.png")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Exhale")
+            }
+            val uri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                contentValues
+            ) ?: throw IllegalStateException("Failed to create new MediaStore record")
+
+            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+            }
+            uri
+        } else {
+            val cachePath = File(context.cacheDir, "images")
+            cachePath.mkdirs()
+            val imageFile = File(cachePath, "$fileName.png")
+            FileOutputStream(imageFile).use { outputStream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+            }
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.FileProvider",
+                imageFile
+            )
+        }
     }
 }

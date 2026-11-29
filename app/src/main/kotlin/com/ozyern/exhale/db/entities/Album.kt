@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.db.entities
 
@@ -38,4 +35,6 @@ data class Album(
         get() = album.title
     override val thumbnailUrl: String?
         get() = album.thumbnailUrl
+    val description: String?
+        get() = album.description
 }

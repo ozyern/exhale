@@ -1,7 +1,7 @@
 /*
  * Exhale Project Original (2026)
  * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Licensed Under GPL-3.0 | see git history and NOTICE for contributors
  */
 
 package com.ozyern.exhale.ui.lyricsflow

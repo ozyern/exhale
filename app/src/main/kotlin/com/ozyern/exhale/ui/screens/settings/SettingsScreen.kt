@@ -1,259 +1,454 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.asPaddingValues
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import org.koin.androidx.compose.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.ozyern.exhale.BuildConfig
+import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
-import com.ozyern.exhale.ui.component.LiquidBackButton
-import com.ozyern.exhale.ui.component.LiquidGlassIconButton
-import com.ozyern.exhale.ui.component.IconButton
-import com.ozyern.exhale.ui.component.TopSearch
-import com.ozyern.exhale.ui.utils.backToMain
-import com.ozyern.exhale.utils.Updater
+import com.ozyern.exhale.core.updater.getAutoUpdateCheckSetting
+import com.ozyern.exhale.core.updater.getUpdateAvailableState
+import com.ozyern.exhale.ui.component.AccountAvatar
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.shapes.ContinuousCapsule
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.ios.foundation.iosRowPress
+import com.ozyern.exhale.ui.ios.foundation.IosMetrics
+import com.ozyern.exhale.constants.LocalOnlyModeKey
+import com.ozyern.exhale.utils.rememberPreference
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.Switch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import com.ozyern.exhale.viewmodels.HomeViewModel
+
+/** Root rows that open a page directly rather than a category. */
+private val historyLink = SettingsLink(
+    "History",
+    R.drawable.history_heart,
+    { systemBlue },
+    SettingsAction.Route("history"),
+    artwork = true,
+)
+private val statsLink = SettingsLink(
+    "Stats",
+    R.drawable.stats_book,
+    { systemOrange },
+    SettingsAction.Route("stats"),
+    artwork = true,
+)
+private val listenTogetherLink = SettingsLink(
+    "Listen Together",
+    R.drawable.settings_listen_together,
+    { systemCyan },
+    SettingsAction.Route("listen_together_from_topbar"),
+    artwork = true,
+)
+private val aboutLink = SettingsLink(
+    "About",
+    R.drawable.info,
+    { systemGray },
+    SettingsAction.Route("settings/about"),
+)
+private val updateLink = SettingsLink(
+    "Software Update",
+    R.drawable.settings_software_update,
+    { systemGray },
+    SettingsAction.Route("settings/update"),
+    artwork = true,
+)
+
+/** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
+private val rootGroups = listOf(
+    listOf(listenTogetherLink),
+    listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink()),
+    listOf(SettingsHubs.library.asLink(), SettingsHubs.accounts.asLink()),
+    listOf(SettingsHubs.privacy.asLink(), historyLink, statsLink),
+    listOf(updateLink, SettingsHubs.help.asLink()),
+)
+
+/** Wider than this, the root becomes a sidebar with the chosen category beside it. */
+private val SplitWidth = 840.dp
+
+/** A landscape window at least this wide splits too, as a phone turned on its side does. */
+private val LandscapeSplitWidth = 600.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
-    latestVersionName: String,
 ) {
     val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
-    val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val listState = rememberLazyListState()
-    // Set when this list is the tablet split's sidebar: its rows open pages in the right pane,
-    // and its back button leaves Settings.
-    val sidebar = LocalSettingsSidebar.current
+    val updateAvailable = getUpdateAvailableState(context) && getAutoUpdateCheckSetting(context)
+    val homeViewModel: HomeViewModel = koinViewModel()
+    val accountName by homeViewModel.accountName.collectAsStateWithLifecycle()
+    val accountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
+    val onAction = rememberSettingsActionHandler(navController)
 
-    var isSearching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf(TextFieldValue()) }
-    val focusRequester = remember { FocusRequester() }
-    // Settings keeps its field at the foot of the page. The Search bar setting moves the field on
-    // the Search page only; it used to move this one instead and leave Search untouched.
-    // In the tablet split's sidebar it sits under the title, where ColorOS puts it there: at the foot
-    // it lay over the sidebar's rows with the dock under both.
-    val searchAtTop = sidebar != null
+    var query by rememberSaveable { mutableStateOf("") }
+    // What the landscape pane opened from the sidebar: a category or a page such as About.
+    var selectedRoute by rememberSaveable { mutableStateOf(SettingsHubs.player.route) }
+    val searchEntries = rememberSearchEntries()
+    val paneNav = androidx.navigation.compose.rememberNavController()
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
-
-    val storagePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-
-    val notificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.POST_NOTIFICATIONS
-    } else {
-        null
-    }
-
-    var isStorageGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, storagePermission) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    var isNotificationGranted by remember {
-        mutableStateOf(
-            notificationPermission == null ||
-                ContextCompat.checkSelfPermission(context, notificationPermission) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        isStorageGranted = result[storagePermission] == true || isStorageGranted
-        if (notificationPermission != null) {
-            isNotificationGranted = result[notificationPermission] == true || isNotificationGranted
+    BoxWithConstraints(Modifier.fillMaxSize().background(IosTheme.colors.systemGroupedBackground)) {
+        val split = maxWidth >= SplitWidth || (landscape && maxWidth >= LandscapeSplitWidth)
+        val trailing: (SettingsLink) -> String? = { if (it == updateLink && updateAvailable) "1" else null }
+        // In the split every row opens beside the sidebar; sheets still open over everything.
+        val paneAction: (SettingsAction) -> Unit = { action ->
+            if (action is SettingsAction.Route) {
+                selectedRoute = action.route
+                paneNav.showInPane(action.route)
+            } else onAction(action)
         }
-    }
 
-    val shouldShowPermissionHint = !isStorageGranted || !isNotificationGranted
-    val hasUpdate = Updater.hasUpdate(latestVersionName, BuildConfig.VERSION_NAME)
-
-    val resetSearch: () -> Unit = {
-        isSearching = false
-        query = TextFieldValue()
-        focusManager.clearFocus()
-    }
-
-    val quickActions = buildQuickActions(navController, resetSearch)
-    val integrationActions = buildIntegrationActions(navController, resetSearch)
-    val settingsGroups = buildSettingsGroups(navController, isAndroid12OrLater, hasUpdate, context, resetSearch)
-    val internalItems = buildInternalItems(navController, resetSearch)
-
-    val queryText = query.text.trim()
-    val showSearchBar = isSearching || queryText.isNotBlank()
-
-    val filteredQuickActions = filterQuickActions(quickActions, queryText)
-    val filteredIntegrations = filterIntegrations(integrationActions, queryText)
-    val filteredGroups = filterSettingsGroups(settingsGroups, queryText)
-    val filteredInternalItems = filterInternalItems(internalItems, queryText)
-
-    val hasSearchResults by remember(
-        filteredQuickActions,
-        filteredGroups,
-        filteredIntegrations,
-        filteredInternalItems,
-    ) {
-        derivedStateOf {
-            filteredQuickActions.isNotEmpty() ||
-                filteredGroups.isNotEmpty() ||
-                filteredIntegrations.isNotEmpty() ||
-                filteredInternalItems.isNotEmpty()
-        }
-    }
-
-    val internalGroup = if (filteredInternalItems.isNotEmpty()) {
-        SettingsGroup(
-            title = stringResource(R.string.internal_subcategory_settings),
-            items = filteredInternalItems,
-        )
-    } else null
-
-    val contentState = SettingsContentState(
-        quickActions = if (queryText.isBlank()) quickActions else filteredQuickActions,
-        integrations = if (queryText.isBlank()) integrationActions else filteredIntegrations,
-        // At rest, the short front page of sections; searching, every page by name.
-        groups = if (queryText.isBlank()) buildSettingsIndex(navController, hasUpdate, resetSearch) else filteredGroups,
-        internalGroup = if (queryText.isNotBlank()) internalGroup else null,
-        showPermissionBanner = shouldShowPermissionHint,
-        showUpdateBanner = hasUpdate,
-        latestVersion = latestVersionName,
-        isSearchActive = queryText.isNotBlank(),
-        hasSearchResults = hasSearchResults,
-        onRequestPermission = {
-            val toRequest = buildList {
-                if (!isStorageGranted) add(storagePermission)
-                if (!isNotificationGranted && notificationPermission != null) {
-                    add(notificationPermission)
+        val rootList: @Composable (Boolean) -> Unit = { sidebar ->
+            SettingsLazyPage(
+                navController = navController,
+                title = stringResource(R.string.settings),
+                horizontalPadding = 16.dp,
+                maxContentWidth = if (sidebar) 10_000.dp else 720.dp,
+                listState = rememberLazyListState(),
+            ) {
+                if (sidebar) item("search") {
+                    SearchBar(query, { query = it }, docked = false)
                 }
-            }
-            if (toRequest.isNotEmpty()) {
-                permissionLauncher.launch(toRequest.toTypedArray())
-            }
-        },
-        onUpdateClick = {
-            sidebar?.let { it.reset(); it.selected = null }
-            navController.navigate("settings/update")
-        },
-        onAboutClick = {
-            sidebar?.let { it.reset(); it.selected = null }
-            navController.navigate("settings/about")
-        },
-        onSearchClick = { focusRequester.requestFocus() },
-    )
-
-    Scaffold(
-        topBar = {
-            SettingsLargeTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings),
-                        // iOS large-title weight. The type scale supplies the geometric face
-                        // and tight tracking; the header just asks for the heavy cut.
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    LiquidBackButton(
-                        onClick = { sidebar?.exit?.invoke() ?: navController.navigateUp() },
-                        onLongClick = navController::backToMain,
-                        icon = R.drawable.chevron_back,
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        // Transparent, so the album-art wash `SettingsPage` lays down is what you see behind
-        // the groups.
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        modifier = Modifier.fillMaxSize(),
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            // One list, filtered where it stands as you type — iOS Settings doesn't open a
-            // separate search screen, it narrows the page you're on.
-            AdaptiveSettingsLayout(
-                state = contentState,
-                listState = listState,
-                // At the top, the list starts below the search bar as well as the title.
-                topPadding = innerPadding.calculateTopPadding() + if (searchAtTop) SearchAtTopHeight else 0.dp,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            // iOS's place for it by default: a capsule at the foot of the page, resting on the
-            // dock. Or under the title, for those who'd rather have it there (Appearance >
-            // Settings page). It rides with the title as that collapses.
-            SettingsBottomSearch(
-                query = query,
-                onQueryChange = { query = it; isSearching = true },
-                onClear = { resetSearch() },
-                focusRequester = focusRequester,
-                atTop = searchAtTop,
-                modifier = if (searchAtTop) {
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = innerPadding.calculateTopPadding())
+                item("profile") {
+                    ProfileCard(accountName, accountImageUrl) {
+                        if (sidebar) paneAction(SettingsAction.Route("settings/account")) else navController.navigate("settings/account")
+                    }
+                }
+                if (query.isBlank()) item("localOnly") {
+                    Spacer(Modifier.height(20.dp))
+                    LocalOnlyRow()
+                }
+                if (query.isBlank()) {
+                    val groups = if (sidebar) rootGroups + listOf(listOf(aboutLink)) else rootGroups
+                    groups.forEachIndexed { i, links ->
+                        item("group$i") {
+                            Spacer(Modifier.height(if (i == 0) 20.dp else if (sidebar) 16.dp else 28.dp))
+                            SettingsLinkCard(
+                                title = null,
+                                links = links,
+                                trailing = trailing,
+                                selected = if (sidebar) links.firstOrNull { it.action == SettingsAction.Route(selectedRoute) } else null,
+                                onAction = if (sidebar) paneAction else onAction,
+                            )
+                        }
+                    }
                 } else {
-                    Modifier.align(Alignment.BottomCenter)
-                }.widthIn(max = SettingsDimensions.ReadableMaxWidth),
+                    item("results") {
+                        Spacer(Modifier.height(20.dp))
+                        SearchResults(searchEntries, query, if (sidebar) paneAction else onAction)
+                    }
+                }
+                // Clears the docked search field; the sidebar's sits at the top instead.
+                item("searchSpace") { Spacer(Modifier.height(if (sidebar) 24.dp else 96.dp)) }
+            }
+        }
+
+        if (split) {
+            // The sidebar takes about a third, as a tablet's system settings do.
+            val sidebarWidth = (maxWidth * 0.36f).coerceIn(300.dp, 400.dp)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.width(sidebarWidth).fillMaxHeight()) {
+                    rootList(true)
+                }
+                SettingsDetailPane(
+                    paneNav = paneNav,
+                    startRoute = selectedRoute,
+                    scrollBehavior = scrollBehavior,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        } else {
+            rootList(false)
+            SearchBar(query, { query = it }, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+private data class SearchEntry(val link: SettingsLink, val category: String)
+
+/** Every row of every category, plus the individual settings, searchable by name, description and synonyms. */
+@Composable
+private fun rememberSearchEntries(): List<SearchEntry> {
+    val settings = getAllSearchableSettings()
+    return remember(settings) {
+        val fromTree = SettingsHubs.all.flatMap { hub ->
+            listOf(SearchEntry(hub.asLink(), "Settings")) +
+                hub.groups.flatMap { g -> g.links.map { SearchEntry(it, hub.title) } }
+        }
+        val treeTitles = fromTree.map { it.link.title.lowercase() }.toSet()
+        fromTree + settings.filter { it.title.lowercase() !in treeTitles }.map { s ->
+            SearchEntry(
+                SettingsLink(
+                    s.title,
+                    R.drawable.search,
+                    { systemGray },
+                    when {
+                        s.opensLyricsSheet -> SettingsAction.LyricsStyle
+                        s.opensAppleMusicImport -> SettingsAction.AppleMusicImport
+                        else -> SettingsAction.Route(s.route)
+                    },
+                    s.description,
+                    s.keywords,
+                ),
+                s.category,
             )
         }
     }
 }
 
+@Composable
+private fun SearchResults(entries: List<SearchEntry>, query: String, onAction: (SettingsAction) -> Unit) {
+    val q = query.trim().lowercase()
+    val terms = q.split(Regex("\\s+")).filter(String::isNotBlank)
+    val hits = entries.filter { e ->
+        val searchableText = listOfNotNull(e.link.title, e.link.subtitle, e.link.keywords, e.category)
+            .joinToString(" ")
+            .lowercase()
+        terms.isNotEmpty() && terms.all { term -> searchableText.contains(term) }
+    }
+    if (hits.isEmpty()) {
+        Text(
+            "No settings found for “${query.trim()}”",
+            style = IosTheme.typography.body,
+            color = IosTheme.colors.secondaryLabel,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        )
+        return
+    }
+    // Results keep their category so "Background" under Player reads differently from a home background.
+    SettingsLinkCard(
+        title = "${hits.size} result${if (hits.size == 1) "" else "s"}",
+        links = hits.map { it.link.copy(subtitle = it.category + (it.link.subtitle?.let { s -> " · $s" } ?: "")) },
+        onAction = onAction,
+    )
+}
 
-/** The capsule (50dp) and its padding above and below, when it sits under the title. */
-private val SearchAtTopHeight = 62.dp
+/** Local only mode: a root-level switch, so it is one tap from the top of Settings. */
+@Composable
+private fun LocalOnlyRow() {
+    val (localOnly, setLocalOnly) = rememberPreference(LocalOnlyModeKey, defaultValue = false)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
+            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .clickable { setLocalOnly(!localOnly) }
+            .defaultMinSize(minHeight = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(ContinuousRoundedRectangle(7.dp)).background(IosTheme.colors.systemOrange),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.music_note), null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.local_only_mode), style = IosTheme.typography.body, color = IosTheme.colors.label)
+            Text(
+                stringResource(R.string.local_only_mode_desc),
+                style = IosTheme.typography.footnote,
+                color = IosTheme.colors.secondaryLabel,
+            )
+        }
+        Switch(checked = localOnly, onCheckedChange = setLocalOnly)
+    }
+}
+
+@Composable
+private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: () -> Unit) {
+    val signedIn = accountName.isNotBlank() && !accountName.equals("Guest", ignoreCase = true)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(ContinuousRoundedRectangle(20.dp))
+            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .iosRowPress(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AccountAvatar(
+            imageUrl = accountImageUrl.takeIf { signedIn },
+            name = accountName.takeIf { signedIn }.orEmpty(),
+            size = 60.dp,
+        )
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(
+                if (signedIn) accountName else "Sign in",
+                style = IosTheme.typography.title3,
+                fontWeight = FontWeight.SemiBold,
+                color = IosTheme.colors.label,
+                maxLines = 1,
+            )
+            Text(
+                if (signedIn) "YouTube Music, sync and more" else "YouTube Music, Spotify and more",
+                style = IosTheme.typography.footnote,
+                color = IosTheme.colors.secondaryLabel,
+                maxLines = 1,
+            )
+        }
+        SymbolIcon(symbol = sf("chevron.right"), contentDescription = null, size = 14.dp, tint = IosTheme.colors.tertiaryLabel)
+    }
+}
+
+/**
+ * The docked search field: an opaque raised pill over a fade of the page colour, so rows
+ * scrolling beneath it never show through. Rides above the keyboard when focused.
+ */
+@Composable
+private fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Docked over the page's foot; false for the sidebar's field, which sits in its list. */
+    docked: Boolean = true,
+) {
+    val colors = IosTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    Box(
+        modifier
+            .fillMaxWidth()
+            .then(
+                if (docked) Modifier
+                    .background(Brush.verticalGradient(listOf(colors.systemGroupedBackground.copy(alpha = 0f), colors.systemGroupedBackground)))
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+                else Modifier.padding(bottom = 16.dp),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(if (docked) 52.dp else 44.dp)
+                    .then(if (docked) Modifier.shadow(10.dp, ContinuousCapsule(), clip = false) else Modifier)
+                    .clip(ContinuousCapsule())
+                    .background(colors.secondarySystemGroupedBackground)
+                    // The whole pill focuses the field, not just the line of text inside it.
+                    .clickable(interactionSource = null, indication = null) {
+                        focusRequester.requestFocus()
+                        keyboard?.show()
+                    }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SymbolIcon(symbol = sf("magnifyingglass"), contentDescription = null, size = 18.dp, tint = colors.secondaryLabel)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Text(stringResource(R.string.search), style = IosTheme.typography.body, color = colors.secondaryLabel)
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = true,
+                        interactionSource = interaction,
+                        textStyle = IosTheme.typography.body.copy(color = colors.label),
+                        cursorBrush = SolidColor(IosTheme.tint),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = focused || value.isNotEmpty(),
+                enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+            ) {
+                Text(
+                    stringResource(android.R.string.cancel),
+                    style = IosTheme.typography.body,
+                    color = IosTheme.tint,
+                    modifier = Modifier
+                        .padding(start = 14.dp)
+                        .clickable {
+                            onValueChange("")
+                            focusManager.clearFocus()
+                        },
+                )
+            }
+        }
+    }
+}

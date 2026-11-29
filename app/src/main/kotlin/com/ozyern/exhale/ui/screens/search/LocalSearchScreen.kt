@@ -1,50 +1,101 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.search
 
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.chromeShadow
+import androidx.compose.ui.res.painterResource
+import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
+import com.ozyern.exhale.ui.utils.albumRoute
+import com.ozyern.exhale.ui.utils.artistRoute
+import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+import com.ozyern.exhale.ui.utils.localPlaylistRoute
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.IconButton
+import com.ozyern.exhale.ui.ios.compat.LocalContentColor
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ozyern.exhale.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
+import com.composables.sfsymbols.SfSymbols
+import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
+import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.CONTENT_TYPE_LIST
 import com.ozyern.exhale.db.entities.Album
 import com.ozyern.exhale.db.entities.Artist
 import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.extensions.toMediaItem
-import com.ozyern.exhale.extensions.togglePlayPause
 import com.ozyern.exhale.playback.queues.ListQueue
-import com.ozyern.exhale.ui.component.*
+import com.ozyern.exhale.ui.component.AlbumListItem
+import com.ozyern.exhale.ui.component.ArtistListItem
+import com.ozyern.exhale.ui.component.ChipsRow
+import com.ozyern.exhale.ui.component.EmptyPlaceholder
+import com.ozyern.exhale.ui.component.HeroBackground
+import com.ozyern.exhale.ui.component.HomeImageBackground
+import com.ozyern.exhale.ui.component.rememberAppBackgroundColor
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.font.FontWeight
+import com.ozyern.exhale.ui.component.LocalMenuState
+import com.ozyern.exhale.ui.component.NavigationTitle
+import com.ozyern.exhale.ui.component.rememberHeroSource
+import com.ozyern.exhale.ui.component.rememberHeroTint
+import com.ozyern.exhale.ui.theme.AppleTokens
+import com.ozyern.exhale.ui.theme.HeroTintedContent
+import com.ozyern.exhale.ui.component.GlassComponent
+import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
+import com.ozyern.exhale.ui.component.withFixedStyle
+import com.ozyern.exhale.ui.component.isGlassAllowed
+import com.ozyern.exhale.ui.component.liquidGlass
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
+import com.ozyern.exhale.ui.component.PlaylistListItem
+import com.ozyern.exhale.ui.component.SongListItem
 import com.ozyern.exhale.ui.menu.SongMenu
+import com.ozyern.exhale.utils.listItemShape
 import com.ozyern.exhale.viewmodels.LocalFilter
 import com.ozyern.exhale.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -54,232 +105,246 @@ fun LocalSearchScreen(
     onDismiss: () -> Unit,
     isFromCache: Boolean = false,
     pureBlack: Boolean,
-    viewModel: LocalSearchViewModel = hiltViewModel(),
+    viewModel: LocalSearchViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
-    val searchFilter by viewModel.filter.collectAsState()
-    val result by viewModel.result.collectAsState()
-
-    val lazyListState = rememberLazyListState()
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
-            .drop(1)
-            .collect {
-                keyboardController?.hide()
-            }
-    }
+    val searchFilter by viewModel.filter.collectAsStateWithLifecycle()
+    val result by viewModel.result.collectAsStateWithLifecycle()
 
     LaunchedEffect(query) {
         viewModel.query.value = query
     }
+    val localOnly = com.ozyern.exhale.LocalLocalOnlyMode.current
+    val audioPermission = com.ozyern.exhale.ui.component.rememberLocalAudioPermission { }
+    LaunchedEffect(localOnly, audioPermission.granted) {
+        if (localOnly && audioPermission.granted) viewModel.scanLocalFiles()
+    }
+    if (localOnly && !audioPermission.granted) {
+        Box(Modifier.fillMaxSize()) {
+            com.ozyern.exhale.ui.screens.library.apple.LocalAccessCard(
+                blocked = audioPermission.blocked,
+                onAllow = audioPermission.request,
+            )
+        }
+        return
+    }
 
-    Column(
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val lazyListState = rememberLazyListState()
+
+    val heroUrl = result.map.values.flatten().firstOrNull()?.let {
+        when (it) {
+            is Song -> it.song.thumbnailUrl
+            is Album -> it.album.thumbnailUrl
+            is Artist -> it.artist.thumbnailUrl
+            is Playlist -> it.thumbnails.firstOrNull()
+        }
+    }
+    val heroSource = rememberHeroSource(
+        staticArt = heroUrl,
+        songs = result.map[LocalFilter.SONG]?.filterIsInstance<Song>()?.map { it.song.thumbnailUrl to false } ?: emptyList()
+    )
+    // Use the theme background unless pure-black mode is enabled.
+    val tint = if (pureBlack) Color.Black else rememberAppBackgroundColor(AppTheme.colorScheme.background)
+    val onTint = AppleTokens.onColor(tint)
+
+    // Keep top-bar glass fixed; the global preference controls the nav bar and mini player.
+    val glassConfig = LocalGlassEffectConfig.current.withFixedStyle()
+    val useGlass = glassConfig.isEnabledFor(GlassComponent.NAV_BAR) && isGlassAllowed()
+    val heroBackdrop = rememberLayerBackdrop()
+
+    fun playSearchSongs(selectedSongId: String) {
+        val songs = result.map
+            .getOrDefault(LocalFilter.SONG, emptyList())
+            .filterIsInstance<Song>()
+            .map { it.toMediaItem() }
+        playerConnection.playQueue(
+            ListQueue(
+                title = context.getString(R.string.queue_searched_songs),
+                items = songs,
+                startIndex = songs.indexOfFirst { it.mediaId == selectedSongId },
+            )
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
+            .background(tint),
     ) {
-        Surface(
-            color = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-            tonalElevation = if (pureBlack) 0.dp else 0.dp,
-            shadowElevation = if (pureBlack) 0.dp else 1.dp,
-        ) {
-            ChipsRow(
-                chips = listOf(
-                    LocalFilter.ALL to stringResource(R.string.filter_all),
-                    LocalFilter.SONG to stringResource(R.string.filter_songs),
-                    LocalFilter.ALBUM to stringResource(R.string.filter_albums),
-                    LocalFilter.ARTIST to stringResource(R.string.filter_artists),
-                    LocalFilter.PLAYLIST to stringResource(R.string.filter_playlists),
-                ),
-                currentValue = searchFilter,
-                onValueUpdate = { viewModel.filter.value = it },
-                icons = mapOf(
-                    LocalFilter.ALL to R.drawable.search,
-                    LocalFilter.SONG to R.drawable.music_note,
-                    LocalFilter.ALBUM to R.drawable.album,
-                    LocalFilter.ARTIST to R.drawable.person,
-                    LocalFilter.PLAYLIST to R.drawable.queue_music,
-                ),
-            )
+      // Matches Home/Library/OnlineSearchResult: the user's own picture/color
+      // background, drawn unconditionally like SearchScreen.kt — HomeImageBackground
+      // already no-ops when no custom image is set.
+      HomeImageBackground(withGradient = true)
+      HeroTintedContent(tint = tint, backdrop = heroBackdrop) {
+        val chromeShape = ContinuousRoundedRectangle(percent = 50)
+        val chromeBackgroundModifier = if (useGlass) {
+            Modifier.chromeShadow(chromeShape).liquidGlass(config = glassConfig, shape = chromeShape)
+        } else {
+            Modifier.background(LocalContentColor.current.copy(alpha = 0.15f), chromeShape)
         }
 
         LazyColumn(
             state = lazyListState,
-            contentPadding = PaddingValues(top = 8.dp),
-            modifier = Modifier.weight(1f),
+            contentPadding = LocalPlayerAwareWindowInsets.current
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                .asPaddingValues(),
+            modifier = Modifier
+                .fillMaxSize()
+                .let { base ->
+                    if (isLandscape) {
+                        base.windowInsetsPadding(
+                            WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+                        )
+                    } else base
+                }
         ) {
+            stickyHeader {
+                // Same pills as the catalogue results; the page colour behind them so
+                // rows scroll under a clean edge.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.systemBackground)
+                ) {
+                    AppleScopePills(
+                        pills = listOf(
+                            LocalFilter.ALL to stringResource(R.string.filter_all),
+                            LocalFilter.SONG to stringResource(R.string.filter_songs),
+                            LocalFilter.ALBUM to stringResource(R.string.filter_albums),
+                            LocalFilter.ARTIST to stringResource(R.string.filter_artists),
+                            LocalFilter.PLAYLIST to stringResource(R.string.filter_playlists),
+                        ),
+                        selected = searchFilter,
+                        onSelect = { viewModel.filter.value = it },
+                    )
+                }
+            }
+
             result.map.forEach { (filter, items) ->
+                // Once per section instead of once per row — see the itemsIndexed below.
+                val distinctItems = items.distinctBy { it.id }
                 if (result.filter == LocalFilter.ALL) {
                     item(key = filter) {
-                        val filterIcon = when (filter) {
-                            LocalFilter.SONG -> R.drawable.music_note
-                            LocalFilter.ALBUM -> R.drawable.album
-                            LocalFilter.ARTIST -> R.drawable.person
-                            LocalFilter.PLAYLIST -> R.drawable.queue_music
-                            LocalFilter.ALL -> R.drawable.search
-                        }
+                        NavigationTitle(
+                            title = stringResource(
+                                when (filter) {
+                                    LocalFilter.SONG -> R.string.filter_songs
+                                    LocalFilter.ALBUM -> R.string.filter_albums
+                                    LocalFilter.ARTIST -> R.string.filter_artists
+                                    LocalFilter.PLAYLIST -> R.string.filter_playlists
+                                    LocalFilter.ALL -> error("")
+                                }
+                            ),
+                            color = onTint,
+                            onClick = { viewModel.filter.value = filter },
+                        )
+                    }
+                }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.filter.value = filter }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .background(
-                                        color = if (pureBlack) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
+            // Reuse the row index and distinct list instead of rescanning them per item.
+            itemsIndexed(
+                items = distinctItems,
+                key = { _, it -> it.id },
+                contentType = { _, _ -> CONTENT_TYPE_LIST },
+            ) { itemIndex, item ->
+                when (item) {
+                    is Song -> SongListItem(
+                        song = item,
+                        showInLibraryIcon = true,
+                        isActive = item.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        flat = true,
+                        shape = listItemShape(itemIndex, distinctItems.size),
+                        trailingContent = {
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        SongMenu(
+                                            originalSong = item,
+                                            navController = navController,
+                                            onDismiss = {
+                                                onDismiss()
+                                                menuState.dismiss()
+                                            },
+                                            isFromCache = isFromCache
+                                        )
+                                    }
+                                }
                             ) {
-                                Icon(
-                                    painter = painterResource(filterIcon),
-                                    contentDescription = null,
-                                    tint = if (pureBlack) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                SymbolIcon(symbol = sf("ellipsis"), contentDescription = null)
                             }
-
-                            Spacer(Modifier.width(14.dp))
-
-                            Text(
-                                text = stringResource(
-                                    when (filter) {
-                                        LocalFilter.SONG -> R.string.filter_songs
-                                        LocalFilter.ALBUM -> R.string.filter_albums
-                                        LocalFilter.ARTIST -> R.string.filter_artists
-                                        LocalFilter.PLAYLIST -> R.string.filter_playlists
-                                        LocalFilter.ALL -> error("")
+                        },
+                        modifier = Modifier
+                            .combinedBounceClick(
+                                onClick = {
+                                    if (item.id == mediaMetadata?.id) {
+                                        playerConnection.togglePlayPause()
+                                    } else {
+                                        playSearchSongs(item.id)
                                     }
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (pureBlack) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
+                                },
+                                onLongClick = {
+                                    menuState.show {
+                                        SongMenu(
+                                            originalSong = item,
+                                            navController = navController,
+                                            onDismiss = {
+                                                onDismiss()
+                                                menuState.dismiss()
+                                            },
+                                            isFromCache = isFromCache
+                                        )
+                                    }
+                                }
                             )
+                            .animateItem(),
+                    )
 
-                            Icon(
-                                painter = painterResource(R.drawable.navigate_next),
-                                contentDescription = null,
-                                tint = if (pureBlack) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            )
-                        }
-                    }
+                    is Album -> AlbumListItem(
+                        album = item,
+                        isActive = item.id == mediaMetadata?.album?.id,
+                        isPlaying = isPlaying,
+                        flat = true,
+                        modifier = Modifier
+                            .bounceClick {
+                                onDismiss()
+                                navController.navigate(albumRoute(item.id, item.thumbnailUrl))
+                            }
+                            .animateItem(),
+                    )
+
+                    is Artist -> ArtistListItem(
+                        artist = item,
+                        flat = true,
+                        modifier = Modifier
+                            .bounceClick {
+                                onDismiss()
+                                navController.navigate(artistRoute(item.id, item.thumbnailUrl))
+                            }
+                            .animateItem(),
+                    )
+
+                    is Playlist -> PlaylistListItem(
+                        playlist = item,
+                        flat = true,
+                        modifier = Modifier
+                            .bounceClick {
+                                onDismiss()
+                                navController.navigate(localPlaylistRoute(item.id, item.thumbnailUrl))
+                            }
+                            .animateItem(),
+                    )
                 }
-
-                items(
-                    items = items.distinctBy { it.id },
-                    key = { it.id },
-                    contentType = { CONTENT_TYPE_LIST },
-                ) { item ->
-                    when (item) {
-                        is Song -> SongListItem(
-                            song = item,
-                            showInLibraryIcon = true,
-                            isActive = item.id == mediaMetadata?.id,
-                            isPlaying = isPlaying,
-                            trailingContent = {
-                                IconButton(
-                                    onClick = {
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = item,
-                                                navController = navController,
-                                                onDismiss = {
-                                                    onDismiss()
-                                                    menuState.dismiss()
-                                                },
-                                                isFromCache = isFromCache
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .combinedClickable(
-                                    onClick = {
-                                        if (item.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
-                                        } else {
-                                            val songs = result.map
-                                                .getOrDefault(LocalFilter.SONG, emptyList())
-                                                .filterIsInstance<Song>()
-                                                .map { it.toMediaItem() }
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    title = context.getString(R.string.queue_searched_songs),
-                                                    items = songs,
-                                                    startIndex = songs.indexOfFirst { it.mediaId == item.id },
-                                                )
-                                            )
-                                        }
-                                    },
-                                    onLongClick = {
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = item,
-                                                navController = navController,
-                                                onDismiss = {
-                                                    onDismiss()
-                                                    menuState.dismiss()
-                                                },
-                                                isFromCache = isFromCache
-                                            )
-                                        }
-                                    }
-                                )
-                                .animateItem(),
-                        )
-
-                        is Album -> AlbumListItem(
-                            album = item,
-                            isActive = item.id == mediaMetadata?.album?.id,
-                            isPlaying = isPlaying,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("album/${item.id}")
-                                }
-                                .animateItem(),
-                        )
-
-                        is Artist -> ArtistListItem(
-                            artist = item,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("artist/${item.id}")
-                                }
-                                .animateItem(),
-                        )
-
-                        is Playlist -> PlaylistListItem(
-                            playlist = item,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("local_playlist/${item.id}")
-                                }
-                                .animateItem(),
-                        )
-                    }
-                }
+            }
             }
 
             if (result.query.isNotEmpty() && result.map.isEmpty()) {
@@ -287,9 +352,14 @@ fun LocalSearchScreen(
                     EmptyPlaceholder(
                         icon = R.drawable.search,
                         text = stringResource(R.string.no_results_found),
+                        modifier = Modifier.padding(top = 100.dp)
                     )
                 }
             }
+            item {
+                Spacer(Modifier.height(100.dp))
+            }
         }
+      }
     }
 }

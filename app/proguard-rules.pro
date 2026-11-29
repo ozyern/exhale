@@ -5,6 +5,28 @@
 # For more details, see
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
+# WEB_REMIX Streaming - WebView JavaScript interfaces
+-keepclassmembers class com.ozyern.exhale.utils.sabr.EjsNTransformSolver$SolverWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+-keepclassmembers class com.ozyern.exhale.utils.cipher.CipherWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+-keepclassmembers class com.ozyern.exhale.utils.potoken.PoTokenWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+
+# Keep streaming utility classes
+-keep class com.ozyern.exhale.utils.cipher.** { *; }
+-keep class com.ozyern.exhale.utils.sabr.** { *; }
+-keep class com.ozyern.exhale.utils.potoken.** { *; }
+
+# Keep coroutine continuation for WebView callbacks
+-keepclassmembers class * {
+    void resume(...);
+    void resumeWithException(...);
+}
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:
@@ -89,7 +111,6 @@
 -dontwarn java.beans.IntrospectionException
 -dontwarn java.beans.Introspector
 -dontwarn java.beans.PropertyDescriptor
--dontwarn java.lang.management.**
 
 # Keep all classes within the kuromoji package
 -keep class com.atilika.kuromoji.** { *; }
@@ -108,20 +129,83 @@
     private void readObject(java.io.ObjectInputStream);
 }
 
-## Media3 Protection Rules
-# Protect Guava from conflicts with system versions
--keep class com.google.common.** { *; }
--keep class com.google.common.util.concurrent.** { *; }
--keep class com.google.common.collect.** { *; }
--dontwarn com.google.common.**
+# The saved playback snapshot is Java-serialized, which records class and field names. Without
+# stable names (the snapshot itself, MediaMetadata and the QueueType/QueueData subclasses were
+# renamed on every build) each app update failed to read the saved queue and deleted it.
+# Members are kept whole: without an explicit serialVersionUID the stream ID is computed from
+# the method signatures too, so R8 renaming them differently per build also breaks reading.
+-keep class com.ozyern.exhale.models.** implements java.io.Serializable { *; }
 
-# Protect Media3 from obfuscation
--keep class androidx.media3.** { *; }
--keep interface androidx.media3.** { *; }
--dontwarn androidx.media3.**
+## UCrop Rules
+-dontwarn com.yalantis.ucrop**
+-keep class com.yalantis.ucrop** { *; }
+-keep interface com.yalantis.ucrop** { *; }
 
-## JAudioTagger - suppress missing AWT/ImageIO classes (not available on Android)
--dontwarn java.awt.**
--dontwarn javax.imageio.**
--dontwarn javax.swing.**
--keep class org.jaudiotagger.** { *; }
+## Google Cast Rules
+-keep class com.ozyern.exhale.cast.** { *; }
+-keep class com.google.android.gms.cast.** { *; }
+-keep class androidx.mediarouter.** { *; }
+
+## JSoup re2j optional dependency
+-dontwarn com.google.re2j.**
+
+# Vibra fingerprint library
+-keep class com.ozyern.exhale.recognition.VibraSignature { *; }
+-keepclassmembers class com.ozyern.exhale.recognition.VibraSignature {
+    native <methods>;
+}
+
+## Kotlin Reflection Fix
+-keep class kotlin.Metadata { *; }
+-keep class kotlin.reflect.** { *; }
+-dontwarn kotlin.reflect.**
+
+## Ktor Serialization
+-keep class io.ktor.** { *; }
+-keepclassmembers class io.ktor.** { *; }
+-dontwarn io.ktor.**
+
+## Shazam Models
+-keep class com.music.shazamkit.models.** { *; }
+-keepclassmembers class com.music.shazamkit.models.** {
+    *;
+}
+
+## Kotlinx Serialization
+-keepattributes *Annotation*
+-keepclassmembers class com.music.shazamkit.models.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.music.shazamkit.models.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+## Listen Together Serialization
+-keep class com.ozyern.exhale.listentogether.** { *; }
+-keepclassmembers class com.ozyern.exhale.listentogether.** {
+    *;
+}
+-keepclassmembers class com.ozyern.exhale.listentogether.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.ozyern.exhale.listentogether.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# ONNX Runtime's native code looks up its Java classes (OrtException, OrtSession, ...)
+# by name via JNI; renamed classes abort the process in OrtSession.createSession.
+-keep class ai.onnxruntime.** { *; }
+
+# smbj / mbassador reference desktop-only javax.el and Kerberos (GSS) classes that Android does not ship.
+-dontwarn javax.el.**
+-dontwarn org.ietf.jgss.**
+
+# ---- Exhale for Wear OS: the ADB client that installs the watch app (GMS builds) ----
+# libadb-android drives the pairing and transport through Conscrypt and SPAKE2, both of which
+# reach their native halves by name.
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class org.conscrypt.** { *; }
+-keep class com.android.org.conscrypt.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn com.android.org.conscrypt.**
+-dontwarn io.github.muntashirakon.adb.**

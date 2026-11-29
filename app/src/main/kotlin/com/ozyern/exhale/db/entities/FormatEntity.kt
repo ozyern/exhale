@@ -1,16 +1,15 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.db.entities
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+@Immutable
 @Entity(tableName = "format")
 data class FormatEntity(
     @PrimaryKey val id: String,
@@ -22,5 +21,6 @@ data class FormatEntity(
     val contentLength: Long,
     val loudnessDb: Double?,
     val perceptualLoudnessDb: Double? = null,
+    @Deprecated("playbackTrackingUrl should be retrieved from a fresh player request")
     val playbackUrl: String?
 )

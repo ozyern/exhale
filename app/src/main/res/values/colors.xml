@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The mark's own gold, measured from splash_logo.png rather than picked: the mean of its
-         rim-light pixels, which are the only saturated ones. The flat mean of the whole mark is
-         #423715, but that is meaningless here — the artwork is a black glyph that is 72% body,
-         so its average is mud and the gold is entirely in the outline. -->
-    <color name="splash_brand">#DEB41A</color>
-    <!-- Pure black splash canvas — matches BootSplash.SplashCanvasColor so window bg,
-         system splash and Compose splash read as one continuous boot screen. -->
-    <color name="splash_background">#000000</color>
+    <color name="teal_200">#FF03DAC5</color>
+    <color name="teal_700">#FF018786</color>
+    <color name="ic_launcher_static_background">#000000</color>
+    
+
+    <!--
+      Ink on a card widget. Not day/night: the card is the album's tint, a dark
+      surface or a photo, so it is dark in either system theme. The manager
+      overrides this per instance for the one case that isn't — a LIGHT card.
+    -->
+    <color name="widget_on_card">#FFFFFFFF</color>
 </resources>

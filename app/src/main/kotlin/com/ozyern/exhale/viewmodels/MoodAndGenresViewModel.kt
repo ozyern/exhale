@@ -1,45 +1,34 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.pages.MoodAndGenres
+import com.music.innertube.YouTube
+import com.music.innertube.pages.MoodAndGenres
 import com.ozyern.exhale.utils.reportException
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltViewModel
-class MoodAndGenresViewModel
-@Inject
-constructor() : ViewModel() {
-    /**
-     * The whole catalogue, in YouTube's own sections ("Moods & moments", "Genres"). Explore's shelf
-     * — what this used to read — is a fifth of it with the sections flattened away; that is kept only
-     * as the fallback when the full page can't be had.
-     */
-    val sections = MutableStateFlow<List<MoodAndGenres>?>(null)
+class MoodAndGenresViewModel : ViewModel() {
+    val moodAndGenres = MutableStateFlow<List<MoodAndGenres>?>(null)
 
     init {
+        refresh()
+    }
+
+    /** Re-fetches the mood/genre list. Bound to the pull-to-refresh gesture. */
+    fun refresh() {
         viewModelScope.launch {
             YouTube
                 .moodAndGenres()
-                .onSuccess { found ->
-                    sections.value = found.filter { it.items.isNotEmpty() }
-                }.onFailure { error ->
-                    reportException(error)
-                    YouTube.explore().onSuccess { page ->
-                        sections.value = listOf(MoodAndGenres(title = "", items = page.moodAndGenres))
-                    }
+                .onSuccess {
+                    moodAndGenres.value = it
+                }.onFailure {
+                    reportException(it)
                 }
         }
     }

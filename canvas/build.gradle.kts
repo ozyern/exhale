@@ -1,4 +1,5 @@
 plugins {
+    id("java-library")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.jvm)
 }
@@ -8,11 +9,12 @@ kotlin {
 }
 
 dependencies {
+    api(project(":canvas-core"))
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation(libs.ktor.client.encoding)
-    implementation(libs.okhttp)
     testImplementation(libs.junit)
 }

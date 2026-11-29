@@ -1,52 +1,51 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.datasource.cache.SimpleCache
 import com.ozyern.exhale.constants.HideExplicitKey
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.db.MusicDatabase
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.extensions.filterExplicit
+import com.ozyern.exhale.extensions.filterVideoSongs
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.get
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import com.ozyern.exhale.di.PlayerCache
-import com.ozyern.exhale.di.DownloadCache
-import androidx.media3.datasource.cache.Cache
 import java.time.LocalDateTime
-import kotlinx.coroutines.Dispatchers
 
-@HiltViewModel
-class CachePlaylistViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+class CachePlaylistViewModel(
+    private val context: Context,
     private val database: MusicDatabase,
-    @PlayerCache private val playerCache: Cache,
-    @DownloadCache private val downloadCache: Cache
+    private val playerCache: SimpleCache,
+    private val downloadCache: SimpleCache,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    val thumbArg = savedStateHandle.get<String>("thumb")?.takeIf { it.isNotEmpty() }
 
     private val _cachedSongs = MutableStateFlow<List<Song>>(emptyList())
     val cachedSongs: StateFlow<List<Song>> = _cachedSongs
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
             while (true) {
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val cachedIds = playerCache.keys.toSet()
-                val downloadedIds = downloadCache.keys.toSet()
-                val pureCacheIds = cachedIds.subtract(downloadedIds)
+                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+                // Player cache keys carry suffixes ("id#source-<hash>", "id#aac"), so group them by song id.
+                val keysById = playerCache.keys.groupBy { it.substringBefore('#') }
+                val downloadedIds = downloadCache.keys.map { it.substringBefore('#') }.toSet()
+                val pureCacheIds = keysById.keys.subtract(downloadedIds)
 
                 val songs = if (pureCacheIds.isNotEmpty()) {
                     database.getSongsByIds(pureCacheIds.toList())
@@ -54,9 +53,9 @@ class CachePlaylistViewModel @Inject constructor(
                     emptyList()
                 }
 
-                val completeSongs = songs.filter {
-                    val contentLength = it.format?.contentLength
-                    contentLength != null && contentLength > 0L && playerCache.isCached(it.song.id, 0, contentLength)
+                val completeSongs = songs.filter { song ->
+                    val contentLength = song.format?.contentLength?.takeIf { it > 0 } ?: return@filter false
+                    keysById[song.song.id].orEmpty().any { playerCache.isCached(it, 0, contentLength) }
                 }
 
                 if (completeSongs.isNotEmpty()) {
@@ -73,6 +72,7 @@ class CachePlaylistViewModel @Inject constructor(
                     .filter { it.song.dateDownload != null }
                     .sortedByDescending { it.song.dateDownload }
                     .filterExplicit(hideExplicit)
+                    .filterVideoSongs(hideVideoSongs)
 
                 delay(1000)
             }

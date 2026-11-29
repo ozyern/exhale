@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.extensions
 
@@ -15,13 +12,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 operator fun File.div(child: String): File = File(this, child)
-
-fun File.directorySizeBytes(): Long {
-    if (!exists()) return 0L
-    return walkTopDown()
-        .filter { it.isFile }
-        .sumOf { it.length() }
-}
 
 fun InputStream.zipInputStream(): ZipInputStream = ZipInputStream(this)
 

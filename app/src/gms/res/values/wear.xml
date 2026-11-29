@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Lets Exhale on a paired watch find this phone; must match WearLink.PHONE_CAPABILITY. -->
+    <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
+        <item>exhale_phone</item>
+    </string-array>
+</resources>

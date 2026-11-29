@@ -1,14 +1,14 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.library
 
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,19 +26,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.ozyern.exhale.ui.ios.compat.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.SegmentedButton
+import com.ozyern.exhale.ui.ios.compat.SingleChoiceSegmentedButtonRow
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFListBullet
+import com.composables.sfsymbols.monochrome.SFSquareGrid2x2
+import com.composables.sfsymbols.monochrome.SFXmark
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,12 +52,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.utils.rememberGridColumns
 import com.ozyern.exhale.constants.AlbumFilter
 import com.ozyern.exhale.constants.AlbumFilterKey
 import com.ozyern.exhale.constants.AlbumSortDescendingKey
@@ -66,9 +71,16 @@ import com.ozyern.exhale.constants.GridItemSize
 import com.ozyern.exhale.constants.GridItemsSizeKey
 import com.ozyern.exhale.constants.GridThumbnailHeight
 import com.ozyern.exhale.constants.HideExplicitKey
+import com.ozyern.exhale.constants.LibraryIconsOnlyKey
 import com.ozyern.exhale.constants.LibraryViewType
 import com.ozyern.exhale.constants.YtmSyncKey
+import com.ozyern.exhale.ui.component.buildAlphabetSectionIndex
+import com.ozyern.exhale.ui.component.ListScrollRail
 import com.ozyern.exhale.ui.component.ChipsRow
+import com.ozyern.exhale.ui.component.LargeScreenTitle
+import com.ozyern.exhale.ui.component.TopFadeBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.ozyern.exhale.ui.component.EmptyPlaceholder
 import com.ozyern.exhale.ui.component.LibraryAlbumGridItem
 import com.ozyern.exhale.ui.component.LibraryAlbumListItem
@@ -79,59 +91,72 @@ import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.LibraryAlbumsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.ozyern.exhale.ui.theme.AppleTokens
+import com.ozyern.exhale.ui.utils.heroPullZoom
+import com.ozyern.exhale.ui.utils.listOverscroll
+import com.ozyern.exhale.ui.utils.rememberHeroZoom
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibraryAlbumsScreen(
     navController: NavController,
     onDeselect: () -> Unit,
-    viewModel: LibraryAlbumsViewModel = hiltViewModel(),
+    viewModel: LibraryAlbumsViewModel = koinViewModel(),
 ) {
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
     var viewType by rememberEnumPreference(AlbumViewTypeKey, LibraryViewType.GRID)
-    var filter by rememberEnumPreference(AlbumFilterKey, AlbumFilter.LIKED)
+    var storedFilter by rememberEnumPreference(AlbumFilterKey, AlbumFilter.LIKED)
+    val localOnly = com.ozyern.exhale.LocalLocalOnlyMode.current
+    // Mirrors what the view model actually queries while local-only mode is on.
+    val filter = if (localOnly) AlbumFilter.LOCAL else storedFilter
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         AlbumSortTypeKey,
         AlbumSortType.CREATE_DATE
     )
     val (sortDescending, onSortDescendingChange) = rememberPreference(AlbumSortDescendingKey, true)
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    
+    val (libraryIconsOnly) = rememberPreference(LibraryIconsOnlyKey, defaultValue = true)
 
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
 
     val filterContent = @Composable {
         Row {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(AppleTokens.Gutter))
             FilterChip(
                 label = { Text(stringResource(R.string.albums)) },
                 selected = true,
-                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = FilterChipDefaults.filterChipColors(containerColor = AppTheme.colorScheme.surface),
                 onClick = onDeselect,
                 shape = RoundedCornerShape(16.dp),
                 leadingIcon = {
-                    Icon(painter = painterResource(R.drawable.close), contentDescription = "")
+                    SymbolIcon(bounceOnEnter = true, symbol = sf("SFXmark"), contentDescription = "")
                 },
             )
-            ChipsRow(
-                chips =
-                listOf(
-                    AlbumFilter.LIKED to stringResource(R.string.filter_liked),
-                    AlbumFilter.LIBRARY to stringResource(R.string.filter_library),
-                    AlbumFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
-                    AlbumFilter.DOWNLOADED_FULL to stringResource(R.string.filter_downloaded_full)
-                ),
-                currentValue = filter,
-                onValueUpdate = {
-                    filter = it
-                },
-                modifier = Modifier.weight(1f),
-            )
+            if (!localOnly) {
+                ChipsRow(
+                    chips =
+                    listOf(
+                        AlbumFilter.LIKED to stringResource(R.string.filter_liked),
+                        AlbumFilter.LIBRARY to stringResource(R.string.filter_library),
+                        AlbumFilter.UPLOADED to stringResource(R.string.filter_uploaded),
+                        AlbumFilter.LOCAL to stringResource(R.string.filter_local),
+                    ),
+                    currentValue = filter,
+                    onValueUpdate = {
+                        storedFilter = it
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 
@@ -143,17 +168,18 @@ fun LibraryAlbumsScreen(
         }
     }
 
-    val albums by viewModel.allAlbums.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-
-    val coroutineScope = rememberCoroutineScope()
+    val albums by viewModel.allAlbums.collectAsStateWithLifecycle()
 
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
-    val pullRefreshState = rememberPullToRefreshState()
+    // Pull-to-refresh only: heroZoom.scale goes unread, contributes just the rubber-band stretch.
+    val heroZoom = rememberHeroZoom()
+    // Top blur so the list dissolves under the status bar.
+    val hazeState = remember { HazeState() }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val scrollToTop =
-        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsState()
+        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsStateWithLifecycle()
 
     LaunchedEffect(scrollToTop?.value) {
         if (scrollToTop?.value == true) {
@@ -168,7 +194,7 @@ fun LibraryAlbumsScreen(
     val headerContent = @Composable {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp),
+            modifier = Modifier.padding(horizontal = AppleTokens.Gutter),
         ) {
             SortHeader(
                 sortType = sortType,
@@ -192,45 +218,61 @@ fun LibraryAlbumsScreen(
 
             Text(
                 text = pluralStringResource(R.plurals.n_album, albums.size, albums.size),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
+                style = AppTheme.typography.titleSmall,
+                color = AppTheme.colorScheme.secondary,
             )
 
-            IconButton(
-                onClick = {
-                    viewType = viewType.toggle()
-                },
-                modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp),
             ) {
-                Icon(
-                    painter =
-                    painterResource(
-                        when (viewType) {
-                            LibraryViewType.LIST -> R.drawable.list
-                            LibraryViewType.GRID -> R.drawable.grid_view
+                LibraryViewType.entries.forEach { type ->
+                    SegmentedButton(
+                        selected = viewType == type,
+                        onClick = { viewType = type },
+                        icon = {
+                            SymbolIcon(bounceOnEnter = true, symbol = when (type) {
+                                    LibraryViewType.LIST -> sf("SFListBullet")
+                                    LibraryViewType.GRID -> sf("SFSquareGrid2x2")
+                                }, contentDescription = null)
                         },
-                    ),
-                    contentDescription = null,
-                )
+                    )
+                }
             }
         }
     }
 
+    // Hoisted: both view types and the scroll rail share this deduped list.
+    val localAlbums by viewModel.localAlbums.collectAsStateWithLifecycle()
+    val sectioned = !localOnly && filter != AlbumFilter.LOCAL
+    // Online albums first; device albums follow below a divider.
+    val onlineAlbums = remember(albums, hideExplicit, sectioned) {
+        (if (hideExplicit) albums.filter { !it.album.explicit } else albums)
+            .filter { !sectioned || !it.album.isLocal }
+            .distinctBy { it.id }
+    }
+    val deviceAlbums = remember(onlineAlbums, localAlbums, sectioned) {
+        if (!sectioned) emptyList() else localAlbums.distinctBy { it.id }.filter { local -> onlineAlbums.none { it.id == local.id } }
+    }
+    val visibleAlbums = remember(onlineAlbums, deviceAlbums) { onlineAlbums + deviceAlbums }
+
     Box(
-        modifier =
-            Modifier.fillMaxSize()
-                .pullToRefresh(
-                    state = pullRefreshState,
-                    isRefreshing = isRefreshing,
-                    onRefresh = { if (ytmSync) viewModel.refresh(filter) }
-                ),
+        modifier = Modifier.fillMaxSize(),
     ) {
         when (viewType) {
             LibraryViewType.LIST ->
                 LazyColumn(
                     state = lazyListState,
+                    overscrollEffect = heroZoom.listOverscroll(),
+                    modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
+                    item(
+                        key = "title",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        LargeScreenTitle(title = stringResource(R.string.albums))
+                    }
+
                     item(
                         key = "filter",
                         contentType = CONTENT_TYPE_HEADER,
@@ -247,7 +289,7 @@ fun LibraryAlbumsScreen(
 
                     albums.let { albums ->
                         if (albums.isEmpty()) {
-                            item {
+                            item(key = "empty_placeholder") {
                                 EmptyPlaceholder(
                                     icon = R.drawable.album,
                                     text = stringResource(R.string.library_album_empty),
@@ -256,13 +298,8 @@ fun LibraryAlbumsScreen(
                             }
                         }
 
-                        val filteredAlbumsForList = if (hideExplicit) {
-                            albums.filter { !it.album.explicit }
-                        } else {
-                            albums
-                        }
                         items(
-                            items = filteredAlbumsForList.distinctBy { it.id },
+                            items = onlineAlbums,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_ALBUM },
                         ) { album ->
@@ -272,9 +309,31 @@ fun LibraryAlbumsScreen(
                                 album = album,
                                 isActive = album.id == mediaMetadata?.album?.id,
                                 isPlaying = isPlaying,
+                                showIconOnly = libraryIconsOnly,
                                 modifier = Modifier
                                     .animateItem()
                             )
+                        }
+
+                        if (deviceAlbums.isNotEmpty()) {
+                            item(key = "local_divider", contentType = CONTENT_TYPE_HEADER) {
+                                LocalSectionDivider()
+                            }
+                            items(
+                                items = deviceAlbums,
+                                key = { "local_${it.id}" },
+                                contentType = { CONTENT_TYPE_ALBUM },
+                            ) { album ->
+                                LibraryAlbumListItem(
+                                    navController = navController,
+                                    menuState = menuState,
+                                    album = album,
+                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    showIconOnly = libraryIconsOnly,
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
                     }
                 }
@@ -282,12 +341,19 @@ fun LibraryAlbumsScreen(
             LibraryViewType.GRID ->
                 LazyVerticalGrid(
                     state = lazyGridState,
-                    columns =
-                    GridCells.Adaptive(
-                        minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                    ),
+                    overscrollEffect = heroZoom.listOverscroll(),
+                    modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                    columns = rememberGridColumns(),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
+                    item(
+                        key = "title",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        LargeScreenTitle(title = stringResource(R.string.albums))
+                    }
+
                     item(
                         key = "filter",
                         span = { GridItemSpan(maxLineSpan) },
@@ -315,13 +381,8 @@ fun LibraryAlbumsScreen(
                             }
                         }
 
-                        val filteredAlbumsForGrid = if (hideExplicit) {
-                            albums.filter { !it.album.explicit }
-                        } else {
-                            albums
-                        }
                         items(
-                            items = filteredAlbumsForGrid.distinctBy { it.id },
+                            items = onlineAlbums,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_ALBUM },
                         ) { album ->
@@ -332,20 +393,67 @@ fun LibraryAlbumsScreen(
                                 album = album,
                                 isActive = album.id == mediaMetadata?.album?.id,
                                 isPlaying = isPlaying,
+                                showIconOnly = libraryIconsOnly,
                                 modifier = Modifier
                                     .animateItem()
                             )
+                        }
+
+                        if (deviceAlbums.isNotEmpty()) {
+                            item(
+                                key = "local_divider",
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = CONTENT_TYPE_HEADER,
+                            ) {
+                                LocalSectionDivider()
+                            }
+                            items(
+                                items = deviceAlbums,
+                                key = { "local_${it.id}" },
+                                contentType = { CONTENT_TYPE_ALBUM },
+                            ) { album ->
+                                LibraryAlbumGridItem(
+                                    navController = navController,
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    album = album,
+                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    showIconOnly = libraryIconsOnly,
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
                     }
                 }
         }
 
-        PullToRefreshDefaults.Indicator(
-            isRefreshing = isRefreshing,
-            state = pullRefreshState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues()),
+        TopFadeBlur(
+            hazeState = hazeState,
+            pageColor = AppTheme.colorScheme.background,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        ListScrollRail(
+            lazyListState = lazyListState,
+            lazyGridState = lazyGridState,
+            isGrid = viewType == LibraryViewType.GRID,
+            itemCount = visibleAlbums.size,
+            sectionIndexMap = when (sortType) {
+                AlbumSortType.NAME ->
+                    remember(visibleAlbums) {
+                        buildAlphabetSectionIndex(visibleAlbums) { it.album.title }
+                    }
+
+                AlbumSortType.ARTIST ->
+                    remember(visibleAlbums) {
+                        buildAlphabetSectionIndex(visibleAlbums) { album ->
+                            album.artists.firstOrNull()?.name.orEmpty()
+                        }
+                    }
+
+                else -> null
+            },
         )
     }
 }

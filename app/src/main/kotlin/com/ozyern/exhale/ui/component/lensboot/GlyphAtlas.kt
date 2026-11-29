@@ -55,7 +55,12 @@ class GlyphAtlas private constructor(
         fun typeface(context: Context, bold: Boolean): Typeface {
             // The phone's own monospace: the film only needs glyphs of one width to decode through.
             val base = Typeface.MONOSPACE
-            return Typeface.create(base, if (bold) 700 else 400, false)
+            // Weights by number need Android 9; before that, the plain bold or regular face.
+            return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                Typeface.create(base, if (bold) 700 else 400, false)
+            } else {
+                Typeface.create(base, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            }
         }
 
         /**

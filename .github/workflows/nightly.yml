@@ -1,0 +1,113 @@
+name: Nightly GMS Release Build
+
+on:
+  push:
+    branches: [ 'main' ]
+    paths-ignore:
+      - 'README.md'
+      - 'fastlane/**'
+      - 'assets/**'
+      - '.github/**/*.md'
+  schedule:
+    - cron: '0 0 * * *' # Every night at 00:00 UTC
+  workflow_dispatch: # Allows manual triggering
+
+permissions:
+  contents: write
+
+jobs:
+  build_nightly:
+    name: Build Universal GMS Release
+    runs-on: ubuntu-latest
+    if: github.actor != 'dependabot[bot]'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Generate debug.keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+        run: |
+          mkdir -p app/keystore
+          echo "$KEYSTORE_BASE64" | base64 -d > app/keystore/release.keystore
+
+      - name: Build Universal GMS Release APK
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleUniversalGmsRelease assembleArm32GmsRelease assembleUniversalFossRelease assembleArm32FossRelease -Pnightly=true -PnightlyRun=${{ github.run_number }} -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: exhale-gms-nightly
+          path: app/build/outputs/apk/*/release/*.apk
+
+      # One rolling pre-release: the tag moves to each new build and the same
+      # release is updated, so the README link never changes and no tags pile up.
+      - name: Publish nightly pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATER_IMAGE_URL: ${{ vars.UPDATER_IMAGE_URL }}
+        run: |
+          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
+          TAG="${VERSION}-nightly"
+          TITLE="Exhale ${VERSION} Nightly"
+          NOTES=".github/release-notes/${TAG}.md"
+          if [ ! -f "$NOTES" ]; then
+            NOTES="${RUNNER_TEMP}/exhale-nightly-notes.md"
+            printf '# Exhale %s Nightly\n\nPre-release build from the main branch. Nightly builds may be unstable.\n' "$VERSION" > "$NOTES"
+          fi
+          APK=$(find app/build/outputs/apk/universalGms/release -name '*.apk' | head -n 1)
+          cp "$APK" exhale-universal-gms.apk
+          APK32=$(find app/build/outputs/apk/arm32Gms/release -name '*.apk' | head -n 1)
+          cp "$APK32" exhale-arm32-gms.apk
+          APK_FOSS=$(find app/build/outputs/apk/universalFoss/release -name '*.apk' | head -n 1)
+          cp "$APK_FOSS" exhale-universal-foss.apk
+          APK32_FOSS=$(find app/build/outputs/apk/arm32Foss/release -name '*.apk' | head -n 1)
+          cp "$APK32_FOSS" exhale-arm32-foss.apk
+          VERSION_CODE=$(python3 -c 'import sys; a,b,c=(int(v) for v in sys.argv[1].split(".")); print((a*10000+b*100+c)*10000)' "$VERSION")
+          IMAGE_ARGS=()
+          if [ -n "${UPDATER_IMAGE_URL:-}" ]; then IMAGE_ARGS+=(--image "$UPDATER_IMAGE_URL"); fi
+          python3 tools/publish_updater_metadata.py --version "$VERSION" --display-version "nightly-r${{ github.run_number }}" --version-code "$VERSION_CODE" --nightly-run "${{ github.run_number }}" --release-notes "$NOTES" --output updater.json "${IMAGE_ARGS[@]}" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file "$NOTES" --prerelease
+            gh release upload "$TAG" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk updater.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk updater.json --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file "$NOTES" --prerelease --latest=false
+          fi

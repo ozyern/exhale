@@ -1,40 +1,35 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.menu
 
-import com.ozyern.exhale.ui.component.LoadingRing
-import com.ozyern.exhale.models.toMediaMetadata
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.menuBottomInset
+import com.ozyern.exhale.utils.reportException
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import com.ozyern.exhale.ui.component.MenuListItem as ListItem
+import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
+import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.IconButton
+import com.ozyern.exhale.ui.ios.compat.LocalContentColor
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,41 +39,72 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import com.ozyern.exhale.ui.ios.compat.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.Alignment
+import com.ozyern.exhale.constants.InnerTubeCookieKey
+import com.ozyern.exhale.utils.dataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ozyern.exhale.utils.rememberPreference
+import com.music.innertube.utils.parseCookieString
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
-import com.ozyern.exhale.innertube.YouTube
+import com.music.innertube.YouTube
 import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalDownloadUtil
+import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.db.entities.Playlist
-import com.ozyern.exhale.db.entities.PlaylistSong
+import com.ozyern.exhale.db.entities.SpeedDialItem
+import com.ozyern.exhale.library.ObservePlaylist
+import com.ozyern.exhale.library.ObservePlaylists
+import com.ozyern.exhale.library.LocalPlaylistSongDataSource
+import com.ozyern.exhale.library.LocalPlaylistSong
+import com.ozyern.exhale.library.PlaylistCommands
+import com.ozyern.exhale.library.PendingPlaylistDeletionRepository
+import com.ozyern.exhale.library.PlaylistDetail
+import com.ozyern.exhale.library.PlaylistOrder
+import com.ozyern.exhale.library.toPlaylistDetail
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.extensions.toMediaItem
-import com.ozyern.exhale.playback.ExoDownloadService
+import com.ozyern.exhale.playback.DownloadTarget
+import com.ozyern.exhale.playback.combinedDownloadState
+import com.ozyern.exhale.playback.cancelDownloads
+import com.ozyern.exhale.playback.downloadSongs
+import com.ozyern.exhale.playback.removeDownloads
 import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.component.DefaultDialog
-import com.ozyern.exhale.ui.component.AssignTagsDialog
-import com.ozyern.exhale.ui.component.EditPlaylistDialog
-import com.ozyern.exhale.ui.component.MenuSurfaceSection
+import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.rememberPlaylistCoverPicker
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.component.PlaylistListItem
+import com.ozyern.exhale.ui.component.TextFieldDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaylistMenu(
     playlist: Playlist,
@@ -88,19 +114,55 @@ fun PlaylistMenu(
     downloadPlaylist: Boolean? = false,
     songList: List<Song>? = emptyList(),
 ) {
+    PlaylistMenu(
+        playlist = playlist.toPlaylistDetail(),
+        coroutineScope = coroutineScope,
+        onDismiss = onDismiss,
+        autoPlaylist = autoPlaylist,
+        downloadPlaylist = downloadPlaylist,
+        songList = songList,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun PlaylistMenu(
+    playlist: PlaylistDetail,
+    coroutineScope: CoroutineScope,
+    onDismiss: () -> Unit,
+    autoPlaylist: Boolean? = false,
+    downloadPlaylist: Boolean? = false,
+    songList: List<Song>? = emptyList(),
+) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
-    val downloadUtil = LocalDownloadUtil.current
+    val database = LocalDatabase.current.get()
+    val observePlaylist = koinInject<ObservePlaylist>()
+    val observePlaylists = koinInject<ObservePlaylists>()
+    val playlistCommands = koinInject<PlaylistCommands>()
+    val pendingPlaylistDeletionRepository = koinInject<PendingPlaylistDeletionRepository>()
+    val localPlaylistSongDataSource = koinInject<LocalPlaylistSongDataSource>()
+    val downloadUtil = LocalDownloadUtil.current.get()
     val playerConnection = LocalPlayerConnection.current ?: return
-    val dbPlaylist by database.playlist(playlist.id).collectAsState(initial = playlist)
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
+    val observedPlaylist by observePlaylist(playlist.id).collectAsState(initial = playlist)
+    val currentPlaylist = observedPlaylist ?: playlist
     var songs by remember {
         mutableStateOf(emptyList<Song>())
     }
 
+    val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, "")
+    val isSignedIn = remember(innerTubeCookie) {
+        "SAPISID" in parseCookieString(innerTubeCookie)
+    }
+    var isSyncing by remember { mutableStateOf(false) }
+    var syncedCount by remember { mutableIntStateOf(0) }
+    var isSyncComplete by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         if (autoPlaylist == false) {
-            database.playlistSongs(playlist.id).collect {
-                songs = it.map(PlaylistSong::song)
+            localPlaylistSongDataSource.observeSongs(playlist.id).collect {
+                songs = it.map(LocalPlaylistSong::song)
             }
         } else {
             if (songList != null) {
@@ -109,57 +171,80 @@ fun PlaylistMenu(
         }
     }
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    val downloadState = remember(songs, downloads) {
+        combinedDownloadState(songs, downloads) { it.id }
     }
 
-    val editable: Boolean = playlist.playlist.isEditable == true
+    val editable = currentPlaylist.isEditable
 
-    LaunchedEffect(songs) {
-        if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
+    val launchCoverPicker = rememberPlaylistCoverPicker(
+        playlistId = playlist.id,
+        browseId = currentPlaylist.browseId,
+        isEditable = currentPlaylist.isEditable,
+        onCoverSaved = { newUrl ->
+            if (autoPlaylist == true) {
+                coroutineScope.launch {
+                    context.dataStore.edit { settings ->
+                        settings[stringPreferencesKey("thumbnail_${playlist.id}")] = newUrl
                     }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
                 }
+            }
         }
-    }
+    )
+
+    val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsState(initial = false)
 
     var showEditDialog by remember {
         mutableStateOf(false)
     }
 
     if (showEditDialog) {
-        EditPlaylistDialog(
-            initialName = playlist.playlist.name,
-            initialThumbnailUrl = playlist.playlist.thumbnailUrl,
-            fallbackThumbnails = playlist.songThumbnails.filterNotNull(),
+        TextFieldDialog(
+            icon = { SymbolIcon(symbol = sf("pencil"), contentDescription = null) },
+            title = { Text(text = stringResource(R.string.edit_playlist)) },
             onDismiss = { showEditDialog = false },
-            onSave = { name, thumbnailUrl ->
+            initialTextFieldValue =
+            TextFieldValue(
+                currentPlaylist.name,
+                TextRange(currentPlaylist.name.length),
+            ),
+            onDone = { name ->
                 onDismiss()
-                database.query {
-                    update(
-                        playlist.playlist.copy(
-                            name = name,
-                            thumbnailUrl = thumbnailUrl,
-                            lastUpdateTime = LocalDateTime.now(),
-                        )
-                    )
-                }
                 coroutineScope.launch(Dispatchers.IO) {
-                    playlist.playlist.browseId?.let { YouTube.renamePlaylist(it, name) }
+                    if (playlistCommands.updatePlaylist(playlist.id, name, currentPlaylist.description)) {
+                        currentPlaylist.browseId?.let { YouTube.renamePlaylist(it, name) }
+                    }
                 }
             },
         )
+    }
+
+    var showMergeDialog by remember { mutableStateOf(false) }
+    if (showMergeDialog) {
+        val targets by observePlaylists(PlaylistOrder.NAME, false)
+            .collectAsState(initial = emptyList())
+        com.ozyern.exhale.ui.component.ListDialog(onDismiss = { showMergeDialog = false }) {
+            item { Text(text = stringResource(R.string.merge_playlist_into), modifier = Modifier.padding(16.dp)) }
+            targets.filter { it.id != playlist.id && it.isEditable }.forEach { target ->
+                item(key = target.id) {
+                    Text(
+                        text = target.name,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showMergeDialog = false
+                                onDismiss()
+                                // This playlist's songs are appended to the target; this one is kept.
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    playlistCommands.mergePlaylist(playlist.id, target.id)
+                                }
+                            }
+                            .padding(16.dp),
+                    )
+                }
+            }
+        }
     }
 
     var showRemoveDownloadDialog by remember {
@@ -173,9 +258,9 @@ fun PlaylistMenu(
                 Text(
                     text = stringResource(
                         R.string.remove_download_playlist_confirm,
-                        playlist.playlist.name
+                        currentPlaylist.name
                     ),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             },
@@ -191,14 +276,7 @@ fun PlaylistMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songs.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.id,
-                                false,
-                            )
-                        }
+                        removeDownloads(context, songs.map { it.id })
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -211,28 +289,13 @@ fun PlaylistMenu(
         mutableStateOf(false)
     }
 
-    var showAssignTagsDialog by remember {
-        mutableStateOf(false)
-    }
-
-    if (showAssignTagsDialog) {
-        AssignTagsDialog(
-            database = database,
-            playlistId = playlist.id,
-            onDismiss = {
-                showAssignTagsDialog = false
-                onDismiss()
-            }
-        )
-    }
-
     if (showDeletePlaylistDialog) {
         DefaultDialog(
             onDismiss = { showDeletePlaylistDialog = false },
             content = {
                 Text(
-                    text = stringResource(R.string.delete_playlist_confirm, playlist.playlist.name),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(R.string.delete_playlist_confirm, currentPlaylist.name),
+                    style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp)
                 )
             },
@@ -249,15 +312,18 @@ fun PlaylistMenu(
                     onClick = {
                         showDeletePlaylistDialog = false
                         onDismiss()
-                        database.transaction {
-                            if (playlist.playlist.bookmarkedAt != null) {
-                                update(playlist.playlist.toggleLike())
-                            }
-                            delete(playlist.playlist)
-                        }
-
                         coroutineScope.launch(Dispatchers.IO) {
-                            playlist.playlist.browseId?.let { YouTube.deletePlaylist(it) }
+                            val beforeDelete = observePlaylist(playlist.id).first() ?: currentPlaylist
+                            if (!playlistCommands.deletePlaylist(playlist.id)) return@launch
+                            val browseId = beforeDelete.browseId
+                            if (browseId == null) return@launch
+                            if (beforeDelete.isBookmarked) YouTube.likePlaylist(browseId, false)
+                            // Marked pending before the network call: if the delete
+                            // fails, or a library sync races it while it's still in
+                            // flight, the sync sees this browseId as pending and
+                            // won't resurrect the playlist it was just told to remove.
+                            pendingPlaylistDeletionRepository.recordPendingDelete(browseId)
+                            YouTube.deletePlaylist(browseId)
                         }
                     }
                 ) {
@@ -267,406 +333,513 @@ fun PlaylistMenu(
         )
     }
 
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        PlaylistListItem(
-            playlist = playlist,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            trailingContent = {
-                if (playlist.playlist.isEditable != true) {
-                    IconButton(
-                        onClick = {
-                            database.query {
-                                dbPlaylist?.playlist?.toggleLike()?.let { update(it) }
+    PlaylistListItem(
+        playlist = currentPlaylist,
+        trailingContent = {
+            if (!currentPlaylist.isEditable) {
+                IconButton(
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            playlistCommands.toggleBookmark(playlist.id)?.let { isBookmarked ->
+                                currentPlaylist.browseId?.let { YouTube.likePlaylist(it, isBookmarked) }
                             }
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
-                            tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                            contentDescription = null,
-                        )
+                        }
                     }
+                ) {
+                    SymbolIcon(symbol = if (currentPlaylist.isBookmarked) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (currentPlaylist.isBookmarked) AppTheme.colorScheme.error else LocalContentColor.current)
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 
-    Spacer(modifier = Modifier.height(16.dp))
+    HorizontalDivider()
+
+    Spacer(modifier = Modifier.height(12.dp))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-    val dividerModifier = Modifier.padding(start = 56.dp)
-    val startRadioText = stringResource(R.string.start_radio)
-    val playText = stringResource(R.string.play)
-    val shuffleText = stringResource(R.string.shuffle)
-    val playNextText = stringResource(R.string.play_next)
-    val addToQueueText = stringResource(R.string.add_to_queue)
-    val shareText = stringResource(R.string.share)
-
-    val primaryActions = remember(
-        songs,
-        playText,
-        shuffleText,
-        shareText,
-        playlist.playlist.name,
-        dbPlaylist?.playlist?.browseId,
-        onDismiss,
-        playerConnection,
-    ) {
-        listOf(
-            NewAction(
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                text = playText,
-                onClick = {
-                    onDismiss()
-                    if (songs.isNotEmpty()) {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = songs.map(Song::toMediaItem),
-                            ),
-                        )
-                    }
-                },
-            ),
-            NewAction(
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                text = shuffleText,
-                onClick = {
-                    onDismiss()
-                    if (songs.isNotEmpty()) {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = songs.shuffled().map(Song::toMediaItem),
-                                shuffled = true,
-                            ),
-                        )
-                    }
-                },
-            ),
-            NewAction(
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.share),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                text = shareText,
-                onClick = {
-                    onDismiss()
-                    val intent =
-                        Intent().apply {
-                            action = Intent.ACTION_SEND
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${dbPlaylist?.playlist?.browseId}")
-                        }
-                    context.startActivity(Intent.createChooser(intent, null))
-                },
-            ),
-        )
-    }
 
     LazyColumn(
-        userScrollEnabled = true,
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + com.ozyern.exhale.ui.component.menuBottomInset(),
+            bottom = 8.dp + menuBottomInset(),
         ),
     ) {
         item {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        item {
-            Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                NewActionGrid(
-                    actions = primaryActions,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                )
-            }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        item {
-            MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
-                Column {
-                    playlist.playlist.browseId?.let { browseId ->
-                        ListItem(
-                            headlineContent = { Text(text = startRadioText) },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.radio),
-                                    contentDescription = null,
-                                )
+            NewActionGrid(
+                actions = listOfNotNull(
+                    if (!isGuest) {
+                        NewAction(
+                            icon = {
+                                SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
-                            modifier = Modifier.clickable {
+                            text = stringResource(R.string.play),
+                            onClick = {
+                                onDismiss()
+                                if (songs.isNotEmpty()) {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = currentPlaylist.name,
+                                            items = songs.map(Song::toMediaItem)
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                        NewAction(
+                            icon = {
+                                SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                            },
+                            text = stringResource(R.string.shuffle),
+                            onClick = {
+                                onDismiss()
+                                if (songs.isNotEmpty()) {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = currentPlaylist.name,
+                                            items = songs.shuffled().map(Song::toMediaItem)
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                    } else null,
+                    NewAction(
+                        icon = {
+                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                        },
+                        text = stringResource(R.string.share),
+                        onClick = {
+                            onDismiss()
+                            val intent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, currentPlaylist.shareLink)
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                        }
+                    )
+                ),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                columns = if (isGuest) 1 else 3
+            )
+        }
+
+        item {
+            IosMenuGroup(
+                items = buildList {
+                    if (!isGuest) {
+                        currentPlaylist.browseId?.let { browseId ->
+                            add(
+                                IosMenuItemData(
+                                    title = { Text(text = stringResource(R.string.start_radio)) },
+                                    description = { Text(text = stringResource(R.string.start_radio_desc)) },
+                                    icon = {
+                                        SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        coroutineScope.launch(Dispatchers.IO) {
+                                            YouTube.playlist(browseId).getOrNull()?.playlist?.let { playlistItem ->
+                                                playlistItem.radioEndpoint?.let { radioEndpoint ->
+                                                    withContext(Dispatchers.Main) {
+                                                        playerConnection.playQueue(YouTubeQueue(radioEndpoint))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        onDismiss()
+                                    }
+                                )
+                            )
+                        }
+                    }
+                    if (!isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.play_next)) },
+                                description = { Text(text = stringResource(R.string.play_next_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
+                                },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        playerConnection.playNext(songs.map { it.toMediaItem() })
+                                    }
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    if (!isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    playerConnection.addToQueue(songs.map { it.toMediaItem() })
+                                }
+                            )
+                        )
+                    }
+                }
+            )
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        item {
+            IosMenuGroup(
+                items = buildList {
+                    if (editable && autoPlaylist != true && !isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.edit)) },
+                                description = { Text(text = stringResource(R.string.edit_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("pencil"), contentDescription = null)
+                                },
+                                onClick = {
+                                    showEditDialog = true
+                                }
+                            )
+                        )
+                    }
+                    if (autoPlaylist != true && !isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.merge_playlist)) },
+                                icon = { SymbolIcon(symbol = sf("rectangle.stack"), contentDescription = null) },
+                                onClick = { showMergeDialog = true }
+                            )
+                        )
+                    }
+                    // Custom cover works for any real playlist (local, or online via a local
+                    // override), so it isn't gated by `editable` like rename is.
+                    if (!isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.edit_playlist_cover)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("photo"), contentDescription = null)
+                                },
+                                // Don't dismiss: the pick/crop launchers live in this menu's
+                                // composition and must survive until the crop result returns.
+                                onClick = { launchCoverPicker() }
+                            )
+                        )
+                        
+                        if (autoPlaylist == true) {
+                            val thumbnailKey = remember(playlist.id) { stringPreferencesKey("thumbnail_${playlist.id}") }
+                            val currentThumbnail by remember(thumbnailKey) { context.dataStore.data.map { it[thumbnailKey] } }.collectAsState(initial = null)
+                            
+                            if (!currentThumbnail.isNullOrBlank()) {
+                                add(
+                                    IosMenuItemData(
+                                        title = { Text(text = stringResource(R.string.remove_custom_image)) },
+                                        icon = {
+                                            SymbolIcon(symbol = sf("xmark"), contentDescription = null)
+                                        },
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                context.dataStore.edit { settings ->
+                                                    settings.remove(thumbnailKey)
+                                                }
+                                            }
+                                            onDismiss()
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    add(
+                        IosMenuItemData(
+                            title = { 
+                                Text(
+                                    text = if (isPinned) "Unpin from Speed dial" else "Pin to Speed dial" 
+                                ) 
+                            },
+                            icon = {
+                                SymbolIcon(symbol = if (isPinned) sf("minus") else sf("plus"), contentDescription = null)
+                            },
+                            onClick = {
                                 coroutineScope.launch(Dispatchers.IO) {
-                                    YouTube.playlist(browseId).getOrNull()?.playlist?.let { playlistItem ->
-                                        playlistItem.radioEndpoint?.let { radioEndpoint ->
-                                            withContext(Dispatchers.Main) {
-                                                playerConnection.playQueue(YouTubeQueue(radioEndpoint))
+                                    if (isPinned) {
+                                        database.speedDialDao.delete(playlist.id)
+                                    } else {
+                                        database.speedDialDao.insert(
+                                            SpeedDialItem(
+                                                id = playlist.id,
+                                                title = currentPlaylist.name,
+                                                subtitle = null,
+                                                thumbnailUrl = currentPlaylist.artworkUrls.firstOrNull(),
+                                                type = "PLAYLIST"
+                                            )
+                                        )
+                                    }
+                                }
+                                onDismiss()
+                            }
+                        )
+                    )
+                    if (autoPlaylist != true) {
+                        val isPinnedToLibrary = currentPlaylist.pinnedAtEpochMillis != null
+                        add(
+                            IosMenuItemData(
+                                title = {
+                                    Text(
+                                        text = if (isPinnedToLibrary) stringResource(R.string.unpin_from_library) else stringResource(R.string.pin_to_library)
+                                    )
+                                },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(if (isPinnedToLibrary) R.drawable.remove else R.drawable.ic_push_pin),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        playlistCommands.togglePin(playlist.id)
+                                    }
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    if (downloadPlaylist != true) {
+                        add(
+                            when (downloadState) {
+                                Download.STATE_COMPLETED -> {
+                                    IosMenuItemData(
+                                        title = {
+                                            Text(
+                                                text = stringResource(R.string.remove_download)
+                                            )
+                                        },
+                                        icon = {
+                                            SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null)
+                                        },
+                                        onClick = {
+                                            showRemoveDownloadDialog = true
+                                        }
+                                    )
+                                }
+                                Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                    IosMenuItemData(
+                                        title = { Text(text = stringResource(R.string.downloading)) },
+                                        icon = {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(24.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        },
+                                        onClick = {
+                                            cancelDownloads(context, songs.map { it.id }, downloads)
+                                        }
+                                    )
+                                }
+                                else -> {
+                                    IosMenuItemData(
+                                        title = { Text(text = stringResource(R.string.action_download)) },
+                                        description = { Text(text = stringResource(R.string.download_desc)) },
+                                        icon = {
+                                            SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null)
+                                        },
+                                        onClick = {
+                                            downloadSongs(
+                                                context,
+                                                songs.map { DownloadTarget(it.id, it.song.title, it.artists.firstOrNull()?.name, it.song.duration) },
+                                                downloads,
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    if (autoPlaylist != true && !isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.delete)) },
+                                description = { Text(text = stringResource(R.string.delete_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("trash"), contentDescription = null)
+                                },
+                                onClick = {
+                                    showDeletePlaylistDialog = true
+                                }
+                            )
+                        )
+                    }
+                    val currentBrowseId = currentPlaylist.browseId
+                    if (currentBrowseId == null && isSignedIn && !isGuest) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.sync_playlist)) },
+                                description = { Text(text = stringResource(R.string.sync_playlist_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("arrow.triangle.2.circlepath"), contentDescription = null)
+                                },
+                                onClick = {
+                                    isSyncing = true
+                                    syncedCount = 0
+                                    isSyncComplete = false
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        try {
+                                            val browseId = createPlaylistWithRetry(currentPlaylist.name)
+                                            playlistCommands.linkPlaylistToRemote(playlist.id, browseId)
+                                            var successCount = 0
+                                            songs.forEachIndexed { index, song ->
+                                                val result = YouTube.addToPlaylist(browseId, song.id)
+                                                if (result.isSuccess) {
+                                                    successCount++
+                                                } else {
+                                                    result.exceptionOrNull()?.let(::reportException)
+                                                }
+                                                withContext(Dispatchers.Main) {
+                                                    syncedCount = index + 1
+                                                }
+                                                kotlinx.coroutines.delay(200)
+                                            }
+                                            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                                                if (successCount == songs.size) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.sync_completed_success, songs.size),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.sync_completed_partial, successCount, songs.size),
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                                isSyncComplete = true
+                                            }
+                                        } catch (e: Exception) {
+                                            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                                                Toast.makeText(context, e.message ?: "Failed to sync", Toast.LENGTH_SHORT).show()
+                                                isSyncing = false
                                             }
                                         }
                                     }
                                 }
-                                onDismiss()
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
-
-                        HorizontalDivider(
-                            modifier = dividerModifier,
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                            )
                         )
                     }
-
-                    ListItem(
-                        headlineContent = { Text(text = playNextText) },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.playlist_play),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            coroutineScope.launch {
-                                playerConnection.playNext(songs.map { it.toMediaItem() })
-                            }
-                            onDismiss()
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-
-                    HorizontalDivider(
-                        modifier = dividerModifier,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-
-                    ListItem(
-                        headlineContent = { Text(text = addToQueueText) },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.queue_music),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            onDismiss()
-                            playerConnection.addToQueue(songs.map { it.toMediaItem() })
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-
-                    if (editable && autoPlaylist != true) {
-                        HorizontalDivider(
-                            modifier = dividerModifier,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-
-                        ListItem(
-                            headlineContent = { Text(text = stringResource(R.string.edit)) },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.edit),
-                                    contentDescription = null,
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                showEditDialog = true
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
-                    }
-
-                    if (autoPlaylist != true && downloadPlaylist != true) {
-                        HorizontalDivider(
-                            modifier = dividerModifier,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-
-                        ListItem(
-                            headlineContent = { Text(text = stringResource(R.string.manage_tags)) },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.style),
-                                    contentDescription = null,
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                showAssignTagsDialog = true
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (downloadPlaylist != true) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            item {
-                MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
-                    when (downloadState) {
-                        Download.STATE_COMPLETED -> {
-                            ListItem(
-                                headlineContent = {
-                                    Text(
-                                        text = stringResource(R.string.remove_download),
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
+                    currentPlaylist.shareLink?.let { shareLink ->
+                        add(
+                            IosMenuItemData(
+                                title = { Text(text = stringResource(R.string.share)) },
+                                description = { Text(text = stringResource(R.string.share_desc)) },
+                                icon = {
+                                    SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null)
                                 },
-                                leadingContent = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.offline),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    showRemoveDownloadDialog = true
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            )
-                        }
-
-                        Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                            ListItem(
-                                headlineContent = { Text(text = stringResource(R.string.downloading)) },
-                                leadingContent = {
-                                    LoadingRing(
-                                        modifier = Modifier.size(24.dp),
-                                        stroke = 2.dp,
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    showRemoveDownloadDialog = true
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            )
-                        }
-
-                        else -> {
-                            ListItem(
-                                headlineContent = { Text(text = stringResource(R.string.action_download)) },
-                                leadingContent = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.download),
-                                        contentDescription = null,
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    songs.forEach { song ->
-                                        val downloadRequest =
-                                            DownloadRequest
-                                                .Builder(song.id, song.id.toUri())
-                                                .setCustomCacheKey(song.id)
-                                                .setData(song.song.title.toByteArray())
-                                                .build()
-                                        DownloadService.sendAddDownload(
-                                            context,
-                                            ExoDownloadService::class.java,
-                                            downloadRequest,
-                                            false,
-                                        )
+                                onClick = {
+                                    val intent = Intent().apply {
+                                        action = Intent.ACTION_SEND
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, shareLink)
                                     }
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            )
-                        }
-                    }
-                    SaveToDeviceItem(songs = { songs.map { it.toMediaMetadata() } }, onDismiss = onDismiss)
-                }
-            }
-        }
-
-        if (autoPlaylist != true) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            item {
-                MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.delete),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.delete),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            showDeletePlaylistDialog = true
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-                }
-            }
-        }
-
-        playlist.playlist.shareLink?.let { shareLink ->
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            item {
-                MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
-                    ListItem(
-                        headlineContent = { Text(text = shareText) },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.share),
-                                contentDescription = null,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            val intent =
-                                Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, shareLink)
+                                    context.startActivity(Intent.createChooser(intent, null))
+                                    onDismiss()
                                 }
-                            context.startActivity(Intent.createChooser(intent, null))
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    if (isSyncing) {
+        DefaultDialog(
+            onDismiss = {
+                if (isSyncComplete) {
+                    isSyncing = false
+                    isSyncComplete = false
+                    onDismiss()
+                }
+            },
+            buttons = {
+                if (isSyncComplete) {
+                    TextButton(
+                        onClick = {
+                            isSyncing = false
+                            isSyncComplete = false
                             onDismiss()
+                        }
+                    ) {
+                        Text(text = stringResource(android.R.string.ok))
+                    }
+                }
+            }
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(24.dp)
+            ) {
+                if (isSyncComplete) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(100.dp)
+                    ) {
+                        CircularWavyProgressIndicator(
+                            progress = { 1f },
+                            modifier = Modifier.size(80.dp)
+                        )
+                        SymbolIcon(symbol = sf("checkmark"), contentDescription = null, size = 36.dp, tint = AppTheme.colorScheme.primary)
+                    }
+                    Text(
+                        text = stringResource(R.string.playlist_uploaded),
+                        style = AppTheme.typography.bodyLarge
+                    )
+                } else {
+                    val progressValue = if (songs.isEmpty()) 0f else syncedCount.toFloat() / songs.size
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(100.dp)
+                    ) {
+                        CircularWavyProgressIndicator(
+                            progress = { progressValue },
+                            modifier = Modifier.size(80.dp)
+                        )
+                        Text(
+                            text = "${(progressValue * 100).toInt()}%",
+                            style = AppTheme.typography.titleMedium
+                        )
+                    }
+                    Text(
+                        text = if (songs.isEmpty()) {
+                            stringResource(R.string.please_wait)
+                        } else {
+                            stringResource(R.string.syncing_progress, syncedCount, songs.size)
                         },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        style = AppTheme.typography.bodyLarge
                     )
                 }
             }
+        }
+    }
+}
+
+private suspend fun createPlaylistWithRetry(name: String): String {
+    var attempts = 0
+    while (true) {
+        try {
+            return YouTube.createPlaylist(name)
+        } catch (e: Exception) {
+            attempts++
+            if (attempts >= 3) throw e
+            kotlinx.coroutines.delay(1000)
         }
     }
 }

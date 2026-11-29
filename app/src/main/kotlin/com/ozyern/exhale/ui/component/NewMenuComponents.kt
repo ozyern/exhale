@@ -1,124 +1,224 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component
 
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.ozyern.exhale.ui.utils.MenuItemChrome
+import com.ozyern.exhale.ui.utils.MenuIconChrome
+import com.ozyern.exhale.ui.utils.additiveChrome
 import androidx.compose.foundation.background
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.isFinite
+import com.ozyern.exhale.ui.component.shapes.ContinuousCapsule
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.ui.ios.component.IosText
+import com.ozyern.exhale.ui.ios.foundation.IosMetrics
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 
-// Enhanced Action Button - Material 3 Expressive Design
+/**
+ * The action strip at the top of a menu sheet, drawn as SwiftUI's ControlGroup does it:
+ * ONE capsule split into equal segments by hairlines, not a row of separate cards.
+ *
+ * A phone sheet is only about 320dp inside its inset. Cells narrower than
+ * [MenuActionMinCellWidth] crush the labels ("Add S…"). Wider cells wrap onto another
+ * row instead of packing every icon together.
+ */
 @Composable
-fun NewActionButton(
-    icon: @Composable () -> Unit,
-    text: String,
-    onClick: () -> Unit,
+fun NewActionGrid(
+    actions: List<NewAction>,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    columns: Int = 3,
 ) {
-    val animatedBackground by animateColorAsState(
-        targetValue = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f),
-        animationSpec = tween(200),
-        label = "background"
-    )
-    
-    val animatedContent by animateColorAsState(
-        targetValue = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
-        animationSpec = tween(200),
-        label = "content"
-    )
+    if (actions.isEmpty()) return
+    val colors = IosTheme.colors
+    // Inside the menu panel the quick actions sit bare on the panel (iOS 27 clip).
+    val inPanel = LocalInMenuPanel.current
+    // The panel drops the hairline, so the gap itself has to separate the icons.
+    val gap = if (inPanel) 12.dp else 0.dp
 
-    Card(
-        modifier = modifier
-            .clickable(enabled = enabled) { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = animatedBackground
-        ),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier.size(28.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                icon()
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val columnCount = menuActionColumnCount(maxWidth, MenuActionMinCellWidth, gap, columns)
+        Column(verticalArrangement = Arrangement.spacedBy(if (inPanel) 12.dp else 8.dp)) {
+            actions.chunked(columnCount).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (inPanel) Modifier else Modifier.clip(ContinuousCapsule())
+                            .background(colors.secondarySystemGroupedBackground),
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    row.forEachIndexed { index, action ->
+                        if (index > 0 && !inPanel) {
+                            Box(Modifier.width(IosMetrics.SeparatorThickness).height(36.dp).background(colors.separator))
+                        }
+                        ActionSegment(action, Modifier.weight(1f))
+                    }
+                    repeat(columnCount - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
-            
-            Spacer(modifier = Modifier.height(6.dp))
-            
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = animatedContent,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee()
-            )
         }
     }
 }
 
-// Enhanced Menu Item - Material 3 Expressive Design
+/** Narrowest action cell that still fits a two-line caption such as "Add to playlist". */
+internal val MenuActionMinCellWidth = 120.dp
+
+/**
+ * How many actions fit across [width] without going under [minCell], and never above
+ * [requestedColumns]. An unbounded width (a menu still being measured) keeps the request.
+ */
+internal fun menuActionColumnCount(width: Dp, minCell: Dp, gap: Dp, requestedColumns: Int): Int {
+    val requested = requestedColumns.coerceAtLeast(1)
+    if (!width.isFinite || width <= 0.dp) return requested
+    val step = minCell + gap
+    if (step <= 0.dp) return requested
+    val fitted = ((width + gap) / step).toInt().coerceAtLeast(1)
+    return minOf(requested, fitted)
+}
+
+@Composable
+private fun ActionSegment(action: NewAction, modifier: Modifier) {
+    val colors = IosTheme.colors
+    val contentColor = when {
+        action.contentColor.isSpecified -> action.contentColor
+        LocalInMenuPanel.current -> com.ozyern.exhale.ui.ios.foundation.IosMenuMaterial.colors.label
+        else -> IosTheme.tint
+    }
+
+    // NewAction.onClick is a @Composable lambda (several call sites open dialogs from
+    // it), so it has to be invoked from composition rather than the click callback.
+    var performAction by remember { mutableStateOf(false) }
+    if (performAction) {
+        action.onClick()
+        LaunchedEffect(Unit) { performAction = false }
+    }
+
+    Column(
+        modifier = modifier
+            .clickable(enabled = action.enabled, interactionSource = null, indication = null) { performAction = true }
+            .alpha(if (action.enabled) 1f else 0.4f)
+            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .semantics { role = Role.Button },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        CompositionLocalProvider(
+            LocalIosContentColor provides contentColor,
+            com.ozyern.exhale.ui.ios.compat.LocalContentColor provides contentColor,
+        ) {
+            CompositionLocalProvider(LocalSymbolChrome provides MenuItemChrome, LocalSymbolIconSize provides 24.dp) {
+                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { action.icon() }
+            }
+        }
+        IosText(
+            text = action.text,
+            style = IosTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
+            color = contentColor,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** One segment of a [NewActionGrid]. */
+data class NewAction(
+    val icon: @Composable () -> Unit,
+    val text: String,
+    val onClick: @Composable () -> Unit,
+    val enabled: Boolean = true,
+    val backgroundColor: Color = Color.Unspecified,
+    val contentColor: Color = Color.Unspecified,
+)
+
+/** A standalone tinted action tile: rounded rect, icon over label. */
+@Composable
+fun NewActionButton(
+    icon: @Composable () -> Unit,
+    text: String,
+    onClick: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    backgroundColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+) {
+    val colors = IosTheme.colors
+    val fill = if (backgroundColor.isSpecified) backgroundColor else colors.secondarySystemGroupedBackground
+    val content = if (contentColor.isSpecified) contentColor else IosTheme.tint
+
+    var performAction by remember { mutableStateOf(false) }
+    if (performAction) {
+        onClick()
+        LaunchedEffect(Unit) { performAction = false }
+    }
+
+    Column(
+        modifier = modifier
+            .clip(ContinuousRoundedRectangle(18.dp))
+            .background(fill)
+            .clickable(enabled = enabled) { performAction = true }
+            .alpha(if (enabled) 1f else 0.4f)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CompositionLocalProvider(
+            LocalIosContentColor provides content,
+            com.ozyern.exhale.ui.ios.compat.LocalContentColor provides content,
+        ) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { icon() }
+        }
+        IosText(
+            text = text,
+            style = IosTheme.typography.caption,
+            color = content,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.basicMarquee(),
+        )
+    }
+}
+
+/** A single iOS list row, for the places that build rows outside an [IosMenuGroup]. */
 @Composable
 fun NewMenuItem(
     headlineContent: @Composable () -> Unit,
@@ -127,244 +227,115 @@ fun NewMenuItem(
     supportingContent: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier
-) {
-    androidx.compose.material3.ListItem(
-        headlineContent = headlineContent,
-        leadingContent = leadingContent,
-        trailingContent = trailingContent,
-        supportingContent = supportingContent,
-        modifier = modifier
-            .clickable(enabled = enabled) { onClick?.invoke() }
-            .padding(horizontal = 4.dp),
-        tonalElevation = 0.dp
-    )
-}
-
-// Enhanced Menu Section Header - Material 3 Expressive Design
-@Composable
-fun NewMenuSectionHeader(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp
-        ),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-    )
-}
-
-/**
- * A menu's actions as the player's menu draws them: round targets with a caption under each, in
- * rows of at most five, spread evenly. They used to be a grid of elevated square tiles — a different
- * design from the player's menu, in the same app, for the same kind of sheet.
- */
-@Composable
-fun NewActionGrid(
-    actions: List<NewAction>,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") columns: Int = 3,
 ) {
-    if (actions.isEmpty()) return
-    // Balanced rows: six actions are two rows of three, not five and one.
-    val rowCount = (actions.size + 4) / 5
-    val perRow = (actions.size + rowCount - 1) / rowCount
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    val colors = IosTheme.colors
+    val contentColor = if (enabled) colors.label else colors.tertiaryLabel
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled && onClick != null) { onClick?.invoke() }
+            .defaultMinSize(minHeight = IosMetrics.ListRowHeight)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        actions.chunked(perRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { action -> MenuQuickAction(action, Modifier.weight(1f)) }
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        leadingContent?.let {
+            CompositionLocalProvider(
+                LocalIosContentColor provides contentColor,
+                com.ozyern.exhale.ui.ios.compat.LocalContentColor provides contentColor,
+            ) { it() }
+            Spacer(Modifier.width(16.dp))
+        }
+
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            CompositionLocalProvider(
+                LocalIosContentColor provides contentColor,
+                com.ozyern.exhale.ui.ios.compat.LocalContentColor provides contentColor,
+            ) { headlineContent() }
+            supportingContent?.let {
+                CompositionLocalProvider(
+                    LocalIosContentColor provides colors.secondaryLabel,
+                    com.ozyern.exhale.ui.ios.compat.LocalContentColor provides colors.secondaryLabel,
+                ) { it() }
             }
+        }
+
+        trailingContent?.let {
+            Spacer(Modifier.width(8.dp))
+            CompositionLocalProvider(
+                LocalIosContentColor provides colors.secondaryLabel,
+                com.ozyern.exhale.ui.ios.compat.LocalContentColor provides colors.secondaryLabel,
+            ) { it() }
         }
     }
 }
 
+/** The grouped-list section header: sentence case, secondary label, inset to the text. */
 @Composable
-private fun MenuQuickAction(action: NewAction, modifier: Modifier = Modifier) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) 0.90f else 1f,
-        spring(dampingRatio = com.ozyern.exhale.constants.AquamorphicDampingRatio, stiffness = com.ozyern.exhale.constants.AquamorphicStiffness),
-        label = "menuQuickActionScale",
+fun NewMenuSectionHeader(text: String, modifier: Modifier = Modifier) {
+    IosText(
+        text = text,
+        style = IosTheme.typography.subheadline,
+        color = IosTheme.colors.secondaryLabel,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     )
-    val container = if (action.backgroundColor != Color.Unspecified) action.backgroundColor else MaterialTheme.colorScheme.surfaceContainerHighest
-    val content = if (action.contentColor != Color.Unspecified) action.contentColor else MaterialTheme.colorScheme.onSurface
-    Column(modifier.graphicsLayer { alpha = if (action.enabled) 1f else 0.45f }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(CircleShape)
-                .background(container)
-                .clickable(interactionSource = source, indication = null, enabled = action.enabled, onClick = action.onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(LocalContentColor provides content) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { action.icon() }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = action.text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            lineHeight = 13.sp,
-        )
-    }
 }
 
-// Enhanced Action Data Class
-data class NewAction(
-    val icon: @Composable () -> Unit,
-    val text: String,
-    val onClick: () -> Unit,
-    val enabled: Boolean = true,
-    val backgroundColor: Color = Color.Unspecified,
-    val contentColor: Color = Color.Unspecified
-)
-
-// Enhanced Menu Content - Material 3 Expressive Design
 @Composable
 fun NewMenuContent(
     headerContent: @Composable (() -> Unit)? = null,
     actionGrid: @Composable (() -> Unit)? = null,
     menuItems: @Composable (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Header
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         headerContent?.invoke()
-        
-        // Action Grid
         actionGrid?.invoke()
-        
-        // Divider if both header and actions exist
-        if (headerContent != null && actionGrid != null) {
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-        }
-        
-        // Menu Items
         menuItems?.invoke()
     }
 }
 
-// Enhanced Icon Button - Material 3 Expressive Design
+/** A circular icon button on the iOS fill, no elevation. */
 @Composable
 fun NewIconButton(
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    backgroundColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
 ) {
-    val animatedBackground by animateColorAsState(
-        targetValue = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f),
-        animationSpec = tween(200),
-        label = "background"
-    )
-    
-    val animatedContent by animateColorAsState(
-        targetValue = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
-        animationSpec = tween(200),
-        label = "content"
-    )
+    val colors = IosTheme.colors
+    val fill = if (backgroundColor.isSpecified) backgroundColor else colors.secondarySystemFill
+    val content = if (contentColor.isSpecified) contentColor else IosTheme.tint
 
-    Card(
+    Box(
         modifier = modifier
-            .clickable(enabled = enabled) { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = animatedBackground
-        ),
-        shape = CircleShape,
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+            .size(44.dp)
+            .clip(ContinuousCapsule())
+            .background(fill)
+            .clickable(enabled = enabled) { onClick() }
+            .alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .padding(12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
+        CompositionLocalProvider(
+            LocalIosContentColor provides content,
+            com.ozyern.exhale.ui.ios.compat.LocalContentColor provides content,
+        ) { icon() }
     }
 }
 
-// Enhanced Menu Container - Material 3 Expressive Design
 @Composable
 fun NewMenuContainer(
     content: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
             .padding(bottom = 32.dp)
     ) {
         content()
     }
-}
-
-@Composable
-fun MenuSurfaceSection(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    // A pane of the sheet's own glass, not a slab laid on it: translucent enough that the sheet's
-    // wash reads through, with a hairline rim so the group still has an edge.
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.55f))
-            .border(0.5.dp, if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f), shape),
-        content = content,
-    )
-}
-
-/**
- * Hairlines between the rows of one grouped menu card, as the player's menu draws them: inset to
- * the label, and never above the first row. A fresh one per composition, so rows that come and go
- * with state still get exactly one line between each pair.
- */
-class MenuDividers {
-    internal var needed = false
-}
-
-@Composable
-fun MenuDividers.Next() {
-    if (needed) {
-        if (LocalMenuIsPopOut.current) {
-            // In a pop-out the groups are parted the iOS way: a hairline inset from both edges.
-            IosMenuSeparator(inset = 10.dp)
-        } else {
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 56.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-        }
-    }
-    needed = true
 }

@@ -1,15 +1,15 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
-
 
 package com.ozyern.exhale.ui.utils
 
-private const val PlayerArtworkHighResPx = 1080
+private val youtubeThumbnailFilename =
+    Regex("(default|mqdefault|hqdefault|sddefault|maxresdefault)\\.jpg")
+private val googleusercontentArtworkUrl =
+    Regex("https://lh\\d\\.googleusercontent\\.com/.*")
+private val appleArtworkFilename = Regex("""/\d+x\d+[a-z]*\.(jpg|jpeg|png|webp)$""")
 
 fun String.resize(
     width: Int? = null,
@@ -17,52 +17,49 @@ fun String.resize(
 ): String {
     if (width == null && height == null) return this
 
-    // Support for various Google CDN domains (lh3-6, yt3, etc.)
-    val isGoogleCdn = contains("googleusercontent.com") || contains("ggpht.com")
-    val isYtimg = contains("i.ytimg.com")
-
-    if (isGoogleCdn) {
-        val w = width ?: height!!
-        val h = height ?: width!!
-
-        // Handle wNNN-hNNN pattern often used in path segments
-        if (contains(Regex("w\\d+-h\\d+"))) {
-            return replace(Regex("w\\d+-h\\d+"), "w$w-h$h")
+    // YouTube thumbnails use fixed quality filenames. Request the smallest rung that fits;
+    // the quality interceptor falls back when maxres or sd thumbnails return 404.
+    if (this.contains("i.ytimg.com")) {
+        val target = maxOf(width ?: 0, height ?: 0)
+        val targetQuality = when {
+            target >= 1000 -> "maxresdefault.jpg" // 1280x720
+            target >= 400 -> "sddefault.jpg"      // 640x480
+            target >= 250 -> "hqdefault.jpg"      // 480x360
+            else -> "mqdefault.jpg"               // 320x180
         }
-
-        // Handle =wNNN-hNNN query-param style
-        "=w(\\d+)-h(\\d+)".toRegex().find(this)?.let {
-            return "${split("=w")[0]}=w$w-h$h-p-l90-rj"
-        }
-
-        // Handle =sNNN (square) style used by yt3.ggpht.com
-        if (this matches "https://yt3\\.ggpht\\.com/.*=s(\\d+)".toRegex()) {
-            return "${split("=s")[0]}=s${maxOf(w, h)}"
-        }
-
-        return this
+        return this.replace(
+            youtubeThumbnailFilename,
+            targetQuality
+        )
     }
 
-    if (isYtimg) {
-        // Replace any known resolution token with maxresdefault for best quality
-        val resTokens = listOf(
-            "maxresdefault", "sddefault", "hqdefault", "mqdefault", "default",
-            "sd1", "sd2", "sd3", "hq1", "hq2", "hq3", "mq1", "mq2", "mq3",
-        )
-        for (token in resTokens) {
-            if (contains("$token.jpg")) {
-                return replace("$token.jpg", "maxresdefault.jpg")
-            }
-        }
-        return this
+    // googleusercontent.com handling (includes lh3-lh6, yt3, etc.)
+    if (this.contains("googleusercontent.com") && this.contains("=w")) {
+        val baseUrl = substringBefore("=w")
+        val w = width ?: 0
+        val h = height ?: width ?: 0
+        // Keep the full requested size and use the JPEG format these thumbnails support.
+        return "$baseUrl=w$w-h$h-p-l90-rj"
+    }
+
+    if (this.contains("yt3.ggpht.com")) {
+        val baseUrl = substringBefore("=").substringBefore("-s")
+        return "$baseUrl=s${width ?: height}"
+    }
+
+    // Fallback for other lh3-style URLs that might not have =w yet
+    googleusercontentArtworkUrl.matchEntire(this)?.let {
+        val w = width ?: 0
+        val h = height ?: width ?: 0
+        return "${substringBefore("=")}=w$w-h$h-p-l90-rj"
+    }
+
+    // Apple Music (mzstatic) artwork: the size is the filename, "bb" = fit inside the box
+    // keeping aspect, so a 16:9 editorial image asked for as a square is not cropped.
+    if (this.contains("mzstatic.com")) {
+        val px = maxOf(width ?: 0, height ?: 0)
+        return replace(appleArtworkFilename, "/${px}x${px}bb.jpg")
     }
 
     return this
 }
-
-/**
- * Returns a high-resolution (1080 px) version of the cover-art URL.
- * Falls back to the original URL unchanged for formats that don't support
- * the Google/YouTube resize parameter scheme.
- */
-fun String.highRes(): String = resize(PlayerArtworkHighResPx, PlayerArtworkHighResPx)

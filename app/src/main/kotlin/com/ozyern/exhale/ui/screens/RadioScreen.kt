@@ -1,12 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
- */
-
 package com.ozyern.exhale.ui.screens
 
-import android.widget.Toast
+import com.ozyern.exhale.ui.component.sf
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,213 +10,216 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.LocalDatabase
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFDotRadiowavesLeftAndRight
+import com.composables.sfsymbols.monochrome.SFPlayFill
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.WatchEndpoint
+import com.ozyern.exhale.db.entities.Song
+import com.ozyern.exhale.models.MediaMetadata
+import com.ozyern.exhale.models.toMediaMetadata
 import com.ozyern.exhale.playback.queues.YouTubeQueue
-import com.ozyern.exhale.viewmodels.MoodAndGenresViewModel
-import kotlinx.coroutines.launch
-import java.time.LocalDateTime
-import java.time.ZoneOffset
+import com.ozyern.exhale.ui.component.GlassCircleButton
+import com.ozyern.exhale.ui.component.NavigationTitle
+import com.ozyern.exhale.ui.component.YouTubeListItem
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.component.IosGlyph
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.screens.library.apple.AppleSubpage
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.viewmodels.RadioStationViewModel
+import com.ozyern.exhale.viewmodels.RadioViewModel
+import com.music.innertube.models.SongItem
 
-/**
- * Radio: stations that never end. Yours, made from what you have been playing; one for each of the
- * artists you listen to most; and one for every mood and genre. A tap starts the station, except a
- * mood's, which opens its page of mixes to pick from.
- */
+/** Cards stay near this width, so a wide tab-view screen gets more columns, not bigger tiles. */
+private val RadioCardMinWidth = 168.dp
+private val RadioGutter = 16.dp
+
 @Composable
-fun RadioScreen(navController: NavController) {
-    val context = LocalContext.current
-    val database = LocalDatabase.current
-    val playerConnection = LocalPlayerConnection.current
-    val scope = rememberCoroutineScope()
-    val since = remember { LocalDateTime.now().minusDays(90).toInstant(ZoneOffset.UTC).toEpochMilli() }
-    val topSongs by database.mostPlayedSongs(fromTimeStamp = since, limit = 1).collectAsState(initial = emptyList())
-    val topArtists by database.mostPlayedArtists(fromTimeStamp = since, limit = 12).collectAsState(initial = emptyList())
-    val moods: MoodAndGenresViewModel = hiltViewModel()
-    val sections by moods.sections.collectAsState()
-    val insets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+private fun RadioStationCard(
+    song: Song,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val shape = ContinuousRoundedRectangle(16.dp)
+    val artist = song.artists.joinToString { it.name }.ifBlank { song.song.title }
 
-    fun startStation(videoId: String) {
-        val connection = playerConnection ?: return
-        connection.playQueue(YouTubeQueue(WatchEndpoint(videoId = videoId, playlistId = "RDAMVM$videoId")))
-    }
-
-    LazyColumn(
-        contentPadding = PaddingValues(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 24.dp),
-        modifier = Modifier.fillMaxSize(),
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(shape)
+            .background(IosTheme.colors.secondarySystemBackground)
+            .clickable(onClick = onClick),
     ) {
-        item {
+        AsyncImage(
+            model = song.song.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.08f),
+                        0.45f to Color.Black.copy(alpha = 0.28f),
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            IosGlyph(sf("SFDotRadiowavesLeftAndRight"), Color.White, 17.dp)
+        }
+        GlassCircleButton(
+            onClick = onPlay,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            size = 38.dp,
+            forceFlat = true,
+        ) {
+            IosGlyph(sf("SFPlayFill"), Color.White, 16.dp)
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(12.dp),
+        ) {
             Text(
-                "Radio",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                text = stringResource(R.string.radio_station_for, artist),
+                style = AppTheme.typography.titleSmall,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = song.song.title,
+                style = AppTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.75f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
 
-        // ---- Your station ----
-        item {
-            val seed = topSongs.firstOrNull()
-            Box(
-                Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1.9f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFA2D48), Color(0xFF7B2FF7))))
-                    .clickable {
-                        if (seed != null) {
-                            startStation(seed.id)
-                        } else {
-                            Toast.makeText(context, "Play a few songs first, and your station will be made from them", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-            ) {
-                seed?.song?.thumbnailUrl?.let { art ->
-                    AsyncImage(
-                        model = art,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alpha = 0.35f,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                    Icon(painterResource(R.drawable.dock_radio), null, tint = Color.White, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Your Station", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        seed?.let { "Made from ${it.song.title} and what you play" } ?: "Made from what you play",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+@Composable
+fun RadioScreen(
+    navController: NavController,
+    viewModel: RadioViewModel = koinViewModel(),
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val songs by viewModel.recentStations.collectAsStateWithLifecycle()
+    val insets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val sideInset = insets.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)
+    val recentTitle = stringResource(R.string.radio_recent_tracks)
+    val gridState = rememberLazyGridState()
+    com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { gridState.animateScrollToItem(0) }
 
-        // ---- Your artists' stations ----
-        if (topArtists.isNotEmpty()) {
-            item { RadioHeading("Stations from your artists") }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(topArtists, key = { it.id }) { artist ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .width(104.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    scope.launch {
-                                        val radio = YouTube.artist(artist.id).getOrNull()?.artist?.radioEndpoint
-                                        val connection = playerConnection ?: return@launch
-                                        if (radio != null) {
-                                            connection.playQueue(YouTubeQueue(radio))
-                                        } else {
-                                            Toast.makeText(context, "No station for ${artist.artist.name} yet", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                                .padding(vertical = 6.dp),
-                        ) {
-                            AsyncImage(
-                                model = artist.artist.thumbnailUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(96.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                artist.artist.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "Station",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(IosTheme.colors.systemBackground),
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = RadioCardMinWidth),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(
+                start = sideInset + RadioGutter,
+                top = maxOf(insets.calculateTopPadding(), if (sideInset > 0.dp) 96.dp else 116.dp),
+                end = insets.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current) + RadioGutter,
+                bottom = insets.calculateBottomPadding() + 20.dp,
+            ),
+        ) {
+            when {
+                songs == null -> item(key = "radio_loading", span = { GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+                }
+                songs.isNullOrEmpty() -> item(key = "radio_empty", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+                    ) {
+                        IosGlyph(sf("SFDotRadiowavesLeftAndRight"),
+                            IosTheme.colors.secondaryLabel,
+                            34.dp,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(R.string.radio_empty_history),
+                            style = AppTheme.typography.bodyLarge,
+                            color = IosTheme.colors.secondaryLabel,
+                        )
+                        TextButton(onClick = { navController.navigate(Screens.Search.route) }) {
+                            Text(stringResource(R.string.search))
                         }
                     }
                 }
-            }
-        }
-
-        // ---- Moods and genres ----
-        sections.orEmpty().forEach { section ->
-            item { RadioHeading(section.title.ifBlank { "Moods & genres" }) }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(section.items, key = { "${it.title}:${it.endpoint.browseId}:${it.endpoint.params}" }) { item ->
-                        val stripe = Color(item.stripeColor.toInt()).copy(alpha = 1f)
-                        Box(
-                            Modifier
-                                .size(width = 150.dp, height = 96.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Brush.linearGradient(listOf(stripe, stripe.copy(alpha = 0.55f))))
-                                .clickable {
-                                    navController.navigate("youtube_browse/${item.endpoint.browseId}?params=${item.endpoint.params}")
-                                }
-                                .padding(12.dp),
-                        ) {
-                            Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(painterResource(R.drawable.dock_radio), null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                else -> {
+                    item(key = "radio_recent_title", span = { GridItemSpan(maxLineSpan) }) {
+                        NavigationTitle(title = recentTitle)
+                    }
+                    gridItems(songs.orEmpty(), key = { "radio_seed_${it.id}" }) { song ->
+                        RadioStationCard(
+                            song = song,
+                            onClick = { navController.navigate(song.radioStationRoute()) },
+                            onPlay = { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata())) },
+                        )
                     }
                 }
             }
@@ -230,11 +228,159 @@ fun RadioScreen(navController: NavController) {
 }
 
 @Composable
-private fun RadioHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
-    )
+fun RadioStationScreen(
+    navController: NavController,
+    seedId: String,
+    seedTitle: String,
+    seedArtist: String,
+    seedThumbnail: String,
+    viewModel: RadioStationViewModel = koinViewModel(),
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val hasError by viewModel.hasError.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val title = seedTitle.ifBlank { stringResource(R.string.radio) }
+    val stationTitle = stringResource(R.string.radio_station_for, title)
+    val seedMetadata = remember(seedId, seedTitle, seedArtist, seedThumbnail) {
+        MediaMetadata(
+            id = seedId,
+            title = seedTitle,
+            artists = seedArtist.split(", ").filter(String::isNotBlank).map {
+                MediaMetadata.Artist(id = null, name = it)
+            },
+            duration = -1,
+            thumbnailUrl = seedThumbnail,
+        )
+    }
+
+    LaunchedEffect(seedId) { viewModel.load(seedId) }
+
+    AppleSubpage(
+        title = stationTitle,
+        onBack = { navController.navigateUp() },
+        backLabel = stringResource(R.string.radio),
+    ) {
+        item(key = "radio_station_header") {
+            RadioStationHeader(
+                title = title,
+                artist = seedArtist,
+                thumbnail = seedThumbnail,
+                onPlay = { playerConnection.playQueue(YouTubeQueue.radio(seedMetadata)) },
+            )
+        }
+
+        item(key = "radio_station_tracks_title") {
+            NavigationTitle(title = stringResource(R.string.radio_station_tracks))
+        }
+
+        when {
+            isLoading -> item(key = "radio_station_loading") {
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator() }
+            }
+            hasError -> item(key = "radio_station_error") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.radio_station_load_error),
+                        color = IosTheme.colors.secondaryLabel,
+                    )
+                    TextButton(onClick = { viewModel.load(seedId) }) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            }
+            tracks.isNullOrEmpty() -> item(key = "radio_station_empty") {
+                Text(
+                    text = stringResource(R.string.radio_station_load_error),
+                    color = IosTheme.colors.secondaryLabel,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                )
+            }
+            else -> items(tracks.orEmpty(), key = { "radio_track_${it.id}" }) { song ->
+                YouTubeListItem(
+                    item = song,
+                    isActive = mediaMetadata?.id == song.id,
+                    isPlaying = isPlaying && mediaMetadata?.id == song.id,
+                    isSwipeable = false,
+                    badges = {},
+                    drawHighlight = false,
+                    flat = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata())) },
+                    trailingContent = {
+                        IosGlyph(sf("SFDotRadiowavesLeftAndRight"),
+                            IosTheme.colors.secondaryLabel,
+                            19.dp,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioStationHeader(
+    title: String,
+    artist: String,
+    thumbnail: String,
+    onPlay: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(ContinuousRoundedRectangle(20.dp))
+            .background(IosTheme.colors.secondarySystemBackground)
+            .clickable(onClick = onPlay)
+            .padding(14.dp),
+    ) {
+        AsyncImage(
+            model = thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(88.dp).clip(ContinuousRoundedRectangle(12.dp)),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.radio_station_label),
+                color = IosTheme.colors.secondaryLabel,
+                fontSize = 13.sp,
+            )
+            Text(
+                text = title,
+                color = IosTheme.colors.label,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = artist,
+                color = IosTheme.colors.secondaryLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GlassCircleButton(onClick = onPlay, size = 44.dp, forceFlat = true) {
+            IosGlyph(sf("SFPlayFill"), IosTheme.colors.label, 19.dp)
+        }
+    }
+}
+
+private fun Song.radioStationRoute(): String = buildString {
+    append("radio_station/").append(song.id)
+    append("?title=").append(Uri.encode(song.title))
+    append("&artist=").append(Uri.encode(artists.joinToString(", ") { it.name }))
+    append("&thumbnail=").append(Uri.encode(song.thumbnailUrl.orEmpty()))
 }

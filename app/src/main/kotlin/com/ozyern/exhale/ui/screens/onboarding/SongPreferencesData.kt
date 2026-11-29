@@ -1,7 +1,6 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.ozyern.exhale.ui.screens.onboarding
@@ -35,7 +34,7 @@ data class OnboardingArtist(
     val languageCode: String,
 )
 
-/** Curated, ordered list of languages surfaced in Step 1 (Apple-Music-style headline set). */
+/** Curated, ordered list of languages surfaced in Step 1 (headline set). */
 val OnboardingLanguages: List<OnboardingLanguage> = listOf(
     OnboardingLanguage("en", "English", "English", "🇺🇸"),
     OnboardingLanguage("hi", "Hindi", "हिन्दी", "🇮🇳"),

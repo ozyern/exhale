@@ -1,58 +1,49 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import com.ozyern.exhale.ui.utils.bleedStart
 import android.annotation.SuppressLint
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Done
+import com.ozyern.exhale.ui.ios.compat.DropdownMenu
+import com.ozyern.exhale.ui.ios.compat.DropdownMenuItem
+import com.ozyern.exhale.ui.ios.compat.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFChevronDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,140 +52,109 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import com.ozyern.exhale.LocalAmbientBackgroundColor
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Tune
+import com.ozyern.exhale.ui.ios.compat.VerticalDivider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.screens.OptionStats
+import com.ozyern.exhale.ui.theme.LocalPageMetrics
 
 @Composable
-fun <E> ChipsRow(
-    chips: List<Pair<E, String>>,
-    currentValue: E,
-    onValueUpdate: (E) -> Unit,
+fun <T> ChipsRow(
+    chips: List<Pair<T, String>>,
+    currentValue: T,
+    onValueUpdate: (T) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    icons: Map<E, Int> = emptyMap(),
-    segmented: Boolean = chips.size in 2..4 && chips.all { it.second.length <= 10 },
+    containerColor: Color = AppTheme.colorScheme.surfaceContainer,
+    // Callers over blurred hero backdrops pass tint/transparent colors so chips read as glass, not a card.
+    selectedContainerColor: Color = AppTheme.colorScheme.secondaryContainer,
+    labelColor: Color = Color.Unspecified,
+    selectedLabelColor: Color = Color.Unspecified,
+    scrollState: ScrollState = rememberScrollState(),
+    /** Width of the floating side bar the chips may scroll under; the first chip still starts clear of it. */
+    sideInset: Dp = 0.dp,
 ) {
-    // A handful of short, fixed choices reads as one control rather than a row of buttons, so it
-    // gets the sliding glass thumb you can drag between them. Long or open-ended lists stay chips.
-    if (segmented) {
-        com.ozyern.exhale.ui.component.liquid.LiquidSegmentedTabs(
-            labels = chips.map { it.second },
-            selectedIndex = chips.indexOfFirst { it.first == currentValue }.coerceAtLeast(0),
-            onSelect = { index -> chips.getOrNull(index)?.let { onValueUpdate(it.first) } },
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        return
-    }
+    val isDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
+    val ambientColor = LocalAmbientBackgroundColor.current.value
+    val defaultContainerColor = com.ozyern.exhale.ui.theme.GlassTintTokens.baseSurfaceColor(isDark).copy(
+        alpha = if (isDark) com.ozyern.exhale.ui.theme.GlassTintTokens.NavPillFillOpacityDark else com.ozyern.exhale.ui.theme.GlassTintTokens.NavPillFillOpacityLight
+    )
+    val defaultSelectedContainerColor = com.ozyern.exhale.ui.theme.GlassTintTokens.baseSurfaceColor(isDark).copy(
+        alpha = if (isDark) com.ozyern.exhale.ui.theme.GlassTintTokens.PillSelectedFillOpacityDark else com.ozyern.exhale.ui.theme.GlassTintTokens.PillSelectedFillOpacityLight
+    )
+    val defaultLabelColor = com.ozyern.exhale.ui.theme.GlassTintTokens.glassContentColor(
+        isDark = isDark,
+        activeTint = ambientColor,
+        isSelected = false,
+    )
+    val defaultSelectedLabelColor = com.ozyern.exhale.ui.theme.GlassTintTokens.glassContentColor(
+        isDark = isDark,
+        activeTint = ambientColor,
+        isSelected = false, // Ambient tint for applied filter chip
+    )
+    val pillBorder = androidx.compose.foundation.BorderStroke(1.dp, com.ozyern.exhale.ui.theme.GlassTintTokens.borderColor(isDark))
+
+    val effectiveContainerColor = if (containerColor != AppTheme.colorScheme.surfaceContainer) containerColor else defaultContainerColor
+    val effectiveSelectedContainerColor = if (selectedContainerColor != AppTheme.colorScheme.secondaryContainer) selectedContainerColor else defaultSelectedContainerColor
+    val effectiveLabelColor = if (labelColor.isSpecified) labelColor else defaultLabelColor
+    val effectiveSelectedLabelColor = if (selectedLabelColor.isSpecified) selectedLabelColor else defaultSelectedLabelColor
 
     Row(
         modifier =
         modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .horizontalScroll(rememberScrollState()),
+            .bleedStart(sideInset)
+            .horizontalScroll(scrollState)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+            .padding(vertical = 8.dp),
     ) {
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(LocalPageMetrics.current.gutter + sideInset))
 
-        chips.forEach { (value, label) ->
+        chips.forEachIndexed { index, (value, label) ->
             val isSelected = currentValue == value
-            val iconRes = icons[value]
 
-            GlassChip(
-                label = label,
+            val cornerRadius by animateDpAsState(
+                // Selected chips expand into a full pill.
+                targetValue = if (isSelected) 100.dp else 8.dp,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "corner_radius"
+            )
+
+            FilterChip(
+                label = { Text(label) },
                 selected = isSelected,
-                iconRes = iconRes,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = effectiveContainerColor,
+                    selectedContainerColor = effectiveSelectedContainerColor,
+                    labelColor = effectiveLabelColor,
+                    selectedLabelColor = effectiveSelectedLabelColor,
+                ),
                 onClick = { onValueUpdate(value) },
+                shape = RoundedCornerShape(cornerRadius),
+                border = pillBorder,
+                modifier = Modifier.animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
             )
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
-    }
-}
-
-/**
- * A filter chip on the app's own glass.
- *
- * `FilterChip` is the most recognisable Material control there is: a grey tonal capsule that grows
- * a check mark on the left when it is chosen, shifting the label sideways as it does. On a library
- * page whose every other surface is frosted, three of them in a row were the thing that made the
- * page look like a different app - and the shifting label is a layout jump on every tap.
- *
- * So: one capsule of the same glass as the dock, which fills with the accent when it is on. The
- * leading glyph is the chip's own icon and it stays put; selection is carried by colour, which is
- * how iOS marks a chosen segment.
- */
-@Composable
-internal fun GlassChip(
-    label: String,
-    selected: Boolean,
-    iconRes: Int?,
-    onClick: () -> Unit,
-) {
-    // Convx 2.0.4's filter chip (Home's moods, Search's All/Songs/Videos): a solid capsule, not
-    // glass. Off, a faint lift of the page with ConvX's 1dp hairline; on, Apple Music red.
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val accent = Color(0xFFFA2D48)
-    val shape = RoundedCornerShape(percent = 50)
-    val restFill = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-    val hairline = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
-        label = "glassChipPress",
-    )
-    val fill by animateColorAsState(
-        targetValue = if (selected) accent else restFill,
-        animationSpec = tween(200),
-        label = "glassChipFill",
-    )
-    val ink by animateColorAsState(
-        targetValue = if (selected) {
-            Color.White
-        } else {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
-        },
-        animationSpec = tween(200),
-        label = "glassChipInk",
-    )
-
-    Row(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .height(36.dp)
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, if (selected) Color.Transparent else hairline, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        if (iconRes != null) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-        Text(
-            text = label,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Medium,
-            color = ink,
-            maxLines = 1,
-        )
     }
 }
 
@@ -208,102 +168,120 @@ fun <Int> ChoiceChipsRow(
     currentValue: Int,
     onValueUpdate: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = AppTheme.colorScheme.surfaceContainer,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     var expandIconDegree by remember { mutableFloatStateOf(0f) }
     val rotationAnimation by animateFloatAsState(
         targetValue = expandIconDegree,
         animationSpec = tween(durationMillis = 400),
-        label = "",
+        label = "rotation",
     )
 
-    Row(
-        modifier =
-        modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp),
-    ) {
-        var expanded by remember { mutableStateOf(false) }
-
-        Column {
-            AssistChip(
-                onClick = {
-                    expanded = !expanded
-                    expandIconDegree -= 180
-                },
-                label = {
-                    Text(
-                        text =
-                        when (selectedOption) {
-                            OptionStats.WEEKS -> stringResource(id = R.string.weeks)
-                            OptionStats.MONTHS -> stringResource(id = R.string.months)
-                            OptionStats.YEARS -> stringResource(id = R.string.years)
-                            OptionStats.CONTINUOUS -> stringResource(id = R.string.continuous)
-                        },
-                    )
-                },
-                trailingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.expand_more),
-                        contentDescription = null,
-                        modifier = Modifier.graphicsLayer(rotationZ = rotationAnimation),
-                    )
-                },
-                shape = RoundedCornerShape(16.dp),
-                border = null,
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = containerColor,
-                    labelColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandIn() + fadeIn(),
-                exit = shrinkOut() + fadeOut(),
-            ) {
-                ExhaleMenu(
-                    expanded = expanded,
-                    onDismiss = {
-                        if (expanded) expandIconDegree -= 180
-                        expanded = false
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
+        ) {
+            Spacer(Modifier.width(12.dp))
+            Box(contentAlignment = Alignment.Center) {
+                FilterChip(
+                    selected = false,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp),
+                    onClick = {
+                        menuExpanded = !menuExpanded
+                        expandIconDegree -= 180
                     },
-                    entries = options.map { option ->
-                        MenuEntry(
-                            text = option.second,
-                            checked = option.first == selectedOption,
-                            onClick = { onSelectionChange(option.first) },
+                    label = {
+                        Text(
+                            text = when (selectedOption) {
+                                OptionStats.WEEKS -> stringResource(id = R.string.weeks)
+                                OptionStats.MONTHS -> stringResource(id = R.string.months)
+                                OptionStats.YEARS -> stringResource(id = R.string.years)
+                                OptionStats.CONTINUOUS -> stringResource(id = R.string.continuous)
+                            }
                         )
                     },
-                )
-            }
-        }
-
-        AnimatedContent(
-            targetState = selectedOption,
-            transitionSpec = { slideInHorizontally() + fadeIn() togetherWith slideOutHorizontally() + fadeOut() },
-            label = "",
-        ) {
-            Row(
-                modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-            ) {
-                chips.forEach { (value, label) ->
-                    Spacer(Modifier.width(8.dp))
-
-                    FilterChip(
-                        label = { Text(label) },
-                        selected = currentValue == value,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = containerColor,
-                        ),
-                        onClick = { onValueUpdate(value) },
-                        shape = RoundedCornerShape(16.dp),
-                        border = null
+                    leadingIcon = {
+                        SymbolIcon(symbol = sf("slider.horizontal.3"), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                    },
+                    trailingIcon = {
+                        SymbolIcon(symbol = sf("SFChevronDown"), contentDescription = null, size = 14.dp, modifier = Modifier
+                                .graphicsLayer(rotationZ = rotationAnimation))
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = containerColor,
+                        selectedContainerColor = AppTheme.colorScheme.primaryContainer,
+                        labelColor = AppTheme.colorScheme.onSurface,
+                        selectedLabelColor = AppTheme.colorScheme.onPrimaryContainer
                     )
+                )
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = {
+                        menuExpanded = false
+                        expandIconDegree += 180
+                    },
+                ) {
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(text = option.second) },
+                            onClick = {
+                                onSelectionChange(option.first)
+                                expandIconDegree += 180
+                                menuExpanded = false
+                            },
+                        )
+                    }
                 }
+            }
+
+            Box(
+                Modifier
+                    .height(FilterChipDefaults.Height)
+                    .padding(horizontal = 4.dp)
+                    .align(Alignment.CenterVertically)
+            ) {
+                VerticalDivider()
+            }
+
+            chips.forEach { (value, label) ->
+                val isSelected = currentValue == value
+
+                val cornerRadius by animateDpAsState(
+                    targetValue = if (isSelected) 20.dp else 8.dp,
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "corner_radius"
+                )
+
+                FilterChip(
+                    label = { Text(label) },
+                    selected = isSelected,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = containerColor,
+                    ),
+                    onClick = { onValueUpdate(value) },
+                    shape = RoundedCornerShape(cornerRadius),
+                    border = null,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                        )
+                )
             }
         }
     }

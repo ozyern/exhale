@@ -1,168 +1,115 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.SearchSuggestions
-import com.ozyern.exhale.innertube.models.YTItem
-import com.ozyern.exhale.innertube.models.filterExplicit
-import com.ozyern.exhale.innertube.models.filterVideo
-import com.ozyern.exhale.innertube.models.songsFirst
+import com.music.innertube.YouTube
+import com.music.innertube.models.WatchEndpoint
+import com.music.innertube.models.YTItem
+import com.music.innertube.models.filterExplicit
+import com.music.innertube.models.filterVideoSongs
+import com.music.innertube.utils.YouTubeUrlParser
 import com.ozyern.exhale.constants.HideExplicitKey
-import com.ozyern.exhale.constants.HideVideoKey
-import com.ozyern.exhale.db.MusicDatabase
-import com.ozyern.exhale.db.entities.SearchHistory
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
+import com.ozyern.exhale.search.SearchHistoryEntry
+import com.ozyern.exhale.search.SearchHistoryRepository
+import com.ozyern.exhale.search.mergeSearchSuggestions
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.get
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
-import javax.inject.Inject
 
-/**
- * How long the field must be still before a suggestion request goes out.
- *
- * Without this every keystroke fired its own network round trip. `flatMapLatest` cancels the
- * previous *collector*, but the request was already dispatched, so typing "sabrina" opened
- * seven connections and paid seven TLS handshakes to throw six of them away — and each reply
- * that did land rewrote the list under the user's finger. 220ms is below the threshold where
- * a suggestion list feels sluggish and above a fast typist's inter-key interval.
- */
-private const val SUGGESTION_DEBOUNCE_MS = 220L
-
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-@HiltViewModel
-class OnlineSearchSuggestionViewModel
-@Inject
-constructor(
-    @ApplicationContext val context: Context,
-    database: MusicDatabase,
+@OptIn(ExperimentalCoroutinesApi::class)
+class OnlineSearchSuggestionViewModel(
+    val context: Context,
+    private val searchHistoryRepository: SearchHistoryRepository,
 ) : ViewModel() {
     val query = MutableStateFlow("")
     private val _viewState = MutableStateFlow(SearchSuggestionViewState())
     val viewState = _viewState.asStateFlow()
 
-    // What the listener knows and who they play, read once: suggestions they will recognise first.
-    private val taste = viewModelScope.async(kotlinx.coroutines.Dispatchers.IO) {
-        runCatching {
-            SearchTaste(
-                knownSongs = database.knownSongIds().toHashSet(),
-                topArtists = database.topArtistNames(TOP_ARTISTS).mapTo(HashSet()) { it.lowercase() },
-            )
-        }.getOrDefault(SearchTaste())
+    init {
+        viewModelScope.launch {
+            query
+                .flatMapLatest { currentQuery ->
+                    if (currentQuery.isEmpty()) historySuggestions() else searchSuggestions(currentQuery)
+                }.collect {
+                    _viewState.value = it
+                }
+        }
     }
 
-    init {
-        val historyFlow =
-            // StateFlow already conflates equal values, so no distinctUntilChanged here.
-            query
-                .flatMapLatest { query ->
-                    if (query.isEmpty()) {
-                        database.searchHistory()
-                    } else {
-                        database.searchHistory(query).map { it.take(3) }
-                    }
-                }
+    private fun historySuggestions(): Flow<SearchSuggestionViewState> =
+        searchHistoryRepository.observeHistory().map { history -> SearchSuggestionViewState(history = history) }
 
-        val remoteFlow =
-            query
-                // Zero delay for the empty query so opening the field renders its history
-                // immediately; `combine` cannot emit until BOTH sources have, and a flat
-                // debounce would have held the whole list back by the debounce window.
-                .debounce { query -> if (query.isEmpty()) 0L else SUGGESTION_DEBOUNCE_MS }
-                .flatMapLatest { query ->
-                    if (query.isEmpty()) {
-                        flowOf<SearchSuggestions?>(null)
-                    } else {
-                        flow<SearchSuggestions?> {
-                            emit(null) // clear stale suggestions immediately
-                            emit(YouTube.searchSuggestions(query).getOrNull())
-                        }
-                    }
-                }
+    private suspend fun searchSuggestions(query: String): Flow<SearchSuggestionViewState> {
+        val parsedUrl = YouTubeUrlParser.parse(query)
+        val parsedItem = parsedUrl?.let { fetchParsedUrlItem(it) }
+        val result = if (parsedUrl == null) YouTube.searchSuggestions(query).getOrNull() else null
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) ||
+            context.dataStore.get(DataSaverEnabledKey, false)
 
-        // One combined state instead of two collectors both assigning `_viewState.value`.
-        // The old history collector built a WHOLE new SearchSuggestionViewState, so every
-        // database emission silently reset `suggestions` and `items` to empty — the results
-        // list visibly appeared, blanked, and reappeared on each keystroke. Deriving one
-        // state from both sources makes that class of race impossible rather than unlikely.
-        viewModelScope.launch {
-            combine(historyFlow, remoteFlow) { history, remote ->
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideo = context.dataStore.get(HideVideoKey, false)
+        return searchHistoryRepository.observeHistory(query)
+            .map { history ->
+                val candidates = mergeSearchSuggestions(history, result?.queries.orEmpty())
+                val recommendedItems = result?.recommendedItems.orEmpty()
+                    .distinctBy { it.id }
+                    .filter { it.id != parsedItem?.id }
+                    .filterExplicit(hideExplicit)
+                    .filterVideoSongs(hideVideoSongs)
+
                 SearchSuggestionViewState(
-                    history = history,
-                    suggestions = remote
-                        ?.queries
-                        ?.filter { s -> history.none { it.query == s } }
-                        .orEmpty(),
-                    items = remote
-                        ?.recommendedItems
-                        ?.filterExplicit(hideExplicit)
-                        ?.filterVideo(hideVideo)
-                        // De-duplicated here, once per network reply, rather than in the
-                        // LazyColumn's item lambda where it re-allocated the whole list on
-                        // every recomposition — including every frame of a scroll.
-                        ?.distinctBy { it.id }
-                        ?.songsFirst()
-                        ?.let { taste.await().rank(it) }
-                        .orEmpty(),
+                    history = candidates.history,
+                    // YouTube stars out words in its suggestions ("a$$ like that"); tapping one then
+                    // searched the censored text and found only clean edits.
+                    suggestions = if (hideExplicit) candidates.providerQueries
+                    else candidates.providerQueries.map { com.ozyern.exhale.search.ExplicitSearch.uncensor(it, query) }.distinct(),
+                    items = listOfNotNull(parsedItem) + recommendedItems,
+                    isFromLink = parsedUrl != null,
                 )
-            }.collect { _viewState.value = it }
+            }
+    }
+
+    private suspend fun fetchParsedUrlItem(parsedUrl: YouTubeUrlParser.ParsedUrl): YTItem? {
+        return try {
+            when (parsedUrl) {
+                is YouTubeUrlParser.ParsedUrl.Video -> {
+                    YouTube.queue(listOf(parsedUrl.id)).getOrNull()?.firstOrNull()
+                }
+
+                is YouTubeUrlParser.ParsedUrl.Artist -> {
+                    YouTube.artist(parsedUrl.id).getOrNull()?.artist
+                }
+            }
+        } catch (_: Exception) {
+            null
         }
+    }
+
+    fun deleteHistory(entry: SearchHistoryEntry) {
+        viewModelScope.launch { searchHistoryRepository.delete(entry.id) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch { searchHistoryRepository.clear() }
     }
 }
 
 data class SearchSuggestionViewState(
-    val history: List<SearchHistory> = emptyList(),
+    val history: List<SearchHistoryEntry> = emptyList(),
     val suggestions: List<String> = emptyList(),
     val items: List<YTItem> = emptyList(),
+    val isFromLink: Boolean = false,
 )
-
-private const val TOP_ARTISTS = 40
-
-/**
- * The listener's taste, for ordering what a search suggests: among the songs, the ones they have
- * played, liked or saved come first, then songs by artists they play most, then the rest in
- * YouTube's own order. Albums, artists and videos keep their places after the songs.
- */
-internal data class SearchTaste(
-    val knownSongs: Set<String> = emptySet(),
-    val topArtists: Set<String> = emptySet(),
-) {
-    fun rank(items: List<YTItem>): List<YTItem> {
-        if (knownSongs.isEmpty() && topArtists.isEmpty()) return items
-        val songs = items.filterIsInstance<com.ozyern.exhale.innertube.models.SongItem>()
-        if (songs.size < 2) return items
-        // sortedBy is stable: within each rank, YouTube's order stands.
-        val ranked = songs.sortedBy { song ->
-            when {
-                song.id in knownSongs -> 0
-                song.artists.any { it.name.lowercase() in topArtists } -> 1
-                else -> 2
-            }
-        }
-        val rest = items.filterNot { it is com.ozyern.exhale.innertube.models.SongItem }
-        return if (items.first() is com.ozyern.exhale.innertube.models.SongItem) ranked + rest else rest + ranked
-    }
-}

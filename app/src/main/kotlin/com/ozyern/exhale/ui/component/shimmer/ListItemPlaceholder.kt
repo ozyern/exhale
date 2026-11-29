@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component.shimmer
 
@@ -16,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import com.ozyern.exhale.ui.ios.compat.AppTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,18 +23,20 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.constants.ListItemHeight
 import com.ozyern.exhale.constants.ListThumbnailSize
 import com.ozyern.exhale.constants.ThumbnailCornerRadius
+import com.ozyern.exhale.constants.ThumbnailRoundedShape
 
 @Composable
 fun ListItemPlaceHolder(
     modifier: Modifier = Modifier,
-    thumbnailShape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
+    thumbnailShape: Shape = ThumbnailRoundedShape,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
         modifier
+            .padding(vertical = 2.dp)
             .height(ListItemHeight)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 16.dp),
     ) {
         Spacer(
             modifier =
@@ -45,7 +44,7 @@ fun ListItemPlaceHolder(
                 .padding(6.dp)
                 .size(ListThumbnailSize)
                 .clip(thumbnailShape)
-                .background(MaterialTheme.colorScheme.onSurface),
+                .background(AppTheme.colorScheme.onSurface),
         )
 
         Column(

@@ -1,382 +1,332 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.utils
 
-import kotlinx.coroutines.sync.withLock
 import android.net.ConnectivityManager
+
 import androidx.media3.common.PlaybackException
-import com.ozyern.exhale.constants.AudioCodec
+import com.music.innertube.NewPipeExtractor
+import com.music.innertube.YouTube
+import com.music.innertube.models.YouTubeClient
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_CREATOR
+import com.ozyern.exhale.utils.BotDetectionMitigator
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_43_32
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_61_48
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_65_10
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
+import com.music.innertube.models.YouTubeClient.Companion.IOS
+import com.music.innertube.models.YouTubeClient.Companion.IPADOS
+import com.music.innertube.models.YouTubeClient.Companion.MOBILE
+import com.music.innertube.models.YouTubeClient.Companion.TVHTML5
+import com.music.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
+import com.music.innertube.models.YouTubeClient.Companion.VISIONOS
+import com.music.innertube.models.YouTubeClient.Companion.WEB
+import com.music.innertube.models.YouTubeClient.Companion.WEB_CREATOR
+import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
+import com.music.innertube.models.response.PlayerResponse
+import com.music.innertube.models.SongItem
 import com.ozyern.exhale.constants.AudioQuality
-import com.ozyern.exhale.constants.PlayerStreamClient
-import com.ozyern.exhale.innertube.NewPipeUtils
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.YouTubeClient
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.IOS
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.WEB_REMIX
-import com.ozyern.exhale.innertube.models.response.PlayerResponse
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_CREATOR
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_MUSIC
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_TESTSUITE
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_UNPLUGGED
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_43_32
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_61_48
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.IPADOS
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.IOS_MUSIC
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.MOBILE
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.TVHTML5
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.VISIONOS
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.WEB
-import com.ozyern.exhale.innertube.models.YouTubeClient.Companion.WEB_CREATOR
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.selects.onTimeout
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import com.ozyern.exhale.constants.EnableSaavnStreamingKey
+import com.ozyern.exhale.constants.ForceSelectedQualityKey
+import com.ozyern.exhale.constants.SaavnFallbackToYouTubeKey
+import com.ozyern.exhale.constants.EnableTidalStreamingKey
+import com.ozyern.exhale.constants.EnabledModulesKey
+import com.ozyern.exhale.constants.ModuleSourcesKey
+import com.ozyern.exhale.constants.ModuleSettingsKey
+import com.ozyern.exhale.constants.SaavnAudioQuality
+import com.ozyern.exhale.constants.SaavnAudioQualityKey
+import com.ozyern.exhale.constants.TidalInstanceUrlKey
+import com.ozyern.exhale.constants.TidalQuality
+import com.ozyern.exhale.constants.TidalQualityKey
+import com.ozyern.exhale.utils.tidal.TidalService
+import com.ozyern.exhale.utils.tidal.TidalTrack
+import com.music.spine.ModuleManager
+import org.json.JSONArray
+import com.ozyern.exhale.utils.cipher.CipherDeobfuscator
+import com.ozyern.exhale.utils.YTPlayerUtils.MAIN_CLIENT
+import com.ozyern.exhale.utils.YTPlayerUtils.STREAM_FALLBACK_CLIENTS
+import com.ozyern.exhale.utils.YTPlayerUtils.validateStatus
+import com.music.innertube.AudioStreamProbeResult
+import com.ozyern.exhale.utils.potoken.PoTokenGenerator
+import com.ozyern.exhale.utils.potoken.PoTokenResult
+import com.ozyern.exhale.utils.sabr.EjsNTransformSolver
+import com.ozyern.exhale.utils.PlaybackLogLevel
+import com.ozyern.exhale.utils.PlaybackLogManager
+import com.music.innertube.models.IpVersion
+import com.music.innertube.models.WatchEndpoint
+import com.music.jiosaavn.SaavnService
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import timber.log.Timber
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
+import java.io.IOException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Higher first. Ranks Tidal search-result candidates so the matcher below tries
+ *  the best-quality candidate first instead of Tidal's own (unordered w.r.t.
+ *  quality) search result order. */
+private fun tidalQualityRank(audioQuality: String?): Int = when (audioQuality?.uppercase(java.util.Locale.US)) {
+    "HI_RES_LOSSLESS", "HI_RES" -> 3
+    "LOSSLESS" -> 2
+    "HIGH" -> 1
+    else -> 0
+}
+
+private fun isMatchingTidalCandidate(
+    candidate: TidalTrack,
+    wantedTitle: String,
+    wantedArtists: List<String>,
+    wantedDuration: Int?,
+): Boolean {
+    val candidateTitle = candidate.title.lowercase(java.util.Locale.US)
+    val candidateArtists = candidate.artistNames.map { it.lowercase(java.util.Locale.US) }
+    val titleMatches = candidateTitle.contains(wantedTitle) || wantedTitle.contains(candidateTitle)
+    val artistMatches = wantedArtists.isEmpty() || wantedArtists.any { wantedArtist ->
+        candidateArtists.any { candidateArtist ->
+            candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist)
+        }
+    }
+
+    // Require an exact title match when duration is unavailable, avoiding loose substring matches.
+    val durationMatches = if (wantedDuration != null && candidate.duration != null) {
+        kotlin.math.abs(candidate.duration - wantedDuration) <= 10
+    } else {
+        candidateTitle == wantedTitle
+    }
+
+    return titleMatches && artistMatches && durationMatches
+}
+
+private fun isAgeRestrictedStatus(status: String): Boolean =
+    status == "AGE_CHECK_REQUIRED" ||
+        status == "AGE_VERIFICATION_REQUIRED" ||
+        status == "CONTENT_CHECK_REQUIRED"
+
+private val SEARCH_QUERY_WHITESPACE = Regex("\\s+")
+private val YOUTUBE_TOPIC_SUFFIX = Regex("(?i)\\s*-\\s*topic\\b")
+private val YOUTUBE_VEVO_SUFFIX = Regex("(?i)\\s*VEVO\\b")
+private val YOUTUBE_OFFICIAL_TAG = Regex("(?i)\\(\\s*official\\s*(video|music\\s*video|audio)?\\s*\\)")
+private val YOUTUBE_LYRICS_TAG = Regex("(?i)\\(\\s*lyrics?\\s*\\)")
+private val YOUTUBE_BRACKETED_TAG = Regex("\\[.*?\\]")
+private val MUSIC_NOTES = Regex("[\\u266A\\u266B]")
+
+private fun normalizeSearchQuery(query: String): String =
+    query.replace("&", " ")
+        .replace(",", " ")
+        .replace(SEARCH_QUERY_WHITESPACE, " ")
+        .trim()
+
+private fun resolveArtists(songArtists: List<String>?, author: String): List<String> {
+    if (!songArtists.isNullOrEmpty()) return songArtists
+    val fallback = author
+        .replace(YOUTUBE_TOPIC_SUFFIX, "")
+        .replace(YOUTUBE_VEVO_SUFFIX, "")
+        .trim()
+    return if (fallback.isBlank()) emptyList() else listOf(fallback)
+}
+
+private fun cleanYouTubeTitle(title: String, artists: List<String>): String {
+    var cleaned = title
+    for (artist in artists) {
+        val artistPrefix = Regex("(?i)^\\s*${Regex.escape(artist)}\\s*[-–—]\\s*")
+        cleaned = cleaned.replace(artistPrefix, "")
+    }
+    return cleaned
+        .replace(YOUTUBE_OFFICIAL_TAG, "")
+        .replace(YOUTUBE_LYRICS_TAG, "")
+        .replace(YOUTUBE_BRACKETED_TAG, "")
+        .replace(MUSIC_NOTES, "")
+        .replace(SEARCH_QUERY_WHITESPACE, " ")
+        .trim()
+}
+
+private fun parseJsonStringArray(value: String): List<String> = runCatching {
+    val array = JSONArray(value)
+    (0 until array.length()).map { array.getString(it) }
+}.getOrDefault(emptyList())
+
+private fun parseModuleSettings(value: String): Map<String, Map<String, String>> = runCatching {
+    val settings = org.json.JSONObject(value)
+    settings.keys().asSequence().associateWith { moduleId ->
+        val moduleSettings = settings.optJSONObject(moduleId)
+        if (moduleSettings == null) {
+            emptyMap()
+        } else {
+            moduleSettings.keys().asSequence().associateWith { key -> moduleSettings.optString(key, "") }
+        }
+    }
+}.getOrDefault(emptyMap())
 
 object YTPlayerUtils {
-    private const val logTag = "YTPlayerUtils"
-    private const val FAILED_CLIENT_BACKOFF_MS = 10 * 60 * 1000L
+    data class VideoStream(val mediaId: String, val url: String, val mimeType: String, val width: Int, val height: Int, val contentLength: Long, val videoId: String = mediaId)
+    private val resolvedVideoStreams = android.util.LruCache<String, Pair<Long, VideoStream>>(32)
+    private const val VIDEO_STREAM_CACHE_MS = 10 * 60 * 1000L
 
-    /** The size of the first piece playback asks for (MusicService.CHUNK_LENGTH), so validation asks the same. */
-    private const val PLAYBACK_PIECE_BYTES = 4L * 1024 * 1024
-
-    class LoginRequiredForPlaybackException(
-        val videoId: String,
-        val targetUrl: String,
-        reason: String?,
-    ) : IllegalStateException(reason)
-
-    private data class PlaybackGateFailure(
-        val clientName: String,
-        val status: String,
-        val reason: String?,
-    )
-
-    @Volatile private var streamClientPair: Pair<java.net.Proxy?, OkHttpClient>? = null
-
-    private fun currentStreamClient(): OkHttpClient {
-        val current = YouTube.streamProxy
-        streamClientPair?.let { (proxy, client) ->
-            if (proxy == current) return client
+    /** Resolve a video track separately; music playback remains owned by MusicService. */
+    suspend fun videoStream(videoId: String): VideoStream? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) return@withContext null
+        val now = android.os.SystemClock.elapsedRealtime()
+        resolvedVideoStreams.get(videoId)?.let { (cachedAt, stream) ->
+            if (now - cachedAt < VIDEO_STREAM_CACHE_MS) return@withContext stream
+            resolvedVideoStreams.remove(videoId)
         }
-        val client = OkHttpClient.Builder()
-            .proxy(current)
-            .build()
-        streamClientPair = current to client
-        return client
+        for (client in listOf(VISIONOS, IOS, ANDROID_VR_1_61_48, ANDROID_VR_1_43_32, MAIN_CLIENT)) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            try {
+                val response = YouTube.player(videoId, null, client, null, null).getOrNull() ?: continue
+                if (response.playabilityStatus.status != "OK") continue
+                if (response.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_ATV") return@withContext null
+                val candidates = (response.streamingData?.adaptiveFormats.orEmpty() + response.streamingData?.formats.orEmpty())
+                    .filter { it.width != null && it.height != null && it.mimeType.startsWith("video/") }
+                    .sortedWith(compareByDescending<PlayerResponse.StreamingData.Format> { it.mimeType.contains("avc1") }
+                        .thenByDescending { (it.height ?: 0) <= 1080 }
+                        .thenByDescending { (it.fps ?: 30) <= 30 }
+                        .thenByDescending { it.height ?: 0 }.thenBy { it.bitrate })
+                for (format in candidates.take(3)) {
+                    // Never use findUrlOrNull's audio-only fallback for a video surface.
+                    val rawUrl = format.url ?: (format.signatureCipher ?: format.cipher)?.let {
+                        CipherDeobfuscator.deobfuscateStreamUrl(it, videoId)
+                    } ?: continue
+                    val url = EjsNTransformSolver.transformNParamInUrl(rawUrl)
+                    val probe = okhttp3.Request.Builder().url(url)
+                        .header("User-Agent", YouTubeClient.USER_AGENT_WEB)
+                        .header("Range", "bytes=0-131071").build()
+                    val length = httpClient.newCall(probe).execute().use { result ->
+                        val prefix = result.body.bytes()
+                        val boxType = if (prefix.size >= 8) String(prefix, 4, 4, Charsets.US_ASCII) else null
+                        val mp4 = boxType == "ftyp" || boxType == "styp"
+                        val webm = prefix.size >= 4 &&
+                            prefix[0] == 0x1a.toByte() && prefix[1] == 0x45.toByte() &&
+                            prefix[2] == 0xdf.toByte() && prefix[3] == 0xa3.toByte()
+                        val contentRange = result.header("Content-Range")
+                        if (result.code == 206 && contentRange?.startsWith("bytes 0-") == true && (mp4 || webm)) {
+                            contentRange.substringAfterLast('/')?.toLongOrNull()
+                        } else null
+                    }?.takeIf { it > 0L } ?: continue
+                    Timber.tag("VideoStream").d("Playable video: %s, %sp", client.clientName, format.height)
+                    val stream = VideoStream(videoId, url,
+                        format.mimeType.substringBefore(';'), format.width!!, format.height!!, length)
+                    resolvedVideoStreams.put(videoId, android.os.SystemClock.elapsedRealtime() to stream)
+                    return@withContext stream
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.tag("VideoStream").d(error, "Video unavailable from %s", client.clientName)
+            }
+        }
+        null
     }
+
+    private const val logTag = "YTPlayerUtils"
+    private const val TAG = "YTPlayerUtils"
+
     /**
-     * The main client is used for metadata and initial streams.
-     * Do not use other clients for this because it can result in inconsistent metadata.
-     * For example other clients can have different normalization targets (loudnessDb).
-     *
-     * [com.ozyern.exhale.innertube.models.YouTubeClient.WEB_REMIX] should be preferred here because currently it is the only client which provides:
-     * - the correct metadata (like loudnessDb)
-     * - premium formats
+     * Shared by stream resolution and audio downloads so they reuse the same
+     * connection context, proxy, DNS rules, and request pool.
      */
-    private val MAIN_CLIENT: YouTubeClient = WEB_REMIX
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val addresses = Dns.SYSTEM.lookup(hostname)
+                return when (YouTube.ipVersion) {
+                    IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
+                    IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
+                    IpVersion.AUTO -> addresses
+                }
+            }
+        })
+        .proxySelector(object : ProxySelector() {
+            override fun select(uri: URI?): List<Proxy> = listOf(YouTube.proxy.toJavaProxy() ?: Proxy.NO_PROXY)
+            override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {
+                Timber.tag(TAG).e(ioe, "Proxy connection failed for URI: $uri")
+            }
+        })
+        .proxyAuthenticator { _, response ->
+            YouTube.proxyAuth?.let { auth ->
+                response.request.newBuilder()
+                    .header("Proxy-Authorization", auth)
+                    .build()
+            } ?: response.request
+        }
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        // 30 s, not 15 s: multi-megabyte audio chunk reads ride this client too
+        // (DownloadUtil), and per-read timeouts bite slow networks mid-chunk.
+        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 16 })
+        .connectionPool(okhttp3.ConnectionPool(16, 5, java.util.concurrent.TimeUnit.MINUTES))
+        .build()
+
+    private val poTokenGenerator = PoTokenGenerator()
+
+    /** Detached so a slow metadata fetch outlives the playback call that started it. */
+    private val metadataScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /** How long a resolved stream waits for the authenticated metadata before playing without it. */
+    private const val MetadataWaitMs = 2_500L
+
     /**
-     * Clients used for fallback streams in case the streams of the main client do not work.
+     * Client used for fast, low-latency stream resolution.
+     * ANDROID_VR clients don't require PoToken and start instantly.
+     * ANDROID_VR has loginSupported=false, so metadata like audioConfig and
+     * playbackTracking must be supplemented from an authenticated client (WEB_REMIX)
+     * when the user is logged in.
      */
-    //
-    // visionOS, iPadOS and iOS first: on a signed-out session they are the ones whose audio URLs come
-    // ready to play. visionOS leads because iOS's URLs answer a one-byte probe and then refuse the
-    // first real read with 403 — measured on every song tried — while visionOS's serve the whole file.
-    // With iOS ahead and the two tied on bitrate, iOS won every tie and songs sat at 00:00.
+    private val MAIN_CLIENT: YouTubeClient = ANDROID_VR_1_43_32
+
+    /** Used when a player response omits streamingData.expiresInSeconds — 6h, YouTube's usual value. */
+    private const val DEFAULT_STREAM_EXPIRY_SECONDS = 21600
+
+    /**
+     * Client used to fetch metadata (audioConfig, playbackTracking) when the user is
+     * logged in. This ensures remote YouTube history is correctly updated.
+     */
+    private val METADATA_CLIENT: YouTubeClient = WEB_REMIX
+
+    /**
+     * Fallbacks tried when [MAIN_CLIENT] cannot produce a stream. IOS succeeded
+     * on all five bot-flagged probe tracks, while other clients failed. VISIONOS
+     * remains first at owner request; if its URL passes HEAD but cannot stream,
+     * it costs one extra probe before IOS. IPADOS remains a fallback despite
+     * failing all five probe tracks. ANDROID_VR remains primary because it is faster
+     * and supports more formats when available.
+     */
     private val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
         VISIONOS,
-        IPADOS,
         IOS,
-        MOBILE,
-        ANDROID_MUSIC,
-        IOS_MUSIC,
-        ANDROID_VR_NO_AUTH,
         ANDROID_VR_1_61_48,
-        ANDROID_VR_1_43_32,
-        ANDROID_CREATOR,
-        ANDROID_TESTSUITE,
-        ANDROID_UNPLUGGED,
+        ANDROID_VR_1_65_10,
+        WEB_REMIX,
+        TVHTML5_SIMPLY_EMBEDDED_PLAYER,  // Try embedded player first for age-restricted content
         TVHTML5,
-        TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+        ANDROID_CREATOR,
+        IPADOS,
+        ANDROID_VR_NO_AUTH,
+        MOBILE,
         WEB,
-        WEB_CREATOR,
-        WEB_REMIX
+        WEB_CREATOR
     )
-    private data class CachedStreamUrl(
-        val url: String,
-        val expiresAtMs: Long,
-    )
-
-    private val streamUrlCache = ConcurrentHashMap<String, CachedStreamUrl>()
-    private val failedStreamClientsUntil = ConcurrentHashMap<String, Long>()
-
     /**
-     * Clients whose streams were refused during real playback, for every song, for a while. Which
-     * clients YouTube serves is decided by the network and the session, not by the song: remembered
-     * per song only, a client refused on one track was handed the next one too, and the same failure
-     * came round every few songs. Used to order clients, never to exclude them, so a network blip that
-     * refuses everything can't leave nothing to try.
-     */
-    private val failedClientsEverywhereUntil = ConcurrentHashMap<String, Long>()
-
-    /** The client whose stream last validated, tried first next time: the network's answer rarely changes song to song. */
-    @Volatile private var lastWorkingClient: YouTubeClient? = null
-
-    /**
-     * Clients that can't serve this network and session right now: asking for a sign-in, offering no
-     * audio, failing to decipher, or handing out URLs that refuse. Which ones is decided by the network,
-     * not the song, and asking every one of them again for every song came to about 13 player requests a
-     * song from one address, which is what earns a bot check. They sit out a while; when nobody left
-     * has a stream, they are all asked again before the song is given up on.
-     */
-    private val deadClientsUntil = ConcurrentHashMap<String, Long>()
-    private const val DEAD_CLIENT_MS = 10 * 60 * 1000L
-
-    private fun deadKey(client: YouTubeClient, isLoggedIn: Boolean) =
-        "${client.clientName}@${client.clientVersion}|$isLoggedIn"
-
-    private fun isClientDead(client: YouTubeClient, isLoggedIn: Boolean): Boolean {
-        val key = deadKey(client, isLoggedIn)
-        val until = deadClientsUntil[key] ?: return false
-        if (until > System.currentTimeMillis()) return true
-        deadClientsUntil.remove(key)
-        return false
-    }
-
-    private fun failedEverywhere(clientKey: String): Boolean {
-        val key = normalizeStreamClientKey(clientKey)
-        val until = failedClientsEverywhereUntil[key] ?: return false
-        if (until > System.currentTimeMillis()) return true
-        failedClientsEverywhereUntil.remove(key)
-        return false
-    }
-
-    fun invalidateCachedStreamUrls(videoId: String) {
-        val prefix = "$videoId:"
-        streamUrlCache.keys.removeIf { it.startsWith(prefix) }
-    }
-
-    fun markStreamClientFailed(videoId: String, clientKey: String?, httpStatusCode: Int?) {
-        // Any refusal from the server, not only a 403: the retry has to go to a different client,
-        // or it asks the same one again and gets the same answer — and the song stops.
-        if (httpStatusCode == null || httpStatusCode < 400) return
-        val normalizedClientKey = normalizeStreamClientKey(clientKey)
-        if (normalizedClientKey.isEmpty()) return
-        failedStreamClientsUntil[buildFailedClientKey(videoId, normalizedClientKey)] =
-            System.currentTimeMillis() + FAILED_CLIENT_BACKOFF_MS
-        // A 403 is the client being refused, which holds for the next song as much as this one.
-        if (httpStatusCode == 403) {
-            failedClientsEverywhereUntil[normalizedClientKey] = System.currentTimeMillis() + FAILED_CLIENT_BACKOFF_MS
-            if (lastWorkingClient?.clientName?.uppercase(Locale.US) == normalizedClientKey) lastWorkingClient = null
-        }
-    }
-
-    fun markPreferredClientFailed(videoId: String, client: PlayerStreamClient, httpStatusCode: Int?) {
-        markStreamClientFailed(videoId, client.name, httpStatusCode)
-    }
-
-    private fun isStreamClientTemporarilyBlocked(videoId: String, clientKey: String?): Boolean {
-        val normalizedClientKey = normalizeStreamClientKey(clientKey)
-        if (normalizedClientKey.isEmpty()) return false
-        val key = buildFailedClientKey(videoId, normalizedClientKey)
-        val until = failedStreamClientsUntil[key] ?: return false
-        if (until <= System.currentTimeMillis()) {
-            failedStreamClientsUntil.remove(key)
-            return false
-        }
-        return true
-    }
-
-    class InvalidPlaybackLoginContextException(
-        val videoId: String,
-        val targetUrl: String,
-        cause: Throwable,
-    ) : IllegalStateException("Invalid YouTube Music playback login context", cause)
-
-    private fun normalizeStreamClientKey(clientKey: String?): String {
-        return clientKey?.trim()?.takeIf { it.isNotBlank() }?.uppercase(Locale.US).orEmpty()
-    }
-
-    private fun buildFailedClientKey(videoId: String, clientKey: String): String {
-        return "$videoId:${normalizeStreamClientKey(clientKey)}"
-    }
-
-    /**
-     * The bitrate at which MAX mode stops shopping around.
+     * Every client playback may try, in the order it tries them.
      *
-     * MAX used to mean "the highest bitrate the **first client that answered** happened to
-     * offer" — the loop broke on the first validated stream. That is not the same thing as
-     * the highest available: the clients genuinely differ in which itags they are served.
-     * ANDROID_VR typically tops out at Opus itag 251 (~160 kbps); TVHTML5 and IOS are the
-     * ones that surface AAC itag 141 (~256 kbps) on a Premium account. Which client won the
-     * race decided your fidelity.
-     *
-     * Now MAX keeps probing until a client clears this bar, then takes the best of
-     * everything it saw. The bar is set deliberately above anything YouTube is known to
-     * serve for music, which makes the practical behaviour "probe every client, keep the
-     * best" — with an early exit already in place for the day a higher tier appears. It is a
-     * stopping rule, not a promise: no client flag can conjure a bitrate the server does not
-     * hold, and YouTube's music catalogue has no 500 kbps rendition today.
+     * Exposed for [YouTubeClientProbe] only. Deliberately derived from the same values the
+     * player path uses, so a probe result always describes the chain that actually runs.
      */
-    private const val MAX_MODE_TARGET_BITRATE_BPS = 500_000
-
-    /** A stream that passed [validateStatus], kept so MAX mode can compare clients. */
-    private data class ValidatedStream(
-        val format: PlayerResponse.StreamingData.Format,
-        val url: String,
-        val expiresInSeconds: Int,
-        val response: PlayerResponse,
-        val clientName: String,
-    )
-
-    /**
-     * What one client offered: its player response, the first usable candidate and its URL,
-     * and whether that URL passed [validateStatus]. Pure data, so it can be worked out for every
-     * client at once and then read by the selection loop in the same order as always.
-     */
-    private class ClientAttempt(
-        val response: PlayerResponse?,
-        val format: PlayerResponse.StreamingData.Format? = null,
-        val url: String? = null,
-        val valid: Boolean = false,
-    )
-
-    /**
-     * How many clients MAX mode asks at the same time. All of them would be asked anyway, one after
-     * another; this only caps how many are in flight together.
-     */
-    private const val PARALLEL_CLIENTS = 8
-
-    /**
-     * The best stream score MAX mode has chosen this session, signed in and not. What a client can
-     * offer is set by the account and by YouTube's encodes, not by the song, so after the first
-     * full probe this is the ceiling every later song is measured against.
-     */
-    private val bestEverScores = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    // A tier, not a bitrate: see [tierScore]. The key is new so a stored bitrate is never read as a tier.
-    private fun ceilingKey(isLoggedIn: Boolean, codec: AudioCodec) = "ytBestTier_${if (isLoggedIn) "in" else "out"}_${codec.name}"
-
-    /**
-     * Which quality tier a stream is: the preferred codec first, then YouTube's rendition (774 and
-     * 141 are the 256 kbps Premium renditions, 251 the ~160 kbps Opus everyone gets, 140 the 128 kbps
-     * AAC…). MAX mode stops looking once a stream is in the best tier this account has ever been given.
-     *
-     * It used to compare bitrates, and a bitrate is the song's, not the tier's: one song's Opus 251 runs
-     * 150 kbps, another's 136. A song whose best was below the best ever seen never "matched", so MAX
-     * waited out every slow client before starting it — seconds, on every song not played before.
-     */
-    private fun tierScore(format: PlayerResponse.StreamingData.Format, preferred: AudioCodec): Long =
-        // Lossless above every lossy tier. It had no term here, so a FLAC rendition ranked under the
-        // 256 kbps AAC (774): whenever that AAC answered first, MAX took it as the best there was and
-        // stopped listening — the same song played lossless one time and lossy the next.
-        (if (isLosslessMime(format.mimeType)) LOSSLESS_TIER else 0L) +
-        codecPriority(format, preferred) * 100L + when (format.itag) {
-            774 -> 60
-            141 -> 50
-            251 -> 40
-            140 -> 30
-            250 -> 20
-            249 -> 10
-            139 -> 5
-            else -> (format.bitrate / 16_000).coerceIn(0, 59)
-        }
-
-    private val ceilingPrefs by lazy {
-        runCatching { com.ozyern.exhale.App.instance.getSharedPreferences("stream_ceiling", android.content.Context.MODE_PRIVATE) }.getOrNull()
-    }
-
-    /** Kept across launches, so the first song after opening the app starts as fast as the rest. */
-    private fun bestEverScore(key: String): Long =
-        bestEverScores.getOrPut(key) { ceilingPrefs?.getLong(key, 0L) ?: 0L }
-
-    private val resolveCount = java.util.concurrent.atomic.AtomicInteger()
-
-    private fun recordBestScore(key: String, score: Long) {
-        if (score > bestEverScore(key)) {
-            bestEverScores[key] = score
-            ceilingPrefs?.edit()?.putLong(key, score)?.apply()
-        }
-    }
-
-    /**
-     * How long MAX mode keeps waiting for the rest once one stream is known to work.
-     *
-     * Every client is asked at the same moment, so a client still silent this long after another
-     * has already answered *and* been validated is, in practice, one that is stuck: timing out,
-     * retrying, or rate-shaped. Waiting for it bought nothing but seconds of silence before the
-     * song started. Answers that arrive inside the window are compared exactly as before.
-     */
-    private const val STRAGGLER_GRACE_MS = 1_200L
-
-    /** Above any codec preference (×100) and rendition (<100) in [tierScore]. */
-    private const val LOSSLESS_TIER = 10_000L
-
-    /**
-     * How long MAX mode waits, after a lossy stream is ready, for a client that has served this
-     * account FLAC before and has not answered yet. Longer than [STRAGGLER_GRACE_MS] because those
-     * clients are the slow ones; only ever spent waiting on those clients, never as a flat delay.
-     */
-    private const val LOSSLESS_GRACE_MS = 3_500L
-
-    /** Clients that have handed this account a lossless rendition, kept across launches. */
-    private val losslessClients: MutableSet<String> by lazy {
-        java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
-            ceilingPrefs?.getStringSet(LOSSLESS_CLIENTS_KEY, null)?.let(::addAll)
-        }
-    }
-
-    private const val LOSSLESS_CLIENTS_KEY = "losslessClients"
-
-    /** Whether YouTube has ever handed this account a lossless rendition: worth waiting for it. */
-    val hasServedLossless: Boolean get() = losslessClients.isNotEmpty()
-
-    /**
-     * Until when no client is expected to have a lossless rendition. Only some clients are ever offered
-     * one, and which is not known until one of them is, so while it may be out there a song hears more
-     * clients out before settling for lossy, as the desktop app does. A song that finds none pauses the
-     * hunt for a while (not every song has a FLAC rendition); clients known to serve one are still
-     * waited for in the meantime.
-     */
-    @Volatile private var noLosslessUntil = 0L
-    private const val NO_LOSSLESS_FOR_MS = 10 * 60_000L
-
-    /** Outside MAX mode: how many clients are asked in turn for a lossless rendition before settling. */
-    private const val CLIENTS_ASKED_FOR_LOSSLESS = 3
-
-    private fun huntingLossless(audioQuality: AudioQuality) =
-        audioQuality != AudioQuality.LOW && System.currentTimeMillis() >= noLosslessUntil
-
-    private fun noteLosslessClient(clientName: String) {
-        if (losslessClients.add(clientName)) {
-            ceilingPrefs?.edit()?.putStringSet(LOSSLESS_CLIENTS_KEY, losslessClients.toSet())?.apply()
-        }
-    }
-
-    /** How long a validated stream waits for the separate metadata answer before going without it. */
-    private const val METADATA_GRACE_MS = 600L
-
-    /** NewPipe's player-code cache is shared static state; deciphering goes through it one at a time. */
-    private val decipherLock = Any()
+    internal val allStreamClients: List<YouTubeClient>
+        get() = listOf(MAIN_CLIENT) + STREAM_FALLBACK_CLIENTS
 
     data class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
@@ -385,794 +335,820 @@ object YTPlayerUtils {
         val format: PlayerResponse.StreamingData.Format,
         val streamUrl: String,
         val streamExpiresInSeconds: Int,
+        val isSaavnStream: Boolean = false,
+        val isTidalStream: Boolean = false,
+        /** A FLAC copy of the song on the Internet Archive (or another free catalogue). */
+        val isArchiveFlacStream: Boolean = false,
+        val isSpineStream: Boolean = false,
+        val isDashStream: Boolean = false,
+        val isHlsStream: Boolean = false,
     )
+    /** What a TIDAL FLAC stream plays as: one direct file, labelled lossless. */
+    private fun tidalPlaybackData(
+        meta: PlayerResponse?,
+        streamUrl: String,
+        quality: TidalQuality,
+        durationSec: Int?,
+    ) = PlaybackData(
+        audioConfig      = meta?.playerConfig?.audioConfig,
+        videoDetails     = meta?.videoDetails,
+        playbackTracking = meta?.playbackTracking,
+        format           = PlayerResponse.StreamingData.Format(
+            itag             = 9999,               // sentinel: lossless FLAC
+            url              = streamUrl,
+            // codecs= segment so the media-info sheet shows "flac", not the "mp3" default
+            mimeType         = "audio/flac; codecs=\"flac\"",
+            bitrate          = 1_411_000,          // nominal 16/44.1 stereo, for the badge
+            width            = null,
+            height           = null,
+            contentLength    = null,
+            quality          = quality.toApiValue(),
+            fps              = null,
+            qualityLabel     = null,
+            averageBitrate   = null,
+            audioQuality     = quality.toApiValue(),
+            approxDurationMs = durationSec?.let { (it * 1000L).toString() },
+            audioSampleRate  = 44100,
+            audioChannels    = 2,
+            loudnessDb       = null,
+            lastModified     = null,
+            signatureCipher  = null,
+            cipher           = null,
+            audioTrack       = null,
+        ),
+        streamUrl              = streamUrl,
+        streamExpiresInSeconds = 3600,
+        isTidalStream          = true,
+    )
+
+    /** Resolves the current song and player metadata concurrently for alternate providers. */
+    private suspend fun resolvePlaybackMetadata(videoId: String, playlistId: String?) = coroutineScope {
+        val nextDeferred = async {
+            val nextResult = YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()
+            nextResult?.items?.getOrNull(nextResult.currentIndex ?: 0)
+                ?: nextResult?.items?.firstOrNull()
+        }
+        val metadataDeferred = async { playerResponseForMetadata(videoId, playlistId).getOrNull() }
+        nextDeferred.await() to metadataDeferred.await()
+    }
+
     /**
      * Custom player response intended to use for playback.
-     * Metadata like audioConfig and videoDetails are from [MAIN_CLIENT].
-     * Format & stream can be from [MAIN_CLIENT] or [STREAM_FALLBACK_CLIENTS].
+     * Stream URLs come from [MAIN_CLIENT] or [STREAM_FALLBACK_CLIENTS] for fast loading.
+     * Metadata (audioConfig, playbackTracking) come from [METADATA_CLIENT] (WEB_REMIX)
+     * when the user is logged in, to ensure remote history recording works correctly.
      */
     suspend fun playerResponseForPlayback(
         videoId: String,
         playlistId: String? = null,
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
-        preferredStreamClient: PlayerStreamClient = PlayerStreamClient.ANDROID_VR,
-        // if provided, this preference overrides ConnectivityManager.isActiveNetworkMetered
-        networkMetered: Boolean? = null,
-        avoidCodecs: Set<String> = emptySet(),
-        preferredCodec: AudioCodec = AudioCodec.AUTO,
-    ): Result<PlaybackData> = runCatching {
-        val attempts =
-            when (audioQuality) {
-                // Never silently downgrade HIGHEST/AUTO to HIGH — the fallback hid the real
-                // stream-fetch error and capped fidelity without the user knowing.
-                AudioQuality.HIGHEST -> listOf(AudioQuality.HIGHEST)
-                AudioQuality.AUTO -> listOf(AudioQuality.AUTO)
-                else -> listOf(audioQuality)
-            }.distinct()
+        context: android.content.Context? = null,
+        /** Whether lossless providers may be tried; downloads pass false. */
+        allowLossless: Boolean = true,
+        /** Bypasses lossless providers after repeated playback failures for this track. */
+        forceStandardAudio: Boolean = false,
+        requireYouTube: Boolean = false,
+        preferAac: Boolean = false,
+    ): Result<PlaybackData> {
+        // Every source below needs the same title/artist lookup; fetch it once per song start
+        // instead of once per source (it was repeated for modules, TIDAL and Saavn).
+        var sharedMetadata: Pair<SongItem?, PlayerResponse?>? = null
+        suspend fun metadataOnce(): Pair<SongItem?, PlayerResponse?> =
+            sharedMetadata ?: resolvePlaybackMetadata(videoId, playlistId).also { sharedMetadata = it }
+        if (context != null) {
+            // Honor selected quality only when Saavn is enabled.
+            val forceSelectedQuality = context.dataStore.get(EnableSaavnStreamingKey, true) &&
+                context.dataStore.get(ForceSelectedQualityKey, false)
 
-        var lastError: Throwable? = null
-        for (attempt in attempts) {
-            val attemptResult =
-                runCatching {
-                    playerResponseForPlaybackOnce(
-                        videoId = videoId,
-                        playlistId = playlistId,
-                        audioQuality = attempt,
-                        connectivityManager = connectivityManager,
-                        preferredStreamClient = preferredStreamClient,
-                        networkMetered = networkMetered,
-                        avoidCodecs = avoidCodecs,
-                        preferredCodec = preferredCodec,
+            if (!forceStandardAudio && !requireYouTube) {
+                Timber.tag(TAG).d("═══ SPINE INTERCEPT START ═══ videoId=$videoId")
+                val enabledModulesJson = context.dataStore.get(EnabledModulesKey, "[]")
+                val moduleSourcesJson = context.dataStore.get(ModuleSourcesKey, "[]")
+                val moduleSettingsJson = context.dataStore.get(ModuleSettingsKey, "{}")
+                Timber.tag(TAG).d("  enabledModules: $enabledModulesJson")
+                Timber.tag(TAG).d("  moduleSources: $moduleSourcesJson")
+                run { runCatching {
+                    // Stored in the user's chosen priority order (drag-reorder in
+                    // ModuleSourceScreen), lowest index tried first.
+                    val enabledOrder = parseJsonStringArray(enabledModulesJson)
+                    val enabledIds = enabledOrder.toSet()
+
+                    val sourceUrls = parseJsonStringArray(moduleSourcesJson)
+                    val allModuleSettings = parseModuleSettings(moduleSettingsJson)
+
+                    Timber.tag(TAG).d("  Parsed enabledIds: $enabledIds")
+                    Timber.tag(TAG).d("  Parsed sourceUrls: $sourceUrls")
+
+                    if (enabledIds.isEmpty() || sourceUrls.isEmpty()) {
+                        Timber.tag(TAG).d("  SPINE SKIP: enabledIds=${enabledIds.size} sourceUrls=${sourceUrls.size} — falling through")
+                        Timber.tag(TAG).d("═══ SPINE INTERCEPT END (skipped) ═══")
+                        return@runCatching null
+                    }
+
+                    Timber.tag(TAG).d("  Resolving YouTube metadata for search query...")
+
+                    val metadata = withTimeoutOrNull(5_000L) {
+                        metadataOnce()
+                    } ?: return@runCatching null
+                    val (currentSong, meta) = metadata
+
+                    val title = currentSong?.title ?: meta?.videoDetails?.title.orEmpty()
+                    Timber.tag(TAG).d("  Resolved title=\"$title\" from ${if (currentSong != null) "YouTube.next" else "videoDetails"}")
+                    if (title.isBlank()) return@runCatching null
+
+                    val artistNames = resolveArtists(
+                        currentSong?.artists?.map { it.name },
+                        meta?.videoDetails?.author.orEmpty(),
                     )
+                    val cleanTitle = cleanYouTubeTitle(title, artistNames)
+                    val query = normalizeSearchQuery("$cleanTitle ${artistNames.joinToString(" ")}")
+
+                    Timber.tag(TAG).d("  Search query: \"$query\" (artists=$artistNames)")
+
+                    ModuleManager.cacheDir = context.filesDir.resolve("module-scripts")
+                    val match = ModulePlaybackResolver.resolve(
+                        sourceUrls = sourceUrls,
+                        enabledOrder = enabledOrder,
+                        settings = allModuleSettings,
+                        title = cleanTitle,
+                        artists = artistNames,
+                        duration = currentSong?.duration,
+                        query = query,
+                        audioQuality = audioQuality,
+                        allowLossless = allowLossless,
+                        forceSelectedQuality = forceSelectedQuality,
+                    ) ?: return@runCatching null
+
+                    with(ModulePlaybackResolver) { match.playbackData(meta) }
+                }.onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    Timber.tag(TAG).e(e, "═══ SPINE INTERCEPT ERROR ═══")
+                }.getOrNull() }?.let { return Result.success(it) }
+                Timber.tag(TAG).d("═══ SPINE INTERCEPT END ═══")
+            } // !forceStandardAudio
+
+            // Try Tidal lossless before Saavn: the listener's own account when signed in and
+            // preferred, then the public instances when those are enabled.
+            val tidalPublic = context.dataStore.get(EnableTidalStreamingKey, false)
+            val tidalAccount = com.ozyern.exhale.utils.tidal.TidalAccount.isPreferred(context)
+            if (!forceStandardAudio && !requireYouTube && !forceSelectedQuality && allowLossless && (tidalPublic || tidalAccount)) {
+                Timber.tag(TAG).d("Lossless enabled — trying TIDAL for videoId=$videoId")
+                val tidalResult = run { runCatching {
+                    val (currentSong, meta) = metadataOnce()
+
+                    val title = currentSong?.title ?: meta?.videoDetails?.title.orEmpty()
+                    if (title.isBlank()) return@runCatching null
+
+                    val artistNames = resolveArtists(
+                        currentSong?.artists?.map { it.name },
+                        meta?.videoDetails?.author.orEmpty(),
+                    )
+                    val query = normalizeSearchQuery("$title ${artistNames.joinToString(" ")}")
+
+                    val wantedTitle = title.lowercase(java.util.Locale.US)
+                    val wantedArtists = artistNames.map { it.lowercase(java.util.Locale.US) }
+                    val wantedDuration = currentSong?.duration
+
+                    // The listener's own subscription first.
+                    val own = if (tidalAccount) {
+                        com.ozyern.exhale.utils.tidal.TidalAccount.losslessStream(context, title, artistNames, wantedDuration)
+                    } else {
+                        null
+                    }
+                    if (own != null) {
+                        Timber.tag(TAG).i("Tidal account: streaming FLAC \"${own.title}\" (id=${own.trackId}) for videoId=$videoId")
+                        return@runCatching tidalPlaybackData(meta, own.url, TidalQuality.LOSSLESS, own.durationSec)
+                    }
+                    if (!tidalPublic) {
+                        Timber.tag(TAG).d("Tidal account: no lossless stream for \"$query\" — falling back")
+                        return@runCatching null
+                    }
+                    val customUrl = context.dataStore.get(TidalInstanceUrlKey, "").ifBlank { null }
+
+                    val candidates = TidalService.search(query, customUrl)
+                    // Rank matches by audio quality because search order is not quality order.
+                    val matchingCandidates = candidates.filter { candidate ->
+                        isMatchingTidalCandidate(
+                            candidate = candidate,
+                            wantedTitle = wantedTitle,
+                            wantedArtists = wantedArtists,
+                            wantedDuration = wantedDuration,
+                        )
+                    }.sortedByDescending { tidalQualityRank(it.audioQuality) }
+
+                    if (matchingCandidates.isEmpty()) {
+                        Timber.tag(TAG).d("TIDAL: no match for \"$query\" — falling back")
+                        return@runCatching null
+                    }
+
+                    val quality = runCatching {
+                        TidalQuality.valueOf(context.dataStore.get(TidalQualityKey, TidalQuality.LOSSLESS.name))
+                    }.getOrDefault(TidalQuality.LOSSLESS)
+
+                    var best: TidalTrack? = null
+                    var streamUrl: String? = null
+                    for (candidate in matchingCandidates) {
+                        val url = TidalService.streamUrl(candidate.id, quality.toApiValue(), customUrl)
+                        if (url != null) {
+                            best = candidate
+                            streamUrl = url
+                            break
+                        }
+                    }
+                    if (best == null || streamUrl == null) {
+                        Timber.tag(TAG).d("TIDAL: no stream URL among ${matchingCandidates.size} match(es) for \"$query\" — falling back")
+                        return@runCatching null
+                    }
+
+                    Timber.tag(TAG).i("Tidal: streaming FLAC \"${best.title}\" (id=${best.id}, ${quality.toApiValue()}) for videoId=$videoId")
+                    tidalPlaybackData(meta, streamUrl, quality, best.duration)
+                }.getOrNull() }
+
+                if (tidalResult != null) return Result.success(tidalResult)
+                Timber.tag(TAG).d("TIDAL intercept failed or returned null — trying next source")
+            }
+
+            val saavnEnabled = !requireYouTube && context.dataStore.get(EnableSaavnStreamingKey, true)
+            if (saavnEnabled && !preferAac) {
+                Timber.tag(TAG).d("JioSaavn streaming enabled — trying Saavn for videoId=$videoId")
+                val saavnResult = run { runCatching {
+                    val (currentSong, meta) = metadataOnce()
+
+                    // Prefer the YouTube Music next() title; fall back to videoDetails title
+                    val title = currentSong?.title
+                        ?: meta?.videoDetails?.title.orEmpty()
+
+                    // Use the proper artist list from SongItem (real artist names).
+                    // Fall back to videoDetails.author with "- Topic" stripped.
+                    val artistNames = resolveArtists(
+                        currentSong?.artists?.map { it.name },
+                        meta?.videoDetails?.author.orEmpty(),
+                    )
+                    val artist = artistNames.joinToString(", ")
+
+                    if (title.isBlank()) return@runCatching null
+
+                    Timber.tag(TAG).d("Saavn: resolved title=\"$title\" artists=$artistNames for videoId=$videoId")
+
+                    val albumName = currentSong?.album?.name.orEmpty()
+                    val wantedTitleLower = title.lowercase(java.util.Locale.US)
+                    val wantedArtistsLower = artistNames.map { it.lowercase(java.util.Locale.US) }
+                    val wantedDurationSec = currentSong?.duration
+
+                    val primaryQuery = normalizeSearchQuery(if (albumName.isNotBlank()) {
+                        "$albumName $title $artist"
+                    } else {
+                        "$title $artist"
+                    })
+
+                    val fallbackQuery = normalizeSearchQuery("$title $artist")
+
+                    val bestSong = findBestSaavnMatch(
+                        primaryQuery = primaryQuery,
+                        fallbackQuery = fallbackQuery,
+                        wantedTitle = wantedTitleLower,
+                        wantedArtists = wantedArtistsLower,
+                        wantedDurationSec = wantedDurationSec,
+                    )
+
+                    if (bestSong == null) {
+                        Timber.tag(TAG).d("Saavn: no matching candidate found — falling back to YT")
+                        return@runCatching null
+                    }
+
+                    Timber.tag(TAG).i("Saavn: matched \"${bestSong.title}\" (id=${bestSong.id}, album=\"${bestSong.moreInfo.album}\")")
+
+                    // Treat the selected quality as a minimum; Saavn returns the available rendition.
+                    val qualityKey = context.dataStore.get(SaavnAudioQualityKey, SaavnAudioQuality.QUALITY_320.name)
+                    val minQuality = runCatching { SaavnAudioQuality.valueOf(qualityKey) }
+                        .getOrDefault(SaavnAudioQuality.QUALITY_320)
+                    val minKbps = when (minQuality) {
+                        SaavnAudioQuality.QUALITY_320 -> 320
+                        SaavnAudioQuality.QUALITY_160 -> 160
+                        SaavnAudioQuality.QUALITY_96  -> 96
+                    }
+
+                    val stream = SaavnService.getStreamUrl(bestSong.id)
+                    if (stream == null || stream.url.isBlank()) {
+                        Timber.tag(TAG).d("Saavn: no stream URL for songId=${bestSong.id} — falling back to YT")
+                        return@runCatching null
+                    }
+                    val streamKbps = stream.kbps
+                    if (streamKbps != null && streamKbps < minKbps) {
+                        Timber.tag(TAG).d("Saavn: only ${streamKbps}kbps available for songId=${bestSong.id}, below the ${minKbps}kbps floor — falling back to YT")
+                        return@runCatching null
+                    }
+                    val streamUrl = stream.url
+                    // Unknown bitrate (no recognisable rung in the CDN URL) is
+                    // reported at the requested floor rather than left blank —
+                    // best-effort labeling only, doesn't affect playback.
+                    val deliveredKbps = stream.kbps ?: minKbps
+                    val (itag, qualityLabel) = when {
+                        deliveredKbps >= 320 -> 141 to "320kbps"
+                        deliveredKbps >= 160 -> 140 to "160kbps"
+                        else                 -> 139 to "96kbps"
+                    }
+
+                    // Optimization: Skip synchronous HTTP HEAD request to get content length during playback.
+                    // ExoPlayer parses the content length automatically from HTTP GET response headers on buffer.
+                    val contentLength: Long? = null
+
+                    Timber.tag(TAG).i("Saavn: streaming from JioSaavn (${deliveredKbps}kbps) for videoId=$videoId")
+                    PlaybackLogManager.log(PlaybackLogLevel.INFO, "Playing from JioSaavn (${deliveredKbps} kbps)", "Video: $videoId")
+                    // Reuse the initial YouTube metadata to avoid another request and
+                    // preserve playback tracking, audio configuration, and video details.
+                    PlaybackData(
+                        audioConfig      = meta?.playerConfig?.audioConfig,
+                        videoDetails     = meta?.videoDetails,
+                        playbackTracking = meta?.playbackTracking,
+                        format           = PlayerResponse.StreamingData.Format(
+                            itag             = itag,
+                            url              = streamUrl,
+                            // JioSaavn delivers AAC-LC audio inside a regular MP4 container
+                            // (e.g. https://aac.saavncdn.com/.../{id}_320.mp4)
+                            mimeType         = "audio/mp4; codecs=\"mp4a.40.2\"",
+                            bitrate          = deliveredKbps * 1_000,
+                            width            = null,
+                            height           = null,
+                            contentLength    = contentLength,
+                            quality          = qualityLabel,
+                            fps              = null,
+                            qualityLabel     = null,
+                            averageBitrate   = null,
+                            audioQuality     = qualityLabel,
+                            approxDurationMs = null,
+                            audioSampleRate  = null,
+                            audioChannels    = null,
+                            loudnessDb       = null,
+                            lastModified     = null,
+                            signatureCipher  = null,
+                            cipher           = null,
+                            audioTrack       = null,
+                        ),
+                        streamUrl              = streamUrl,
+                        streamExpiresInSeconds = 3600,
+                        isSaavnStream          = true,   // ← mark as Saavn so downloads skip YT range trick
+                    )
+                }.getOrNull() }
+
+                if (saavnResult != null) {
+                    return Result.success(saavnResult)
                 }
-            if (attemptResult.isSuccess) return@runCatching attemptResult.getOrThrow()
-            lastError = attemptResult.exceptionOrNull()
+                if (!context.dataStore.get(SaavnFallbackToYouTubeKey, true)) {
+                    Timber.tag(TAG).d("Saavn intercept failed and YouTube fallback is off — failing playback")
+                    return Result.failure(IOException("No matching track found on JioSaavn"))
+                }
+                // Any exception or null → fall through to YouTube below
+                Timber.tag(TAG).d("Saavn intercept failed or returned null — falling back to YouTube")
+            }
         }
 
-        // Every client answered with the bot check. That verdict is on the visitor session as much
-        // as the address: the same id keeps getting it for every song after, so the player skipped
-        // song after song ("Couldn't play X") while a fresh session would have been let through.
-        // Signed out and with no poToken bound to the id, mint a new one and ask once more.
-        if (lastError != null && isBotDetectionThrowable(lastError) && remintVisitorSession()) {
-            Timber.tag(logTag).w("Bot check on every client for $videoId; retrying on a fresh visitor session")
-            return@runCatching playerResponseForPlaybackOnce(
-                videoId = videoId,
-                playlistId = playlistId,
-                audioQuality = attempts.first(),
-                connectivityManager = connectivityManager,
-                preferredStreamClient = preferredStreamClient,
-                networkMetered = networkMetered,
-                avoidCodecs = avoidCodecs,
-                preferredCodec = preferredCodec,
+        val firstAttempt = resolvePlaybackData(videoId, playlistId, audioQuality, connectivityManager, preferAac)
+
+        // A geo-restricted video fails the same way on a retry — rotating a
+        // guest session or re-attempting as-is can't fix a region block, so
+        // don't waste the one retry on it either way.
+        val isGeoRestricted = BotDetectionMitigator.isGeoError(firstAttempt.exceptionOrNull()?.message)
+
+        if (firstAttempt.isFailure && !isGeoRestricted) {
+            // Refresh guest metadata only for explicit session challenges. A CDN
+            // 403, timeout or unavailable track does not establish a broken identity.
+            val label = if (YouTube.cookie == null) "guest" else "signed-in user"
+            Timber.tag(TAG).w("Playback failed for $label. Retrying resolution...")
+            if (BotDetectionMitigator.notifyPlaybackFailure(
+                    isLoggedIn = !YouTube.cookie.isNullOrBlank(),
+                    errorMessage = firstAttempt.exceptionOrNull()?.message,
+                )) {
+                BotDetectionMitigator.rotateGuestSession()
+            }
+            val retryResult = resolvePlaybackData(videoId, playlistId, audioQuality, connectivityManager, preferAac)
+            return retryResult
+        }
+
+        return firstAttempt
+    }
+
+    private fun isMatchingSaavnCandidate(
+        candidate: com.music.jiosaavn.RawSongItem,
+        wantedTitle: String,
+        wantedArtists: List<String>,
+        wantedDurationSec: Int?,
+    ): Boolean {
+        val candidateTitle = candidate.title.lowercase(java.util.Locale.US)
+        val candidateArtists = candidate.moreInfo.artistMap.primaryArtists.map {
+            it.name.lowercase(java.util.Locale.US)
+        }
+
+        val titleMatches = candidateTitle.contains(wantedTitle) || wantedTitle.contains(candidateTitle)
+        val artistMatches = wantedArtists.isEmpty() || wantedArtists.any { wantedArtist ->
+            candidateArtists.any { candidateArtist ->
+                candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist)
+            }
+        }
+
+        // Require an exact title match when duration is unavailable, avoiding loose substring matches.
+        val candidateDurationSec = candidate.moreInfo.duration.toIntOrNull()
+        val durationMatches = if (wantedDurationSec != null && candidateDurationSec != null) {
+            kotlin.math.abs(candidateDurationSec - wantedDurationSec) <= 10
+        } else {
+            candidateTitle == wantedTitle
+        }
+
+        return titleMatches && artistMatches && durationMatches
+    }
+
+    private suspend fun findBestSaavnMatch(
+        primaryQuery: String,
+        fallbackQuery: String,
+        wantedTitle: String,
+        wantedArtists: List<String>,
+        wantedDurationSec: Int?,
+    ): com.music.jiosaavn.RawSongItem? {
+        val primaryMatch = findSaavnMatch(primaryQuery, wantedTitle, wantedArtists, wantedDurationSec)
+        if (primaryMatch != null || primaryQuery == fallbackQuery) return primaryMatch
+
+        Timber.tag(TAG).d("Saavn: no match found with primary query, trying fallback: \"$fallbackQuery\"")
+        return findSaavnMatch(fallbackQuery, wantedTitle, wantedArtists, wantedDurationSec)
+    }
+
+    private suspend fun findSaavnMatch(
+        query: String,
+        wantedTitle: String,
+        wantedArtists: List<String>,
+        wantedDurationSec: Int?,
+    ): com.music.jiosaavn.RawSongItem? {
+        if (query.isBlank()) return null
+
+        Timber.tag(TAG).d("Saavn: searching with query: \"$query\"")
+        val songs = SaavnService.searchSongs(query)
+        return songs.firstOrNull { candidate ->
+            val isMatch = isMatchingSaavnCandidate(
+                candidate = candidate,
+                wantedTitle = wantedTitle,
+                wantedArtists = wantedArtists,
+                wantedDurationSec = wantedDurationSec,
             )
+            val artists = candidate.moreInfo.artistMap.primaryArtists.joinToString { it.name }
+            if (isMatch) {
+                Timber.tag(TAG).d("Saavn: candidate matched: \"${candidate.title}\" on album \"${candidate.moreInfo.album}\" by $artists")
+            } else {
+                Timber.tag(TAG).d("Saavn: candidate rejected (name/artist/duration mismatch): \"${candidate.title}\" on album \"${candidate.moreInfo.album}\" by $artists")
+            }
+            isMatch
         }
-        throw lastError ?: IllegalStateException("Failed to resolve stream")
     }
 
-    /** Set by the app to keep a re-minted visitor id across restarts. */
-    @Volatile var onVisitorSessionReminted: ((String) -> Unit)? = null
-    @Volatile private var lastRemintAt = 0L
-    private val remintLock = kotlinx.coroutines.sync.Mutex()
+    /** Whether the listener has asked for YouTube Premium's higher-bitrate audio. */
+    @Volatile
+    var premiumAudioSetting: () -> Boolean = { false }
 
-    /**
-     * A new visitor id, at most once every few minutes, and never under credentials: a cookie
-     * session is the account's own, and a poToken is bound to the id it was minted for.
-     */
-    private suspend fun remintVisitorSession(): Boolean = remintLock.withLock {
-        if (YouTube.cookie != null || !YouTube.poToken.isNullOrBlank()) return@withLock false
-        val now = System.currentTimeMillis()
-        if (now - lastRemintAt < 3 * 60_000L) return@withLock now - lastRemintAt < 15_000L // another song just did it
-        lastRemintAt = now
-        val fresh = YouTube.visitorData().getOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false
-        YouTube.visitorData = fresh
-        onVisitorSessionReminted?.invoke(fresh)
-        true
-    }
+    private fun premiumAudioEnabled(): Boolean = runCatching { premiumAudioSetting() }.getOrDefault(false)
 
-    private fun isBotDetectionThrowable(error: Throwable): Boolean {
-        var cause: Throwable? = error
-        while (cause != null) {
-            if (isBotDetectionError(cause.message.orEmpty())) return true
-            cause = cause.cause
-        }
-        return false
-    }
-
-    private suspend fun playerResponseForPlaybackOnce(
+    private suspend fun resolvePlaybackData(
         videoId: String,
-        playlistId: String?,
+        playlistId: String? = null,
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
-        preferredStreamClient: PlayerStreamClient,
-        networkMetered: Boolean?,
-        avoidCodecs: Set<String>,
-        preferredCodec: AudioCodec,
-        /** The second pass, when no client still in the running had a stream. See [deadClientsUntil]. */
-        includeDeadClients: Boolean = false,
-    ): PlaybackData {
-        Timber.tag(logTag).i("Fetching player response for videoId: $videoId, playlistId: $playlistId")
-        val signatureTimestamp = getSignatureTimestampOrNull(videoId)
-        Timber.tag(logTag).v("Signature timestamp: $signatureTimestamp")
-
+        preferAac: Boolean = false,
+    ): Result<PlaybackData> = runCatching {
+        val premiumAudio = premiumAudioEnabled()
+        Timber.tag(logTag).d("Fetching player response for videoId: $videoId, playlistId: $playlistId")
+        PlaybackLogManager.log(PlaybackLogLevel.INFO, "Resolving playback data", "Video: $videoId")
+        
         val isLoggedIn = YouTube.cookie != null
+        Timber.tag(logTag).d("Session authentication status: ${if (isLoggedIn) "Logged in" else "Not logged in"}")
+
+        // Extracting a timestamp downloads and parses player JavaScript, so do it only
+        // for clients that require one and at most once per playback attempt.
+        var signatureTimestampValue: Int? = null
+        var signatureTimestampFetched = false
+        suspend fun signatureTimestampFor(client: YouTubeClient): Int? {
+            if (!client.useSignatureTimestamp) return null
+            if (!signatureTimestampFetched) {
+                signatureTimestampValue = getSignatureTimestampOrNull(videoId).timestamp
+                signatureTimestampFetched = true
+                Timber.tag(logTag).d("Signature timestamp obtained lazily: $signatureTimestampValue")
+            }
+            return signatureTimestampValue
+        }
+
+        var poToken: PoTokenResult? = null
         val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
-        Timber.tag(logTag).v("Session authentication status: ${if (isLoggedIn) "Logged in" else "Not logged in"} (sessionId=${sessionId.orEmpty()})")
+        if (MAIN_CLIENT.useWebPoTokens && sessionId != null) {
+            Timber.tag(logTag).d("Generating PoToken for MAIN_CLIENT with sessionId")
+            try {
+                poToken = poTokenGenerator.getWebClientPoTokenSuspend(videoId, sessionId)
+                if (poToken != null) {
+                    Timber.tag(logTag).d("PoToken generated successfully")
+                }
+            } catch (e: Exception) {
+                Timber.tag(logTag).e(e, "PoToken generation failed: ${e.message}")
+            }
+        }
 
-        return coroutineScope {
-            var format: PlayerResponse.StreamingData.Format? = null
-            var streamUrl: String? = null
-            var streamExpiresInSeconds: Int? = null
-            var streamPlayerResponse: PlayerResponse? = null
-
-            val orderedFallbackClients =
-                (
-                    if (isLoggedIn) {
-                        STREAM_FALLBACK_CLIENTS.filter { it.loginSupported } + STREAM_FALLBACK_CLIENTS.filterNot { it.loginSupported }
-                    } else {
-                        STREAM_FALLBACK_CLIENTS.toList()
+        // Fetch metadata for history and loudness in parallel. A slow WEB_REMIX token must
+        // not delay playback; the result is awaited briefly after the stream is ready.
+        val metaDeferred = if (isLoggedIn) metadataScope.async {
+            Timber.tag(logTag).d("Fetching metadata from METADATA_CLIENT (WEB_REMIX) for authenticated tracking")
+            try {
+                var metaPoToken: PoTokenResult? = null
+                val metaSessionId = YouTube.dataSyncId
+                if (METADATA_CLIENT.useWebPoTokens && metaSessionId != null) {
+                    try {
+                        metaPoToken = poTokenGenerator.getWebClientPoTokenSuspend(videoId, metaSessionId)
+                    } catch (e: Exception) {
+                        Timber.tag(logTag).e(e, "Metadata PoToken generation failed")
                     }
-                    ).distinct()
+                }
+                val metaTimestamp = if (METADATA_CLIENT.useSignatureTimestamp) getSignatureTimestampOrNull(videoId).timestamp else null
+                YouTube.player(videoId, playlistId, METADATA_CLIENT, metaTimestamp, metaPoToken?.playerRequestPoToken)
+                    .getOrNull()
+                    .also { Timber.tag(logTag).d("Metadata response obtained: ${it?.playabilityStatus?.status}") }
+            } catch (e: Exception) {
+                Timber.tag(logTag).e(e, "Failed to fetch metadata from METADATA_CLIENT")
+                null
+            }
+        } else null
 
-            val preferredYouTubeClient =
-                when (preferredStreamClient) {
-                    PlayerStreamClient.ANDROID_VR -> ANDROID_VR_NO_AUTH
-                    PlayerStreamClient.WEB_REMIX -> WEB_REMIX
-                    PlayerStreamClient.IOS -> IOS
-                    PlayerStreamClient.TVHTML5 -> TVHTML5
-                    PlayerStreamClient.ANDROID_MUSIC -> ANDROID_MUSIC
+        Timber.tag(logTag).d("Attempting to get player response using MAIN_CLIENT: ${MAIN_CLIENT.clientName}")
+        PlaybackLogManager.log(PlaybackLogLevel.DEBUG, "Trying ${MAIN_CLIENT.clientName} (Main)")
+        var mainPlayerResponse =
+            YouTube.player(videoId, playlistId, MAIN_CLIENT, signatureTimestampFor(MAIN_CLIENT), poToken?.playerRequestPoToken).getOrThrow()
+
+        var usedAgeRestrictedClient: YouTubeClient? = null
+        val wasOriginallyAgeRestricted: Boolean
+
+        // ANDROID_VR uses LOGIN_REQUIRED for bot detection, not age gating.
+        val mainStatus = mainPlayerResponse.playabilityStatus.status
+        val isAgeRestrictedFromResponse = isAgeRestrictedStatus(mainStatus)
+        wasOriginallyAgeRestricted = isAgeRestrictedFromResponse
+
+        if (isAgeRestrictedFromResponse && isLoggedIn) {
+            // Age-restricted: use WEB_CREATOR directly (no NewPipe needed from here)
+            Timber.tag(logTag).d("Age-restricted detected, using WEB_CREATOR")
+            Timber.tag(TAG).i("Age-restricted: using WEB_CREATOR for videoId=$videoId")
+            val creatorResponse = YouTube.player(videoId, playlistId, WEB_CREATOR, null, null).getOrNull()
+            if (creatorResponse?.playabilityStatus?.status == "OK") {
+                Timber.tag(logTag).d("WEB_CREATOR works for age-restricted content")
+                mainPlayerResponse = creatorResponse
+                usedAgeRestrictedClient = WEB_CREATOR
+            }
+        }
+
+        var format: PlayerResponse.StreamingData.Format? = null
+        var streamUrl: String? = null
+        var streamExpiresInSeconds: Int? = null
+        var streamPlayerResponse: PlayerResponse? = null
+        var retryMainPlayerResponse: PlayerResponse? = if (usedAgeRestrictedClient != null) mainPlayerResponse else null
+
+        val currentStatus = mainPlayerResponse.playabilityStatus.status
+        val isAgeRestricted = isAgeRestrictedStatus(currentStatus)
+
+        if (isAgeRestricted) {
+            Timber.tag(logTag).d("Content is still age-restricted (status: $currentStatus), will try fallback clients")
+            Timber.tag(TAG).i("Age-restricted content detected: videoId=$videoId, status=$currentStatus")
+        }
+
+        val isPrivateTrack = mainPlayerResponse.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+
+        // Uploads start at TVHTML5; age-restricted videos skip the main client.
+        // Other tracks try the main client first.
+        val startIndex = when {
+            isPrivateTrack -> STREAM_FALLBACK_CLIENTS.indexOf(TVHTML5).coerceAtLeast(0)
+            isAgeRestricted -> 0
+            else -> -1
+        }
+
+        // YouTube Premium audio: only a signed-in client is offered Premium's ~256 kbps Opus (itag
+        // 774), so with it on the signed-in YouTube Music client is asked first. The ranking takes
+        // the highest bitrate it offers; an account without Premium simply gets the usual Opus.
+        val premiumIndex = STREAM_FALLBACK_CLIENTS.indexOf(WEB_REMIX)
+        val clientOrder = (startIndex until STREAM_FALLBACK_CLIENTS.size).toList().let { order ->
+            if (premiumAudio && isLoggedIn && !preferAac && premiumIndex >= 0 && !isPrivateTrack) {
+                listOf(premiumIndex) + order.filter { it != premiumIndex }
+            } else {
+                order
+            }
+        }
+
+        clientLoop@ for (clientIndex in clientOrder) {
+            format = null
+            streamUrl = null
+            streamExpiresInSeconds = null
+
+            val client: YouTubeClient
+            if (clientIndex == -1) {
+                client = MAIN_CLIENT
+                streamPlayerResponse = retryMainPlayerResponse ?: mainPlayerResponse
+                Timber.tag(logTag).d("Trying stream from MAIN_CLIENT: ${client.clientName}")
+            } else {
+                client = STREAM_FALLBACK_CLIENTS[clientIndex]
+                Timber.tag(logTag).d("Trying fallback client ${clientIndex + 1}/${STREAM_FALLBACK_CLIENTS.size}: ${client.clientName}")
+                PlaybackLogManager.log(PlaybackLogLevel.DEBUG, "Trying fallback [${clientIndex + 1}/${STREAM_FALLBACK_CLIENTS.size}]", client.clientName)
+
+                if (client.loginRequired && !isLoggedIn && YouTube.cookie == null) {
+                    Timber.tag(logTag).d("Skipping client ${client.clientName} - requires login but user is not logged in")
+                    continue
                 }
 
-            val metadataClient =
-                preferredYouTubeClient
-                    .takeIf { preferredStreamClient == PlayerStreamClient.ANDROID_VR && !isClientDead(it, isLoggedIn) }
-                    ?: MAIN_CLIENT
-
-            Timber.tag(logTag).i("Fetching metadata response using client: ${metadataClient.clientName}")
-            // Started, not awaited: it answers a different question from the stream clients (loudness,
-            // duration, tracking) and none of them needs it except to reuse it, so it is in flight
-            // alongside them rather than in front of them.
-            val metadataRequest =
-                async(Dispatchers.IO) {
-                    // Null on failure, not a throw: an async that throws cancels this whole scope,
-                    // which turned one client's bad answer into a song that would not play.
-                    YouTube.player(videoId, playlistId, metadataClient, signatureTimestamp).getOrNull()
+                // Lazily generate PoToken for fallback web clients if we haven't already
+                if (client.useWebPoTokens && poToken == null && sessionId != null) {
+                    Timber.tag(logTag).d("Lazily generating PoToken for fallback web client: ${client.clientName}")
+                    try {
+                        poToken = poTokenGenerator.getWebClientPoTokenSuspend(videoId, sessionId)
+                    } catch (e: Exception) {
+                        Timber.tag(logTag).e(e, "Lazy PoToken generation failed")
+                    }
                 }
 
-            val everyClient =
-                buildList {
-                    add(preferredYouTubeClient)
-                    // Clients that have served this account FLAC go next, ahead of the one that
-                    // merely worked: asked one at a time, the first asked is the one that decides,
-                    // and in MAX mode they are the first to get a slot.
-                    if (audioQuality != AudioQuality.LOW) {
-                        addAll((orderedFallbackClients + MAIN_CLIENT).filter { it.clientName in losslessClients })
-                    }
-                    lastWorkingClient?.let(::add)
-                    addAll(orderedFallbackClients)
-                    if (preferredYouTubeClient != MAIN_CLIENT) add(MAIN_CLIENT)
-                }.distinct()
-                    // Stable: within each half the order above stands.
-                    .sortedBy { if (failedEverywhere(it.clientName)) 1 else 0 }
-            val streamClientsInOrder =
-                if (includeDeadClients) everyClient else everyClient.filterNot { isClientDead(it, isLoggedIn) }
+                Timber.tag(logTag).d("Fetching player response for fallback client: ${client.clientName}")
+                val clientPoToken = if (client.useWebPoTokens) poToken?.playerRequestPoToken else null
+                // Age-restricted responses do not need a timestamp for fallback clients.
+                val clientSigTimestamp =
+                    if (wasOriginallyAgeRestricted) null else signatureTimestampFor(client)
+                streamPlayerResponse =
+                    YouTube.player(videoId, playlistId, client, clientSigTimestamp, clientPoToken).getOrNull()
+            }
 
-            // In MAX mode we do not accept the first client that merely works — see
-            // [MAX_MODE_TARGET_BITRATE_BPS]. This holds the best validated result seen so far
-            // across every client probed, so the loop can keep looking for a better one.
-            val probeForBest = audioQuality == AudioQuality.HIGHEST || audioQuality == AudioQuality.AUTO
+            if (streamPlayerResponse?.playabilityStatus?.status == "OK") {
+                Timber.tag(logTag).d("Player response status OK for client: ${if (clientIndex == -1) MAIN_CLIENT.clientName else STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
+                PlaybackLogManager.log(PlaybackLogLevel.INFO, "Player response OK", if (clientIndex == -1) MAIN_CLIENT.clientName else STREAM_FALLBACK_CLIENTS[clientIndex].clientName)
 
-            // MAX mode asks every client anyway, and it used to ask them one after another: a player
-            // request, a decipher and a validation round trip each, the song waiting through the sum
-            // of all of them. Nothing one client does depends on another, so in MAX mode they are all
-            // asked at once, and the loop below reads their answers in the same order and picks with
-            // the same rule — the same stream as before, in the time of the slowest single answer
-            // instead of the total. Other modes stop at the first working client, so they still ask
-            // lazily, one at a time.
-            val parallel = Semaphore(PARALLEL_CLIENTS)
-            // Completes when the first client's stream validates; the grace timer runs from there.
-            val firstValid = CompletableDeferred<Unit>()
-            val stragglersDue: Deferred<Unit>? = null
-            val attempts: Map<YouTubeClient, Deferred<ClientAttempt>> =
-                if (!probeForBest) {
-                    emptyMap()
+                val hasDirectUrls = streamPlayerResponse.streamingData?.adaptiveFormats
+                    ?.any { !it.url.isNullOrEmpty() } == true
+                val hasSignatureCipher = streamPlayerResponse.streamingData?.adaptiveFormats
+                    ?.any { !it.signatureCipher.isNullOrEmpty() || !it.cipher.isNullOrEmpty() } == true
+
+                Timber.tag(logTag).d("URL check: hasDirectUrls=$hasDirectUrls, hasSignatureCipher=$hasSignatureCipher")
+
+                val responseToUse = streamPlayerResponse
+
+                val candidates = rankedAudioFormats(
+                    responseToUse.streamingData?.adaptiveFormats.orEmpty(),
+                    audioQuality,
+                    connectivityManager.isActiveNetworkMetered,
+                    preferAac,
+                )
+                for (candidate in candidates) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    format = candidate
+                    streamUrl = findUrlOrNull(candidate, videoId, responseToUse, skipNewPipe = wasOriginallyAgeRestricted)
+                    if (streamUrl == null) continue
+
+                val currentClient = if (clientIndex == -1) {
+                    usedAgeRestrictedClient ?: MAIN_CLIENT
                 } else {
-                    streamClientsInOrder
-                        .filterNot { isStreamClientTemporarilyBlocked(videoId, it.clientName) }
-                        .filterNot { it != MAIN_CLIENT && it.loginRequired && !isLoggedIn }
-                        .associateWith { client ->
-                            async(Dispatchers.IO) {
-                                parallel.withPermit {
-                                    attemptClient(
-                                        client = client,
-                                        metadataClient = metadataClient,
-                                        metadataRequest = metadataRequest,
-                                        videoId = videoId,
-                                        playlistId = playlistId,
-                                        signatureTimestamp = signatureTimestamp,
-                                        audioQuality = audioQuality,
-                                        isMetered = networkMetered ?: connectivityManager.isActiveNetworkMetered,
-                                        isLoggedIn = isLoggedIn,
-                                        avoidCodecs = avoidCodecs,
-                                        preferredCodec = preferredCodec,
-                                    ).also { if (it.valid) firstValid.complete(Unit) }
+                    STREAM_FALLBACK_CLIENTS[clientIndex]
+                }
+
+                val isPrivatelyOwnedTrack = streamPlayerResponse.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+
+                // Apply n-transform FIRST for web clients (main branch order - critical!)
+                if (currentClient.useWebPoTokens) {
+                    try {
+                        Timber.tag(logTag).d("Applying n-transform to stream URL for ${currentClient.clientName}")
+                        val transformed = EjsNTransformSolver.transformNParamInUrl(streamUrl)
+                        if (transformed != streamUrl) {
+                            streamUrl = transformed
+                            Timber.tag(logTag).d("N-transform applied successfully")
+                        }
+                    } catch (e: Exception) {
+                        Timber.tag(logTag).e(e, "N-transform failed: ${e.message}")
+                    }
+                }
+
+                // Apply PoToken SECOND (after n-transform - main branch order)
+                // PoToken is base64; URL-encoding it breaks validation.
+                if (currentClient.useWebPoTokens && poToken?.streamingDataPoToken != null) {
+                    Timber.tag(logTag).d("Appending pot= parameter to stream URL")
+                    val separator = if ("?" in streamUrl) "&" else "?"
+                    streamUrl = "${streamUrl}${separator}pot=${poToken.streamingDataPoToken}"
+                }
+
+                streamExpiresInSeconds = streamPlayerResponse.streamingData?.expiresInSeconds
+                if (streamExpiresInSeconds == null) {
+                    // Keep a resolved stream if the response omits its expiry.
+                    streamExpiresInSeconds = DEFAULT_STREAM_EXPIRY_SECONDS
+                }
+
+                Timber.tag(logTag).d("Stream expires in: $streamExpiresInSeconds seconds")
+
+                val urlHost = try { java.net.URL(streamUrl).host } catch (e: Exception) { "unknown" }
+                Timber.tag(logTag).d("Stream URL host: $urlHost, pot length: ${poToken?.streamingDataPoToken?.length ?: 0}")
+
+                if (clientIndex == STREAM_FALLBACK_CLIENTS.size - 1 || isPrivatelyOwnedTrack) {
+                    if (isPrivatelyOwnedTrack) {
+                        Timber.tag(logTag).d("Skipping validation for privately owned track: ${currentClient.clientName}")
+                    } else {
+                        Timber.tag(logTag).d("Using last fallback client without validation: ${STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
+                    }
+                    Timber.tag(TAG).i("Playback: client=${currentClient.clientName}, videoId=$videoId, private=$isPrivatelyOwnedTrack")
+                    break@clientLoop
+                }
+
+                if (validateStatus(streamUrl, format?.contentLength)) {
+                    Timber.tag(logTag).d("Stream validated successfully with client: ${currentClient.clientName}")
+                    PlaybackLogManager.log(PlaybackLogLevel.INFO, "Stream validated", currentClient.clientName)
+                    Timber.tag(TAG).i("Playback: client=${currentClient.clientName}, videoId=$videoId")
+                    break@clientLoop
+                } else {
+                    Timber.tag(logTag).d("Stream validation failed for client: ${currentClient.clientName}")
+
+                    // For web clients: try alternate n-transform and re-validate (Zemer approach)
+                    if (currentClient.useWebPoTokens) {
+                        var nTransformWorked = false
+
+                        try {
+                            val nTransformed = CipherDeobfuscator.transformNParamInUrl(streamUrl)
+                            if (nTransformed != streamUrl) {
+                                Timber.tag(logTag).d("CipherDeobfuscator n-transform applied, re-validating...")
+                                if (validateStatus(nTransformed, format?.contentLength)) {
+                                    Timber.tag(logTag).d("N-transformed URL VALIDATED OK!")
+                                    streamUrl = nTransformed
+                                    nTransformWorked = true
+                                    Timber.tag(TAG).i("Playback: client=${currentClient.clientName}, videoId=$videoId (cipher n-transform)")
                                 }
                             }
+                        } catch (e: Exception) {
+                            Timber.tag(logTag).e(e, "CipherDeobfuscator n-transform error")
                         }
-                }
 
-            // MAX mode: take the clients' answers in the order they arrive, not the order they are
-            // ranked in, and stop waiting the moment one of them is as good as anything this
-            // account has ever been given — or a short grace after the first working stream.
-            // Reading them in rank order meant the fastest answer sat unread behind the slowest.
-            val ceilingName = ceilingKey(isLoggedIn, preferredCodec)
-            val hunting = huntingLossless(audioQuality)
-            if (probeForBest && attempts.isNotEmpty()) {
-                // Every tenth song still hears every client out, so a better stream the account
-                // has since become entitled to (a new subscription, say) raises the ceiling.
-                val ceiling = if (resolveCount.incrementAndGet() % 40 == 0) 0L else bestEverScore(ceilingName)
-                val pending = attempts.values.toMutableSet()
-                var firstValidAt = 0L
-                while (pending.isNotEmpty()) {
-                    val doneByClient = attempts.entries
-                        .filter { it.value.isCompleted && !it.value.isCancelled }
-                        .mapNotNull { (client, deferred) -> runCatching { deferred.getCompleted() }.getOrNull()?.let { client to it } }
-                        .filter { (_, attempt) -> attempt.valid && attempt.format != null }
-                    doneByClient.forEach { (client, attempt) ->
-                        if (isLosslessMime(attempt.format!!.mimeType)) noteLosslessClient(client.clientName)
-                    }
-                    val done = doneByClient.map { it.second }
-                    if (done.isNotEmpty() && firstValidAt == 0L) firstValidAt = System.currentTimeMillis()
-                    if (done.any { isLosslessMime(it.format!!.mimeType) }) break
-                    // A client that has given this account FLAC before and has not answered yet is
-                    // worth waiting for, a little longer than any other straggler.
-                    // While the hunt is on, any client still answering may be the one with it.
-                    val losslessPending = attempts.any { (client, deferred) ->
-                        !deferred.isCompleted && (hunting || client.clientName in losslessClients)
-                    }
-                    // A lossy ceiling is only the best this account has been given so far, not
-                    // proof there is nothing better: it used to end the wait the moment a lossy
-                    // stream matched it, before the client with the FLAC had answered.
-                    if (!losslessPending && ceiling > 0L && done.any { tierScore(it.format!!, preferredCodec) >= ceiling }) break
-                    val grace = if (losslessPending) LOSSLESS_GRACE_MS else STRAGGLER_GRACE_MS
-                    val graceLeft = if (firstValidAt == 0L) Long.MAX_VALUE
-                    else grace - (System.currentTimeMillis() - firstValidAt)
-                    if (graceLeft <= 0L) break
-                    select<Unit> {
-                        pending.forEach { deferred -> deferred.onAwait { pending.remove(deferred) } }
-                        if (graceLeft != Long.MAX_VALUE) onTimeout(graceLeft) {}
+                        if (nTransformWorked) break@clientLoop
                     }
                 }
+                }
+            } else {
+                val status = streamPlayerResponse?.playabilityStatus?.status ?: "Unknown"
+                val reason = streamPlayerResponse?.playabilityStatus?.reason ?: "No reason"
+                Timber.tag(logTag).d("Player response status not OK: $status, reason: $reason")
+                PlaybackLogManager.log(PlaybackLogLevel.WARNING, "Client failed: ${client.clientName}", "$status: $reason")
+                
             }
+        }
 
-            // Loudness, length and tracking: worth having, never worth holding a ready stream for.
-            // A metadata answer that fails or lags past a short grace no longer fails or stalls the
-            // song; whatever the stream client itself said stands in for it below.
-            val haveStream = attempts.values.any { it.isCompleted && !it.isCancelled &&
-                runCatching { it.getCompleted().valid }.getOrDefault(false) }
-            val metadataPlayerResponse: PlayerResponse? =
-                if (haveStream) {
-                    kotlinx.coroutines.withTimeoutOrNull(METADATA_GRACE_MS) {
-                        runCatching { metadataRequest.await() }.getOrNull()
-                    }
-                } else {
-                    runCatching { metadataRequest.await() }.getOrNull()
-                }
-            val fallbackMetadata = attempts.values.firstNotNullOfOrNull { deferred ->
-                if (deferred.isCompleted && !deferred.isCancelled) {
-                    runCatching { deferred.getCompleted().response }.getOrNull()
-                        ?.takeIf { it.playabilityStatus.status == "OK" }
-                } else null
-            }
-            val audioConfig = (metadataPlayerResponse ?: fallbackMetadata)?.playerConfig?.audioConfig
-            val videoDetails = (metadataPlayerResponse ?: fallbackMetadata)?.videoDetails
-            val playbackTracking = (metadataPlayerResponse ?: fallbackMetadata)?.playbackTracking
+        if (streamPlayerResponse == null) {
+            Timber.tag(logTag).e("Bad stream player response - all clients failed")
+            throw Exception("Bad stream player response")
+        }
 
-            val streamClients =
-                streamClientsInOrder.filterNot { client ->
-                    val blocked = isStreamClientTemporarilyBlocked(videoId, client.clientName)
-                    if (blocked) {
-                        Timber.tag(logTag).w("Temporarily blocked stream client for $videoId: ${client.clientName}")
-                    }
-                    blocked
-                }
-
-            val botDetectedClients = mutableSetOf<String>()
-            var gateFailure: PlaybackGateFailure? = null
-
-            var best: ValidatedStream? = null
-            var lossyAnswers = 0
-
-            for ((index, client) in streamClients.withIndex()) {
-                format = null
-                streamUrl = null
-                streamExpiresInSeconds = null
-                streamPlayerResponse = null
-
-                Timber.tag(logTag).v(
-                    "Trying ${if (client == MAIN_CLIENT) "MAIN_CLIENT" else "fallback client"} ${index + 1}/${streamClients.size}: ${client.clientName}"
-                )
-
-                if (client != MAIN_CLIENT && client.loginRequired && !isLoggedIn) {
-                    Timber.tag(logTag).w("Skipping client ${client.clientName} - requires login but user is not logged in")
-                    continue
-                }
-
-                val pending = attempts[client]
-                val attempt: ClientAttempt? =
-                    if (pending != null) {
-                        // MAX mode has already waited as long as it is going to; what is in is in.
-                        if (pending.isCompleted && !pending.isCancelled) runCatching { pending.getCompleted() }.getOrNull() else null
-                    } else {
-                        attemptClient(
-                            client = client,
-                            metadataClient = metadataClient,
-                            metadataRequest = metadataRequest,
-                            videoId = videoId,
-                            playlistId = playlistId,
-                            signatureTimestamp = signatureTimestamp,
-                            audioQuality = audioQuality,
-                            isMetered = networkMetered ?: connectivityManager.isActiveNetworkMetered,
-                            isLoggedIn = isLoggedIn,
-                            avoidCodecs = avoidCodecs,
-                            preferredCodec = preferredCodec,
-                        )
-                    }
-                if (attempt == null) {
-                    Timber.tag(logTag).i(
-                        "${client.clientName} still answering ${STRAGGLER_GRACE_MS}ms after a stream validated; not waiting for it"
-                    )
-                    continue
-                }
-                streamPlayerResponse = attempt.response
-
-                if (streamPlayerResponse == null) continue
-
-                if (streamPlayerResponse.playabilityStatus.status != "OK") {
-                    val reason = streamPlayerResponse.playabilityStatus.reason.orEmpty()
-                    val isLoginRecovery = isLoginRecoveryError(reason)
-                    val isBotDetection = isBotDetectionError(reason)
-                    Timber.tag(logTag).w(
-                        "Player response status not OK: ${streamPlayerResponse.playabilityStatus.status}, reason: $reason, loginRecovery: $isLoginRecovery, botDetection: $isBotDetection"
-                    )
-                    if (isLoginRecovery) {
-                        gateFailure = PlaybackGateFailure(
-                            clientName = client.clientName,
-                            status = streamPlayerResponse.playabilityStatus.status,
-                            reason = streamPlayerResponse.playabilityStatus.reason,
-                        )
-                    } else if (isBotDetection) {
-                        botDetectedClients.add(client.clientName)
-                    }
-                    continue
-                }
-
-                val selectedFormat = attempt.format
-                val selectedUrl = attempt.url
-                if (selectedFormat == null || selectedUrl == null) continue
-
-                format = selectedFormat
-                streamUrl = selectedUrl
-                streamExpiresInSeconds = streamPlayerResponse.streamingData?.expiresInSeconds
-                    ?: expirySecondsFromUrl(selectedUrl)
-
-                if (streamExpiresInSeconds == null) continue
-
-                Timber.tag(logTag).i("Format found: ${format.mimeType}, bitrate: ${format.bitrate}")
-                Timber.tag(logTag).v("Stream expires in: $streamExpiresInSeconds seconds")
-
-                val valid = attempt.valid
-                if (valid) {
-                    val validated = ValidatedStream(
-                        format = selectedFormat,
-                        url = selectedUrl,
-                        expiresInSeconds = streamExpiresInSeconds,
-                        response = streamPlayerResponse,
-                        clientName = client.clientName,
-                    )
-                    Timber.tag(logTag).i(
-                        "Stream validated successfully with client: ${client.clientName} @ ${validated.format.bitrate}bps"
-                    )
-
-                    // Keep the better of what we had and what this client offered.
-                    val incumbent = best
-                    if (incumbent == null ||
-                        formatScore(validated.format, preferredCodec) >
-                        formatScore(incumbent.format, preferredCodec)
-                    ) {
-                        best = validated
-                    }
-                    val bestSoFar = best!!
-
-                    if (!probeForBest) {
-                        // One client at a time, but not settling for the first lossy answer while a
-                        // lossless one may be a client or two away: the desktop app's rule.
-                        if (isLosslessMime(bestSoFar.format.mimeType) || !hunting ||
-                            ++lossyAnswers >= CLIENTS_ASKED_FOR_LOSSLESS
-                        ) break
-                        format = null
-                        streamUrl = null
-                        streamExpiresInSeconds = null
-                        streamPlayerResponse = null
-                        continue
-                    }
-
-                    // Every answer here is already in, so stopping early saves nothing and could
-                    // skip a FLAC answer from a client ranked further down. The two checks below
-                    // only shorten a probe that asks clients one by one (all of them blocked from
-                    // the parallel round).
-                    if (pending != null) {
-                        format = null
-                        streamUrl = null
-                        streamExpiresInSeconds = null
-                        streamPlayerResponse = null
-                        continue
-                    }
-                    // The best stream this account has been given all session: once a song's
-                    // stream is as good as that, no client still answering can beat it, so there
-                    // is nothing left to wait for. The same stream MAX mode would have picked,
-                    // without the grace period on every single play.
-                    val ceiling = bestEverScore(ceilingName)
-                    if (ceiling > 0L && tierScore(bestSoFar.format, preferredCodec) >= ceiling) {
-                        Timber.tag(logTag).i(
-                            "${bestSoFar.clientName} matches the best stream this account gets " +
-                                "(${bestSoFar.format.bitrate}bps); stopping the probe"
-                        )
-                        break
-                    }
-                    if (bestSoFar.format.bitrate >= MAX_MODE_TARGET_BITRATE_BPS) {
-                        Timber.tag(logTag).i(
-                            "Reached the MAX-mode bitrate target with ${bestSoFar.clientName} " +
-                                "(${bestSoFar.format.bitrate}bps); stopping the probe"
-                        )
-                        break
-                    }
-
-                    Timber.tag(logTag).i(
-                        "${client.clientName} tops out at ${validated.format.bitrate}bps, below the " +
-                            "${MAX_MODE_TARGET_BITRATE_BPS}bps target — probing the next client for a better stream"
-                    )
-                    format = null
-                    streamUrl = null
-                    streamExpiresInSeconds = null
-                    streamPlayerResponse = null
-                    continue
-                }
-
-                Timber.tag(logTag).w("Stream validation failed with client: ${client.clientName}, trying next fallback")
-                format = null
-                streamUrl = null
-                streamExpiresInSeconds = null
-                streamPlayerResponse = null
-            }
-
-            // The loop only stops early when a stream clears the MAX target; whatever else was still
-            // being asked is no longer wanted.
-            attempts.values.forEach { it.cancel() }
-            // Never left running: with no stream validated it would wait forever, and
-            // coroutineScope does not return while a child is still going.
-            stragglersDue?.cancel()
-
-            // Fall back to the best stream the probe found. Non-null only in MAX mode, and only
-            // when no single client cleared the target on its own.
-            best?.let { winner ->
-                val current = format
-                if (current == null ||
-                    formatScore(winner.format, preferredCodec) > formatScore(current, preferredCodec)
-                ) {
-                    Timber.tag(logTag).i(
-                        "Best available across all clients: ${winner.clientName} @ ${winner.format.bitrate}bps"
-                    )
-                    format = winner.format
-                    streamUrl = winner.url
-                    streamExpiresInSeconds = winner.expiresInSeconds
-                    streamPlayerResponse = winner.response
-                }
-            }
-
-            // Nobody still in the running had a stream: before giving up, the ones sitting out get
-            // their say. A client's verdict can be about one song, or a network blip that has passed.
-            if (format == null && !includeDeadClients && streamClientsInOrder.size < everyClient.size) {
-                metadataRequest.cancel()
-                return@coroutineScope playerResponseForPlaybackOnce(
-                    videoId = videoId,
-                    playlistId = playlistId,
-                    audioQuality = audioQuality,
-                    connectivityManager = connectivityManager,
-                    preferredStreamClient = preferredStreamClient,
-                    networkMetered = networkMetered,
-                    avoidCodecs = avoidCodecs,
-                    preferredCodec = preferredCodec,
-                    includeDeadClients = true,
-                )
-            }
-
-            if (streamPlayerResponse == null) {
-                gateFailure?.let { failure ->
-                    Timber.tag(logTag).w(
-                        "Playback requires login recovery for $videoId via ${failure.clientName} (${failure.status}): ${failure.reason.orEmpty()}"
-                    )
-                    throw LoginRequiredForPlaybackException(
-                        videoId = videoId,
-                        targetUrl = "https://music.youtube.com/watch?v=$videoId",
-                        reason = failure.reason,
-                    )
-                }
-                if (botDetectedClients.isNotEmpty()) {
-                    Timber.tag(logTag).e("Bot detection triggered on clients: $botDetectedClients - all clients failed")
-                    throw PlaybackException(
-                        "Sign in to confirm you're not a bot",
-                        null,
-                        PlaybackException.ERROR_CODE_REMOTE_ERROR
-                    )
-                }
-                Timber.tag(logTag).e("Bad stream player response - all clients failed")
-                throw Exception("Bad stream player response")
-            }
-
-            if (streamPlayerResponse.playabilityStatus.status != "OK") {
-                val errorReason = streamPlayerResponse.playabilityStatus.reason
-                if (isLoginRecoveryError(errorReason.orEmpty())) {
-                    Timber.tag(logTag).w("Playback requires login recovery for $videoId: $errorReason")
-                    throw LoginRequiredForPlaybackException(
-                        videoId = videoId,
-                        targetUrl = "https://music.youtube.com/watch?v=$videoId",
-                        reason = errorReason,
-                    )
-                }
-                Timber.tag(logTag).e("Playability status not OK: $errorReason")
-                throw PlaybackException(
-                    errorReason,
-                    null,
-                    PlaybackException.ERROR_CODE_REMOTE_ERROR
-                )
-            }
-
-            // A stream that works but came without expiresInSeconds was being thrown away - a song
-            // that would have played, failed. Its URL carries its own expiry; read it from there.
-            if (streamExpiresInSeconds == null) streamExpiresInSeconds = streamUrl?.let(::expirySecondsFromUrl)
-
-            if (streamExpiresInSeconds == null) {
-                Timber.tag(logTag).e("Missing stream expire time")
-                throw Exception("Missing stream expire time")
-            }
-
-            if (format == null) {
-                Timber.tag(logTag).e("Could not find suitable format for quality: $audioQuality. Available formats from last client: ${streamPlayerResponse.streamingData?.adaptiveFormats?.filter { it.isAudio }?.map { "${it.mimeType} @ ${it.bitrate}bps (itag: ${it.itag})" }}")
-                throw Exception("Could not find format for quality: $audioQuality")
-            }
-
-            if (streamUrl == null) {
-                Timber.tag(logTag).e("Could not find stream url for format: ${format.mimeType}, itag: ${format.itag}")
-                throw Exception("Could not find stream url")
-            }
-
-            Timber.tag(logTag).i("Successfully obtained playback data with format: ${format.mimeType}, bitrate: ${format.bitrate}")
-            val servedBy = streamUrl.toHttpUrlOrNull()?.queryParameter("c")
-            val servedClient = streamClientsInOrder.firstOrNull { it.clientName.equals(servedBy, ignoreCase = true) }
-            servedClient?.let { lastWorkingClient = it }
-            if (probeForBest) recordBestScore(ceilingName, tierScore(format, preferredCodec))
-            if (isLosslessMime(format.mimeType)) {
-                servedClient?.let { noteLosslessClient(it.clientName) }
-            } else if (hunting) {
-                // Heard out and none had it: this song has no lossless rendition, or nobody here is
-                // offered one. Either way the next songs don't wait for it for a while.
-                noLosslessUntil = System.currentTimeMillis() + NO_LOSSLESS_FOR_MS
-            }
-
-            streamUrlCache[buildCacheKey(videoId, format.itag)] =
-                CachedStreamUrl(
-                    url = streamUrl,
-                    expiresAtMs = System.currentTimeMillis() + (streamExpiresInSeconds * 1000L),
-                )
-
-            PlaybackData(
-                audioConfig,
-                videoDetails,
-                playbackTracking,
-                format,
-                streamUrl,
-                streamExpiresInSeconds,
+        if (streamPlayerResponse.playabilityStatus.status != "OK") {
+            val errorReason = streamPlayerResponse.playabilityStatus.reason
+            Timber.tag(logTag).e("Playability status not OK: $errorReason")
+            throw PlaybackException(
+                errorReason,
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR
             )
         }
-    }
-    /**
-     * One client's part of [playerResponseForPlaybackOnce]: its player response, the first usable
-     * candidate and URL, and whether that URL validates. Exactly what the loop used to do inline for
-     * each client, minus the decision — which stays in the loop, so the choice between clients is
-     * unchanged whether this runs lazily or for all of them at once.
-     */
-    private suspend fun attemptClient(
-        client: YouTubeClient,
-        metadataClient: YouTubeClient,
-        metadataRequest: Deferred<PlayerResponse?>,
-        videoId: String,
-        playlistId: String?,
-        signatureTimestamp: Int?,
-        audioQuality: AudioQuality,
-        isMetered: Boolean,
-        isLoggedIn: Boolean,
-        avoidCodecs: Set<String>,
-        preferredCodec: AudioCodec,
-    ): ClientAttempt {
-        val attempt = askClient(
-            client, metadataClient, metadataRequest, videoId, playlistId, signatureTimestamp,
-            audioQuality, isMetered, isLoggedIn, avoidCodecs, preferredCodec,
+
+        if (format == null) {
+            val status = streamPlayerResponse.playabilityStatus.status
+            val reason = streamPlayerResponse.playabilityStatus.reason
+            val detail = buildString {
+                append("No playable audio source was returned")
+                if (!status.isNullOrBlank()) append(" (status: $status)")
+                if (!reason.isNullOrBlank()) append(": $reason")
+            }
+            Timber.tag(logTag).e(detail)
+            // Report this as a remote playback error so ExoPlayer does not retry it as I/O.
+            throw PlaybackException(
+                detail,
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR,
+            )
+        }
+
+        if (streamUrl == null) {
+            val detail = "A playable audio format was returned, but no stream URL could be resolved"
+            Timber.tag(logTag).e("$detail (itag=${format.itag}, mimeType=${format.mimeType})")
+            throw PlaybackException(
+                detail,
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR,
+            )
+        }
+        // Keep a playable stream if the response omitted its expiry.
+        val expiresInSeconds = streamExpiresInSeconds ?: DEFAULT_STREAM_EXPIRY_SECONDS
+
+        Timber.tag(logTag).d("Successfully obtained playback data with format: ${format.mimeType}, bitrate: ${format.bitrate}")
+        // Prefer authenticated metadata when ready; otherwise use the main response.
+        val metadataResponse = metaDeferred?.let { withTimeoutOrNull(MetadataWaitMs) { it.await() } }
+        if (metaDeferred != null && metadataResponse == null) {
+            Timber.tag(logTag).w("Metadata not ready within ${MetadataWaitMs}ms -- playing without it")
+        }
+        PlaybackData(
+            metadataResponse?.playerConfig?.audioConfig ?: mainPlayerResponse.playerConfig?.audioConfig,
+            metadataResponse?.videoDetails ?: mainPlayerResponse.videoDetails,
+            metadataResponse?.playbackTracking ?: mainPlayerResponse.playbackTracking,
+            format,
+            streamUrl,
+            expiresInSeconds,
         )
-        val key = deadKey(client, isLoggedIn)
-        if (attempt.valid) {
-            deadClientsUntil.remove(key)
-        } else {
-            deadClientsUntil[key] = System.currentTimeMillis() + DEAD_CLIENT_MS
-        }
-        return attempt
+    }.onFailure { e ->
+        Timber.tag(logTag).e(e, "Playback resolution failed")
+        PlaybackLogManager.log(PlaybackLogLevel.ERROR, "Playback failed", "${e::class.simpleName}: ${e.message}")
     }
-
-    private suspend fun askClient(
-        client: YouTubeClient,
-        metadataClient: YouTubeClient,
-        metadataRequest: Deferred<PlayerResponse?>,
-        videoId: String,
-        playlistId: String?,
-        signatureTimestamp: Int?,
-        audioQuality: AudioQuality,
-        isMetered: Boolean,
-        isLoggedIn: Boolean,
-        avoidCodecs: Set<String>,
-        preferredCodec: AudioCodec,
-    ): ClientAttempt {
-        val response =
-            if (client == metadataClient) {
-                metadataRequest.await()
-            } else {
-                Timber.tag(logTag).i("Fetching player response for fallback client: ${client.clientName}")
-                YouTube.player(videoId, playlistId, client, signatureTimestamp).getOrNull()
-            } ?: return ClientAttempt(response = null)
-
-        if (response.playabilityStatus.status != "OK") return ClientAttempt(response)
-
-        val candidates =
-            selectAudioFormatCandidates(
-                response,
-                audioQuality,
-                isMetered,
-                avoidCodecs = avoidCodecs,
-                preferredCodec = preferredCodec,
-            )
-        if (candidates.isEmpty()) return ClientAttempt(response)
-
-        // Only a logged-in session gets served previews, so only then is the real length needed.
-        val expectedDurationMs =
-            if (isLoggedIn) {
-                // The client's own answer carries the length too; waiting on the separate metadata
-                // request here held every client's validation behind the slowest of them.
-                (response.videoDetails?.lengthSeconds?.toLongOrNull()?.takeIf { it > 0 }
-                    ?: runCatching { metadataRequest.await() }.getOrNull()
-                        ?.videoDetails?.lengthSeconds?.toLongOrNull()?.takeIf { it > 0 })
-                    ?.times(1000L)
-            } else {
-                null
-            }
-
-        var selectedFormat: PlayerResponse.StreamingData.Format? = null
-        var selectedUrl: String? = null
-
-        for (candidate in candidates.asSequence().take(6)) {
-            if (isLoggedIn && expectedDurationMs != null && isLikelyPreview(candidate, expectedDurationMs)) continue
-            if (shouldSkipCipheredWebCandidate(client, candidate)) continue
-            val cacheKey = buildCacheKey(videoId, candidate.itag)
-            val cached = streamUrlCache[cacheKey]
-            val candidateUrl =
-                if (cached != null && cached.expiresAtMs > System.currentTimeMillis()) {
-                    cached.url
-                } else {
-                    synchronized(decipherLock) { findUrlOrNull(candidate, videoId, client) }
-                } ?: continue
-            selectedFormat = candidate
-            selectedUrl = candidateUrl
-            break
-        }
-
-        if (selectedFormat == null || selectedUrl == null) return ClientAttempt(response)
-
-        // Validated only when the loop would have validated it: a response with no expiry is
-        // skipped there before it gets that far.
-        val valid =
-            response.streamingData?.expiresInSeconds != null &&
-                validateStatus(selectedUrl, client.userAgent)
-
-        return ClientAttempt(response, selectedFormat, selectedUrl, valid)
-    }
-
-    /** A picture-only stream for the player's video mode, and the user agent it must be fetched with. */
-    data class VideoStream(val url: String, val userAgent: String, val width: Int, val height: Int, val contentLength: Long?)
-
-    /**
-     * The best video-only stream of [videoId] up to [maxHeight], for showing the music video in
-     * the player while the audio keeps playing from its own stream.
-     *
-     * H.264 in MP4 first: every phone decodes it in hardware, where VP9 and AV1 are a lottery on
-     * mid-range chips and a software decode of 720p video next to the audio pipeline is exactly
-     * the stutter this must not cause. Walks the same clients as audio playback, in the same order.
-     */
-    suspend fun videoStreamForDisplay(videoId: String, maxHeight: Int = 720): Result<VideoStream> = runCatching {
-        val signatureTimestamp = getSignatureTimestampOrNull(videoId)
-        val isLoggedIn = YouTube.cookie != null
-        // The order the Windows app found works for pictures: visionOS, iPadOS and iOS first, whose
-        // URLs come ready to play. WEB_REMIX's are scrambled and hang on YouTube's player script
-        // parsing cleanly, and the Android clients' picture streams are withheld without a proof
-        // token — which is why taking the first client that answered so often meant no video.
-        val usable = (listOf(VISIONOS, IPADOS, IOS) + STREAM_FALLBACK_CLIENTS.toList() + MAIN_CLIENT).distinct()
-            .filter { !it.loginRequired || isLoggedIn }
-
-        /** A client's best picture-only stream, and its single-file rendition kept back as a fallback. */
-        suspend fun ask(client: YouTubeClient): Pair<VideoStream?, VideoStream?> {
-            val response = YouTube.player(videoId, null, client, signatureTimestamp).getOrNull()
-                ?: return null to null
-            if (response.playabilityStatus.status != "OK") return null to null
-            val streaming = response.streamingData ?: return null to null
-            val candidates = streaming.adaptiveFormats
-                .filter { !it.isAudio && (it.height ?: 0) in 1..maxHeight }
-                .filter { it.url != null || it.signatureCipher != null || it.cipher != null }
-                .sortedWith(
-                    // A direct URL first of all: a 720p that plays beats a 1080p that can't be
-                    // unscrambled. Then H.264 in MP4, which every phone decodes in hardware.
-                    compareByDescending<PlayerResponse.StreamingData.Format> { it.url != null }
-                        .thenByDescending { it.mimeType.startsWith("video/mp4") && "avc1" in it.mimeType }
-                        .thenByDescending { it.height ?: 0 }
-                        .thenByDescending { it.fps ?: 0 },
-                )
-            for (candidate in candidates.take(4)) {
-                val url = synchronized(decipherLock) { findUrlOrNull(candidate, videoId, client) } ?: continue
-                // Asked before it is handed over, as the Windows app does: a URL that is refused
-                // now would only become a black box and a "couldn't play" a second later.
-                if (!validateStatus(url, client.userAgent)) continue
-                return VideoStream(url, client.userAgent, candidate.width ?: 0, candidate.height ?: 0, candidate.contentLength) to null
-            }
-            // This client's one single-file rendition (360p, picture and sound) is kept back rather
-            // than played: a client further down may still have the real picture.
-            val muxed = streaming.formats.orEmpty()
-                .filter { (it.height ?: 0) in 1..maxHeight }
-                .maxByOrNull { it.height ?: 0 }
-                ?: return null to null
-            val url = synchronized(decipherLock) { findUrlOrNull(muxed, videoId, client) }
-            return null to if (url != null && validateStatus(url, client.userAgent)) {
-                VideoStream(url, client.userAgent, muxed.width ?: 0, muxed.height ?: 0, muxed.contentLength)
-            } else {
-                null
-            }
-        }
-
-        var muxedFallback: VideoStream? = null
-        // The three that usually answer are asked at once, and their answers are taken in the order
-        // above, not in the order they arrive. One after another, each a player request and a status
-        // check, was most of the wait after tapping Video; but the fastest answer is not always one
-        // that plays (an iOS stream that came back first failed to parse and cost a full retry).
-        val raced = withContext(Dispatchers.IO) {
-            coroutineScope {
-                val asked = usable.take(3).map { client -> async { ask(client) } }
-                var picture: VideoStream? = null
-                for ((index, answer) in asked.withIndex()) {
-                    val (stream, muxed) = answer.await()
-                    if (muxedFallback == null) muxedFallback = muxed
-                    if (stream != null) {
-                        picture = stream
-                        asked.drop(index + 1).forEach { it.cancel() }
-                        break
-                    }
-                }
-                picture
-            }
-        }
-        if (raced != null) return@runCatching raced
-        for (client in usable.drop(3)) {
-            val (picture, muxed) = withContext(Dispatchers.IO) { ask(client) }
-            if (picture != null) return@runCatching picture
-            if (muxedFallback == null) muxedFallback = muxed
-        }
-        muxedFallback ?: error("No video stream for $videoId")
-    }
-
     /**
      * Simple player response intended to use for metadata only.
      * Stream URLs of this response might not work so don't use them.
@@ -1181,346 +1157,97 @@ object YTPlayerUtils {
         videoId: String,
         playlistId: String? = null,
     ): Result<PlayerResponse> {
-        Timber.tag(logTag).i("Fetching metadata-only player response for videoId: $videoId using MAIN_CLIENT: ${MAIN_CLIENT.clientName}")
-        return YouTube.player(videoId, playlistId, client = MAIN_CLIENT)
+        Timber.tag(logTag).d("Fetching metadata-only player response for videoId: $videoId using MAIN_CLIENT: ${MAIN_CLIENT.clientName}")
+        return YouTube.player(videoId, playlistId, client = WEB_REMIX) // ANDROID_VR does not work with history
             .onSuccess { Timber.tag(logTag).d("Successfully fetched metadata") }
             .onFailure { Timber.tag(logTag).e(it, "Failed to fetch metadata") }
     }
 
-    private fun findFormat(
-        playerResponse: PlayerResponse,
-        audioQuality: AudioQuality,
-        connectivityManager: ConnectivityManager,
-        // optional override from user preference; if non-null, use this instead of ConnectivityManager
-        networkMetered: Boolean? = null,
-        avoidCodecs: Set<String> = emptySet(),
-        preferredCodec: AudioCodec = AudioCodec.AUTO,
-    ): PlayerResponse.StreamingData.Format? {
-        val isMetered = networkMetered ?: connectivityManager.isActiveNetworkMetered
-        return selectAudioFormatCandidates(
-            playerResponse,
-            audioQuality,
-            isMetered,
-            avoidCodecs = avoidCodecs,
-            preferredCodec = preferredCodec,
-        ).firstOrNull()
+    private suspend fun validateStatus(url: String, contentLength: Long?): Boolean {
+        val result = YouTube.probeAudioStream(url, contentLength)
+        Timber.tag(logTag).d("Stream URL validation result: $result")
+        return result == AudioStreamProbeResult.RANGE_READABLE || result == AudioStreamProbeResult.PROGRESSIVE_READABLE
     }
+    data class SignatureTimestampResult(
+        val timestamp: Int?,
+        val isAgeRestricted: Boolean
+    )
 
-    private fun selectAudioFormatCandidates(
-        playerResponse: PlayerResponse,
-        audioQuality: AudioQuality,
-        networkMetered: Boolean,
-        avoidCodecs: Set<String> = emptySet(),
-        preferredCodec: AudioCodec = AudioCodec.AUTO,
-    ): List<PlayerResponse.StreamingData.Format> {
-        Timber.tag(logTag).i("Finding format with audioQuality: $audioQuality, network metered: $networkMetered")
-
-        val audioFormats =
-            playerResponse.streamingData?.adaptiveFormats
-                ?.asSequence()
-                ?.filter { it.isAudio && it.bitrate > 0 }
-                ?.filter { it.url != null || it.signatureCipher != null || it.cipher != null }
-                ?.filter { format ->
-                    val codec = extractCodec(format.mimeType)?.lowercase()
-                    codec == null || codec !in avoidCodecs
-                }
-                ?.toList()
-                .orEmpty()
-
-        if (audioFormats.isEmpty()) return emptyList()
-
-        val effectiveQuality =
-            when (audioQuality) {
-                // Never downgrade on metered networks — the user chose HIGHEST/AUTO and the
-                // track selector already enforces bandwidth limits at the ExoPlayer layer.
-                AudioQuality.AUTO -> AudioQuality.HIGHEST
-                else -> audioQuality
-            }
-
-        // A *ceiling*, not a target. Below, `belowOrEqual` filters the candidate list to formats
-        // at or under this value, so any finite number here caps fidelity. HIGHEST used to sit at
-        // 320_000, which sounds unbounded but isn't: it silently discarded any format above it.
-        // null means "no ceiling at all" — sort every candidate by descending bitrate and take
-        // the best the server offers.
-        val targetBitrateBps =
-            when (effectiveQuality) {
-                AudioQuality.LOW -> 70_000
-                // Raised from 160_000: YouTube Music's adaptive AAC stream peaks at 256 kbps,
-                // so the old ceiling silently discarded the best available track.
-                AudioQuality.HIGH -> 256_000
-                AudioQuality.HIGHEST -> null
-                AudioQuality.AUTO -> null
-            }
-        // A lossless rendition goes first whenever YouTube offers one, ahead of a direct URL too: if it
-        // can't be deciphered, the next candidate is tried. Only the data-saving setting rules it out.
-        val losslessFirst = effectiveQuality != AudioQuality.LOW
-
-        // Codec preference sits above bitrate: picking AAC has to mean AAC even when the Opus
-        // rendition is the fatter one, which on a free account it always is. It sits *below*
-        // `url != null` because a direct URL still beats a ciphered one -- deciphering can fail,
-        // and a codec preference is not worth a failed stream. With AudioCodec.AUTO the term is
-        // constant and the order collapses back to pure bitrate.
-        val preferHigher =
-            compareByDescending<PlayerResponse.StreamingData.Format> { losslessFirst && isLosslessMime(it.mimeType) }
-                .thenByDescending { it.url != null }
-                .thenByDescending { codecPriority(it, preferredCodec) }
-                .thenByDescending { it.bitrate }
-                .thenByDescending { codecRank(extractCodec(it.mimeType)) }
-                .thenByDescending { it.audioSampleRate ?: 0 }
-
-        val preferLowerAboveTarget =
-            compareByDescending<PlayerResponse.StreamingData.Format> { it.url != null }
-                .thenByDescending { codecPriority(it, preferredCodec) }
-                .thenBy { it.bitrate }
-                .thenByDescending { codecRank(extractCodec(it.mimeType)) }
-                .thenByDescending { it.audioSampleRate ?: 0 }
-
-        val candidates =
-            if (targetBitrateBps == null) {
-                audioFormats.sortedWith(preferHigher)
-            } else {
-                val belowOrEqual = audioFormats.filter { it.bitrate <= targetBitrateBps || (losslessFirst && isLosslessMime(it.mimeType)) }
-                if (belowOrEqual.isNotEmpty()) {
-                    belowOrEqual.sortedWith(preferHigher)
+    private fun getSignatureTimestampOrNull(videoId: String): SignatureTimestampResult {
+        Timber.tag(logTag).d("Getting signature timestamp for videoId: $videoId")
+        val result = NewPipeExtractor.getSignatureTimestamp(videoId)
+        return result.fold(
+            onSuccess = { timestamp ->
+                Timber.tag(logTag).d("Signature timestamp obtained: $timestamp")
+                SignatureTimestampResult(timestamp, isAgeRestricted = false)
+            },
+            onFailure = { error ->
+                val isAgeRestricted = error.message?.contains("age-restricted", ignoreCase = true) == true ||
+                    error.cause?.message?.contains("age-restricted", ignoreCase = true) == true
+                if (isAgeRestricted) {
+                    Timber.tag(logTag).d("Age-restricted content detected from NewPipe")
+                    Timber.tag(TAG).i("Age-restricted detected early via NewPipe: videoId=$videoId")
                 } else {
-                    val aboveOrEqual = audioFormats.filter { it.bitrate >= targetBitrateBps }
-                    if (aboveOrEqual.isNotEmpty()) aboveOrEqual.sortedWith(preferLowerAboveTarget)
-                    else audioFormats.sortedWith(preferHigher)
+                    Timber.tag(logTag).e(error, "Failed to get signature timestamp")
+                    reportException(error)
                 }
+                SignatureTimestampResult(null, isAgeRestricted)
             }
-
-        Timber.tag(logTag)
-            .v(
-                "Available audio formats: ${
-                    candidates.take(12).map {
-                        val codec = extractCodec(it.mimeType)
-                        val direct = if (it.url != null) "direct" else "cipher"
-                        "${it.mimeType} ($direct, codec=${codec ?: "unknown"}) @ ${it.bitrate}bps"
-                    }
-                }"
-            )
-
-        return candidates
-    }
-
-    private fun extractCodec(mimeType: String): String? {
-        val match = Regex("""codecs="([^"]+)"""").find(mimeType) ?: return null
-        return match.groupValues.getOrNull(1)?.split(",")?.firstOrNull()?.trim()
-    }
-
-    private fun isCipheredFormat(format: PlayerResponse.StreamingData.Format): Boolean {
-        return format.url == null && (format.signatureCipher != null || format.cipher != null)
-    }
-
-    private fun shouldSkipCipheredWebCandidate(
-        client: YouTubeClient,
-        format: PlayerResponse.StreamingData.Format,
-    ): Boolean {
-        if (!YouTube.webClientPoTokenEnabled) return false
-        if (!StreamClientUtils.isWebClient(client.clientName)) return false
-        if (!isCipheredFormat(format)) return false
-
-        Timber.tag(logTag).w(
-            "Skipping ciphered ${client.clientName} stream candidate while Web PoToken is enabled; using a direct URL or fallback client instead"
         )
-        return true
     }
 
-    /**
-     * 1 when this format is the codec the user asked for, 0 otherwise.
-     *
-     * Deliberately binary rather than a ranked list. The preference answers one question --
-     * "is this the stream I wanted?" -- and everything past that is decided on bitrate, so a
-     * user who picks AAC and is served only Opus still gets the best Opus available instead of
-     * an arbitrary reshuffle.
-     */
-    private fun codecPriority(
-        format: PlayerResponse.StreamingData.Format,
-        preferred: AudioCodec,
-    ): Int {
-        if (preferred == AudioCodec.AUTO) return 0
-        val codec = extractCodec(format.mimeType)?.lowercase() ?: return 0
-        return when (preferred) {
-            // AAC is preferred for its offload and for the 256 kbps Premium rendition (141, 774). The
-            // 128 kbps AAC a free account is given (140) is worse than the ~160 kbps Opus beside it,
-            // so it gets no preference: there the Opus wins on bitrate, and AAC still wins wherever
-            // the good AAC exists.
-            AudioCodec.AAC -> if (codec.contains("mp4a") && (format.itag == 141 || format.itag == 774 || format.bitrate >= 192_000)) 1 else 0
-            AudioCodec.OPUS -> if (codec.contains("opus")) 1 else 0
-            AudioCodec.AUTO -> 0
-        }
-    }
-
-    /**
-     * The value MAX mode maximises when comparing what different clients offered.
-     *
-     * It has to agree with the comparator used *within* a client, or the two fight: the
-     * selector would hand back the preferred codec from client A, and then the probe would
-     * throw it away because client B answered with a higher-bitrate stream in the codec the
-     * user asked not to have. Codec preference is the high-order term for exactly that reason;
-     * bitrate breaks ties beneath it. With [AudioCodec.AUTO] the first term is always 0 and
-     * this degenerates to a plain bitrate comparison, which is the old behaviour.
-     */
-    private fun formatScore(
-        format: PlayerResponse.StreamingData.Format,
-        preferred: AudioCodec,
-    ): Long =
-        (if (isLosslessMime(format.mimeType)) 200_000_000L else 0L) +
-            codecPriority(format, preferred) * 100_000_000L + format.bitrate.toLong()
-
-    fun isLosslessMime(mimeType: String): Boolean {
-        val mime = mimeType.lowercase()
-        return "flac" in mime || "alac" in mime
-    }
-
-    private fun codecRank(codec: String?): Int =
-        when {
-            codec.isNullOrBlank() -> 0
-            // AAC (mp4a) ranks above Opus: YouTube Music's peak stream is 256 kbps AAC, and at
-            // equal bitrate it carries more detail than the Opus encode at the same rate.
-            codec.contains("mp4a", ignoreCase = true) -> 3
-            codec.contains("opus", ignoreCase = true) -> 2
-            else -> 1
-        }
-    private fun isLikelyPreview(
-        format: PlayerResponse.StreamingData.Format,
-        expectedDurationMs: Long,
-    ): Boolean {
-        val approx = format.approxDurationMs?.toLongOrNull() ?: return false
-        if (expectedDurationMs < 90_000L) return false
-        return approx in 1L..(minOf(90_000L, (expectedDurationMs * 9L) / 10L))
-    }
-    /**
-     * Checks if the stream url returns a successful status.
-     * If this returns true the url is likely to work.
-     * If this returns false the url might cause an error during playback.
-     */
-    private fun validateStatus(url: String, userAgent: String): Boolean {
-        Timber.tag(logTag).v("Validating stream URL status")
-        try {
-            val httpUrl = url.toHttpUrlOrNull()
-            val clientParam = httpUrl?.queryParameter("c")?.trim().orEmpty()
-
-            val resolvedUserAgent = StreamClientUtils.resolveUserAgent(clientParam).ifEmpty { userAgent }
-            val originReferer = StreamClientUtils.resolveOriginReferer(clientParam)
-
-            // The first piece exactly as playback will ask for it. A one-byte probe passed URLs that
-            // then refused every real read — the iOS client's, on every song tried — so the song was
-            // handed a stream that could not play, and sat at 00:00 until it was skipped. Only the
-            // status is read; the body is never downloaded.
-            val firstPiece = "bytes=0-${PLAYBACK_PIECE_BYTES - 1}"
-            val probeRanges =
-                if (StreamClientUtils.isWebClient(clientParam)) {
-                    listOf(firstPiece, "bytes=262144-262145", "bytes=1048576-1048577")
-                } else {
-                    listOf(firstPiece)
-                }
-
-            for (range in probeRanges) {
-                val rangeRequest =
-                    okhttp3.Request.Builder()
-                        .get()
-                        .header("User-Agent", resolvedUserAgent)
-                        .header("Range", range)
-                        .apply {
-                            originReferer.origin?.let { header("Origin", it) }
-                            originReferer.referer?.let { header("Referer", it) }
-                        }.url(url)
-                        .build()
-
-                val code = currentStreamClient().newCall(rangeRequest).execute().use { response -> response.code }
-                if (code == 403) return false
-                if (code !in 200..399 && code != 416) return false
-            }
-
-            return true
-        } catch (e: Exception) {
-            Timber.tag(logTag).e(e, "Stream URL validation failed with exception")
-            reportException(e)
-        }
-        return false
-    }
-    /**
-     * Wrapper around the [NewPipeUtils.getSignatureTimestamp] function which reports exceptions
-     */
-    private fun getSignatureTimestampOrNull(
-        videoId: String
-    ): Int? {
-        Timber.tag(logTag).i("Getting signature timestamp for videoId: $videoId")
-        return NewPipeUtils.getSignatureTimestamp(videoId)
-            .onSuccess { Timber.tag(logTag).i("Signature timestamp obtained: $it") }
-            .onFailure {
-                Timber.tag(logTag).e(it, "Failed to get signature timestamp")
-                reportException(it)
-            }
-            .getOrNull()
-    }
-    /**
-     * Wrapper around the [NewPipeUtils.getStreamUrl] function which reports exceptions.
-     * Also patches cver to match the client version.
-     */
-    private fun findUrlOrNull(
+    private suspend fun findUrlOrNull(
         format: PlayerResponse.StreamingData.Format,
         videoId: String,
-        client: YouTubeClient? = null,
+        playerResponse: PlayerResponse,
+        skipNewPipe: Boolean = false
     ): String? {
-        Timber.tag(logTag).i("Finding stream URL for format: ${format.mimeType}, videoId: $videoId")
-        var url = NewPipeUtils.getStreamUrl(format, videoId, client)
-            .onSuccess { Timber.tag(logTag).i("Stream URL obtained successfully") }
-            .onFailure {
-                Timber.tag(logTag).e(it, "Failed to get stream URL")
-                reportException(it)
+        Timber.tag(logTag).d("Finding stream URL for format: ${format.mimeType}, videoId: $videoId, skipNewPipe: $skipNewPipe")
+
+        if (!format.url.isNullOrEmpty()) {
+            Timber.tag(logTag).d("Using URL from format directly")
+            return format.url
+        }
+
+        val signatureCipher = format.signatureCipher ?: format.cipher
+        if (!signatureCipher.isNullOrEmpty()) {
+            Timber.tag(logTag).d("Format has signatureCipher, using custom deobfuscation")
+            val customDeobfuscatedUrl = CipherDeobfuscator.deobfuscateStreamUrl(signatureCipher, videoId)
+            if (customDeobfuscatedUrl != null) {
+                Timber.tag(logTag).d("Stream URL obtained via custom cipher deobfuscation")
+                return customDeobfuscatedUrl
             }
-            .getOrNull() ?: return null
-
-        // Patch cver in the URL to match the client we actually used
-        if (client != null) {
-            url = StreamClientUtils.patchClientVersion(url, client.clientVersion)
+            Timber.tag(logTag).d("Custom cipher deobfuscation failed")
         }
 
-        return url
-    }
-
-    /** Seconds until a googlevideo URL stops working, from its own `expire` stamp; six hours when it has none. */
-    private fun expirySecondsFromUrl(url: String): Int {
-        val expireAt = url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()
-        val left = expireAt?.let { it - System.currentTimeMillis() / 1000 }
-        return (left ?: 21_600L).coerceIn(60L, 21_600L).toInt()
-    }
-
-    private fun buildCacheKey(videoId: String, itag: Int): String {
-        return "$videoId:$itag"
-    }
-
-    private fun isBotDetectionError(reason: String): Boolean {
-        val lower = reason.lowercase(Locale.US)
-        return "bot" in lower ||
-            "unusual traffic" in lower ||
-            "automated" in lower ||
-            "confirm" in lower && "not a" in lower ||
-            "not a robot" in lower ||
-            "verify" in lower && "human" in lower
-    }
-
-    private fun isLoginRecoveryError(reason: String): Boolean {
-        val lower = reason.lowercase(Locale.US)
-        return "confirm your age" in lower ||
-            "age-restricted" in lower ||
-            "age restricted" in lower ||
-            "inappropriate for some users" in lower ||
-            "mature audiences" in lower ||
-            "adult" in lower && "sign in" in lower ||
-            "allow" in lower && "youtube music" in lower
-    }
-
-    fun isBotDetectionException(error: PlaybackException): Boolean {
-        val message = error.message.orEmpty()
-        if (isBotDetectionError(message)) return true
-        var cause: Throwable? = error.cause
-        while (cause != null) {
-            if (isBotDetectionError(cause.message.orEmpty())) return true
-            cause = cause.cause
+        if (skipNewPipe) {
+            Timber.tag(logTag).d("Skipping NewPipe methods for age-restricted content")
+            return null
         }
-        return false
+
+        val deobfuscatedUrl = NewPipeExtractor.getStreamUrl(format, videoId)
+        if (deobfuscatedUrl != null) {
+            Timber.tag(logTag).d("Stream URL obtained via NewPipe deobfuscation")
+            return deobfuscatedUrl
+        }
+
+        Timber.tag(logTag).d("Trying StreamInfo fallback for URL")
+        val streamUrls = YouTube.getNewPipeStreamUrls(videoId)
+        if (streamUrls.isNotEmpty()) {
+            val streamUrl = streamUrls.find { it.first == format.itag }?.second
+            if (streamUrl != null) {
+                Timber.tag(logTag).d("Stream URL obtained from StreamInfo")
+                return streamUrl
+            }
+
+
+        }
+
+        Timber.tag(logTag).e("Failed to get stream URL")
+        return null
+    }
+
+    fun forceRefreshForVideo(videoId: String) {
+        Timber.tag(logTag).d("Force refreshing for videoId: $videoId")
     }
 }

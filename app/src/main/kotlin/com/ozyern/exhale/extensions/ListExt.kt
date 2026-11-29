@@ -1,15 +1,13 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.extensions
 
-import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.db.entities.Album
+import com.ozyern.exhale.db.entities.Playlist
+import com.ozyern.exhale.db.entities.Song
 
 fun <T> List<T>.reversed(reversed: Boolean) = if (reversed) asReversed() else this
 
@@ -44,7 +42,6 @@ fun <T : Any> List<T>.mergeNearbyElements(
     return mergedList
 }
 
-// Extension function to filter explicit content for local Song entities
 fun List<Song>.filterExplicit(enabled: Boolean = true) =
     if (enabled) {
         filter { !it.song.explicit }
@@ -52,7 +49,13 @@ fun List<Song>.filterExplicit(enabled: Boolean = true) =
         this
     }
 
-// Extension function to filter explicit content for local Album entities
+fun List<Song>.filterVideoSongs(enabled: Boolean = true) =
+    if (enabled) {
+        filter { !it.song.isVideo }
+    } else {
+        this
+    }
+
 fun List<Album>.filterExplicitAlbums(enabled: Boolean = true) =
     if (enabled) {
         filter { !it.album.explicit }
@@ -60,5 +63,9 @@ fun List<Album>.filterExplicitAlbums(enabled: Boolean = true) =
         this
     }
 
-// No-op for local songs: local Song entities do not contain video metadata to filter reliably
-fun List<Song>.filterVideo(enabled: Boolean = true) = this
+fun List<Playlist>.filterYoutubeShorts(enabled: Boolean = false) =
+    if (enabled) {
+        filterNot { it.playlist.browseId?.startsWith("SS") == true }
+    } else {
+        this
+    }

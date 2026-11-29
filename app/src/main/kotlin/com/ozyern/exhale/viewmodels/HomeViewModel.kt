@@ -1,784 +1,1206 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+﻿/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.viewmodels
 
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
 import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.PlaylistItem
-import com.ozyern.exhale.innertube.models.WatchEndpoint
-import com.ozyern.exhale.innertube.models.YTItem
-import com.ozyern.exhale.innertube.models.filterExplicit
-import com.ozyern.exhale.innertube.models.filterVideo
-import com.ozyern.exhale.innertube.pages.ExplorePage
-import com.ozyern.exhale.innertube.pages.HomePage
-import com.ozyern.exhale.innertube.utils.completed
-import com.ozyern.exhale.innertube.utils.parseCookieString
+import com.music.innertube.YouTube
+import com.music.innertube.models.AlbumItem
+import com.music.innertube.models.ArtistItem
+import com.music.innertube.SearchFilter
+import com.music.innertube.models.Artist
+import com.music.innertube.models.PlaylistItem
+import com.music.innertube.models.SongItem
+import kotlinx.coroutines.flow.combine
+import com.music.innertube.models.WatchEndpoint
+import com.music.innertube.models.BrowseEndpoint
+import com.music.innertube.models.YTItem
+import com.music.innertube.models.filterExplicit
+import com.music.innertube.models.filterVideoSongs
+import com.music.innertube.models.filterYoutubeShorts
+import com.music.innertube.pages.ExplorePage
+import com.music.innertube.pages.HomePage
+import com.music.innertube.utils.completed
 import com.ozyern.exhale.constants.HideExplicitKey
-import com.ozyern.exhale.constants.HideVideoKey
-import com.ozyern.exhale.constants.InnerTubeCookieKey
-import com.ozyern.exhale.constants.ContentLanguageKey
+import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.DataSaverEnabledKey
+import com.ozyern.exhale.constants.HideYoutubeShortsKey
+import com.ozyern.exhale.constants.PreferredArtistsKey
 import com.ozyern.exhale.constants.PreferredAudioLanguagesKey
+import com.ozyern.exhale.ui.screens.onboarding.artistsForLanguages
+import com.ozyern.exhale.constants.InnerTubeCookieKey
 import com.ozyern.exhale.constants.QuickPicks
 import com.ozyern.exhale.constants.QuickPicksKey
-import com.ozyern.exhale.constants.SpeedDialSongIdsKey
-import com.ozyern.exhale.constants.YtmSyncKey
-import com.ozyern.exhale.constants.PreferredArtistsKey
-import com.ozyern.exhale.innertube.models.ArtistItem
-import com.ozyern.exhale.db.entities.Artist
-import com.ozyern.exhale.db.entities.ArtistEntity
+import com.ozyern.exhale.constants.ShowWrappedCardKey
+import com.ozyern.exhale.constants.WrappedSeenKey
+import com.ozyern.exhale.R
 import com.ozyern.exhale.db.MusicDatabase
-import com.ozyern.exhale.db.entities.*
+import com.ozyern.exhale.history.ListenHistoryRepository
+import com.ozyern.exhale.history.ListenHistorySettingsRepository
+import com.ozyern.exhale.history.ListenHistorySettingsState
+import com.ozyern.exhale.db.entities.Album
+import com.ozyern.exhale.db.entities.ArtistEntity
+import com.ozyern.exhale.db.entities.LocalItem
+import com.ozyern.exhale.db.entities.Playlist
+import com.ozyern.exhale.db.entities.Song
+import com.ozyern.exhale.db.entities.SpeedDialItem
+import com.ozyern.exhale.extensions.filterVideoSongs
 import com.ozyern.exhale.extensions.toEnum
-import com.ozyern.exhale.models.ItemMetadata
 import com.ozyern.exhale.models.SimilarRecommendation
-import com.ozyern.exhale.playback.DownloadUtil
-import com.ozyern.exhale.utils.dataStore
-import com.ozyern.exhale.utils.ContentLanguageFilter
-import com.ozyern.exhale.constants.PlaylistSortType
-import com.ozyern.exhale.utils.get
-import com.ozyern.exhale.utils.getAsync
+import com.ozyern.exhale.ui.screens.wrapped.WrappedAudioService
+import com.ozyern.exhale.ui.screens.wrapped.WrappedManager
 import com.ozyern.exhale.utils.SyncUtils
+import com.ozyern.exhale.utils.dataStore
+import com.ozyern.exhale.utils.get
 import com.ozyern.exhale.utils.reportException
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.ozyern.exhale.di.ValueProvider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
-import timber.log.Timber
-import javax.inject.Inject
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.time.LocalDate
+import kotlin.random.Random
 
-@HiltViewModel
-class HomeViewModel @Inject constructor(
-    @ApplicationContext val context: Context,
+data class DailyDiscoverItem(
+    val seed: Song,
+    val recommendation: YTItem,
+    val relatedEndpoint: BrowseEndpoint?
+)
+
+data class CommunityPlaylistItem(
+    val playlist: PlaylistItem,
+    val songs: List<SongItem>
+)
+
+/** One artist picked in song preferences, as a Home shelf: their songs and records. */
+data class PickedArtistShelf(
+    val artistId: String,
+    val name: String,
+    val thumbnail: String?,
+    val items: List<YTItem>,
+)
+
+/**
+ * Home built from the artists picked in song preferences: a mix of songs dealt across all of
+ * them, a shelf each, and the artists their listeners also play.
+ */
+data class PickedArtistFeed(
+    val mix: List<SongItem>,
+    val shelves: List<PickedArtistShelf>,
+    /** The seed artists' albums and singles, newest first. */
+    val releases: List<AlbumItem>,
+    val relatedArtists: List<ArtistItem>,
+    /** History still thin: the picks lead Home rather than sit among the rest. */
+    val leading: Boolean,
+)
+
+/**
+ * "Top Picks for You": the picked artists' mix dealt in turn with songs found from listening
+ * history, so both the listener's picks and what they actually play lead Home. Empty when
+ * neither has anything yet.
+ */
+internal fun personalTopPicks(
+    pickedFeed: PickedArtistFeed?,
+    similarRecommendations: List<SimilarRecommendation>?,
+    limit: Int = PersonalTopPicksSize,
+): List<YTItem> {
+    val picked = pickedFeed?.mix.orEmpty()
+    val fromHistory = similarRecommendations.orEmpty().flatMap { it.items }.filterIsInstance<SongItem>()
+    val seen = HashSet<String>()
+    val out = ArrayList<YTItem>(limit)
+    val a = picked.iterator()
+    val b = fromHistory.iterator()
+    while (out.size < limit && (a.hasNext() || b.hasNext())) {
+        if (a.hasNext()) a.next().let { if (seen.add(it.id)) out += it }
+        if (out.size < limit && b.hasNext()) b.next().let { if (seen.add(it.id)) out += it }
+    }
+    return out
+}
+
+private const val PersonalTopPicksSize = 20
+
+@Immutable
+data class HomeUiState(
+    val quickPicks: List<Song>? = null,
+    val forgottenFavorites: List<Song>? = null,
+    val listenAgain: HomePage.Section? = null,
+    val topSongs: List<Song>? = null,
+    val similarRecommendations: List<SimilarRecommendation>? = null,
+    val pickedFeed: PickedArtistFeed? = null,
+    val accountPlaylists: List<PlaylistItem>? = null,
+    val homePage: HomePage? = null,
+    val explorePage: ExplorePage? = null,
+    val dailyDiscover: List<DailyDiscoverItem>? = null,
+    val communityPlaylists: List<CommunityPlaylistItem>? = null,
+    val allLocalItems: List<LocalItem> = emptyList(),
+    val allYtItems: List<YTItem> = emptyList(),
+    val speedDialItems: List<YTItem> = emptyList(),
+    val selectedChip: HomePage.Chip? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isRandomizing: Boolean = false,
+    val accountName: String = "Guest",
+    val accountImageUrl: String? = null,
+    val showWrappedCard: Boolean = false,
+)
+
+private data class HomeUiFeedA(
+    val quickPicks: List<Song>?,
+    val forgottenFavorites: List<Song>?,
+    val listenAgain: HomePage.Section?,
+    val topSongs: List<Song>?,
+    val similarRecommendations: List<SimilarRecommendation>?,
+)
+
+private data class HomeUiFeedB(
+    val accountPlaylists: List<PlaylistItem>?,
+    val homePage: HomePage?,
+    val explorePage: ExplorePage?,
+    val dailyDiscover: List<DailyDiscoverItem>?,
+    val communityPlaylists: List<CommunityPlaylistItem>?,
+)
+
+private data class HomeUiFeedC(
+    val allLocalItems: List<LocalItem>,
+    val allYtItems: List<YTItem>,
+    val speedDialItems: List<YTItem>,
+    val selectedChip: HomePage.Chip?,
+    val pickedFeed: PickedArtistFeed?,
+)
+
+private data class HomeUiFlags(
+    val isLoading: Boolean,
+    val isRefreshing: Boolean,
+    val isRandomizing: Boolean,
+    val accountName: String,
+    val accountImageUrl: String?,
+)
+
+internal object AccountImageState {
+    val url = MutableStateFlow<String?>(null)
+}
+
+private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
+private val EXCLUDED_COMMUNITY_PLAYLIST_AUTHORS = setOf("YouTube Music", "YouTube", "Playlist")
+
+private fun isCommunityPlaylist(playlist: PlaylistItem): Boolean =
+    playlist.author?.name !in EXCLUDED_COMMUNITY_PLAYLIST_AUTHORS &&
+        !playlist.id.startsWith("RD") &&
+        !playlist.id.startsWith("OLAK")
+
+private fun List<YTItem>.filterRecommendationItems(
+    hideExplicit: Boolean,
+    hideVideoSongs: Boolean,
+): List<YTItem> = distinctBy { it.id }
+    .filterExplicit(hideExplicit)
+    .filterVideoSongs(hideVideoSongs)
+    .shuffled()
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModel(
+    val context: Context,
     val database: MusicDatabase,
-    val syncUtils: SyncUtils,
-    val downloadUtil: DownloadUtil,
+    private val listenHistoryRepository: ValueProvider<ListenHistoryRepository>,
+    private val listenHistorySettingsRepository: ValueProvider<ListenHistorySettingsRepository>,
+    private val syncUtils: ValueProvider<SyncUtils>,
+    val wrappedManager: WrappedManager,
+    private val wrappedAudioService: WrappedAudioService,
 ) : ViewModel() {
+    // Share the ViewModel job so background aggregation stops when it clears.
+    private val feedStateScope = CoroutineScope(viewModelScope.coroutineContext + Dispatchers.Default)
+
+    // Interactive requests bypass this background recommendation limit.
+    private val recommendationRequests = Semaphore(3)
+
+    private suspend fun <T> recommendationRequest(block: suspend () -> T): T =
+        recommendationRequests.withPermit {
+            block().also { currentCoroutineContext().ensureActive() }
+        }
+
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
-    private val isInitialLoadComplete = MutableStateFlow(false)
+    val isRandomizing = MutableStateFlow(false)
+
+    val eventCount = listenHistorySettingsRepository.get().observe()
+        .flatMapLatest { settingsState ->
+            val isHistoryPaused =
+                (settingsState as? ListenHistorySettingsState.Ready)?.settings?.paused == true
+            if (isHistoryPaused) listenHistoryRepository.get().observeEventCount() else flowOf(0)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     private val quickPicksEnum = context.dataStore.data.map {
         it[QuickPicksKey].toEnum(QuickPicks.QUICK_PICKS)
     }.distinctUntilChanged()
 
     val quickPicks = MutableStateFlow<List<Song>?>(null)
-    val speedDialSongs = MutableStateFlow<List<Song>>(emptyList())
+    val dailyDiscover = MutableStateFlow<List<DailyDiscoverItem>?>(null)
     val forgottenFavorites = MutableStateFlow<List<Song>?>(null)
     val keepListening = MutableStateFlow<List<LocalItem>?>(null)
+    val listenAgain = MutableStateFlow<HomePage.Section?>(null)
+    val topSongs = MutableStateFlow<List<Song>?>(null)
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
-
-    /** Shelves from the artists picked in setup, shown near the top of Home while history is thin. */
-    val preferenceShelves = MutableStateFlow<List<SimilarRecommendation>?>(null)
-
-    /**
-     * The big cards at the top of Home, as the Windows app builds them: songs from the radios of the
-     * artists this listener actually plays most, alternated with the songs YouTube's own feed picked,
-     * each carrying the reason it is there.
-     */
-    val madeForYou = MutableStateFlow<List<com.ozyern.exhale.models.Recommendation>?>(null)
+    val pickedFeed = MutableStateFlow<PickedArtistFeed?>(null)
     val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
     val homePage = MutableStateFlow<HomePage?>(null)
     val explorePage = MutableStateFlow<ExplorePage?>(null)
+    val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
     val selectedChip = MutableStateFlow<HomePage.Chip?>(null)
+    val pendingChip = MutableStateFlow<HomePage.Chip?>(null)
+    val chipLoadFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val previousHomePage = MutableStateFlow<HomePage?>(null)
 
-    val recentActivity = MutableStateFlow<List<YTItem>?>(null)
-    val recentPlaylistsDb = MutableStateFlow<List<Playlist>?>(null)
+    val allLocalItems = MutableStateFlow<List<LocalItem>>(emptyList())
+    val allYtItems = MutableStateFlow<List<YTItem>>(emptyList())
 
-    val allLocalItems = combine(
-        quickPicks,
-        forgottenFavorites,
-        keepListening
-    ) { quickPicks, forgottenFavorites, keepListening ->
-        (quickPicks.orEmpty() + forgottenFavorites.orEmpty() + keepListening.orEmpty())
-            .filter { it is Song || it is Album }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val speedDialItems: StateFlow<List<YTItem>> =
+        combine(
+            database.speedDialDao.getAll(),
+            keepListening,
+            quickPicks
+        ) { pinned, keepListening, quick ->
+            val pinnedItems = pinned.map { it.toYTItem() }
+            val filled = pinnedItems.toMutableList()
+            val targetSize = 27
 
-    val allYtItems = combine(
-        similarRecommendations,
-        homePage
-    ) { similarRecommendations, homePage ->
-        similarRecommendations?.flatMap { it.items }.orEmpty() +
-                homePage?.sections?.flatMap { it.items }.orEmpty()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val libraryMetadata = combine(
-        database.allSongs(),
-        database.allArtistsByPlayTime(),
-        database.playlists(PlaylistSortType.CREATE_DATE, true),
-    ) { songs, artists, playlists ->
-        val metadataMap = mutableMapOf<String, ItemMetadata>()
-
-        songs.forEach { song ->
-            metadataMap[song.id] = ItemMetadata(
-                isLiked = song.song.liked,
-                isInLibrary = song.song.inLibrary != null
-            )
-        }
-
-        artists.forEach { artist ->
-            if (artist.artist.bookmarkedAt != null) {
-                metadataMap[artist.id] = ItemMetadata(isLiked = true)
-            }
-        }
-
-        playlists.forEach { playlist ->
-            if (playlist.playlist.bookmarkedAt != null) {
-                metadataMap[playlist.id] = ItemMetadata(isLiked = true)
-            }
-        }
-
-        metadataMap
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    val allItemsMetadata = combine(
-        libraryMetadata,
-        downloadUtil.downloads
-    ) { libraryMeta, downloads ->
-        if (downloads.isEmpty()) return@combine libraryMeta
-
-        val metadataMap = libraryMeta.toMutableMap()
-        downloads.forEach { (id, download) ->
-            val current = metadataMap[id] ?: ItemMetadata()
-            metadataMap[id] = current.copy(downloadState = download.state)
-        }
-        metadataMap
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    // Account display info
-    val accountName = MutableStateFlow("Guest")
-    val accountImageUrl = MutableStateFlow<String?>(null)
-    
-    // Track last processed cookie to avoid unnecessary updates
-    private var lastProcessedCookie: String? = null
-    
-    // Track if we're currently processing account data
-    private var isProcessingAccountData = false
-    private var wasLoggedIn = false
-
-    private fun filterHomeChips(chips: List<HomePage.Chip>?): List<HomePage.Chip>? {
-        return chips?.filterNot { it.title.contains("podcasts", ignoreCase = true) }
-    }
-
-    /**
-     * STRICT language enforcement: the user's onboarding/content language picks are read from
-     * DataStore and every Innertube feed batch is passed through [ContentLanguageFilter], so an
-     * English-only user never sees Hindi/other-language shelves leak onto Home. The Innertube
-     * `hl` locale is already injected globally in App.kt; this closes the gap for mixed-language
-     * regional feeds the API returns regardless of locale.
-     */
-    private suspend fun preferredLanguages(): Set<String> =
-        ContentLanguageFilter.resolveLanguages(
-            preferredCsv = context.dataStore.getAsync(PreferredAudioLanguagesKey, ""),
-            contentLanguage = context.dataStore.getAsync(ContentLanguageKey, "system"),
-        )
-
-    private suspend fun getQuickPicks(){
-        when (quickPicksEnum.first()) {
-            QuickPicks.QUICK_PICKS -> quickPicks.value = database.quickPicks().first().shuffled().take(20)
-            QuickPicks.LAST_LISTEN -> songLoad()
-        }
-    }
-
-    private suspend fun loadSpeedDialSongs() {
-        val speedDialIds = context.dataStore.getAsync(SpeedDialSongIdsKey, "")
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(24)
-        if (speedDialIds.isEmpty()) {
-            speedDialSongs.value = emptyList()
-            return
-        }
-        val songsById = database.getSongsByIds(speedDialIds).associateBy { it.id }
-        speedDialSongs.value = speedDialIds.mapNotNull { songsById[it] }
-    }
-
-    private suspend fun load() {
-        if (isLoading.value) return
-        isLoading.value = true
-        
-        try {
-            supervisorScope {
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideo = context.dataStore.get(HideVideoKey, false)
-                val languages = preferredLanguages()
-
-                // Top Picks first, not last: they take two round trips an artist, and waiting for the
-                // rest of Home before even starting them is what kept the top of the page empty.
-                launch(Dispatchers.IO) { runCatching { loadMadeForYou() }.onFailure { reportException(it) } }
-                launch { getQuickPicks() }
-                launch { loadSpeedDialSongs() }
-                launch { forgottenFavorites.value = database.forgottenFavorites().first().shuffled().take(20) }
-                
-                launch {
-                    // Home calls this shelf Recents, so it is what was played last, newest first. It
-                    // was the most played of the fortnight with the top five songs and top two albums
-                    // skipped and the rest shuffled: with a short history that left one tile, and with
-                    // a long one it was never the thing you just listened to.
-                    keepListening.value = database.recentlyPlayedSongs(limit = 20).first()
-                        .filter { it.thumbnailUrl != null }
-                }
-
-                launch {
-                        YouTube.home().onSuccess { page ->
-                        homePage.value = page.copy(
-                            chips = filterHomeChips(page.chips),
-                            sections = ContentLanguageFilter.filterHomeSections(
-                                page.sections.map { section ->
-                                    section.copy(items = section.items.filterExplicit(hideExplicit).filterVideo(hideVideo))
-                                },
-                                languages,
+            if (filled.size < targetSize) {
+                keepListening?.let { k ->
+                    val needed = targetSize - filled.size
+                    val available = k.filter { item ->
+                        filled.none { p -> p.id == item.id }
+                    }.mapNotNull { item ->
+                        when (item) {
+                            is Song -> SongItem(
+                                id = item.id,
+                                title = item.title,
+                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                thumbnail = item.thumbnailUrl ?: "",
+                                explicit = false
                             )
-                        )
-                    }.onFailure { reportException(it) }
+                            is Album -> AlbumItem(
+                                browseId = item.id,
+                                playlistId = item.album.playlistId ?: "",
+                                title = item.title,
+                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                year = item.album.year,
+                                thumbnail = item.thumbnailUrl ?: ""
+                            )
+                            else -> null
+                        }
+                    }
+                    filled.addAll(available.take(needed))
                 }
+            }
 
-                launch {
-                    YouTube.explore().onSuccess { page ->
-                        val artists: MutableMap<Int, String> = mutableMapOf()
-                        val favouriteArtists: MutableMap<Int, String> = mutableMapOf()
-                        database.allArtistsByPlayTime().first().let { list ->
-                            var favIndex = 0
-                            for ((artistsIndex, artist) in list.withIndex()) {
-                                artists[artistsIndex] = artist.id
-                                if (artist.artist.bookmarkedAt != null) {
-                                    favouriteArtists[favIndex] = artist.id
-                                    favIndex++
+            if (filled.size < targetSize) {
+                quick?.let { q ->
+                    val needed = targetSize - filled.size
+                    val available = q.filter { song ->
+                        filled.none { p -> p.id == song.id }
+                    }.map { song ->
+                        SongItem(
+                            id = song.id,
+                            title = song.title,
+                            artists = song.artists.map { Artist(name = it.name, id = it.id) },
+                            thumbnail = song.thumbnailUrl ?: "",
+                            explicit = false
+                        )
+                    }
+                    filled.addAll(available.take(needed))
+                }
+            }
+
+            filled.take(targetSize)
+        }.stateIn(feedStateScope, SharingStarted.Lazily, emptyList())
+
+    suspend fun getRandomItem(): YTItem? {
+        try {
+            isRandomizing.value = true
+            kotlinx.coroutines.delay(1000)
+
+            val userSongs = mutableListOf<YTItem>()
+            val otherSources = mutableListOf<YTItem>()
+
+            quickPicks.value?.let { songs ->
+                userSongs.addAll(songs.map { song ->
+                    SongItem(
+                        id = song.id,
+                        title = song.title,
+                        artists = song.artists.map { Artist(name = it.name, id = it.id) },
+                        thumbnail = song.thumbnailUrl ?: "",
+                        explicit = false
+                    )
+                })
+            }
+
+            keepListening.value?.let { items ->
+                items.forEach { item ->
+                    when (item) {
+                        is Song -> userSongs.add(SongItem(
+                            id = item.id,
+                            title = item.title,
+                            artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                            thumbnail = item.thumbnailUrl ?: "",
+                            explicit = false
+                        ))
+                        is Album -> otherSources.add(AlbumItem(
+                            browseId = item.id,
+                            playlistId = item.album.playlistId ?: "",
+                            title = item.title,
+                            artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                            year = item.album.year,
+                            thumbnail = item.thumbnailUrl ?: ""
+                        ))
+                        else -> {}
+                    }
+                }
+            }
+
+            otherSources.addAll(allYtItems.value)
+
+            val item = if (userSongs.isNotEmpty() && (otherSources.isEmpty() || Random.nextFloat() < 0.8f)) {
+                userSongs.distinctBy { it.id }.shuffled().firstOrNull()
+            } else {
+                otherSources.distinctBy { it.id }.shuffled().firstOrNull()
+            } ?: userSongs.firstOrNull() ?: otherSources.firstOrNull()
+
+            return item
+        } finally {
+            isRandomizing.value = false
+        }
+    }
+
+    val accountName = MutableStateFlow("Guest")
+    val accountImageUrl = AccountImageState.url
+
+    val showWrappedCard: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
+        val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
+        val seen = prefs[WrappedSeenKey] ?: false
+        val isBeforeDate = LocalDate.now().isBefore(LocalDate.of(2026, 2, 1))
+
+        isBeforeDate && (!seen || showWrappedPref)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
+    val wrappedSeen: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[WrappedSeenKey] ?: false
+    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        combine(quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations) {
+                quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations ->
+            HomeUiFeedA(quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations)
+        },
+        combine(accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists) {
+                accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists ->
+            HomeUiFeedB(accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists)
+        },
+        combine(allLocalItems, allYtItems, speedDialItems, selectedChip, pickedFeed) {
+                allLocalItems, allYtItems, speedDialItems, selectedChip, pickedFeed ->
+            HomeUiFeedC(allLocalItems, allYtItems, speedDialItems, selectedChip, pickedFeed)
+        },
+        combine(
+            combine(isLoading, isRefreshing, isRandomizing, accountName, accountImageUrl) {
+                    isLoading, isRefreshing, isRandomizing, accountName, accountImageUrl ->
+                HomeUiFlags(isLoading, isRefreshing, isRandomizing, accountName, accountImageUrl)
+            },
+            showWrappedCard,
+        ) { flags, showWrappedCard -> flags to showWrappedCard },
+    ) { a, b, c, flagsPair ->
+        HomeUiState(
+            quickPicks = a.quickPicks,
+            forgottenFavorites = a.forgottenFavorites,
+            listenAgain = a.listenAgain,
+            topSongs = a.topSongs,
+            similarRecommendations = a.similarRecommendations,
+            accountPlaylists = b.accountPlaylists,
+            homePage = b.homePage,
+            explorePage = b.explorePage,
+            dailyDiscover = b.dailyDiscover,
+            communityPlaylists = b.communityPlaylists,
+            allLocalItems = c.allLocalItems,
+            allYtItems = c.allYtItems,
+            speedDialItems = c.speedDialItems,
+            selectedChip = c.selectedChip,
+            pickedFeed = c.pickedFeed,
+            isLoading = flagsPair.first.isLoading,
+            isRefreshing = flagsPair.first.isRefreshing,
+            isRandomizing = flagsPair.first.isRandomizing,
+            accountName = flagsPair.first.accountName,
+            accountImageUrl = flagsPair.first.accountImageUrl,
+            showWrappedCard = flagsPair.second,
+        )
+    }.stateIn(feedStateScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
+
+    fun togglePin(item: YTItem) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val speedDialItem = SpeedDialItem.fromYTItem(item)
+            val isPinned = database.speedDialDao.isPinned(speedDialItem.id).first()
+            if (isPinned) {
+                database.speedDialDao.delete(speedDialItem.id)
+            } else {
+                database.speedDialDao.insert(speedDialItem)
+            }
+        }
+    }
+
+    fun markWrappedAsSeen() {
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.edit {
+                it[WrappedSeenKey] = true
+            }
+        }
+    }
+    private var isProcessingAccountData = false
+
+    private suspend fun updateAccountState(cookie: String?) {
+        if (isProcessingAccountData) return
+
+        // Reprocess repeated cookie values because account state may have changed independently.
+        isProcessingAccountData = true
+        try {
+            if (!cookie.isNullOrEmpty()) {
+                YouTube.cookie = cookie
+                YouTube.accountInfo()
+                    .onSuccess { info ->
+                        accountName.value = info.name
+                        accountImageUrl.value = info.thumbnailUrl
+                    }
+                    .onFailure { error ->
+                        if (error.message != "Active account info not found in header") {
+                            reportException(error)
+                        }
+                    }
+            } else {
+                accountName.value = "Guest"
+                accountImageUrl.value = null
+                accountPlaylists.value = null
+            }
+        } finally {
+            isProcessingAccountData = false
+        }
+    }
+
+    private suspend fun getDailyDiscover() {
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        val likedSongs = database.likedSongsByCreateDateAsc().first()
+        if (likedSongs.isEmpty()) return
+
+        val seeds = likedSongs.shuffled().take(5)
+
+        val items = java.util.Collections.synchronizedList(mutableListOf<DailyDiscoverItem>())
+
+        kotlinx.coroutines.coroutineScope {
+            seeds.forEach { seed ->
+                launch(Dispatchers.IO) {
+                    val endpoint = recommendationRequest { YouTube.next(WatchEndpoint(videoId = seed.id)) }
+                        .getOrNull()?.relatedEndpoint ?: return@launch
+                    recommendationRequest { YouTube.related(endpoint) }.onSuccess { page ->
+                        val recommendations = page.songs
+                            .filter { item -> !item.explicit && (!hideVideoSongs || !item.isVideoSong) }
+                            .shuffled()
+
+                        val recommendation = recommendations.firstOrNull { it.id != seed.id }
+                        if (recommendation != null) {
+                            items.add(
+                                DailyDiscoverItem(
+                                    seed = seed,
+                                    recommendation = recommendation,
+                                    relatedEndpoint = endpoint,
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
+    }
+
+    private suspend fun getQuickPicks() {
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        when (quickPicksEnum.first()) {
+            QuickPicks.QUICK_PICKS -> {
+                val relatedSongs = database.quickPicks().first()
+                    .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }
+                val forgotten = database.forgottenFavorites().first()
+                    .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }.take(8)
+
+                // Publish cached picks before optional network enrichment.
+                quickPicks.value = (relatedSongs + forgotten)
+                    .distinctBy { it.id }
+                    .shuffled()
+                    .take(20)
+                publishAllLocalItems()
+
+                val recentSong = database.latestEvent().first()?.song
+                val ytSimilarSongs = mutableListOf<Song>()
+
+                if (recentSong != null) {
+                    val endpoint = recommendationRequest { YouTube.next(WatchEndpoint(videoId = recentSong.id)) }
+                        .getOrNull()?.relatedEndpoint
+                    if (endpoint != null) {
+                        recommendationRequest { YouTube.related(endpoint) }.onSuccess { page ->
+                            page.songs.take(10).forEach { ytSong ->
+                                database.song(ytSong.id).first()?.let { localSong ->
+                                    if (!localSong.song.isLocal && (!hideVideoSongs || !localSong.song.isVideo)) {
+                                        ytSimilarSongs.add(localSong)
+                                    }
                                 }
                             }
                         }
-                        explorePage.value = ContentLanguageFilter.filterExplorePage(
-                            page.copy(
-                                newReleaseAlbums = page.newReleaseAlbums
-                                    .sortedBy { album ->
-                                        val artistIds = album.artists.orEmpty().mapNotNull { it.id }
-                                        val firstArtistKey = artistIds.firstNotNullOfOrNull { artistId ->
-                                            if (artistId in favouriteArtists.values) {
-                                                favouriteArtists.entries.firstOrNull { it.value == artistId }?.key
-                                            } else {
-                                                artists.entries.firstOrNull { it.value == artistId }?.key
-                                            }
-                                        } ?: Int.MAX_VALUE
-                                        firstArtistKey
-                                    }.filterExplicit(hideExplicit)
-                            ),
-                            languages,
-                        )
-                    }.onFailure { reportException(it) }
+                    }
+                }
+
+                // Keep visible picks stable if enrichment returns nothing.
+                if (ytSimilarSongs.isNotEmpty()) {
+                    quickPicks.value = (relatedSongs + forgotten + ytSimilarSongs)
+                        .distinctBy { it.id }
+                        .shuffled()
+                        .take(20)
                 }
             }
-
-            viewModelScope.launch(Dispatchers.IO) {
-                loadSimilarRecommendations()
+            QuickPicks.LAST_LISTEN -> {
+                val song = database.latestEvent().first()?.song
+                if (song != null && database.hasRelatedSongs(song.id)) {
+                    quickPicks.value = database.getRelatedSongs(song.id).first()
+                        .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }.shuffled().take(20)
+                }
             }
-                    
-            isInitialLoadComplete.value = true
-        } catch (e: Exception) {
-            reportException(e)
-        } finally {
-            isLoading.value = false
         }
     }
 
-    /**
-     * Onboarding-seeded recommendations. The Song Preferences flow persists the user's chosen
-     * artists as a CSV of names ([PreferredArtistsKey]); on a fresh install the play-history the
-     * normal recommender leans on is empty, so without this the Home page would ignore the
-     * onboarding entirely. Here we resolve each saved name to a real YouTube Music artist
-     * (search → artist page) and surface that artist's shelves as a "Because you like …"
-     * recommendation, tuning Home to the onboarding picks from the very first launch.
-     *
-     * Resolved artist ids are cached in-process so a refresh does not re-hit search every time.
-     */
-    private val seededArtistIdCache = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<String>>()
-
-    /**
-     * The artists picked during setup, resolved to YouTube Music ids, in the order they were
-     * picked: (id, name). Names that find no artist are dropped. Resolved once per process.
-     */
-    private suspend fun preferredArtists(limit: Int): List<Pair<String, String>> =
-        context.dataStore.getAsync(PreferredArtistsKey, "")
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(limit)
-            .mapNotNull { name ->
-                val id = seededArtistIdCache[name]?.orElse(null) ?: run {
-                    if (seededArtistIdCache.containsKey(name)) return@mapNotNull null
-                    // Only a search that answered is remembered: a failed one (offline, a timeout)
-                    // is asked again next time, rather than leaving the shelves empty all session.
-                    val result = YouTube.search(name, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()
-                        ?: return@mapNotNull null
-                    val found = result.items.filterIsInstance<ArtistItem>().firstOrNull()?.id
-                    seededArtistIdCache[name] = java.util.Optional.ofNullable(found)
-                    found
-                } ?: return@mapNotNull null
-                id to name
-            }
-
-    /**
-     * Whether there is too little listening yet for history to say what someone likes: fewer than
-     * three artists ever played. Until then the choices made in setup lead the top of Home; after
-     * it, history does, and the setup picks settle into the recommendation rail with the rest.
-     */
-    private suspend fun historyIsThin(): Boolean =
-        database.mostPlayedArtists(0L, limit = 3).first().count { it.artist.isYouTubeArtist } < 3
-
-    private suspend fun loadOnboardingSeededRecommendations(
-        hideExplicit: Boolean,
-        hideVideo: Boolean,
-    ): List<SimilarRecommendation> {
-        // Four keeps the Home fetch light; the rest still bias search locale via App.kt.
-        val preferred = preferredArtists(limit = 4)
-        if (preferred.isEmpty()) return emptyList()
-
-        return preferred.mapNotNull { (artistId, _) ->
-            val page = YouTube.artist(artistId).getOrNull() ?: return@mapNotNull null
-            val items = buildList {
-                addAll(page.sections.getOrNull(page.sections.size - 2)?.items.orEmpty())
-                addAll(page.sections.lastOrNull()?.items.orEmpty())
-            }.filterExplicit(hideExplicit).filterVideo(hideVideo).shuffled()
-                .ifEmpty { return@mapNotNull null }
-
-            SimilarRecommendation(
-                title = Artist(
-                    artist = ArtistEntity(
-                        id = artistId,
-                        name = page.artist.title,
-                        thumbnailUrl = page.artist.thumbnail,
-                        channelId = page.artist.channelId,
-                    ),
-                    songCount = 0,
-                ),
-                items = items,
-            )
-        }
-    }
-
-    private suspend fun loadMadeForYou() {
-        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideo = context.dataStore.get(HideVideoKey, false)
-        val languages = preferredLanguages()
-        val month = System.currentTimeMillis() - 86400000L * 30
-
-        // Who they listen to: the last month first, all-time when the month is thin — and, while
-        // there is little history at all, the artists they picked in setup fill the rest, so a
-        // fresh install's top row is built from their choices rather than a generic feed.
-        val played = (database.mostPlayedArtists(month, limit = 12).first() + database.allArtistsByPlayTime().first().take(12))
+    private suspend fun getCommunityPlaylists() {
+        val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 4
+        val artistSeeds = database.mostPlayedArtists(fromTimeStamp, limit = 10).first()
             .filter { it.artist.isYouTubeArtist }
-            .map { it.id to it.artist.name }
-        val artists = (played + if (played.distinctBy { it.first }.size < 4) preferredArtists(limit = 4) else emptyList())
-            .distinctBy { it.first }
-            .take(4)
+            .shuffled().take(3)
+        val songSeeds = database.mostPlayedSongs(fromTimeStamp, limit = 5).first()
+            .shuffled().take(2)
 
-        val mix = coroutineScope {
-            artists.map { (artistId, artistName) ->
-                async {
-                    val page = YouTube.artist(artistId).getOrNull() ?: return@async emptyList()
-                    val radio = page.artist.radioEndpoint ?: return@async emptyList()
-                    YouTube.next(radio).getOrNull()?.items.orEmpty()
-                        .map { com.ozyern.exhale.models.Recommendation(it, "Because you like $artistName") }
+        val candidatePlaylists = java.util.Collections.synchronizedList(mutableListOf<PlaylistItem>())
+
+        kotlinx.coroutines.coroutineScope {
+            artistSeeds.forEach { seed ->
+                launch(Dispatchers.IO) {
+                    recommendationRequest { YouTube.artist(seed.id) }.onSuccess { page ->
+                        page.sections.forEach { section ->
+                            section.items.filterIsInstance<PlaylistItem>().forEach { playlist ->
+                                if (isCommunityPlaylist(playlist) && playlist.author?.name != seed.artist.name) {
+                                    candidatePlaylists.add(playlist)
+                                }
+                            }
+                        }
+                    }
                 }
-            }.awaitAll()
-        }
-        // Each artist's radio in turn, so four artists read as four artists and not one.
-        val fromArtists = buildList {
-            val lists = mix.map { it.drop(1).shuffled() }
-            for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { list -> list.getOrNull(i)?.let(::add) }
-        }
+            }
 
-        val page = homePage.value ?: YouTube.home().getOrNull()
-        val fromFeed = page?.sections.orEmpty().flatMap { section ->
-            section.items.filterIsInstance<com.ozyern.exhale.innertube.models.SongItem>()
-                .map { com.ozyern.exhale.models.Recommendation(it, section.title) }
-        }
-
-        val picks = buildList {
-            for (i in 0 until maxOf(fromArtists.size, fromFeed.size)) {
-                fromArtists.getOrNull(i)?.let(::add)
-                fromFeed.getOrNull(i)?.let(::add)
+            songSeeds.forEach { seed ->
+                launch(Dispatchers.IO) {
+                    val endpoint = recommendationRequest { YouTube.next(WatchEndpoint(videoId = seed.id)) }
+                        .getOrNull()?.relatedEndpoint
+                    if (endpoint != null) {
+                        recommendationRequest { YouTube.related(endpoint) }.onSuccess { page ->
+                            page.playlists.forEach { playlist ->
+                                if (isCommunityPlaylist(playlist)) {
+                                    candidatePlaylists.add(playlist)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        val allowed = ContentLanguageFilter.filterItems(
-            picks.map { it.song }.filterExplicit(hideExplicit).filterVideo(hideVideo),
-            languages,
-        ).mapTo(HashSet()) { it.id }
-        val chosen = picks.filter { it.song.id in allowed }.distinctBy { it.song.id }.take(10)
-        // An empty answer (offline, a slow network) leaves the saved picks on screen.
-        if (chosen.isNotEmpty()) {
-            madeForYou.value = chosen
-            savePicks(chosen)
+
+        val uniqueCandidates = candidatePlaylists.distinctBy { it.id }.shuffled().take(5)
+
+        val playlists = java.util.Collections.synchronizedList(mutableListOf<CommunityPlaylistItem>())
+
+        kotlinx.coroutines.coroutineScope {
+            uniqueCandidates.forEach { playlist ->
+                launch(Dispatchers.IO) {
+                    recommendationRequest { YouTube.playlist(playlist.id) }.onSuccess { page ->
+                        val songs = page.songs.take(10)
+                        if (songs.isNotEmpty()) {
+                            val songCountText = page.playlist.songCountText ?: playlist.songCountText
+                            val updatedPlaylist = playlist.copy(songCountText = songCountText)
+                            playlists.add(CommunityPlaylistItem(updatedPlaylist, songs))
+                        }
+                    }
+                }
+            }
         }
+
+        communityPlaylists.value = playlists.shuffled()
+    }
+
+    private suspend fun loadLocalDataPhase() {
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+
+        forgottenFavorites.value = database.forgottenFavorites().first()
+            .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }.shuffled().take(20)
+
+        val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
+        val keepListeningSongs = database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first()
+            .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }.shuffled().take(10)
+        val keepListeningAlbums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
+            .filter { !it.album.isLocal && it.album.thumbnailUrl != null }.shuffled().take(5)
+        val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first()
+            .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
+        keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
+
+        topSongs.value = database.mostPlayedSongs(fromTimeStamp, limit = 10, offset = 0).first()
+            .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }
+
+        publishAllLocalItems()
+    }
+
+    private suspend fun loadQuickPicks() {
+        getQuickPicks()
+        publishAllLocalItems()
+    }
+
+    private fun publishAllLocalItems() {
+        allLocalItems.value = (quickPicks.value.orEmpty() + forgottenFavorites.value.orEmpty() + keepListening.value.orEmpty())
+            .filter { it is Song || it is Album }
+    }
+
+    /** Picked artists resolved to YouTube Music ids by name; an empty value means none was found. */
+    private val pickedArtistIds = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<String>>()
+
+    /**
+     * The artists picked in song preferences, in the order they were picked, topped up with the
+     * chosen languages' best-known artists while there are few picks. Names resolve to YouTube
+     * Music ids in parallel; only searches that answered are remembered, so an offline launch
+     * asks again next time.
+     */
+    private suspend fun seedArtists(limit: Int): List<SeedArtist> {
+        val prefs = context.dataStore.data.first()
+        fun csv(value: String?) = value.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val picked = csv(prefs[PreferredArtistsKey]).take(limit)
+        val pickedSet = picked.toHashSet()
+        // One artist from each chosen language in turn, so a second language is not crowded out.
+        val perLanguage = csv(prefs[PreferredAudioLanguagesKey])
+            .map { code -> artistsForLanguages(listOf(code)).map { it.name }.filter { it !in pickedSet } }
+        val fromLanguages = (0 until (perLanguage.maxOfOrNull { it.size } ?: 0))
+            .flatMap { i -> perLanguage.mapNotNull { it.getOrNull(i) } }
+            .distinct()
+            .take((MinSeedArtists - picked.size).coerceAtLeast(0))
+        val names = picked.map { it to true } + fromLanguages.map { it to false }
+        return coroutineScope {
+            names.map { (name, isPicked) ->
+                async(Dispatchers.IO) { resolveArtistId(name)?.let { SeedArtist(it, name, isPicked) } }
+            }.awaitAll().filterNotNull().distinctBy { it.id }
+        }
+    }
+
+    private suspend fun resolveArtistId(name: String): String? {
+        pickedArtistIds[name]?.let { return it.orElse(null) }
+        val result = recommendationRequest { YouTube.search(name, SearchFilter.FILTER_ARTIST) }.getOrNull() ?: return null
+        val found = result.items.filterIsInstance<ArtistItem>().firstOrNull()?.id
+        pickedArtistIds[name] = java.util.Optional.ofNullable(found)
+        return found
     }
 
     /**
-     * The last Top Picks, kept on the phone, so Home opens with them in place while fresh ones are
-     * worked out behind them — instead of the top of the page sitting empty for seconds after every
-     * launch. Only what the cards show is kept.
+     * Home from the artists picked in song preferences. Each artist's page gives their songs and
+     * records; a mix deals their songs out in turn so no one artist runs the list; and the artists
+     * their listeners also play widen it past the picks. While there is little history, all of
+     * it leads Home; afterwards it gives way to what has actually been played.
      */
-    private val picksFile by lazy { java.io.File(context.filesDir, "top_picks.json") }
-
-    private fun savePicks(picks: List<com.ozyern.exhale.models.Recommendation>) = runCatching {
-        val array = org.json.JSONArray()
-        picks.forEach { pick ->
-            val s = pick.song
-            array.put(
-                org.json.JSONObject()
-                    .put("id", s.id).put("title", s.title).put("thumbnail", s.thumbnail)
-                    .put("explicit", s.explicit).put("duration", s.duration ?: -1).put("reason", pick.reason)
-                    .put("album", s.album?.let { org.json.JSONObject().put("name", it.name).put("id", it.id) })
-                    .put("artists", org.json.JSONArray().apply { s.artists.forEach { a -> put(org.json.JSONObject().put("name", a.name).put("id", a.id)) } }),
-            )
+    private suspend fun loadPickedFeed() {
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
+        val playedArtists = database.mostPlayedArtists(fromTimeStamp, limit = 15).first().size
+        val leading = playedArtists < 3
+        val picked = seedArtists(limit = MaxPickedArtists)
+        if (picked.isEmpty()) {
+            pickedFeed.value = null
+            return
         }
-        picksFile.writeText(array.toString())
+        val pages = coroutineScope {
+            picked.map { seed ->
+                val artistId = seed.id
+                val name = seed.name
+                async(Dispatchers.IO) {
+                    val page = recommendationRequest { YouTube.artist(artistId) }.getOrNull() ?: return@async null
+                    val songs = page.sections.flatMap { it.items }.filterIsInstance<SongItem>()
+                        .filterRecommendationItems(hideExplicit, hideVideoSongs).filterIsInstance<SongItem>()
+                        .distinctBy { it.id }
+                    val records = page.sections.flatMap { it.items }.filterIsInstance<AlbumItem>()
+                        .filterRecommendationItems(hideExplicit, hideVideoSongs)
+                        .distinctBy { it.id }
+                    val related = page.sections.flatMap { it.items }.filterIsInstance<ArtistItem>()
+                        .filter { it.id != artistId }
+                    PickedArtistPage(
+                        seed = seed,
+                        shelf = PickedArtistShelf(
+                            artistId = artistId,
+                            name = page.artist.title.ifBlank { name },
+                            thumbnail = page.artist.thumbnail,
+                            items = (songs.take(8) + records.take(6)).ifEmpty { return@async null },
+                        ),
+                        songs = songs,
+                        records = records.filterIsInstance<AlbumItem>(),
+                        related = related,
+                    )
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (pages.isEmpty()) return
+        // Dealt in turn, a few from each, so the mix reads as all the picks together.
+        val decks = pages.map { it.songs.take(PickedMixPerArtist).shuffled().toMutableList() }
+        val mix = buildList {
+            while (size < PickedMixSize && decks.any { it.isNotEmpty() }) {
+                decks.forEach { deck -> if (deck.isNotEmpty() && size < PickedMixSize) add(deck.removeAt(0)) }
+            }
+        }.distinctBy { it.id }
+        val pickedIds = picked.mapTo(HashSet()) { it.id }
+        val related = pages.flatMap { it.related }
+            .filter { it.id !in pickedIds }
+            .groupBy { it.id }
+            // The artists named by more than one pick first.
+            .entries.sortedByDescending { it.value.size }
+            .map { it.value.first() }
+            .take(12)
+        // Newest first; within a year, dealt across artists so one discography does not fill the rail.
+        val releases = pages.map { it.records.take(PickedReleasesPerArtist) }
+            .flatMapIndexed { artistIndex, records -> records.mapIndexed { i, record -> Triple(record, i, artistIndex) } }
+            .sortedWith(compareByDescending<Triple<AlbumItem, Int, Int>> { it.first.year ?: 0 }.thenBy { it.second }.thenBy { it.third })
+            .map { it.first }
+            .distinctBy { it.id }
+            .take(PickedReleasesSize)
+        // Artists the listener picked get shelves; language-seeded ones only feed the mix and releases.
+        val shelfPages = pages.filter { it.seed.picked }.ifEmpty { pages }
+        pickedFeed.value = PickedArtistFeed(
+            mix = mix,
+            shelves = shelfPages.map { it.shelf }.take(if (leading) MaxPickedShelves else 2),
+            releases = releases,
+            relatedArtists = related,
+            leading = leading,
+        )
     }
-
-    private fun loadSavedPicks(): List<com.ozyern.exhale.models.Recommendation> = runCatching {
-        if (!picksFile.isFile) return@runCatching emptyList()
-        val array = org.json.JSONArray(picksFile.readText())
-        (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            val artists = o.getJSONArray("artists")
-            com.ozyern.exhale.models.Recommendation(
-                song = com.ozyern.exhale.innertube.models.SongItem(
-                    id = o.getString("id"),
-                    title = o.getString("title"),
-                    artists = (0 until artists.length()).map { j ->
-                        val a = artists.getJSONObject(j)
-                        com.ozyern.exhale.innertube.models.Artist(a.getString("name"), a.optString("id").takeIf { it.isNotEmpty() && it != "null" })
-                    },
-                    album = o.optJSONObject("album")?.let { com.ozyern.exhale.innertube.models.Album(it.getString("name"), it.getString("id")) },
-                    duration = o.optInt("duration", -1).takeIf { it > 0 },
-                    thumbnail = o.getString("thumbnail"),
-                    explicit = o.optBoolean("explicit"),
-                ),
-                reason = o.optString("reason"),
-            )
-        }
-    }.getOrDefault(emptyList())
 
     private suspend fun loadSimilarRecommendations() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideo = context.dataStore.get(HideVideoKey, false)
-        val languages = preferredLanguages()
-        val fromTimeStamp = System.currentTimeMillis() - 86400000 * 7 * 2
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
 
-        // Onboarding picks lead the rail so a fresh install reflects the user's choices at once.
-        val onboardingRecommendations = loadOnboardingSeededRecommendations(hideExplicit, hideVideo)
-
-        val artistRecommendations = database.mostPlayedArtists(fromTimeStamp, limit = 10).first()
-            .filter { it.artist.isYouTubeArtist }
-            .shuffled().take(3)
-            .mapNotNull {
-                val items = mutableListOf<YTItem>()
-                YouTube.artist(it.id).onSuccess { page ->
-                    items += page.sections.getOrNull(page.sections.size - 2)?.items.orEmpty()
-                    items += page.sections.lastOrNull()?.items.orEmpty()
+        coroutineScope {
+            val artistDeferreds = database.mostPlayedArtists(fromTimeStamp, limit = 15).first()
+                .filter { it.artist.isYouTubeArtist }
+                .shuffled().take(4)
+                .map { artist ->
+                    async(Dispatchers.IO) {
+                        val items = mutableListOf<YTItem>()
+                        recommendationRequest { YouTube.artist(artist.id) }.onSuccess { page ->
+                            page.sections.takeLast(3).forEach { section -> items += section.items }
+                        }
+                        SimilarRecommendation(
+                            title = artist,
+                            items = items.filterRecommendationItems(hideExplicit, hideVideoSongs)
+                                .take(12)
+                                .ifEmpty { return@async null }
+                        )
+                    }
                 }
-                SimilarRecommendation(
-                    title = it,
-                    items = ContentLanguageFilter.filterItems(
-                        items.filterExplicit(hideExplicit).filterVideo(hideVideo),
-                        languages,
-                    ).shuffled().ifEmpty { return@mapNotNull null }
-                )
-            }
 
-        val songRecommendations = database.mostPlayedSongs(fromTimeStamp, limit = 10).first()
-            .filter { it.album != null }
-            .shuffled().take(2)
-            .mapNotNull { song ->
-                val endpoint = YouTube.next(WatchEndpoint(videoId = song.id)).getOrNull()?.relatedEndpoint
-                    ?: return@mapNotNull null
-                val page = YouTube.related(endpoint).getOrNull() ?: return@mapNotNull null
-                SimilarRecommendation(
-                    title = song,
-                    items = ContentLanguageFilter.filterItems(
-                        (page.songs.shuffled().take(8) +
-                                page.albums.shuffled().take(4) +
-                                page.artists.shuffled().take(4) +
-                                page.playlists.shuffled().take(4))
-                            .filterExplicit(hideExplicit).filterVideo(hideVideo),
-                        languages,
-                    )
-                        .shuffled()
-                        .ifEmpty { return@mapNotNull null }
-                )
-            }
+            val songDeferreds = database.mostPlayedSongs(fromTimeStamp, limit = 15).first()
+                .filter { it.album != null }
+                .shuffled().take(3)
+                .map { song ->
+                    async(Dispatchers.IO) {
+                        val endpoint = recommendationRequest { YouTube.next(WatchEndpoint(videoId = song.id)) }
+                            .getOrNull()?.relatedEndpoint
+                            ?: return@async null
+                        val page = recommendationRequest { YouTube.related(endpoint) }.getOrNull() ?: return@async null
+                        SimilarRecommendation(
+                            title = song,
+                            items = (page.songs.shuffled().take(10) +
+                                page.albums.shuffled().take(5) +
+                                page.artists.shuffled().take(3) +
+                                page.playlists.shuffled().take(3))
+                                .filterRecommendationItems(hideExplicit, hideVideoSongs)
+                                .ifEmpty { return@async null }
+                        )
+                    }
+                }
 
-        // De-duped by artist id against the history-derived rows.
-        val historyBased = (artistRecommendations + songRecommendations).shuffled()
-        val seededIds = onboardingRecommendations.mapTo(HashSet()) { it.title.id }
-        val rest = historyBased.filterNot { it.title.id in seededIds }
-        if (historyIsThin()) {
-            // Little history yet: the setup picks are the best thing known about this person, so
-            // they move up to sit under Quick picks instead of below the whole feed.
-            preferenceShelves.value = onboardingRecommendations
-            similarRecommendations.value = rest
-        } else {
-            // Settled in: history leads, and the setup picks stay pinned at the head of the rail.
-            preferenceShelves.value = emptyList()
-            similarRecommendations.value = onboardingRecommendations + rest
+            val albumDeferreds = database.mostPlayedAlbums(fromTimeStamp, limit = 10).first()
+                .filter { it.album.thumbnailUrl != null }
+                .shuffled().take(2)
+                .map { album ->
+                    async(Dispatchers.IO) {
+                        val items = mutableListOf<YTItem>()
+                        recommendationRequest { YouTube.album(album.id) }.onSuccess { page ->
+                            page.otherVersions.let { items += it }
+                        }
+                        album.artists.firstOrNull()?.id?.let { artistId ->
+                            recommendationRequest { YouTube.artist(artistId) }.onSuccess { page ->
+                                page.sections.lastOrNull()?.items?.let { items += it }
+                            }
+                        }
+                        SimilarRecommendation(
+                            title = album,
+                            items = items.filterRecommendationItems(hideExplicit, hideVideoSongs)
+                                .take(10)
+                                .ifEmpty { return@async null }
+                        )
+                    }
+                }
+
+            val results = (artistDeferreds + songDeferreds + albumDeferreds).awaitAll()
+            // The picked artists have a feed of their own (loadPickedFeed).
+            similarRecommendations.value = results.filterNotNull().shuffled()
         }
     }
 
-    private suspend fun songLoad() {
-        val song = database.events().first().firstOrNull()?.song
-        if (song != null) {
-            if (database.hasRelatedSongs(song.id)) {
-                val relatedSongs = database.getRelatedSongs(song.id).first().shuffled().take(20)
-                quickPicks.value = relatedSongs
-            }
-        }
-    }
-
-    private val _isLoadingMore = MutableStateFlow(false)
-    fun loadMoreYouTubeItems(continuation: String?) {
-        if (continuation == null || _isLoadingMore.value) return
+    private suspend fun loadNetworkDataPhase() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideo = context.dataStore.get(HideVideoKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+
+        coroutineScope {
+            launch(Dispatchers.IO) { getDailyDiscover() }
+            launch(Dispatchers.IO) { getCommunityPlaylists() }
+            launch(Dispatchers.IO) { loadSimilarRecommendations() }
+            launch(Dispatchers.IO) { loadPickedFeed() }
+            launch(Dispatchers.IO) {
+                loadHomeAndNewReleases(hideExplicit, hideVideoSongs, hideYoutubeShorts)
+            }
+            launch(Dispatchers.IO) {
+                YouTube.explore().onSuccess { page ->
+                    explorePage.value = page.copy(
+                        newReleaseAlbums = page.newReleaseAlbums.filterExplicit(hideExplicit)
+                    )
+                    explorePage.value?.let(ExploreCache::put)
+                }.onFailure { reportException(it) }
+            }
+            if (YouTube.cookie != null) {
+                launch(Dispatchers.IO) { loadAccountPlaylists() }
+            }
+        }
+
+        val recommendationItems = similarRecommendations.value.orEmpty().flatMap { it.items }
+        val homeItems = homePage.value?.sections.orEmpty().flatMap { it.items } + listenAgain.value?.items.orEmpty()
+        allYtItems.value = recommendationItems + homeItems
+    }
+
+    private suspend fun loadHomeAndNewReleases(
+        hideExplicit: Boolean,
+        hideVideoSongs: Boolean,
+        hideYoutubeShorts: Boolean,
+    ) = coroutineScope {
+        val newReleases = async(Dispatchers.IO) {
+            YouTube.home(browseId = NEW_RELEASES_BROWSE_ID).getOrNull()?.sections.orEmpty()
+        }
+        YouTube.home().onSuccess { page ->
+            val seenTitles = mutableSetOf<String>()
+            val sections = (page.sections + newReleases.await()).mapNotNull { section ->
+                if (!seenTitles.add(section.title.lowercase())) return@mapNotNull null
+                val filteredItems = filterHomeItems(
+                    section.items,
+                    hideExplicit,
+                    hideVideoSongs,
+                    hideYoutubeShorts,
+                )
+                if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
+            }
+            val listenAgainTitle = context.getString(R.string.keep_listening)
+            val listenAgainSection = sections.firstOrNull {
+                it.title.trim().equals(listenAgainTitle.trim(), ignoreCase = true) ||
+                    it.title.trim().equals("Listen again", ignoreCase = true)
+            }
+            listenAgain.value = listenAgainSection
+            homePage.value = page.copy(sections = sections.filterNot { it == listenAgainSection })
+        }.onFailure {
+            newReleases.cancel()
+            reportException(it)
+        }
+    }
+
+    private suspend fun load() {
+        isLoading.value = true
+
+        kotlinx.coroutines.coroutineScope {
+            launch { loadQuickPicks() }
+            loadLocalDataPhase()
+            isLoading.value = false
+
+            loadNetworkDataPhase()
+        }
+    }
+
+    private fun filterHomeItems(
+        items: List<YTItem>,
+        hideExplicit: Boolean,
+        hideVideoSongs: Boolean,
+        hideYoutubeShorts: Boolean,
+    ): List<YTItem> {
+        if (!hideExplicit && !hideVideoSongs && !hideYoutubeShorts) return items
+
+        return items.filter { item ->
+            (!hideExplicit || !item.explicit) &&
+                (!hideVideoSongs || item !is SongItem || !item.isVideoSong) &&
+                (!hideYoutubeShorts || item !is PlaylistItem || !item.id.startsWith("SS"))
+        }
+    }
+
+    @Volatile private var loadingContinuation: String? = null
+
+    fun loadMoreYouTubeItems(continuation: String?) {
+        if (continuation == null || continuation == loadingContinuation) return
+        loadingContinuation = continuation
 
         viewModelScope.launch(Dispatchers.IO) {
-            _isLoadingMore.value = true
-            val languages = preferredLanguages()
-            val nextSections = YouTube.home(continuation).getOrNull() ?: run {
-                _isLoadingMore.value = false
-                return@launch
+            try {
+                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                val nextPage = YouTube.home(continuation).getOrElse {
+                    reportException(it)
+                    // The list remains near its end after a failed request. Clear the
+                    // continuation so the scroll observer cannot hammer the same page.
+                    homePage.value?.takeIf { it.continuation == continuation }?.let { current ->
+                        homePage.value = current.copy(continuation = null)
+                    }
+                    return@launch
+                }
+                val currentPage = homePage.value
+                // A chip switch or refresh replaced the page while this was in flight.
+                if (currentPage == null || currentPage.continuation != continuation) return@launch
+                val newSections = nextPage.sections.mapNotNull { section ->
+                    val items = filterHomeItems(section.items, hideExplicit, hideVideoSongs, hideYoutubeShorts)
+                    if (items.isEmpty()) null else section.copy(items = items)
+                }
+                // YouTube can return an empty terminal page or echo the same token.
+                // In either case there is no next page to request; leaving the token
+                // unchanged makes the near-end scroll observer retry forever.
+                val nextContinuation = nextPage.continuation
+                    ?.takeIf { it != continuation && newSections.isNotEmpty() }
+                val extended = currentPage.copy(
+                    sections = currentPage.sections + newSections,
+                    continuation = nextContinuation,
+                )
+                homePage.value = extended
+                selectedChip.value?.let { cacheChipPage(it, extended) }
+            } finally {
+                if (loadingContinuation == continuation) loadingContinuation = null
             }
-
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = homePage.value?.sections.orEmpty() +
-                    ContentLanguageFilter.filterHomeSections(
-                        nextSections.sections.map { section ->
-                            section.copy(items = section.items.filterExplicit(hideExplicit).filterVideo(hideVideo))
-                        },
-                        languages,
-                    )
-            )
-            _isLoadingMore.value = false
         }
+    }
+
+    private var chipJob: Job? = null
+
+    private val chipPages = object : LinkedHashMap<String, Pair<Long, HomePage>>(ChipCacheSize, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, HomePage>>) = size > ChipCacheSize
+    }
+
+    private fun HomePage.Chip.cacheKey() = "${endpoint?.browseId.orEmpty()}|${endpoint?.params.orEmpty()}|$title"
+
+    private fun cachedChipPage(chip: HomePage.Chip): HomePage? = synchronized(chipPages) {
+        chipPages[chip.cacheKey()]?.takeIf { System.currentTimeMillis() - it.first < ChipCacheTtlMs }?.second
+    }
+
+    private fun cacheChipPage(chip: HomePage.Chip, page: HomePage) = synchronized(chipPages) {
+        chipPages[chip.cacheKey()] = System.currentTimeMillis() to page
     }
 
     fun toggleChip(chip: HomePage.Chip?) {
-        if (chip == null || chip == selectedChip.value && previousHomePage.value != null) {
-            homePage.value = previousHomePage.value
+        if (chip != null && (chip.endpoint?.browseId.isNullOrBlank())) return
+        chipJob?.cancel()
+        val wasPending = chip != null && chip == pendingChip.value
+        pendingChip.value = null
+        if (chip == null || wasPending || chip == selectedChip.value) {
+            previousHomePage.value?.let { homePage.value = it }
             previousHomePage.value = null
             selectedChip.value = null
             return
         }
 
-        if (selectedChip.value == null) {
+        if (previousHomePage.value == null) {
             previousHomePage.value = homePage.value
         }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideo = context.dataStore.get(HideVideoKey, false)
-            val languages = preferredLanguages()
-            val nextSections = YouTube.home(params = chip?.endpoint?.params).getOrNull() ?: return@launch
-
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = ContentLanguageFilter.filterHomeSections(
-                    nextSections.sections.map { section ->
-                        section.copy(items = section.items.filterExplicit(hideExplicit).filterVideo(hideVideo))
-                    },
-                    languages,
-                )
-            )
+        cachedChipPage(chip)?.let { page ->
+            homePage.value = page
             selectedChip.value = chip
+            return
         }
-    }
+        pendingChip.value = chip
 
-    fun refresh() {
-        if (isRefreshing.value) return
-        viewModelScope.launch(Dispatchers.IO) {
-            isRefreshing.value = true
-            load()
-            isRefreshing.value = false
-        }
-    }
-
-    fun refreshAccountData() {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (isProcessingAccountData) return@launch
-            
-            isProcessingAccountData = true
+        chipJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val cookie = context.dataStore.get(InnerTubeCookieKey, "")
-                if (cookie.isNotEmpty()) {
-                    YouTube.cookie = cookie
-                    
-                    YouTube.accountInfo().onSuccess { info ->
-                        accountName.value = info.name
-                        accountImageUrl.value = info.thumbnailUrl
-                    }.onFailure {
-                        timber.log.Timber.w(it, "Failed to fetch account info")
-                    }
-
-                    launch {
-                        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
-                            val lists = it.items.filterIsInstance<PlaylistItem>().filterNot { it.id == "SE" }
-                            accountPlaylists.value = lists
-                        }.onFailure {
-                            timber.log.Timber.w(it, "Failed to fetch playlists")
-                        }
-                    }
-                } else {
-                    accountName.value = "Guest"
-                    accountImageUrl.value = null
-                    accountPlaylists.value = null
+                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                // A flaky request used to leave the chip looking untouched; try again before giving up.
+                var page: HomePage? = null
+                for (attempt in 0..2) {
+                    page = YouTube.home(
+                        params = chip.endpoint?.params,
+                        browseId = chip.endpoint?.browseId ?: return@launch,
+                    ).getOrNull()
+                    if (page != null) break
+                    kotlinx.coroutines.delay(400L * (attempt + 1))
                 }
+                if (page == null || page.sections.none { it.items.isNotEmpty() }) {
+                    chipLoadFailures.tryEmit(Unit)
+                    return@launch
+                }
+                val filtered = page.copy(
+                    chips = previousHomePage.value?.chips,
+                    sections = page.sections.mapNotNull { section ->
+                        val items = filterHomeItems(section.items, hideExplicit, hideVideoSongs, hideYoutubeShorts)
+                        if (items.isEmpty()) null else section.copy(items = items)
+                    },
+                )
+                cacheChipPage(chip, filtered)
+                homePage.value = filtered
+                selectedChip.value = chip
             } finally {
-                isProcessingAccountData = false
+                if (pendingChip.value == chip) pendingChip.value = null
             }
         }
     }
 
+    private suspend fun loadAccountPlaylists() {
+        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+            accountPlaylists.value = it.items.filterIsInstance<PlaylistItem>()
+                .filterNot { it.id == "SE" }
+                .filterYoutubeShorts(hideYoutubeShorts)
+        }.onFailure {
+            reportException(it)
+        }
+    }
+
+    fun refresh() {
+        if (!isRefreshing.compareAndSet(expect = false, update = true)) return
+        synchronized(chipPages) { chipPages.clear() }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Refresh includes optional recommendations and account shelves. A
+                // stalled auxiliary request must not leave the pull indicator spinning
+                // forever after the main feed has already been refreshed.
+                kotlinx.coroutines.withTimeoutOrNull(30_000L) { load() }
+            } finally {
+                isLoading.value = false
+                isRefreshing.value = false
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            syncUtils.get().tryAutoSync()
+        }
+    }
+
     init {
-        // Last session's Top Picks, in place before the network has answered anything.
-        viewModelScope.launch(Dispatchers.IO) {
-            val saved = loadSavedPicks()
-            if (saved.isNotEmpty() && madeForYou.value == null) madeForYou.value = saved
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            load()
-        }
 
-        viewModelScope.launch(Dispatchers.IO) {
-            context.dataStore.data
-                .map { it[SpeedDialSongIdsKey].orEmpty() }
-                .distinctUntilChanged()
-                .collect {
-                    loadSpeedDialSongs()
-                }
-        }
-
-        // React to onboarding completion (or Settings re-run): when the preferred-artists CSV
-        // changes, drop the resolution cache and rebuild the recommendation rail so Home reflects
-        // the new picks immediately, without waiting for a manual pull-to-refresh.
-        viewModelScope.launch(Dispatchers.IO) {
-            context.dataStore.data
-                .map { it[PreferredArtistsKey].orEmpty() }
-                .distinctUntilChanged()
-                .drop(1) // skip the initial value; init's load() already covers first paint
-                .collect {
-                    seededArtistIdCache.clear()
-                    loadSimilarRecommendations()
-                }
-        }
-
-        // Strict-language enforcement is live: if the user changes their language picks
-        // (onboarding re-run or Settings → Content), refetch the whole Home feed so already
-        // rendered other-language shelves disappear immediately.
-        viewModelScope.launch(Dispatchers.IO) {
-            context.dataStore.data
-                .map { (it[PreferredAudioLanguagesKey].orEmpty()) + "|" + (it[ContentLanguageKey].orEmpty()) }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect {
-                    load()
-                }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(3000)
-            
-            syncUtils.cleanupDuplicatePlaylists()
-        }
-        
         viewModelScope.launch(Dispatchers.IO) {
             context.dataStore.data
                 .map { it[InnerTubeCookieKey] }
                 .distinctUntilChanged()
-                .collect { cookie ->
-                    if (isProcessingAccountData) return@collect
-                    
-                    lastProcessedCookie = cookie
-                    isProcessingAccountData = true
-                    
+                .first()
+            load()
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            showWrappedCard.collect { shouldShow ->
+                if (shouldShow && !wrappedManager.state.value.isDataReady) {
                     try {
-                        val isLoggedIn = cookie?.let { "SAPISID" in parseCookieString(it) } ?: false
-                        val loginTransition = isLoggedIn && !wasLoggedIn
-                        wasLoggedIn = isLoggedIn
-                        
-                        if (isLoggedIn && cookie != null && cookie.isNotEmpty()) {
-                            try {
-                                YouTube.cookie = cookie
-                            } catch (e: Exception) {
-                                timber.log.Timber.e(e, "Failed to set YouTube cookie")
-                                return@collect
-                            }
-
-                            if (loginTransition) {
-                                launch {
-                                    try {
-                                        if (context.dataStore.get(YtmSyncKey, true)) {
-                                            syncUtils.performFullSync()
-                                        }
-                                    } catch (e: Exception) {
-                                        Timber.e(e, "Error during login-triggered sync")
-                                        reportException(e)
-                                    }
-                                }
-                            }
-                            
-                            kotlinx.coroutines.delay(100)
-                            
-                            try {
-                                YouTube.accountInfo().onSuccess { info ->
-                                    accountName.value = info.name
-                                    accountImageUrl.value = info.thumbnailUrl
-                                }.onFailure { e ->
-                                    timber.log.Timber.w(e, "Failed to fetch account info")
-                                }
-                            } catch (e: Exception) {
-                                timber.log.Timber.e(e, "Exception fetching account info")
-                            }
-
-                            launch {
-                                try {
-                                    YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
-                                        val lists = it.items.filterIsInstance<PlaylistItem>().filterNot { it.id == "SE" }
-                                        accountPlaylists.value = lists
-                                    }.onFailure { e ->
-                                        timber.log.Timber.w(e, "Failed to fetch account playlists")
-                                    }
-                                } catch (e: Exception) {
-                                    timber.log.Timber.e(e, "Exception fetching account playlists")
-                                }
-                            }
-                        } else {
-                            accountName.value = "Guest"
-                            accountImageUrl.value = null
-                            accountPlaylists.value = null
+                        wrappedManager.prepare()
+                        val state = wrappedManager.state.first { it.isDataReady }
+                        val trackMap = state.trackMap
+                        if (trackMap.isNotEmpty()) {
+                            val firstTrackId = trackMap.entries.first().value
+                            wrappedAudioService.prepareTrack(firstTrackId)
                         }
                     } catch (e: Exception) {
-                        timber.log.Timber.e(e, "Error processing cookie change")
-                        accountName.value = "Guest"
-                        accountImageUrl.value = null
-                        accountPlaylists.value = null
-                    } finally {
-                        isProcessingAccountData = false
+                        reportException(e)
+                    }
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .map { it[InnerTubeCookieKey] }
+                .collect { cookie -> updateAccountState(cookie) }
+        }
+
+        // New song-preference picks show up on Home without waiting for a pull to refresh.
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .map { it[PreferredArtistsKey].orEmpty() to it[PreferredAudioLanguagesKey].orEmpty() }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    pickedArtistIds.clear()
+                    loadPickedFeed()
+                }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .map { it[HideYoutubeShortsKey] ?: false }
+                .distinctUntilChanged()
+                .collect {
+                    if (YouTube.cookie != null && accountPlaylists.value != null) {
+                        loadAccountPlaylists()
                     }
                 }
         }
     }
 }
+
+private const val ChipCacheSize = 8
+private const val ChipCacheTtlMs = 10 * 60 * 1000L
+
+/** Picked artists read into Home's feed. */
+private const val MaxPickedArtists = 8
+/** Artist shelves while the picks lead Home. */
+private const val MaxPickedShelves = 4
+/** Songs each picked artist puts into the mix, and the mix's length. */
+private const val PickedMixPerArtist = 6
+private const val PickedMixSize = 24
+/** Below this many picked artists, the chosen languages' artists fill the seed list. */
+private const val MinSeedArtists = 4
+/** Records each seed artist puts into "New from your artists", and the rail's length. */
+private const val PickedReleasesPerArtist = 6
+private const val PickedReleasesSize = 20
+
+/** A seed artist for the personal feed; [picked] is false for one added from a chosen language. */
+private data class SeedArtist(val id: String, val name: String, val picked: Boolean)
+
+private data class PickedArtistPage(
+    val seed: SeedArtist,
+    val shelf: PickedArtistShelf,
+    val songs: List<SongItem>,
+    val records: List<AlbumItem>,
+    val related: List<ArtistItem>,
+)

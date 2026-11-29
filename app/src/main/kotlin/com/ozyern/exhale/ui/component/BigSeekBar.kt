@@ -1,52 +1,64 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.component
 
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.ozyern.exhale.ui.ios.compat.AppTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BigSeekBar(
     progressProvider: () -> Float,
     onProgressChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.13f),
-    color: Color = MaterialTheme.colorScheme.primary,
-    steps: Int = 19,
+    background: Color = AppTheme.colorScheme.surfaceTint.copy(alpha = 0.13f),
+    color: Color = AppTheme.colorScheme.primary,
 ) {
-    Slider(
-        state = com.ozyern.exhale.ui.component.rememberSliderStateOf(progressProvider(), 0f..1f, steps),
-        onValueChange = onProgressChange,
-        colors = PlayerSliderColors.standardSliderColors(color),
-        thumb = {
-            Spacer(modifier = Modifier.size(0.dp))
-        },
-        track = { sliderState ->
-            PlayerSliderTrack(
-                sliderState = sliderState,
-                colors = PlayerSliderColors.standardSliderColors(color),
-                trackHeight = 10.dp
-            )
-        },
-        modifier = modifier
+    var width by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    Canvas(
+        modifier
             .fillMaxWidth()
-            .height(50.dp)
-    )
+            .height(48.dp)
+            .clip(ContinuousRoundedRectangle(16.dp))
+            .onPlaced {
+                width = it.size.width.toFloat()
+            }.pointerInput(progressProvider) {
+                detectHorizontalDragGestures { _, dragAmount ->
+                    onProgressChange(
+                        (progressProvider() + dragAmount * 1.2f / width).coerceIn(
+                            0f,
+                            1f
+                        )
+                    )
+                }
+            },
+    ) {
+        drawRect(color = background)
+
+        drawRect(
+            color = color,
+            size = size.copy(width = size.width * progressProvider()),
+        )
+    }
 }

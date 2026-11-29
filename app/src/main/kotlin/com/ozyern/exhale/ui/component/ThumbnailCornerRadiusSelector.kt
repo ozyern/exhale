@@ -1,19 +1,30 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
 
-
-
 package com.ozyern.exhale.ui.component
+
+import com.ozyern.exhale.ui.ios.compat.AppTheme
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import com.ozyern.exhale.ui.ios.compat.Button
+import com.ozyern.exhale.ui.ios.compat.FilterChip
+import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
+import com.ozyern.exhale.ui.ios.compat.Surface
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -35,74 +45,7 @@ import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import timber.log.Timber
-
-@Composable
-fun ThumbnailCornerRadiusSelectorButton(
-    modifier: Modifier = Modifier,
-    onRadiusSelected: (Float) -> Unit
-) {
-    val (thumbnailCornerRadius, onThumbnailCornerRadiusChange) = rememberPreference(
-        ThumbnailCornerRadiusKey,
-        defaultValue = 16f
-    )
-
-    var showDialog by remember { mutableStateOf(false) }
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(26.dp)),
-        tonalElevation = 2.dp,
-        shadowElevation = 0.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        onClick = { showDialog = true }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.image),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(
-                        id = R.string.custom_radius,
-                        thumbnailCornerRadius.roundToInt()
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                painter = painterResource(R.drawable.arrow_forward),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-
-    if (showDialog) {
-        ThumbnailCornerRadiusModal(
-            initialRadius = thumbnailCornerRadius,
-            onDismiss = { showDialog = false },
-            onRadiusSelected = { newRadius ->
-                onThumbnailCornerRadiusChange(newRadius)
-                onRadiusSelected(newRadius)
-                showDialog = false
-            }
-        )
-    }
-}
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +54,7 @@ fun ThumbnailCornerRadiusModal(
     onDismiss: () -> Unit,
     onRadiusSelected: (Float) -> Unit
 ) {
-    var thumbnailCornerRadius by remember { mutableStateOf(initialRadius) }
+    var thumbnailCornerRadius by remember { mutableFloatStateOf(initialRadius) }
     val presetValues = listOf(0f, 8f, 16f, 24f, 32f, 40f)
     var customValue by remember { mutableStateOf("") }
     var isCustomSelected by remember { mutableStateOf(false) }
@@ -143,10 +86,9 @@ fun ThumbnailCornerRadiusModal(
                 modifier = Modifier
                     .fillMaxWidth(dialogWidth)
                     .wrapContentHeight()
-                    .clip(RoundedCornerShape(30.dp))
-                    .padding(16.dp),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
+                    .clip(ContinuousRoundedRectangle(30.dp)),
+                shape = AppTheme.shapes.large,
+                color = AppTheme.colorScheme.surface,
                 tonalElevation = 6.dp
             ) {
                 Column(
@@ -155,54 +97,66 @@ fun ThumbnailCornerRadiusModal(
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .size(160.dp)
-                            .clip(RoundedCornerShape(thumbnailCornerRadius.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(thumbnailCornerRadius.dp)
-                            ),
-                        contentAlignment = Alignment.Center
+                    // Image (left) + chips (right)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_music_placeholder),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // Left: thumbnail preview
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                                .padding(vertical = 8.dp),
+                                .size(160.dp)
+                                .clip(RoundedCornerShape(thumbnailCornerRadius.dp))
+                                .background(AppTheme.colorScheme.surface)
+                                .border(
+                                    width = 1.dp,
+                                    color = AppTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(thumbnailCornerRadius.dp)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "${thumbnailCornerRadius.roundToInt()}dp",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
+                            Image(
+                                painter = painterResource(R.drawable.weeknd),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .clip(ContinuousRoundedRectangle(10.dp))
+                                    .background(
+                                        AppTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                    )
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${thumbnailCornerRadius.roundToInt()}dp",
+                                    style = AppTheme.typography.titleMedium,
+                                    color = AppTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(24.dp))
-                    ChipsGrid(
-                        values = presetValues,
-                        selectedValue = if (isCustomSelected) null else thumbnailCornerRadius,
-                        onValueSelected = { value ->
-                            thumbnailCornerRadius = value
-                            isCustomSelected = false
-                        }
-                    )
+                        // Right: preset chips
+                        ChipsGrid(
+                            modifier = Modifier.weight(1f),
+                            values = presetValues,
+                            selectedValue = if (isCustomSelected) null else thumbnailCornerRadius,
+                            onValueSelected = { value ->
+                                thumbnailCornerRadius = value
+                                isCustomSelected = false
+                            }
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
                     Row(
@@ -219,13 +173,13 @@ fun ThumbnailCornerRadiusModal(
                             },
                             label = {
                                 Text(
-                                    text = stringResource(id = R.string.custom),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    text = "Custom",
+                                    style = AppTheme.typography.bodyMedium
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                selectedContainerColor = AppTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = AppTheme.colorScheme.onPrimaryContainer
                             )
                         )
 
@@ -249,8 +203,8 @@ fun ThumbnailCornerRadiusModal(
                             enabled = isCustomSelected,
                             label = {
                                 Text(
-                                    text = stringResource(id = R.string.custom_value),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    text = "Value",
+                                    style = AppTheme.typography.bodyMedium
                                 )
                             },
                             singleLine = true,
@@ -258,20 +212,20 @@ fun ThumbnailCornerRadiusModal(
                             trailingIcon = {
                                 Text(
                                     text = "dp",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = AppTheme.typography.bodyMedium,
+                                    color = AppTheme.colorScheme.onSurfaceVariant
                                 )
                             },
-                            shape = MaterialTheme.shapes.small
+                            shape = AppTheme.shapes.small
                         )
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = stringResource(id = R.string.adjust_radius),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Or adjust Radius",
+                            style = AppTheme.typography.bodyMedium,
+                            color = AppTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -282,8 +236,8 @@ fun ThumbnailCornerRadiusModal(
                         ) {
                             Text(
                                 text = "0",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = AppTheme.typography.bodySmall,
+                                color = AppTheme.colorScheme.onSurfaceVariant
                             )
 
                             Slider(
@@ -298,30 +252,27 @@ fun ThumbnailCornerRadiusModal(
                                     .weight(1f)
                                     .padding(horizontal = 8.dp),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                    thumbColor = AppTheme.colorScheme.primary,
+                                    activeTrackColor = AppTheme.colorScheme.primary,
+                                    inactiveTrackColor = AppTheme.colorScheme.surfaceVariant
                                 )
                             )
 
                             Text(
                                 text = "45",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = AppTheme.typography.bodySmall,
+                                color = AppTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         Text(
-                            text = stringResource(
-                                id = R.string.corner_radius,
-                                thumbnailCornerRadius.roundToInt()
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Corner Radius: ${thumbnailCornerRadius.roundToInt()}dp",
+                            style = AppTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp),
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AppTheme.colorScheme.primary
                         )
                     }
 
@@ -329,23 +280,39 @@ fun ThumbnailCornerRadiusModal(
                     HorizontalDivider(
                         modifier = Modifier.fillMaxWidth(),
                         thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = AppTheme.colorScheme.outlineVariant
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        TextButton(
+                            onClick = {
+                                thumbnailCornerRadius = 3f
+                                customValue = "3"
+                                isCustomSelected = true
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.reset),
+                                style = AppTheme.typography.labelLarge
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
-                                text = stringResource(id = R.string.cancel_button),
-                                style = MaterialTheme.typography.labelLarge
+                                text = stringResource(id = android.R.string.cancel),
+                                style = AppTheme.typography.labelLarge
                             )
                         }
 
@@ -357,22 +324,14 @@ fun ThumbnailCornerRadiusModal(
                             },
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                containerColor = AppTheme.colorScheme.primary,
+                                contentColor = AppTheme.colorScheme.onPrimary
                             )
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(R.drawable.check),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(id = R.string.ok_button),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
+                            Text(
+                                text = stringResource(id = android.R.string.ok),
+                                style = AppTheme.typography.labelLarge
+                            )
                         }
                     }
                 }
@@ -384,13 +343,14 @@ fun ThumbnailCornerRadiusModal(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChipsGrid(
+    modifier: Modifier = Modifier,   // ← added
     values: List<Float>,
     selectedValue: Float?,
     onValueSelected: (Float) -> Unit
 ) {
-    val chunkedValues = values.chunked(3)
+    val chunkedValues = values.chunked(2)
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,          // ← use passed-in modifier
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -407,12 +367,12 @@ private fun ChipsGrid(
                         label = {
                             Text(
                                 text = "${value.roundToInt()}",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = AppTheme.typography.bodyMedium
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = AppTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = AppTheme.colorScheme.onPrimaryContainer
                         )
                     )
                     if (index < rowValues.size - 1) {

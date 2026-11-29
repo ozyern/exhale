@@ -1,45 +1,65 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
 
 package com.ozyern.exhale.ui.screens.library
 
-import androidx.annotation.DrawableRes
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import com.ozyern.exhale.ui.ios.compat.DropdownMenu
+import com.ozyern.exhale.ui.ios.compat.DropdownMenuItem
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ozyern.exhale.LocalDatabase
+import com.ozyern.exhale.ui.utils.rememberGridColumns
+import com.ozyern.exhale.constants.SongSortType
+import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+import com.ozyern.exhale.ui.utils.localPlaylistRoute
+import kotlinx.coroutines.flow.first
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.SegmentedButton
+import com.ozyern.exhale.ui.ios.compat.SingleChoiceSegmentedButtonRow
+import com.composables.sfsymbols.SfSymbols
+import com.composables.sfsymbols.monochrome.SFListBullet
+import com.composables.sfsymbols.monochrome.SFSquareGrid2x2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,497 +67,822 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.ozyern.exhale.LocalDatabase
+import com.music.innertube.utils.parseCookieString
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
+import com.ozyern.exhale.constants.CONTENT_TYPE_HEADER
+import com.ozyern.exhale.constants.CONTENT_TYPE_PLAYLIST
+import com.ozyern.exhale.constants.GridItemSize
+import com.ozyern.exhale.constants.GridItemsSizeKey
+import com.ozyern.exhale.constants.GridThumbnailHeight
+import com.ozyern.exhale.constants.InnerTubeCookieKey
+import com.ozyern.exhale.constants.LibraryIconsOnlyKey
+import com.ozyern.exhale.constants.LibraryViewType
 import com.ozyern.exhale.constants.PlaylistSortDescendingKey
 import com.ozyern.exhale.constants.PlaylistSortType
 import com.ozyern.exhale.constants.PlaylistSortTypeKey
-import com.ozyern.exhale.constants.PlaylistTagsFilterKey
+import com.ozyern.exhale.constants.PlaylistViewTypeKey
 import com.ozyern.exhale.constants.ShowCachedPlaylistKey
 import com.ozyern.exhale.constants.ShowDownloadedPlaylistKey
 import com.ozyern.exhale.constants.ShowLikedPlaylistKey
 import com.ozyern.exhale.constants.ShowTopPlaylistKey
+import com.ozyern.exhale.constants.ShowUploadedPlaylistKey
 import com.ozyern.exhale.constants.YtmSyncKey
 import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.PlaylistEntity
-import com.ozyern.exhale.extensions.move
-import com.ozyern.exhale.ui.component.GridPosition
-import com.ozyern.exhale.ui.component.LibraryHeroFavoriteTile
-import com.ozyern.exhale.ui.component.LibraryPinnedCollectionTile
+import com.ozyern.exhale.ui.component.buildAlphabetSectionIndex
+import com.ozyern.exhale.ui.component.ListScrollRail
+import com.ozyern.exhale.ui.component.LargeScreenTitle
+import com.ozyern.exhale.ui.component.TopFadeBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import com.ozyern.exhale.ui.component.CreatePlaylistDialog
+import com.ozyern.exhale.ui.component.HideOnScrollFAB
+import com.ozyern.exhale.ui.component.LibraryPlaylistGridItem
 import com.ozyern.exhale.ui.component.LibraryPlaylistListItem
 import com.ozyern.exhale.ui.component.LocalMenuState
+import com.ozyern.exhale.ui.component.PlaylistGridItem
+import com.ozyern.exhale.ui.component.PlaylistListItem
+import com.ozyern.exhale.ui.component.rememberLibraryPlaylistMenuAction
 import com.ozyern.exhale.ui.component.SortHeader
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.LibraryPlaylistsViewModel
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import com.ozyern.exhale.ui.theme.AppleTokens
+import com.ozyern.exhale.ui.utils.heroPullZoom
+import com.ozyern.exhale.ui.utils.listOverscroll
+import com.ozyern.exhale.ui.utils.rememberHeroZoom
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private data class PlaylistShortcutEntry(
-    val title: String,
-    @DrawableRes val iconRes: Int,
-    val route: String,
-    val accentColor: Color,
-)
-
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibraryPlaylistsScreen(
     navController: NavController,
     filterContent: @Composable () -> Unit,
-    viewModel: LibraryPlaylistsViewModel = hiltViewModel(),
+    viewModel: LibraryPlaylistsViewModel = koinViewModel(),
     initialTextFieldValue: String? = null,
     allowSyncing: Boolean = true,
 ) {
     val menuState = LocalMenuState.current
-    val coroutineScope = rememberCoroutineScope()
-    val database = LocalDatabase.current
+    val haptic = LocalHapticFeedback.current
 
+    val coroutineScope = rememberCoroutineScope()
+
+    var viewType by rememberEnumPreference(PlaylistViewTypeKey, LibraryViewType.GRID)
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         PlaylistSortTypeKey,
-        PlaylistSortType.CUSTOM,
+        PlaylistSortType.CREATE_DATE
     )
     val (sortDescending, onSortDescendingChange) = rememberPreference(
         PlaylistSortDescendingKey,
-        true,
+        true
     )
-    val (selectedTagsFilter) = rememberPreference(PlaylistTagsFilterKey, "")
-    val selectedTagIds = remember(selectedTagsFilter) {
-        selectedTagsFilter.split(",").filter { it.isNotBlank() }.toSet()
-    }
-    val filteredPlaylistIds by database.playlistIdsByTags(
-        if (selectedTagIds.isEmpty()) emptyList() else selectedTagIds.toList(),
-    ).collectAsState(initial = emptyList())
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    
+    val (libraryIconsOnly) = rememberPreference(LibraryIconsOnlyKey, defaultValue = true)
 
-    val playlists by viewModel.allPlaylists.collectAsState()
-    val visiblePlaylists = remember(playlists, selectedTagIds, filteredPlaylistIds) {
-        playlists.filter { playlist ->
-            val name = playlist.playlist.name
-            val matchesName = !name.contains("episode", ignoreCase = true)
-            val matchesTags = selectedTagIds.isEmpty() || playlist.id in filteredPlaylistIds
-            matchesName && matchesTags
-        }
-    }
+    val playlists by viewModel.allPlaylists.collectAsStateWithLifecycle()
+    val loadPlaylistForMenu = remember(viewModel) { viewModel::loadPlaylistForMenu }
 
-    val topSize by viewModel.topValue.collectAsState(initial = "50")
-    val likedTitle = stringResource(R.string.liked)
-    val downloadedTitle = stringResource(R.string.offline)
-    val cachedTitle = stringResource(R.string.cached_playlist)
-    val topTitle = stringResource(R.string.my_top) + " $topSize"
+    val topSize by viewModel.topValue.collectAsState(initial = 50)
 
-    val likedPlaylist = remember(likedTitle) {
+    val likedPlaylist =
         Playlist(
-            playlist = PlaylistEntity(id = "AUTO_LIKED_PLAYLISTS", name = likedTitle, isEditable = false),
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.liked)
+            ),
             songCount = 0,
             songThumbnails = emptyList(),
         )
-    }
-    val downloadPlaylist = remember(downloadedTitle) {
+
+    val downloadPlaylist =
         Playlist(
-            playlist = PlaylistEntity(id = "AUTO_DOWNLOADED_PLAYLISTS", name = downloadedTitle, isEditable = false),
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.offline)
+            ),
             songCount = 0,
             songThumbnails = emptyList(),
         )
-    }
-    val topPlaylist = remember(topTitle) {
+
+    val topPlaylist =
         Playlist(
-            playlist = PlaylistEntity(id = "AUTO_TOP_PLAYLISTS", name = topTitle, isEditable = false),
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.my_top) + " $topSize"
+            ),
             songCount = 0,
             songThumbnails = emptyList(),
         )
-    }
-    val cachePlaylist = remember(cachedTitle) {
+
+    val cachePlaylist =
         Playlist(
-            playlist = PlaylistEntity(id = "AUTO_CACHED_PLAYLISTS", name = cachedTitle, isEditable = false),
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.cached_playlist)
+            ),
             songCount = 0,
             songThumbnails = emptyList(),
         )
-    }
+
+    val aiDjMixPlaylist =
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.ai_dj_mix)
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
+        
+    val uploadedPlaylist =
+        Playlist(
+            playlist = PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = stringResource(R.string.uploaded_playlist)
+            ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
 
     val (showLiked) = rememberPreference(ShowLikedPlaylistKey, true)
     val (showDownloaded) = rememberPreference(ShowDownloadedPlaylistKey, true)
     val (showTop) = rememberPreference(ShowTopPlaylistKey, true)
     val (showCached) = rememberPreference(ShowCachedPlaylistKey, true)
-    val (ytmSync) = rememberPreference(YtmSyncKey, true)
-
-    val shortcuts = buildList {
-        if (showLiked) {
-            add(
-                PlaylistShortcutEntry(
-                    title = likedPlaylist.playlist.name,
-                    iconRes = R.drawable.favorite,
-                    route = "auto_playlist/liked",
-                    accentColor = MaterialTheme.colorScheme.error,
-                ),
-            )
-        }
-        if (showDownloaded) {
-            add(
-                PlaylistShortcutEntry(
-                    title = downloadPlaylist.playlist.name,
-                    iconRes = R.drawable.offline,
-                    route = "auto_playlist/downloaded",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-        }
-        if (showCached) {
-            add(
-                PlaylistShortcutEntry(
-                    title = cachePlaylist.playlist.name,
-                    iconRes = R.drawable.cached,
-                    route = "cache_playlist/cached",
-                    accentColor = MaterialTheme.colorScheme.tertiary,
-                ),
-            )
-        }
-        if (showTop) {
-            add(
-                PlaylistShortcutEntry(
-                    title = topPlaylist.playlist.name,
-                    iconRes = R.drawable.trending_up,
-                    route = "top_playlist/$topSize",
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                ),
-            )
-        }
-    }
+    val (showUploaded) = rememberPreference(ShowUploadedPlaylistKey, true)
 
     val lazyListState = rememberLazyListState()
-    val canEnterReorderMode = sortType == PlaylistSortType.CUSTOM && selectedTagIds.isEmpty()
-    var reorderEnabled by rememberSaveable { mutableStateOf(false) }
-    val canReorderPlaylists = canEnterReorderMode && reorderEnabled
-    val playlistSectionLeadingItems = 3 + if (shortcuts.isNotEmpty()) 1 else 0
-    val mutableVisiblePlaylists = remember { mutableStateListOf<Playlist>() }
-    var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    val reorderableState = rememberReorderableLazyListState(
-        lazyListState = lazyListState,
-        scrollThresholdPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-    ) { from, to ->
-        if (!canReorderPlaylists) return@rememberReorderableLazyListState
-        if (from.index < playlistSectionLeadingItems || to.index < playlistSectionLeadingItems) {
-            return@rememberReorderableLazyListState
-        }
+    val lazyGridState = rememberLazyGridState()
+    // Pull-to-refresh only: no hero artwork on this screen, so heroZoom.scale
+    // goes unread and the modifier contributes just the rubber-band stretch.
+    val heroZoom = rememberHeroZoom()
+    // Progressive top blur so the list dissolves under the status bar instead
+    // of cutting off hard — same technique as the rest of the app's screens.
+    val hazeState = remember { HazeState() }
 
-        val fromIndex = from.index - playlistSectionLeadingItems
-        val toIndex = to.index - playlistSectionLeadingItems
-        if (fromIndex !in mutableVisiblePlaylists.indices || toIndex !in mutableVisiblePlaylists.indices) {
-            return@rememberReorderableLazyListState
-        }
-
-        val currentDragInfo = dragInfo
-        dragInfo = if (currentDragInfo == null) fromIndex to toIndex else currentDragInfo.first to toIndex
-        mutableVisiblePlaylists.move(fromIndex, toIndex)
-    }
-
-    LaunchedEffect(visiblePlaylists, canReorderPlaylists, reorderableState.isAnyItemDragging, dragInfo) {
-        if (!canReorderPlaylists) {
-            mutableVisiblePlaylists.clear()
-            mutableVisiblePlaylists.addAll(visiblePlaylists)
-            return@LaunchedEffect
-        }
-
-        if (!reorderableState.isAnyItemDragging && dragInfo == null) {
-            mutableVisiblePlaylists.clear()
-            mutableVisiblePlaylists.addAll(visiblePlaylists)
-        }
-    }
-
-    LaunchedEffect(reorderableState.isAnyItemDragging, canReorderPlaylists) {
-        if (!canReorderPlaylists || reorderableState.isAnyItemDragging) return@LaunchedEffect
-
-        dragInfo ?: return@LaunchedEffect
-        val playlistsToReorder = mutableVisiblePlaylists.toList()
-        database.transaction {
-            playlistsToReorder.forEachIndexed { index, playlist ->
-                setPlaylistCustomOrder(playlist.id, index)
-            }
-        }
-        dragInfo = null
-    }
-
-    LaunchedEffect(canEnterReorderMode) {
-        if (!canEnterReorderMode) reorderEnabled = false
-    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val scrollToTop = backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsState()
+    val scrollToTop =
+        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsStateWithLifecycle()
+
+    val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, "")
+    val isLoggedIn = remember(innerTubeCookie) {
+        "SAPISID" in parseCookieString(innerTubeCookie)
+    }
+
+    val (ytmSync) = rememberPreference(YtmSyncKey, true)
+
+    LaunchedEffect(Unit) {
+        if (ytmSync) {
+            withContext(Dispatchers.IO) {
+                viewModel.sync()
+            }
+        }
+    }
 
     LaunchedEffect(scrollToTop?.value) {
         if (scrollToTop?.value == true) {
-            lazyListState.animateScrollToItem(0)
+            when (viewType) {
+                LibraryViewType.LIST -> lazyListState.animateScrollToItem(0)
+                LibraryViewType.GRID -> lazyGridState.animateScrollToItem(0)
+            }
             backStackEntry?.savedStateHandle?.set("scrollToTop", false)
         }
     }
 
-    LaunchedEffect(ytmSync, allowSyncing) {
-        if (ytmSync && allowSyncing) {
-            viewModel.sync()
+    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showCreatePlaylistDialog) {
+        CreatePlaylistDialog(
+            onDismiss = { showCreatePlaylistDialog = false },
+            initialTextFieldValue = initialTextFieldValue,
+            allowSyncing = allowSyncing,
+            onPlaylistCreated = { playlistId ->
+                showCreatePlaylistDialog = false
+                navController.navigate("local_playlist/$playlistId")
+            }
+        )
+    }
+
+    val headerContent = @Composable {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = AppleTokens.Gutter),
+        ) {
+            SortHeader(
+                sortType = sortType,
+                sortDescending = sortDescending,
+                onSortTypeChange = onSortTypeChange,
+                onSortDescendingChange = onSortDescendingChange,
+                sortTypeText = { sortType ->
+                    when (sortType) {
+                        PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                        PlaylistSortType.NAME -> R.string.sort_by_name
+                        PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                        PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
+                    }
+                },
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = pluralStringResource(
+                    R.plurals.n_playlist,
+                    playlists.size,
+                    playlists.size
+                ),
+                style = AppTheme.typography.titleSmall,
+                color = AppTheme.colorScheme.secondary,
+            )
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp),
+            ) {
+                LibraryViewType.entries.forEach { type ->
+                    SegmentedButton(
+                        selected = viewType == type,
+                        onClick = { viewType = type },
+                        icon = {
+                            SymbolIcon(bounceOnEnter = true, symbol = when (type) {
+                                    LibraryViewType.LIST -> sf("SFListBullet")
+                                    LibraryViewType.GRID -> sf("SFSquareGrid2x2")
+                                }, contentDescription = null)
+                        },
+                    )
+                }
+            }
         }
     }
 
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val pullRefreshState = rememberPullToRefreshState()
-    val summary = pluralStringResource(R.plurals.n_playlist, visiblePlaylists.size, visiblePlaylists.size)
+    // Hoisted: both view types de-duped the same list separately, and the scroll rail
+    // needs the resulting count too.
+    // Synced (online) playlists lead; ones made on this device follow below a divider.
+    val (onlinePlaylists, devicePlaylists) = remember(playlists) {
+        playlists.distinctBy { it.id }.partition { it.browseId != null }
+    }
+    val visiblePlaylists = remember(onlinePlaylists, devicePlaylists) { onlinePlaylists + devicePlaylists }
+    val showDivider = onlinePlaylists.isNotEmpty() && devicePlaylists.isNotEmpty()
+
+    // Keep pinned playlists in the regular list; this separate list feeds the pinned row.
+    val pinnedPlaylists = remember(visiblePlaylists) {
+        visiblePlaylists.filter { it.pinnedAtEpochMillis != null }
+            .sortedByDescending { it.pinnedAtEpochMillis }
+    }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pullToRefresh(
-                state = pullRefreshState,
-                isRefreshing = isRefreshing,
-                onRefresh = {
-                    if (ytmSync && allowSyncing) {
-                        viewModel.sync()
-                    }
-                },
-            ),
+        modifier = Modifier.fillMaxSize(),
     ) {
-        LazyColumn(
-            state = lazyListState,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-        ) {
-            item(key = "filter") {
-                filterContent()
-            }
-
-            item(key = "controls") {
-                PlaylistControlCard(
-                    summary = summary,
-                    canEnterReorderMode = canEnterReorderMode,
-                    reorderEnabled = reorderEnabled,
-                    onToggleReorder = { reorderEnabled = !reorderEnabled },
+        when (viewType) {
+            LibraryViewType.LIST -> {
+                LazyColumn(
+                    state = lazyListState,
+                    overscrollEffect = heroZoom.listOverscroll(),
+                    modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
-                    SortHeader(
-                        sortType = sortType,
-                        sortDescending = sortDescending,
-                        onSortTypeChange = onSortTypeChange,
-                        onSortDescendingChange = onSortDescendingChange,
-                        sortTypeText = { type ->
-                            when (type) {
-                                PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                PlaylistSortType.NAME -> R.string.sort_by_name
-                                PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
-                                PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
-                                PlaylistSortType.CUSTOM -> R.string.sort_by_custom
+                    item(
+                        key = "title",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        LargeScreenTitle(title = stringResource(R.string.playlists))
+                    }
+
+                    item(
+                        key = "filter",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        filterContent()
+                    }
+
+                    item(
+                        key = "header",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        headerContent()
+                    }
+
+                    if (pinnedPlaylists.isNotEmpty()) {
+                        item(key = "pinned_header", contentType = CONTENT_TYPE_HEADER) {
+                            Text(
+                                text = stringResource(R.string.pinned),
+                                style = AppTheme.typography.titleMedium,
+                                modifier = Modifier
+                                    .padding(horizontal = AppleTokens.Gutter, vertical = 8.dp)
+                                    .animateItem(),
+                            )
+                        }
+                        item(key = "pinned_row", contentType = "pinned_row") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = AppleTokens.Gutter),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(),
+                            ) {
+                                items(pinnedPlaylists, key = { "pinned_${it.id}" }) { playlist ->
+                                    val openMenu = rememberLibraryPlaylistMenuAction(
+                                        playlist.id,
+                                        menuState,
+                                        coroutineScope,
+                                        loadPlaylistForMenu,
+                                    )
+                                    PlaylistGridItem(
+                                        playlist = playlist,
+                                        fillMaxWidth = false,
+                                        modifier = Modifier
+                                            .width(150.dp)
+                                            .combinedBounceClick(
+                                                onClick = { navController.navigate(localPlaylistRoute(playlist.id, null)) },
+                                                onLongClick = openMenu,
+                                            ),
+                                    )
+                                }
                             }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+                        }
+                    }
 
-            if (shortcuts.isNotEmpty()) {
-                item(key = "shortcuts") {
-                    PlaylistShortcutGrid(
-                        entries = shortcuts,
-                        onClick = navController::navigate,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-            }
+                    if (showLiked) {
+                        item(
+                            key = "likedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = likedPlaylist,
+                                sharedArtworkId = "liked",
+                                grid = false,
+                                onClick = { navController.navigate("auto_playlist/liked") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
 
-            item(key = "playlist_section_header") {
-                PlaylistSectionHeaderCard(
-                    title = stringResource(R.string.playlists),
-                    supportingText = summary,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    if (showDownloaded) {
+                        item(
+                            key = "downloadedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = downloadPlaylist,
+                                sharedArtworkId = "downloaded",
+                                grid = false,
+                                onClick = { navController.navigate("auto_playlist/downloaded") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showTop) {
+                        item(
+                            key = "TopPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = topPlaylist,
+                                sharedArtworkId = topSize.toString(),
+                                grid = false,
+                                onClick = { navController.navigate("top_playlist/$topSize") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showCached) {
+                        item(
+                            key = "cachePlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = cachePlaylist,
+                                sharedArtworkId = "cached",
+                                grid = false,
+                                onClick = { navController.navigate("cache_playlist/cached") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    
+                    if (showUploaded) {
+                        item(
+                            key = "uploadedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = uploadedPlaylist,
+                                sharedArtworkId = "uploaded",
+                                grid = false,
+                                onClick = { navController.navigate("auto_playlist/uploaded") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    item(
+                        key = "aiDjMixPlaylist",
+                        contentType = { CONTENT_TYPE_PLAYLIST },
+                    ) {
+                        AutoPlaylistCard(
+                            playlist = aiDjMixPlaylist,
+                            grid = false,
+                            onClick = { navController.navigate("ai_dj_set") },
+                            showIconOnly = libraryIconsOnly,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+
+                    playlists.let { playlists ->
+                        if (playlists.isEmpty()) {
+                            item(key = "empty_placeholder") {
+                            }
+                        }
+
+                        items(
+                            items = onlinePlaylists,
+                            key = { it.id },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { playlist ->
+                            LibraryPlaylistListItem(
+                                navController = navController,
+                                menuState = menuState,
+                                coroutineScope = coroutineScope,
+                                playlist = playlist,
+                                loadPlaylist = loadPlaylistForMenu,
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                        if (showDivider) {
+                            item(key = "local_divider", contentType = CONTENT_TYPE_HEADER) { LocalSectionDivider() }
+                        }
+                        items(
+                            items = devicePlaylists,
+                            key = { "local_${it.id}" },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { playlist ->
+                            LibraryPlaylistListItem(
+                                navController = navController,
+                                menuState = menuState,
+                                coroutineScope = coroutineScope,
+                                playlist = playlist,
+                                loadPlaylist = loadPlaylistForMenu,
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+
+                HideOnScrollFAB(
+                    lazyListState = lazyListState,
+                    icon = R.drawable.add,
+                    onClick = {
+                        showCreatePlaylistDialog = true
+                    },
+                    hazeState = hazeState,
                 )
             }
 
-            if (canReorderPlaylists) {
-                itemsIndexed(
-                    items = mutableVisiblePlaylists,
-                    key = { _, item -> item.id },
-                ) { _, playlist ->
-                    ReorderableItem(
-                        state = reorderableState,
-                        key = playlist.id,
+            LibraryViewType.GRID -> {
+                LazyVerticalGrid(
+                    state = lazyGridState,
+                    overscrollEffect = heroZoom.listOverscroll(),
+                    modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                    columns = rememberGridColumns(),
+                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+                ) {
+                    item(
+                        key = "title",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        LibraryPlaylistListItem(
-                            navController = navController,
-                            menuState = menuState,
-                            coroutineScope = coroutineScope,
-                            playlist = playlist,
-                            showDragHandle = true,
-                            dragHandleModifier = Modifier.draggableHandle(),
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .animateItem(),
+                        LargeScreenTitle(title = stringResource(R.string.playlists))
+                    }
+
+                    item(
+                        key = "filter",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        filterContent()
+                    }
+
+                    item(
+                        key = "header",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        headerContent()
+                    }
+
+                    if (pinnedPlaylists.isNotEmpty()) {
+                        item(
+                            key = "pinned_header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pinned),
+                                style = AppTheme.typography.titleMedium,
+                                modifier = Modifier
+                                    .padding(horizontal = AppleTokens.Gutter, vertical = 8.dp)
+                                    .animateItem(),
+                            )
+                        }
+                        item(
+                            key = "pinned_row",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = "pinned_row",
+                        ) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = AppleTokens.Gutter),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(),
+                            ) {
+                                items(pinnedPlaylists, key = { "pinned_${it.id}" }) { playlist ->
+                                    val openMenu = rememberLibraryPlaylistMenuAction(
+                                        playlist.id,
+                                        menuState,
+                                        coroutineScope,
+                                        loadPlaylistForMenu,
+                                    )
+                                    PlaylistGridItem(
+                                        playlist = playlist,
+                                        fillMaxWidth = false,
+                                        modifier = Modifier
+                                            .width(150.dp)
+                                            .combinedBounceClick(
+                                                onClick = { navController.navigate(localPlaylistRoute(playlist.id, null)) },
+                                                onLongClick = openMenu,
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showLiked) {
+                        item(
+                            key = "likedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = likedPlaylist,
+                                sharedArtworkId = "liked",
+                                grid = true,
+                                onClick = { navController.navigate("auto_playlist/liked") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showDownloaded) {
+                        item(
+                            key = "downloadedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = downloadPlaylist,
+                                sharedArtworkId = "downloaded",
+                                grid = true,
+                                onClick = { navController.navigate("auto_playlist/downloaded") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showTop) {
+                        item(
+                            key = "TopPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = topPlaylist,
+                                sharedArtworkId = topSize.toString(),
+                                grid = true,
+                                onClick = { navController.navigate("top_playlist/$topSize") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showCached) {
+                        item(
+                            key = "cachePlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = cachePlaylist,
+                                sharedArtworkId = "cached",
+                                grid = true,
+                                onClick = { navController.navigate("cache_playlist/cached") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (showUploaded) {
+                        item(
+                            key = "uploadedPlaylist",
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) {
+                            AutoPlaylistCard(
+                                playlist = uploadedPlaylist,
+                                sharedArtworkId = "uploaded",
+                                grid = true,
+                                onClick = { navController.navigate("auto_playlist/uploaded") },
+                                showIconOnly = libraryIconsOnly,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    item(
+                        key = "aiDjMixPlaylist",
+                        contentType = { CONTENT_TYPE_PLAYLIST },
+                    ) {
+                        AutoPlaylistCard(
+                            playlist = aiDjMixPlaylist,
+                            grid = true,
+                            onClick = { navController.navigate("ai_dj_set") },
+                            showIconOnly = libraryIconsOnly,
+                            modifier = Modifier.animateItem(),
                         )
                     }
+
+                    playlists.let { playlists ->
+                        if (playlists.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            }
+                        }
+
+                        items(
+                            items = onlinePlaylists,
+                            key = { it.id },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { playlist ->
+                            LibraryPlaylistGridItem(
+                                navController = navController,
+                                menuState = menuState,
+                                coroutineScope = coroutineScope,
+                                playlist = playlist,
+                                loadPlaylist = loadPlaylistForMenu,
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                        if (showDivider) {
+                            item(
+                                key = "local_divider",
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = CONTENT_TYPE_HEADER,
+                            ) { LocalSectionDivider() }
+                        }
+                        items(
+                            items = devicePlaylists,
+                            key = { "local_${it.id}" },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { playlist ->
+                            LibraryPlaylistGridItem(
+                                navController = navController,
+                                menuState = menuState,
+                                coroutineScope = coroutineScope,
+                                playlist = playlist,
+                                loadPlaylist = loadPlaylistForMenu,
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+
+                HideOnScrollFAB(
+                    lazyListState = lazyGridState,
+                    icon = R.drawable.add,
+                    onClick = {
+                        showCreatePlaylistDialog = true
+                    },
+                    hazeState = hazeState,
+                )
+            }
+        }
+
+        TopFadeBlur(
+            hazeState = hazeState,
+            pageColor = AppTheme.colorScheme.background,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        ListScrollRail(
+            lazyListState = lazyListState,
+            lazyGridState = lazyGridState,
+            isGrid = viewType == LibraryViewType.GRID,
+            itemCount = visiblePlaylists.size,
+            sectionIndexMap = if (sortType == PlaylistSortType.NAME) {
+                remember(visiblePlaylists) {
+                    buildAlphabetSectionIndex(visiblePlaylists) { it.name }
                 }
             } else {
-                items(
-                    items = visiblePlaylists,
-                    key = { it.id },
-                ) { playlist ->
-                    LibraryPlaylistListItem(
-                        navController = navController,
-                        menuState = menuState,
-                        coroutineScope = coroutineScope,
-                        playlist = playlist,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .animateItem(),
-                    )
-                }
-            }
-        }
-
-        PullToRefreshDefaults.Indicator(
-            isRefreshing = isRefreshing,
-            state = pullRefreshState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues()),
+                null
+            },
         )
-    }
-}
-
-@Composable
-private fun PlaylistControlCard(
-    summary: String,
-    canEnterReorderMode: Boolean,
-    reorderEnabled: Boolean,
-    onToggleReorder: () -> Unit,
-    controls: @Composable RowScope.() -> Unit,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            controls()
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (canEnterReorderMode) {
-                IconButton(
-                    onClick = onToggleReorder,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(if (reorderEnabled) R.drawable.lock_open else R.drawable.lock),
-                        contentDescription = null,
-                    )
-                }
-            }
-        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlaylistShortcutGrid(
-    entries: List<PlaylistShortcutEntry>,
-    onClick: (String) -> Unit,
-    onLongClick: (String) -> Unit = {},
+private fun AutoPlaylistCard(
+    playlist: Playlist,
+    sharedArtworkId: String? = null,
+    grid: Boolean,
+    onClick: () -> Unit,
+    showIconOnly: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier,
-    ) {
-        if (entries.isNotEmpty()) {
-            val heroEntry = entries.first()
+    val context = LocalContext.current
+    var customUri by rememberPreference(stringPreferencesKey("thumbnail_${playlist.id}"), "")
 
-            LibraryHeroFavoriteTile(
-                title = heroEntry.title,
-                iconRes = heroEntry.iconRes,
-                badgeText = "✦",
-                accentColor = heroEntry.accentColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { onClick(heroEntry.route) },
-                        onLongClick = { onLongClick(heroEntry.route) }
-                    )
-            )
+    val override = customUri.takeIf { it.isNotBlank() }
 
-            val remainingEntries = entries.drop(1)
-            remainingEntries.chunked(2).forEach { rowEntries ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    rowEntries.forEachIndexed { index, entry ->
-                        val position = when {
-                            rowEntries.size == 1 -> GridPosition.SINGLE
-                            index == 0 -> GridPosition.LEFT
-                            else -> GridPosition.RIGHT
-                        }
-
-                        LibraryPinnedCollectionTile(
-                            title = entry.title,
-                            iconRes = entry.iconRes,
-                            gridPosition = position,
-                            accentColor = entry.accentColor,
-                            modifier = Modifier
-                                .weight(1f)
-                                .combinedClickable(
-                                    onClick = { onClick(entry.route) },
-                                    onLongClick = { onLongClick(entry.route) }
-                                ),
-                        )
-                    }
-                    if (rowEntries.size == 1) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+    var menuOpen by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
             }
+            customUri = uri.toString()
         }
     }
-}
 
-@Composable
-private fun PlaylistSectionHeaderCard(
-    title: String,
-    supportingText: String,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
+    val clickMod = Modifier
+        .fillMaxWidth()
+        .combinedBounceClick(
+            onClick = onClick,
+            onLongClick = { menuOpen = true },
+        )
+
+    Box(modifier) {
+        if (grid) {
+            PlaylistGridItem(
+                playlist = playlist,
+                fillMaxWidth = true,
+                autoPlaylist = true,
+                sharedArtworkId = sharedArtworkId,
+                showIconOnly = showIconOnly,
+                thumbnailOverrideUrl = override,
+                modifier = clickMod,
             )
-            Text(
-                text = supportingText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        } else {
+            PlaylistListItem(
+                playlist = playlist,
+                autoPlaylist = true,
+                sharedArtworkId = sharedArtworkId,
+                showIconOnly = showIconOnly,
+                thumbnailOverrideUrl = override,
+                modifier = clickMod,
             )
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.change_card_image)) },
+                onClick = {
+                    menuOpen = false
+                    picker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+            )
+            if (override != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.remove_custom_image)) },
+                    onClick = {
+                        menuOpen = false
+                        customUri = ""
+                    },
+                )
+            }
         }
     }
 }

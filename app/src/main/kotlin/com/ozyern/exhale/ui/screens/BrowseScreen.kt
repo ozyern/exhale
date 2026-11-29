@@ -1,15 +1,17 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens
  
  import androidx.compose.foundation.ExperimentalFoundationApi
- import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.ui.Alignment
+ 
  import androidx.compose.foundation.layout.asPaddingValues
  import androidx.compose.foundation.lazy.grid.GridCells
  import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -17,7 +19,8 @@ package com.ozyern.exhale.ui.screens
  import androidx.compose.material3.ExperimentalMaterial3Api
  import androidx.compose.material3.Icon
  import androidx.compose.material3.Text
- import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TextButton
+ import com.ozyern.exhale.ui.ios.compat.TopAppBar
  import androidx.compose.material3.TopAppBarScrollBehavior
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.collectAsState
@@ -25,14 +28,24 @@ package com.ozyern.exhale.ui.screens
  import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
  import androidx.compose.ui.unit.dp
- import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
  import androidx.navigation.NavController
+ import com.music.innertube.models.AlbumItem
+ import com.music.innertube.models.ArtistItem
+ import com.music.innertube.models.PlaylistItem
+ import com.music.innertube.models.SongItem
+ import com.music.innertube.models.WatchEndpoint
  import com.ozyern.exhale.LocalPlayerAwareWindowInsets
  import com.ozyern.exhale.LocalPlayerConnection
  import com.ozyern.exhale.R
+ import com.ozyern.exhale.models.toMediaMetadata
+ import com.ozyern.exhale.playback.queues.YouTubeQueue
+import com.ozyern.exhale.ui.utils.rememberGridColumns
+ import com.ozyern.exhale.constants.GridItemSize
+ import com.ozyern.exhale.constants.GridItemsSizeKey
  import com.ozyern.exhale.constants.GridThumbnailHeight
-import com.ozyern.exhale.ui.component.LiquidBackButton
  import com.ozyern.exhale.ui.component.IconButton
  import com.ozyern.exhale.ui.component.LocalMenuState
  import com.ozyern.exhale.ui.component.YouTubeGridItem
@@ -42,36 +55,65 @@ import com.ozyern.exhale.ui.component.LiquidBackButton
  import com.ozyern.exhale.ui.menu.YouTubeArtistMenu
  import com.ozyern.exhale.ui.menu.YouTubePlaylistMenu
  import com.ozyern.exhale.ui.utils.backToMain
+ import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
+import com.ozyern.exhale.ui.utils.combinedBounceClick
+import com.ozyern.exhale.ui.utils.albumRoute
+import com.ozyern.exhale.ui.utils.artistRoute
+import com.ozyern.exhale.ui.utils.onlinePlaylistRoute
+import com.ozyern.exhale.utils.rememberEnumPreference
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import com.ozyern.exhale.ui.component.ScreenLargeTitle
+import com.ozyern.exhale.ui.component.ScreenScaffold
+import com.ozyern.exhale.ui.component.rememberTitleCollapseProgressState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
  import com.ozyern.exhale.viewmodels.BrowseViewModel
- import com.ozyern.exhale.innertube.models.AlbumItem
- import com.ozyern.exhale.innertube.models.ArtistItem
- import com.ozyern.exhale.innertube.models.PlaylistItem
- 
- @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
  @Composable
  fun BrowseScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
     browseId: String?,
-    viewModel: BrowseViewModel = hiltViewModel(),
+    viewModel: BrowseViewModel = koinViewModel(),
 ) {
      val menuState = LocalMenuState.current
      val playerConnection = LocalPlayerConnection.current ?: return
-     val isPlaying by playerConnection.isPlaying.collectAsState()
-     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
  
-     val title by viewModel.title.collectAsState()
-     val items by viewModel.items.collectAsState()
+     val title by viewModel.title.collectAsStateWithLifecycle()
+     val browseItems by viewModel.items.collectAsStateWithLifecycle()
+     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+     val hasError by viewModel.hasError.collectAsStateWithLifecycle()
  
      val coroutineScope = rememberCoroutineScope()
+     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
  
+     val gridState = rememberLazyGridState()
+     val browseTitleProgress = rememberTitleCollapseProgressState(gridState)
+
+ScreenScaffold(
+        title = title ?: "",
+        titleAlpha = 0f,
+        titleAlphaProvider = { browseTitleProgress.value },
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
+    ) { chrome ->
      LazyVerticalGrid(
-         columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
+         state = gridState,
+         columns = rememberGridColumns(),
+         modifier = chrome.contentModifier(),
          contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
      ) {
-         items?.let { items ->
+         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+             ScreenLargeTitle(title ?: "")
+         }
+
+         if (!browseItems.isNullOrEmpty()) {
              items(
-                 items = items.distinctBy { it.id },
+                 items = browseItems.orEmpty().distinctBy { it.id },
                  key = { it.id }
              ) { item ->
                  YouTubeGridItem(
@@ -80,15 +122,17 @@ import com.ozyern.exhale.ui.component.LiquidBackButton
                      fillMaxWidth = true,
                      coroutineScope = coroutineScope,
                      modifier = Modifier
-                         .combinedClickable(
+                         .combinedBounceClick(
                              onClick = {
                                  when (item) {
-                                     is AlbumItem -> navController.navigate("album/${item.id}")
-                                     is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                     is ArtistItem -> navController.navigate("artist/${item.id}")
-                                     else -> {
-                                         // Do nothing
-                                     }
+                                      is SongItem -> playerConnection.playQueue(
+                                          YouTubeQueue(WatchEndpoint(videoId = item.id), item.toMediaMetadata()),
+                                      )
+                                      is AlbumItem -> navController.navigate(albumRoute(item.id, item.thumbnail))
+                                      is PlaylistItem -> navController.navigate(onlinePlaylistRoute(item.id, item.title, item.thumbnail))
+                                      is ArtistItem -> navController.navigate(artistRoute(item.id, item.thumbnail))
+else -> {
+                                    }
                                  }
                              },
                              onLongClick = {
@@ -116,9 +160,8 @@ import com.ozyern.exhale.ui.component.LiquidBackButton
                                              )
                                          }
  
-                                         else -> {
-                                             // Do nothing
-                                         }
+else -> {
+                                        }
                                      }
                                  }
                              }
@@ -126,25 +169,27 @@ import com.ozyern.exhale.ui.component.LiquidBackButton
                  )
              }
  
-             if (items.isEmpty()) {
+         } else if (isLoading) {
                  items(8) {
                      ShimmerHost {
                          GridItemPlaceHolder(fillMaxWidth = true)
+                     }
+                 }
+         } else {
+             item(key = "browse_empty", span = { GridItemSpan(maxLineSpan) }) {
+                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                     if (hasError) {
+                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                             Text(stringResource(R.string.home_category_load_failed))
+                             TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry)) }
+                         }
+                     } else {
+                         Text(stringResource(R.string.no_results_found))
                      }
                  }
              }
          }
      }
  
-     TopAppBar(
-         colors = com.ozyern.exhale.ui.component.transparentTopBarColors(),
-         title = { com.ozyern.exhale.ui.component.HeadingStyle { Text(title ?: "") } },
-         navigationIcon = {
-             LiquidBackButton(
-                 onClick = navController::navigateUp,
-                 onLongClick = navController::backToMain,
-                 icon = R.drawable.chevron_back,
-             )
-         }
-     )
+     }
  }

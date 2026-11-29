@@ -1,10 +1,7 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.constants
 
@@ -13,404 +10,315 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
+import com.music.innertube.models.IpVersion
+
+val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
+/** Set once, the first time the app ever runs — gates the donation prompt on "used for
+ *  a while" rather than showing it to a brand new install. */
+val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
+val DonationPromptLastShownKey = longPreferencesKey("donationPromptLastShown")
+val DonationPromptDismissedKey = booleanPreferencesKey("donationPromptDismissed")
+val AppIconKey = stringPreferencesKey("appIcon")
+
+/**
+ * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
+ * One switch for the whole app -- see OverlayMenu, which shares MenuState with
+ * BottomSheetMenu so no call site knows which is in use.
+ */
+val OverlayMenuStyleKey = booleanPreferencesKey("overlayMenuStyle")
+/** JSON map of player-control slot to user-supplied glyph. */
+val PlayerIconsKey = stringPreferencesKey("playerIcons")
+/** JSON map of V2 player-control slot -> user-supplied glyph. Separate from [PlayerIconsKey]. */
+val V2PlayerIconsKey = stringPreferencesKey("v2PlayerIcons")
+
+/** JSON sticker arrangement drawn over the player. See ui/player/customize/DiyLayout.kt. */
+val DiyLayoutKey = stringPreferencesKey("diyLayout")
+val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
-val CustomThemeColorKey = stringPreferencesKey("customThemeColor")
-val RandomThemeOnStartupKey = booleanPreferencesKey("randomThemeOnStartup")
+val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
+val PureBlackMiniPlayerKey = booleanPreferencesKey("pureBlackMiniPlayer")
+val MiniPlayerOutlineKey = booleanPreferencesKey("miniPlayerOutline")
+val UseAppleMusicPlayerKey = booleanPreferencesKey("useAppleMusicPlayer")
 
-/**
- * The Sabrina Carpenter palette, on or off.
- *
- * A boolean rather than another entry in the palette picker because it does not behave like one:
- * it overrides dynamic theme, it overrides the picker's selection, and it overrides pure black —
- * a palette built on warm cream surfaces has nothing left once #000 wins. Sitting it in the picker
- * would put a choice that silently beats three other settings in the same grid as ninety that do
- * not. See `SabrinaSeedPalette`.
- */
-val SabrinaThemeKey = booleanPreferencesKey("sabrinaTheme")
-val UseSystemFontKey = booleanPreferencesKey("useSystemFont")
+val ShowPlayerThumbnailShadowKey = booleanPreferencesKey("showPlayerThumbnailShadow")
+val PlayerThumbnailShadowElevationKey = floatPreferencesKey("playerThumbnailShadowElevation")
+val SelectedFontKey = stringPreferencesKey("selected_font")
+
+enum class AppFont(val value: String) {
+    SYSTEM("system"),
+    GOOGLE_SANS("google_sans"),
+    SANS_FLEX("sans_flex"),
+    OUTFIT("outfit"),
+    PLUS_JAKARTA_SANS("plus_jakarta_sans");
+
+    companion object {
+        fun fromValue(value: String): AppFont = entries.find { it.value == value } ?: SYSTEM
+    }
+}
+
+val DensityScaleKey = floatPreferencesKey("density_scale_factor")
+val CustomDensityScaleKey = floatPreferencesKey("custom_density_scale_value")
+
+enum class DensityScale(val value: Float, val label: String) {
+    NATIVE(1.0f, "Native (100%)"),
+    SLIGHTLY_COMPACT(0.85f, "Slightly Compact (85%)"),
+    COMPACT(0.75f, "Compact (75%)"),
+    VERY_COMPACT(0.65f, "Very Compact (65%)"),
+    ULTRA_COMPACT(0.55f, "Ultra Compact (55%)");
+
+    companion object {
+        fun fromValue(value: Float): DensityScale = entries.find { it.value == value } ?: NATIVE
+    }
+}
+
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
+val NavBarMeltTransitionKey = booleanPreferencesKey("navBarMeltTransition")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
+/** 0 = auto (GridColumnMinWidth-driven), else a fixed column count for every adaptive grid. */
+val GridColumnsOverrideKey = intPreferencesKey("gridColumnsOverride")
+/** Spacing between grid tiles, in dp. Drives GridItem's per-tile padding in Items.kt. */
+val GridSpacingKey = intPreferencesKey("gridSpacingDp")
+/** 0 = use the Big/Small toggle (GridItemsSizeKey), else an explicit card height in dp. */
+val GridCardHeightOverrideKey = intPreferencesKey("gridCardHeightOverrideDp")
+/** 0 = auto (width-tiered), else a fixed column count for the Home Speed Dial grid. */
+val SpeedDialColumnsOverrideKey = intPreferencesKey("speedDialColumnsOverride")
+/** Forces a flat black background (no blurred artwork) on Artist/Album/Playlist/Search hero screens. */
+val PureBlackHeroBackgroundKey = booleanPreferencesKey("pureBlackHeroBackground")
+/** Replace live blur (Haze progressive/merge bands) with flat colour for low-power devices. */
+val ReduceDynamicBlurKey = booleanPreferencesKey("reduceDynamicBlur")
+enum class TopBarBlurStyle {
+    SINGLE_PASS,
+    HAZE_PROGRESSIVE,
+}
+
+val TopBarBlurStyleKey = stringPreferencesKey("topBarBlurStyle")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
+val SquigglySliderKey = booleanPreferencesKey("squigglySlider")
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
-val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
-/**
- * Off by default: the player is the Now Playing screen (cover up top, lyrics and queue inside it).
- * On, it falls back to the earlier designs, chosen by [PlayerDesignStyleKey].
- */
-val ClassicPlayerKey = booleanPreferencesKey("classicPlayer")
-
-/** With the classic layouts off: the Liquid Glass player instead of Now Playing. */
-val LiquidGlassPlayerKey = booleanPreferencesKey("liquidGlassPlayer")
-
-/** Home's Recently Played as pages of rows rather than a row of covers. */
-val HomeRecentsAsListKey = booleanPreferencesKey("homeRecentsAsList")
-
-val UseNewLibraryDesignKey = booleanPreferencesKey("useNewLibraryDesign")
+val SwipeToRemoveSongKey = booleanPreferencesKey("SwipeToRemoveSong")
+val UseNewPlayerDesignKey= booleanPreferencesKey("useNewPlayerDesign")
 val UseNewMiniPlayerDesignKey = booleanPreferencesKey("useNewMiniPlayerDesign")
+
+enum class PlayerLook {
+    SQUARED,
+    HERO,
+}
+
+val PlayerLookKey = stringPreferencesKey("playerLook")
+/** Apple Music v2 opens full bleed until someone picks square artwork. */
+val DefaultPlayerLook = PlayerLook.HERO
+val ShowUpNextKey = booleanPreferencesKey("showUpNext")
+/** Tab view only: caps the expanded player to a phone-like width instead of stretching
+ *  it across the wide screen. The mini player stays full-width either way. */
+val CompactPlayerInTabViewKey = booleanPreferencesKey("compactPlayerInTabView")
+val ShowVideoSwitchKey = booleanPreferencesKey("showVideoSwitch")
+/** Hides the heart/favorite badge on Home's song and album rows specifically —
+ *  other screens (Library, search, playlists) are unaffected. */
+val HideHomeFavoriteIconKey = booleanPreferencesKey("hideHomeFavoriteIcon")
 val HidePlayerThumbnailKey = booleanPreferencesKey("hidePlayerThumbnail")
-val ExhaleCanvasKey = booleanPreferencesKey("ExhaleCanvas")
-
-// Where animated artwork comes from: AUTO, APPLE_MUSIC, OPENTUNE, TIDAL
-val CanvasSourceKey = stringPreferencesKey("canvasSource")
-/**
- * App-wide interface scale, as a multiplier on the device's density. 1f is the system size.
- *
- * This scales `density`, not `fontScale`. The two are different settings on Android for a reason:
- * Display Size scales densityDpi so every dp AND sp grows together and the layout keeps its
- * proportions, while Font Size scales only sp and grows the type inside a layout that stays put.
- * Scaling both here would compound with the user's own accessibility font setting and give
- * someone at 130% text a 169% app.
- */
-val UiScaleKey = floatPreferencesKey("uiScale")
-
-/** Which launcher icon is selected. Values are [com.ozyern.exhale.utils.AppIconPack] names. */
-val AppIconPackKey = stringPreferencesKey("appIconPack")
 val ThumbnailCornerRadiusKey = floatPreferencesKey("thumbnailCornerRadius")
-val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
+val CropAlbumArtKey = booleanPreferencesKey("cropAlbumArt")
 val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
-val DisableBlurKey = booleanPreferencesKey("disableBlur")
-val BlurRadiusKey = floatPreferencesKey("blurRadius")
-val MiniPlayerLastAnchorKey = intPreferencesKey("miniPlayerLastAnchor")
+val PauseOnMute = booleanPreferencesKey("pauseOnMute")
+val ResumeOnBluetoothConnectKey = booleanPreferencesKey("resumeOnBluetoothConnect")
+val KeepScreenOn = booleanPreferencesKey("keepScreenOn")
 
-/**
- * The last build this install actually opened.
- *
- * Only the welcome screen reads it, and only to answer one question: is this the first run after
- * an update? Absent means the question cannot be answered from here — the key did not exist before
- * 1.0.203 — so the gate falls back to PackageManager's install and update times for that one case.
- */
-val LastSeenVersionCodeKey = intPreferencesKey("lastSeenVersionCode")
-val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
-/** 0..1: how strong Exhale's own haptics are. */
-val HapticIntensityKey = floatPreferencesKey("hapticIntensity")
-/** HapticFeel name: SYSTEM, CRISP, SOFT or RICH. */
-val HapticFeelKey = stringPreferencesKey("hapticFeel")
-val PlayerFullscreenKey = booleanPreferencesKey("player_fullscreen")
+/** The reference design 1.10: the scrubber's right-hand label shows the track's length instead of the time left. */
+val ShowTotalDurationKey = booleanPreferencesKey("showTotalDuration")
 
-val ProviderOrderKey = stringPreferencesKey("lyrics_provider_order")
+/** The reference design 1.10: the Best Part button under the artwork, skipping to the most replayed stretch. */
+val ShowBestPartKey = booleanPreferencesKey("showBestPart")
 
-/**
- * Word-timed sources first, then line-timed, then plain text. Every enabled source is asked at
- * once; this order only decides between the ones that answer (see LyricsHelper).
- */
-/**
- * The order lyrics are asked for out of the box: the Apple-catalogue hosts first —
- * Binimum leading, because it matches the recording itself and names it (by ISRC) for the others —
- * then the syllable-timed community sources, then the line-timed databases, and plain text last.
- */
-val DefaultProviderOrder = listOf(
-    PreferredLyricsProvider.LRC_RED,
-    PreferredLyricsProvider.BINIMUM,
-    PreferredLyricsProvider.BETTER_LYRICS,
-    PreferredLyricsProvider.PAXSENIX,
-    PreferredLyricsProvider.LYRICS_PLUS,
-    PreferredLyricsProvider.SIMPMUSIC,
-    PreferredLyricsProvider.UNISON,
-    PreferredLyricsProvider.MUSIXMATCH,
-    PreferredLyricsProvider.MEGALOBIZ,
-    PreferredLyricsProvider.KUGOU,
-    PreferredLyricsProvider.LRCLIB,
-    PreferredLyricsProvider.GENIUS,
-)
+/** The one-line lyric preview above the player's scrubber. */
+val ShowLyricPreviewKey = booleanPreferencesKey("showLyricPreview")
 
-/**
- * [saved] with any source added since put back where [DefaultProviderOrder] places it — just ahead
- * of the source it comes before there — rather than at the bottom, where a new word-timed source
- * would sit behind every line-timed one the listener never moved.
- */
-fun withNewSources(saved: List<PreferredLyricsProvider>): List<PreferredLyricsProvider> {
-    val order = saved.distinct().toMutableList()
-    DefaultProviderOrder.forEachIndexed { index, source ->
-        if (source in order) return@forEachIndexed
-        val next = DefaultProviderOrder.drop(index + 1).firstOrNull { it in order }
-        if (next == null) order += source else order.add(order.indexOf(next), source)
-    }
-    return order
-}
+/** Motion covers: the looping clip some songs carry in place of their still artwork. */
+val MotionCoversKey = booleanPreferencesKey("motionCovers")
 
-/** The order shipped before 1.0.405. A saved order identical to it was never chosen, only kept. */
-val LegacyDefaultProviderOrder = listOf(
-    PreferredLyricsProvider.LYRICS_PLUS,
-    PreferredLyricsProvider.BINIMUM,
-    PreferredLyricsProvider.BETTER_LYRICS,
-    PreferredLyricsProvider.LRCLIB,
-    PreferredLyricsProvider.UNISON,
-    PreferredLyricsProvider.SIMPMUSIC,
-    PreferredLyricsProvider.KUGOU,
-    PreferredLyricsProvider.MEGALOBIZ,
-    PreferredLyricsProvider.GENIUS,
-)
-
-fun PreferredLyricsProvider.displayName(): String = when (this) {
-    PreferredLyricsProvider.LRCLIB -> "LrcLib"
-    PreferredLyricsProvider.KUGOU -> "KuGou"
-    PreferredLyricsProvider.BETTER_LYRICS -> "BetterLyrics"
-    PreferredLyricsProvider.SIMPMUSIC -> "SimpMusic"
-    PreferredLyricsProvider.LYRICS_PLUS -> "LyricsPlus"
-    PreferredLyricsProvider.BINIMUM -> "Binimum"
-    PreferredLyricsProvider.UNISON -> "Unison"
-    PreferredLyricsProvider.MEGALOBIZ -> "Megalobiz"
-    PreferredLyricsProvider.GENIUS -> "Genius"
-    PreferredLyricsProvider.PAXSENIX -> "PaxSenix"
-    PreferredLyricsProvider.MUSIXMATCH -> "Musixmatch"
-    PreferredLyricsProvider.LRC_RED -> "lrc.red"
-}
-
-/** One line on what a source is good for, for the sources list. */
-fun PreferredLyricsProvider.detail(): String = when (this) {
-    PreferredLyricsProvider.LRC_RED -> "Apple Music timings, filed by recording — never the wrong edit"
-    PreferredLyricsProvider.BINIMUM -> "Apple Music timings, matched on the recording itself"
-    PreferredLyricsProvider.BETTER_LYRICS -> "Apple Music timings, word by word"
-    PreferredLyricsProvider.PAXSENIX -> "Apple Music timings, found through Apple's own catalogue"
-    PreferredLyricsProvider.LYRICS_PLUS -> "Syllable by syllable, on community mirrors"
-    PreferredLyricsProvider.SIMPMUSIC -> "Matched on the video, so never the wrong edit"
-    PreferredLyricsProvider.UNISON -> "Contributed by listeners — has what nobody licensed"
-    PreferredLyricsProvider.MUSIXMATCH -> "The biggest lyrics database; word timing where it has it"
-    PreferredLyricsProvider.MEGALOBIZ -> "Community-made, whole-line LRC"
-    PreferredLyricsProvider.KUGOU -> "Whole lines, strong outside the English catalogue"
-    PreferredLyricsProvider.LRCLIB -> "Whole lines only, and always up"
-    PreferredLyricsProvider.GENIUS -> "Plain text, for songs no synced source has"
-}
-
-/** Whether a source can return per-word timing, or only whole lines. */
-val PreferredLyricsProvider.wordSynced: Boolean
-    get() = when (this) {
-        PreferredLyricsProvider.LRC_RED,
-        PreferredLyricsProvider.BINIMUM, PreferredLyricsProvider.BETTER_LYRICS, PreferredLyricsProvider.PAXSENIX,
-        PreferredLyricsProvider.LYRICS_PLUS, PreferredLyricsProvider.SIMPMUSIC, PreferredLyricsProvider.UNISON,
-        PreferredLyricsProvider.MUSIXMATCH -> true
-        else -> false
-    }
+/** YouTube Premium's higher-bitrate audio (~256 kbps Opus), for a signed-in Premium account. */
+val PremiumAudioKey = booleanPreferencesKey("premiumAudio")
+val DeveloperModeKey = booleanPreferencesKey("developerMode")
+val EnableSettingsPopupKey = booleanPreferencesKey("enableSettingsPopup")
 
 enum class SliderStyle {
-    Standard,
-    Wavy,
-    Thick,
-    Circular,
-    Simple,
+    DEFAULT,
+    WAVY,
+    SLIM,
+    WAVEFORM
 }
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 val AppLanguageKey = stringPreferencesKey("appLanguage")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
+val SuggestionRegionKey = stringPreferencesKey("suggestionRegion")
+
+// Song preferences: the languages and artists picked on first launch or from Settings → Content.
+val SongPreferencesCompletedKey = booleanPreferencesKey("song_preferences_completed")
+val PreferredAudioLanguagesKey = stringPreferencesKey("preferred_audio_languages") // CSV of language codes
+val PreferredArtistsKey = stringPreferencesKey("preferred_artists") // CSV of artist names
 val EnableKugouKey = booleanPreferencesKey("enableKugou")
 val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
 val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
-val EnableSimpMusicLyricsKey = booleanPreferencesKey("enableSimpMusicLyrics")
-val EnableLyricsPlusKey = booleanPreferencesKey("enableLyricsPlus")
-val EnableBinimumLyricsKey = booleanPreferencesKey("enableBinimumLyrics")
-val EnableLrcRedLyricsKey = booleanPreferencesKey("enableLrcRedLyrics")
-val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
-val EnableMegalobizLyricsKey = booleanPreferencesKey("enableMegalobizLyrics")
-val EnableGeniusLyricsKey = booleanPreferencesKey("enableGeniusLyrics")
-val EnablePaxSenixLyricsKey = booleanPreferencesKey("enablePaxSenixLyrics")
-val EnableMusixmatchLyricsKey = booleanPreferencesKey("enableMusixmatchLyrics")
-/**
- * Off by default: the highest-placed source that has *synced* lyrics wins, word- or
- * line-timed. On, a line-timed answer is only kept until something lower down turns up word timing.
- */
-val PreferWordSyncedLyricsKey = booleanPreferencesKey("preferWordSyncedLyrics")
+val EnableSimpMusicKey = booleanPreferencesKey("enableSimpMusic")
+val EnableYouLyPlusKey = booleanPreferencesKey("enableYouLyPlus")
+val EnablePaxsenixKey = booleanPreferencesKey("enablePaxsenix")
+val EnableMusixmatchKey = booleanPreferencesKey("enableMusixmatch")
+val EnableUnisonKey = booleanPreferencesKey("enableUnison")
 val HideExplicitKey = booleanPreferencesKey("hideExplicit")
-val HideVideoKey = booleanPreferencesKey("hideVideo")
+val HideVideoSongsKey = booleanPreferencesKey("hideVideoSongs")
+val DataSaverEnabledKey = booleanPreferencesKey("dataSaverEnabled")
+/** Prefer Apple Music artwork, logos and colours where an item matches; YouTube art otherwise. */
+val AppleArtworkKey = booleanPreferencesKey("appleArtwork")
+
+/**
+ * Home's local Albums shelf ordered by release year (true) rather than A-Z.
+ *
+ * Year comes from the file's own tag via MediaStore; untagged albums sort last.
+ */
+val LocalAlbumsByYearKey = booleanPreferencesKey("localAlbumsByYear")
+/** Switches Home, Library, and Search to the on-device music library. */
+val LocalOnlyModeKey = booleanPreferencesKey("localOnlyMode")
+/** Newline-separated folder paths excluded from local scanning. */
+val LocalExcludedFoldersKey = stringPreferencesKey("localExcludedFolders")
+val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
+val ListenBrainzTokenKey = stringPreferencesKey("listenbrainz_token")
+val HideYoutubeShortsKey = booleanPreferencesKey("hideYoutubeShorts")
+val ShowArtistBackgroundVideoKey = booleanPreferencesKey("showArtistBackgroundVideo")
 val ProxyEnabledKey = booleanPreferencesKey("proxyEnabled")
 val ProxyUrlKey = stringPreferencesKey("proxyUrl")
 val ProxyTypeKey = stringPreferencesKey("proxyType")
-val StreamBypassProxyKey = booleanPreferencesKey("streamBypassProxy")
+val ProxyUsernameKey = stringPreferencesKey("proxyUsername")
+val ProxyPasswordKey = stringPreferencesKey("proxyPassword")
 val YtmSyncKey = booleanPreferencesKey("ytmSync")
-val SelectedYtmPlaylistsKey = stringPreferencesKey("ytm_selected_playlists")
-
-val TogetherDisplayNameKey = stringPreferencesKey("together_display_name")
-val TogetherClientIdKey = stringPreferencesKey("together_client_id")
-val TogetherDefaultPortKey = intPreferencesKey("together_default_port")
-val TogetherAllowGuestsToAddTracksKey = booleanPreferencesKey("together_allow_guests_add_tracks")
-val TogetherAllowGuestsToControlPlaybackKey = booleanPreferencesKey("together_allow_guests_control_playback")
-val TogetherRequireHostApprovalToJoinKey = booleanPreferencesKey("together_require_host_approval_to_join")
-val TogetherLastJoinLinkKey = stringPreferencesKey("together_last_join_link")
-val TogetherWelcomeShownKey = booleanPreferencesKey("together_welcome_shown")
-
-// ListenBrainz scrobbling
-val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
-val ListenBrainzTokenKey = stringPreferencesKey("listenbrainz_token")
-
-// Last.fm scrobbling
-val LastFMSessionKey = stringPreferencesKey("lastfmSession")
-val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
-val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
-val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
-val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
-val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
-val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
+val SelectedYtmPlaylistsKey = stringPreferencesKey("selectedYtmPlaylists")
 
 val AudioQualityKey = stringPreferencesKey("audioQuality")
-
-/**
- * Force the "this connection is metered" branch of stream selection, regardless of what
- * `ConnectivityManager` reports.
- *
- * **Defaults to off.** It used to default to on, which meant every install started out asking
- * YouTube for the low-bandwidth ladder even on unmetered Wi-Fi — the setting overrides the
- * platform's own answer rather than adding to it, so switching it on is a statement that the
- * system's metered detection is wrong here, not a general "be careful with data" preference.
- * Android already reports metered tethering and metered Wi-Fi correctly on the overwhelming
- * majority of devices, so the sensible default is to believe it and let this be the escape hatch
- * for the minority where it lies.
- */
-val NetworkMeteredKey = booleanPreferencesKey("networkMetered")
+val IpVersionKey = stringPreferencesKey("ipVersion")
 
 enum class AudioQuality {
     AUTO,
     HIGH,
-    HIGHEST,
     LOW,
 }
 
-/**
- * Which codec stream selection reaches for first.
- *
- * This is a *preference*, not a filter: if the chosen codec is not among the formats a client
- * was served, selection falls through to bitrate order and plays whatever is there. Nothing
- * here can conjure a rendition YouTube did not send.
- *
- * Worth knowing what the choice actually costs, because the bitrate numbers mislead. On a
- * signed-out or free account YouTube serves exactly two music formats: Opus itag 251 (VBR,
- * ~130-160 kbps) and AAC itag 140 (128 kbps). The 256 kbps AAC rendition, itag 141, is gated
- * behind a Premium subscription server-side and no client spoof reaches it. So [AAC] on a free
- * account is 128 kbps, which is *lower* than the Opus it replaces, and Opus is the more
- * efficient codec at that rate besides.
- *
- * It defaults to [AAC], which now means the *good* AAC: the 256 kbps Premium rendition is preferred
- * where it is offered, and the 128 kbps one is given no preference, so a free account plays its
- * Opus instead (see `YTPlayerUtils.codecPriority`). AAC-LC decoding is mandatory on every Android
- * device and gets hardware offload where Opus is decoded in software. [AUTO] is the setting for anyone
- * who would rather have the highest bitrate on offer whatever the codec.
- */
-val AudioCodecKey = stringPreferencesKey("audioCodec")
+val AudioOffload = booleanPreferencesKey("enableOffload")
 
-enum class AudioCodec {
-    AAC,
-    OPUS,
-    AUTO,
-}
+/** Bit Perfect: forces EQ/silence-skip/speed-pitch processing and crossfade off so
+ *  decoded samples reach the sink unmodified, and forces audio offload on. Master
+ *  switch — wins over those other settings' own toggles while it's active. */
+val BitPerfectKey = booleanPreferencesKey("bitPerfect")
 
-val PlayerStreamClientKey = stringPreferencesKey("playerStreamClient")
-
-enum class PlayerStreamClient {
-    ANDROID_VR,
-    WEB_REMIX,
-    IOS,
-    TVHTML5,
-    ANDROID_MUSIC,
-}
-
-val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
-val PermanentShuffleKey = booleanPreferencesKey("permanentShuffle")
-val SkipSilenceKey = booleanPreferencesKey("skipSilence")
-
-/** Play a matching FLAC/WAV/AIFF already on the phone in place of YouTube's stream. */
-val PreferLocalLosslessKey = booleanPreferencesKey("preferLocalLossless")
-val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
-/** 8D: the song circling the listener's head. See EightDAudioProcessor. */
+/** Spatial audio: stereo widening + cross-feed inside the player's own processor
+ *  chain ([com.ozyern.exhale.playback.audio.SpatialAudioProcessor]). Bypassed while
+ *  Bit Perfect is on — it rewrites every sample, same as the EQ. */
+val SpatialAudioKey = booleanPreferencesKey("spatialAudio")
+/** 8D: the song circling the listener's head. See EightDAudioProcessor. From Exhale master. */
 val EightDEnabledKey = booleanPreferencesKey("eightDEnabled")
 val EightDRotationHzKey = floatPreferencesKey("eightDRotationHz")
 val EightDDepthKey = floatPreferencesKey("eightDDepth")
-val SpatialAudioKey = booleanPreferencesKey("spatialAudio") // the spatial engine-style Atmos/spatial upscaling
-/** Set once spatial audio has been switched on for an existing install (see MusicService). */
-val SpatialAudioDefaultAppliedKey = booleanPreferencesKey("spatialAudioDefaultApplied")
 
-/**
- * How wide the spatial stage is.
- *
- * A phone has two speakers, so "5.1" and "7.1" are not outputs it can have — what it can have is
- * how far the virtual stage is pushed, which is the thing those switches are really reaching for.
- */
-val SpatialAudioProfileKey = stringPreferencesKey("spatialAudioProfile")
+/** Center-channel reduction for a stereo karaoke mix. */
+val VocalSuppressionKey = floatPreferencesKey("vocalSuppression")
 
-enum class SpatialAudioProfile {
-    /** Barely there: a little width, no obvious processing. */
-    NATURAL,
+// JioSaavn streaming
+val EnableSaavnStreamingKey = booleanPreferencesKey("enableSaavnStreaming")
+/** On (default): a song plays from a FLAC copy on the Internet Archive when there is one,
+ *  before JioSaavn, Tidal, modules or YouTube are asked. */
+val PreferArchiveFlacKey = booleanPreferencesKey("preferArchiveFlac")
+val SaavnAudioQualityKey    = stringPreferencesKey("saavnAudioQuality")
+/** On (default): a JioSaavn miss (no match, no stream URL) falls through to a normal
+ *  YouTube fetch, so playback never just fails. Off: a miss fails the playback attempt
+ *  instead, for a user who wants Saavn-or-nothing rather than a silent audio swap. */
+val SaavnFallbackToYouTubeKey = booleanPreferencesKey("saavnFallbackToYouTube")
+/** When enabled, prevents lossless sources from overriding the selected quality. */
+val ForceSelectedQualityKey = booleanPreferencesKey("forceSelectedQuality")
 
-    /** The default: a clear stage outside the headphones without hollowing the centre. */
-    WIDE,
+// Lossless (TIDAL via hifi-api). Opt-in, off by default. Streaming only for now.
+val EnableTidalStreamingKey = booleanPreferencesKey("enableTidalStreaming")
+val TidalQualityKey         = stringPreferencesKey("tidalQuality")
+val TidalInstanceUrlKey     = stringPreferencesKey("tidalInstanceUrl")
 
-    /** Room-sized, with the height shelf pushed — big on headphones, much on a speaker. */
-    CINEMA,
+// The listener's own TIDAL account (Settings > Streaming > TIDAL). Stored on this phone only.
+val TidalAccessTokenKey  = stringPreferencesKey("tidalAccessToken")
+val TidalRefreshTokenKey = stringPreferencesKey("tidalRefreshToken")
+val TidalTokenExpiryKey  = longPreferencesKey("tidalTokenExpiry")
+val TidalAccountNameKey  = stringPreferencesKey("tidalAccountName")
+val TidalCountryCodeKey  = stringPreferencesKey("tidalCountryCode")
+/** How the session was made: a refreshable TidalAccount flow (FLOW_PKCE, FLOW_BTS, …) or FLOW_WEBCAPTURE (an hour). */
+val TidalAuthFlowKey     = stringPreferencesKey("tidalAuthFlow")
+/** Left by earlier builds that signed in with a shared TIDAL token; read once to sign that session
+ *  out (TidalAccount.dropSharedSession), then removed. */
+val LegacyDefaultTokenAppliedKey = booleanPreferencesKey("tidalDefaultTokenApplied")
+val LegacyRemoteTokenKey = stringPreferencesKey("tidalRemoteToken")
+/** On (default): signed in, a song plays lossless from the listener's TIDAL account before
+ *  JioSaavn or YouTube are asked. */
+val PreferTidalKey       = booleanPreferencesKey("preferTidal")
+
+enum class TidalQuality {
+    LOSSLESS,   // 16-bit/44.1kHz FLAC — direct URL, ships now
+    HI_RES;     // 24-bit — DASH, not wired yet (inert)
+
+    fun toApiValue() = when (this) {
+        LOSSLESS -> "LOSSLESS"
+        HI_RES   -> "HI_RES_LOSSLESS"
+    }
+
+    fun toLabel() = when (this) {
+        LOSSLESS -> "Lossless (16-bit FLAC)"
+        HI_RES   -> "Hi-Res (24-bit)"
+    }
 }
-val AudioOffload = booleanPreferencesKey("audioOffload")
-val AudioCrossfadeDurationKey = intPreferencesKey("audioCrossfadeDuration")
+
+enum class SaavnAudioQuality {
+    QUALITY_320,
+    QUALITY_160,
+    QUALITY_96;
+
+    fun toApiValue() = when (this) {
+        QUALITY_320 -> "320kbps"
+        QUALITY_160 -> "160kbps"
+        QUALITY_96  -> "96kbps"
+    }
+
+    fun toLabel() = when (this) {
+        QUALITY_320 -> "High (320 kbps)"
+        QUALITY_160 -> "Medium (160 kbps)"
+        QUALITY_96  -> "Low (96 kbps)"
+    }
+}
+
+val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
+val PersistentShuffleAcrossQueuesKey = booleanPreferencesKey("persistentShuffleAcrossQueues")
+val RememberShuffleAndRepeatKey = booleanPreferencesKey("rememberShuffleAndRepeat")
+val ShuffleModeKey = booleanPreferencesKey("shuffleMode")
+val SkipSilenceKey = booleanPreferencesKey("skipSilence")
+val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
+val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
+val DisableLoadMoreWhenRepeatAllKey = booleanPreferencesKey("disableLoadMoreWhenRepeatAll")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
+/** Copy finished downloads into Music/Exhale as real .m4a files (Android 10+). */
+val SaveDownloadsToMusicFolderKey = booleanPreferencesKey("saveDownloadsToMusicFolder")
+val SimilarContent = booleanPreferencesKey("similarContent")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
-val PauseOnDeviceMuteKey = booleanPreferencesKey("pauseOnDeviceMute")
-val AutoStartOnBluetoothKey = booleanPreferencesKey("autoStartOnBluetooth")
 val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
-val WakelockKey = booleanPreferencesKey("wakelock")
-val ArtistSeparatorsKey = stringPreferencesKey("artistSeparators")
-val ExternalDownloaderEnabledKey = booleanPreferencesKey("externalDownloaderEnabled")
-val ExternalDownloaderPackageKey = stringPreferencesKey("externalDownloaderPackage")
-val PlaylistTagsFilterKey = stringPreferencesKey("playlistTagsFilter")
-val ShowHomeCategoryChipsKey = booleanPreferencesKey("showHomeCategoryChips")
-val ShowTagsInLibraryKey = booleanPreferencesKey("showTagsInLibrary")
-val LiquidGlassNavBarKey = booleanPreferencesKey("liquid_glass_nav_bar")
-
-val EqualizerEnabledKey = booleanPreferencesKey("equalizerEnabled")
-
-/**
- * Exhale's own equaliser (see playback/ToneEqualizer.kt), separate from the phone's AudioEffect one
- * above. Off by default: until it is switched on the processor is a straight copy.
- */
-
-/** For music videos: show the video, play the catalogue song's audio. Off by default. */
-val PreferMusicOnlyKey = booleanPreferencesKey("preferMusicOnly")
-/**
- * 32-bit float output (true, the default, as Exhale has always played) or 16-bit PCM. Read when the
- * player is built, so a change applies the next time playback starts from scratch.
- */
-val OutputFloatKey = booleanPreferencesKey("outputFloat")
-/** Send audio to a USB DAC whenever one is connected, over whatever the phone would choose. */
-val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
-val BitPerfectUsbKey = booleanPreferencesKey("bitPerfectUsb")
-val SmartShuffleKey = booleanPreferencesKey("smartShuffle")
-val CollectionTransitionsKey = stringPreferencesKey("collectionTransitions")
-/** Automix: transitions timed and blended from the songs themselves. */
-/** Save to device writes an MP3 (converted, 320 kbps) instead of the stream's own M4A. */
-val SaveAsMp3Key = booleanPreferencesKey("saveAsMp3")
-val AutomixEnabledKey = booleanPreferencesKey("automixEnabled")
-
-/** Play an exact JioSaavn match at up to 320 kbps AAC in place of YouTube's stream. On by default. */
-val JioSaavnUpgradeKey = booleanPreferencesKey("jioSaavnUpgrade")
-/** AutomixPerformance name: EFFICIENT, BALANCED (default) or PERFORMANCE. */
-val AutomixPerformanceKey = stringPreferencesKey("automixPerformance")
-val SoundEqEnabledKey = booleanPreferencesKey("soundEqEnabled")
-/** SoundEqMode name: DYNAMIC (the tone pad) or MANUAL (seven faders). */
-val SoundEqModeKey = stringPreferencesKey("soundEqMode")
-val SoundEqToneXKey = intPreferencesKey("soundEqToneX")
-val SoundEqToneYKey = intPreferencesKey("soundEqToneY")
-val SoundEqFocusedKey = booleanPreferencesKey("soundEqFocused")
-/** Seven gains in dB, comma separated. */
-val SoundEqBandsKey = stringPreferencesKey("soundEqBands")
-/** Left/right trim, -1..1. */
-val SoundBalanceKey = floatPreferencesKey("soundBalance")
-val EqualizerBandLevelsMbKey = stringPreferencesKey("equalizerBandLevelsMb")
-val EqualizerOutputGainEnabledKey = booleanPreferencesKey("equalizerOutputGainEnabled")
-val EqualizerOutputGainMbKey = intPreferencesKey("equalizerOutputGainMb")
-val EqualizerBassBoostEnabledKey = booleanPreferencesKey("equalizerBassBoostEnabled")
-val EqualizerBassBoostStrengthKey = intPreferencesKey("equalizerBassBoostStrength")
-val EqualizerVirtualizerEnabledKey = booleanPreferencesKey("equalizerVirtualizerEnabled")
-val EqualizerVirtualizerStrengthKey = intPreferencesKey("equalizerVirtualizerStrength")
-val EqualizerSelectedProfileIdKey = stringPreferencesKey("equalizerSelectedProfileId")
-val EqualizerCustomProfilesJsonKey = stringPreferencesKey("equalizerCustomProfilesJson")
+val ShufflePlaylistFirstKey = booleanPreferencesKey("shufflePlaylistFirst")
+val PreventDuplicateTracksInQueueKey = booleanPreferencesKey("preventDuplicateTracksInQueue")
+val AskBeforeReplacingQueueKey = booleanPreferencesKey("askBeforeReplacingQueue")
+val CrossfadeEnabledKey = booleanPreferencesKey("crossfadeEnabled")
+val CrossfadeDurationKey = floatPreferencesKey("crossfadeDuration")
+val CrossfadeGaplessKey = booleanPreferencesKey("crossfadeGapless")
 
 val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
-val SmartTrimmerKey = booleanPreferencesKey("smartTrimmer")
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
-val MaxCanvasCacheSizeKey = intPreferencesKey("maxCanvasCacheSize")
 
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
@@ -421,42 +329,49 @@ val DiscordInfoDismissedKey = booleanPreferencesKey("discordInfoDismissed")
 val DiscordUsernameKey = stringPreferencesKey("discordUsername")
 val DiscordNameKey = stringPreferencesKey("discordName")
 val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
-// Discord activity customization keys
-val DiscordActivityNameKey = stringPreferencesKey("discordActivityName")
-val DiscordActivityDetailsKey = stringPreferencesKey("discordActivityDetails")
-val DiscordActivityStateKey = stringPreferencesKey("discordActivityState")
-// Custom button labels and urls for Discord activity buttons
-val DiscordActivityButton1LabelKey = stringPreferencesKey("discordActivityButton1Label")
-val DiscordActivityButton1UrlSourceKey = stringPreferencesKey("discordActivityButton1UrlSource")
-val DiscordActivityButton1CustomUrlKey = stringPreferencesKey("discordActivityButton1CustomUrl")
-val DiscordActivityButton2LabelKey = stringPreferencesKey("discordActivityButton2Label")
-val DiscordActivityButton2UrlSourceKey = stringPreferencesKey("discordActivityButton2UrlSource")
-val DiscordActivityButton2CustomUrlKey = stringPreferencesKey("discordActivityButton2CustomUrl")
-val DiscordActivityButton1EnabledKey = booleanPreferencesKey("discordActivityButton1Enabled")
-val DiscordActivityButton2EnabledKey = booleanPreferencesKey("discordActivityButton2Enabled")
-val DiscordShowWhenPausedKey = booleanPreferencesKey("discordShowWhenPaused")
-// Activity type for Discord presence (PLAYING, STREAMING, LISTENING, WATCHING, COMPETING)
+val DiscordUseDetailsKey = booleanPreferencesKey("discordUseDetails")
+val DiscordAvatarKey = stringPreferencesKey("discordAvatar")
+val DiscordStatusKey = stringPreferencesKey("discordStatus")
+val DiscordButton1TextKey = stringPreferencesKey("discordButton1Text")
+val DiscordButton1VisibleKey = booleanPreferencesKey("discordButton1Visible")
+val DiscordButton2TextKey = stringPreferencesKey("discordButton2Text")
+val DiscordButton2VisibleKey = booleanPreferencesKey("discordButton2Visible")
 val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")
-/** Discord's Advanced mode: when on, the presence reads the Advanced page's choices; off, it is fixed. */
-val DiscordAdvancedKey = booleanPreferencesKey("discordAdvanced")
-val DiscordPresenceIntervalValueKey = intPreferencesKey("discordPresenceIntervalValue")
-val DiscordPresenceIntervalUnitKey = stringPreferencesKey("discordPresenceIntervalUnit") // "S", "M", "H"
-val DiscordPresenceStatusKey = stringPreferencesKey("discordPresenceStatus") // "ONLINE", "IDLE", "DND", "INVISIBLE"
+val DiscordActivityNameKey = stringPreferencesKey("discordActivityName")
+val DiscordAdvancedModeKey = booleanPreferencesKey("discordAdvancedMode")
 
-// Discord image selection keys
-// Values for type keys: "thumbnail", "artist", "appicon", "custom"
-val DiscordLargeImageTypeKey = stringPreferencesKey("discordLargeImageType")
-val DiscordLargeTextSourceKey = stringPreferencesKey("discordLargeTextSource")
-val DiscordLargeTextCustomKey = stringPreferencesKey("discordLargeTextCustom")
-val DiscordLargeImageCustomUrlKey = stringPreferencesKey("discordLargeImageCustomUrl")
-val DiscordSmallImageTypeKey = stringPreferencesKey("discordSmallImageType")
-val DiscordSmallImageCustomUrlKey = stringPreferencesKey("discordSmallImageCustomUrl")
-// Activity platform (discord client platform) selection
-val DiscordActivityPlatformKey = stringPreferencesKey("discordActivityPlatform")
+// Google Cast
+val EnableGoogleCastKey = booleanPreferencesKey("enableGoogleCast")
 
-val TranslatorContextsKey = stringPreferencesKey("translatorContexts")
-val TranslatorTargetLangKey = stringPreferencesKey("translatorTargetLang")
-val EnableTranslatorKey = booleanPreferencesKey("enableTranslator")
+// Listen Together
+val ListenTogetherServerUrlKey = stringPreferencesKey("listenTogetherServerUrl")
+val ListenTogetherUsernameKey = stringPreferencesKey("listenTogetherUsername")
+val EnableListenTogetherKey = booleanPreferencesKey("enableListenTogether")
+val ListenTogetherAutoApprovalKey = booleanPreferencesKey("listenTogetherAutoApproval")
+/** Host-side: land guests' track suggestions in the queue without asking. */
+val ListenTogetherAutoAddSuggestionsKey = booleanPreferencesKey("listenTogetherAutoAddSuggestions")
+val ListenTogetherSyncVolumeKey = booleanPreferencesKey("listenTogetherSyncVolume")
+val ListenTogetherSmartResyncKey = booleanPreferencesKey("listenTogetherSmartResync")
+val ListenTogetherBlockedUsersKey = stringPreferencesKey("listenTogetherBlockedUsers")
+val ListenTogetherInTopBarKey = booleanPreferencesKey("listenTogetherInTopBar")
+// Session persistence for reconnection
+val ListenTogetherSessionTokenKey = stringPreferencesKey("listenTogetherSessionToken")
+val ListenTogetherRoomCodeKey = stringPreferencesKey("listenTogetherRoomCode")
+val ListenTogetherUserIdKey = stringPreferencesKey("listenTogetherUserId")
+val ListenTogetherIsHostKey = booleanPreferencesKey("listenTogetherIsHost")
+val ListenTogetherSessionTimestampKey = longPreferencesKey("listenTogetherSessionTimestamp")
+
+val LastFMSessionKey = stringPreferencesKey("lastfmSession")
+val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
+val SpotifySessionKey = stringPreferencesKey("spotifySession")
+val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
+val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
+
+val LastFMUseSendLikes = booleanPreferencesKey("lastfmUseSendLikes")
+
+val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
+val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
+val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
 
 val ChipSortTypeKey = stringPreferencesKey("chipSortType")
 val SongSortTypeKey = stringPreferencesKey("songSortType")
@@ -469,17 +384,37 @@ val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
 val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
 val AlbumSortTypeKey = stringPreferencesKey("albumSortType")
 val AlbumSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val LocalSongSortTypeKey = stringPreferencesKey("localSongSortType")
+val LocalSongSortDescendingKey = booleanPreferencesKey("localSongSortDescending")
 val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
 val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
+val AddToPlaylistSortTypeKey = stringPreferencesKey("addToPlaylistSortType")
+val AddToPlaylistSortDescendingKey = booleanPreferencesKey("addToPlaylistSortDescending")
 val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
 val MixSortTypeKey = stringPreferencesKey("mixSortType")
-val MixSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val MixSortDescendingKey = booleanPreferencesKey("mixSortDescending")
 
 val SongFilterKey = stringPreferencesKey("songFilter")
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
 val AlbumFilterKey = stringPreferencesKey("albumFilter")
-val AudioCrossfadeGaplessKey = booleanPreferencesKey("audio_crossfade_gapless")
+
+val LastLikeSongSyncKey = longPreferencesKey("last_like_song_sync")
+val LastLibSongSyncKey = longPreferencesKey("last_library_song_sync")
+val LastAlbumSyncKey = longPreferencesKey("last_album_sync")
+val LastArtistSyncKey = longPreferencesKey("last_artist_sync")
+val LastPlaylistSyncKey = longPreferencesKey("last_playlist_sync")
+val LastFullSyncKey = longPreferencesKey("last_full_sync")
+
+/** browseIds the user deleted locally whose remote YouTube delete hasn't been
+ *  confirmed gone yet — the playlist sync consults this so it doesn't
+ *  resurrect a playlist the user just deleted while the remote delete is
+ *  still in flight (or retried after a failure), and clears an id once the
+ *  remote library listing no longer includes it. */
+val PendingPlaylistDeletesKey = stringSetPreferencesKey("pending_playlist_deletes")
+
+// Sync cooldown in seconds (30 minutes)
+const val SYNC_COOLDOWN = 30 * 60L
 
 val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
 val AlbumViewTypeKey = stringPreferencesKey("albumViewType")
@@ -487,14 +422,28 @@ val PlaylistViewTypeKey = stringPreferencesKey("playlistViewType")
 
 val PlaylistEditLockKey = booleanPreferencesKey("playlistEditLock")
 val QuickPicksKey = stringPreferencesKey("discover")
-val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
 val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
+val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 val QueueEditLockKey = booleanPreferencesKey("queueEditLock")
+val ShowWrappedCardKey = booleanPreferencesKey("show_wrapped_card")
+val WrappedSeenKey = booleanPreferencesKey("wrapped_seen")
+val HomeSignInCardDismissedKey = booleanPreferencesKey("home_sign_in_card_dismissed")
+val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
+val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
 val ShowLikedPlaylistKey = booleanPreferencesKey("show_liked_playlist")
 val ShowDownloadedPlaylistKey = booleanPreferencesKey("show_downloaded_playlist")
 val ShowTopPlaylistKey = booleanPreferencesKey("show_top_playlist")
 val ShowCachedPlaylistKey = booleanPreferencesKey("show_cached_playlist")
+val ShowUploadedPlaylistKey = booleanPreferencesKey("show_uploaded_playlist")
+val ShowLocalPlaylistKey = booleanPreferencesKey("show_local_playlist")
+val ShowAudioQualityBadgeKey = booleanPreferencesKey("show_audio_quality_badge")
+val ShowCommentButtonKey = booleanPreferencesKey("show_comment_button")
+val ShowHistoryButtonKey = booleanPreferencesKey("show_history_button")
+val ShowStatsButtonKey = booleanPreferencesKey("show_stats_button")
+val MiniPlayerWaveformKey = booleanPreferencesKey("mini_player_waveform")
+val BrandFontEnabledKey = booleanPreferencesKey("brandFontEnabled")
+val LibraryIconsOnlyKey = booleanPreferencesKey("libraryIconsOnly")
 
 enum class LibraryViewType {
     LIST,
@@ -512,19 +461,21 @@ enum class SongFilter {
     LIBRARY,
     LIKED,
     DOWNLOADED,
-    LOCAL,
+    UPLOADED,
+    LOCAL
 }
 
 enum class ArtistFilter {
     LIBRARY,
-    LIKED
+    LIKED,
+    LOCAL,
 }
 
 enum class AlbumFilter {
     LIBRARY,
     LIKED,
-    DOWNLOADED,
-    DOWNLOADED_FULL
+    UPLOADED,
+    LOCAL,
 }
 
 enum class SongSortType {
@@ -577,7 +528,6 @@ enum class PlaylistSortType {
     NAME,
     SONG_COUNT,
     LAST_UPDATED,
-    CUSTOM,
 }
 
 enum class MixSortType {
@@ -643,180 +593,341 @@ enum class PreferredLyricsProvider {
     KUGOU,
     BETTER_LYRICS,
     SIMPMUSIC,
-    LYRICS_PLUS,
-    BINIMUM,
-    UNISON,
-    MEGALOBIZ,
-    GENIUS,
+    YOULYPLUS,
     PAXSENIX,
-    MUSIXMATCH,
-    LRC_RED,
 }
 
 enum class PlayerButtonsStyle {
     DEFAULT,
-    SECONDARY,
-}
-
-enum class PlayerDesignStyle {
-    V1,
-    V2,
-    V3,
-    V4,
-    V5,
-    V6,
-    V7,
-    V8
+    PRIMARY,
+    TERTIARY
 }
 
 enum class PlayerBackgroundStyle {
     DEFAULT,
     GRADIENT,
-    CUSTOM,
     BLUR,
-    COLORING,
-    BLUR_GRADIENT,
-    GLOW,
     GLOW_ANIMATED,
-    FLUID,
-}
-
-// Keys for customized background
-val PlayerCustomImageUriKey = stringPreferencesKey("playerCustomImageUri")
-val PlayerCustomBlurKey = floatPreferencesKey("playerCustomBlur")
-val PlayerCustomContrastKey = floatPreferencesKey("playerCustomContrast")
-val PlayerCustomBrightnessKey = floatPreferencesKey("playerCustomBrightness")
-
-
-val LyricsAnimationStyleKey = stringPreferencesKey("lyricsAnimationStyle")
-enum class LyricsAnimationStyle {
-    NONE,
-    FADE,
-    GLOW,
-    SLIDE,
-    KARAOKE,
-    APPLE,
-}
-
-/**
- * How the lyrics move. [EXHALE] is the original: every line scrolls up as it is reached and
- * dims as soon as it is sung, and every word swells as it lights. [APPLE_MUSIC] holds a group of up
- * to three sung lines lit and scrolls a group at a time, words rise a touch as they are sung,
- * and only held notes swell and glow.
- */
-// A new key, so everyone starts again on the 1.0.405 motion: the ported panel had been the
-// default and was saved as a choice nobody made.
-// Moved again with the layout's key, so everyone lands on Exhale with Classic.
-// Moved once more so everyone lands on Flow, the motion this build is tuned around.
-val LyricsMotionKey = stringPreferencesKey("lyricsMotion507")
-enum class LyricsMotion {
-    EXHALE,
     APPLE_MUSIC,
-    /** the reference design's lyric panel, ported whole (ui/lyricsflow). */
-    FLOW,
-
+    LIVE_MESH,
     /**
-     * The song set as sheet music: a note to each word on a staff, the word popping up under its
-     * note as it is sung and the tune drawn through them. Took Karaoke's place ([APPLE_MUSIC] is
-     * read as this now, so nobody is left on a style that can no longer be chosen).
+     * the reference app's Now Playing backdrop: four colour blobs sampled off the sleeve, blurred
+     * into a mesh, drifting only when the track changes. LIVE_MESH rotates the artwork
+     * itself and so keeps its shapes; this keeps only its colours.
      */
-    MELODY,
-}
-
-/** Which full-screen lyrics view the player opens: the classic one, or the the iOS music app glass one. */
-// A new key, so everyone starts again on Classic: Glass had been the default and was saved as a
-// choice nobody made.
-val LyricsLayoutKey = stringPreferencesKey("lyricsLayout2")
-enum class LyricsLayout {
-    CLASSIC,
+    FLUID_MESH,
+    STATIC,
+    CUSTOM_GRADIENT,
+    /**
+     * Full-screen liquid glass over the app backdrop. The only style that pays for
+     * the full-screen RenderEffect blur chain — every other style renders its own
+     * layers over a solid fill with no glass cost.
+     */
     GLASS,
 }
 
-/** The default face artist names are set in; a single artist's own choice overrides it. */
-val ArtistNameFontKey = stringPreferencesKey("artistNameFont")
+/** Shape + motion applied to the player artwork. */
+enum class PlayerArtworkStyle {
+    CARD,
+    VINYL,
+    CLOVER,
+}
 
-val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
-val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
+val PlayerArtworkStyleKey = stringPreferencesKey("playerArtworkStyle")
+val PlayerStaticColorKey = intPreferencesKey("playerStaticColor")
+
+/** Comma-separated ARGB ints; see ui/theme/PlayerGradient.kt for the codec. */
+val PlayerGradientStopsKey = stringPreferencesKey("playerGradientStops")
+val PlayerGradientAngleKey = floatPreferencesKey("playerGradientAngle")
 
 val TopSize = stringPreferencesKey("topSize")
 val HistoryDuration = floatPreferencesKey("historyDuration")
 
 val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")
 val PlayerBackgroundStyleKey = stringPreferencesKey("playerBackgroundStyle")
+val MiniPlayerBackgroundStyleKey = stringPreferencesKey("miniPlayerBackgroundStyle")
 val ShowLyricsKey = booleanPreferencesKey("showLyrics")
+val SwipeLyricsKey = booleanPreferencesKey("swipeLyrics")
+val EnableLyricsThumbnailPlayPauseKey = booleanPreferencesKey("enableLyricsThumbnailPlayPause")
 val LyricsTextPositionKey = stringPreferencesKey("lyricsTextPosition")
 val LyricsClickKey = booleanPreferencesKey("lyricsClick")
 val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
 val LyricsRomanizeJapaneseKey = booleanPreferencesKey("lyricsRomanizeJapanese")
 val LyricsRomanizeKoreanKey = booleanPreferencesKey("lyricsRomanizeKorean")
-/** Hindi written in Devanagari, shown in Latin letters under each line (see DevanagariRomanizer). */
+val LyricsRomanizeChineseKey = booleanPreferencesKey("lyricsRomanizeChinese")
+val LyricsRomanizeRussianKey = booleanPreferencesKey("lyricsRomanizeRussian")
+val LyricsRomanizeUkrainianKey = booleanPreferencesKey("lyricsRomanizeUkrainian")
+val LyricsRomanizeSerbianKey = booleanPreferencesKey("lyricsRomanizeSerbian")
+val LyricsRomanizeBulgarianKey = booleanPreferencesKey("lyricsRomanizeBulgarian")
+val LyricsRomanizeBelarusianKey = booleanPreferencesKey("lyricsRomanizeBelarusian")
+val LyricsRomanizeKyrgyzKey = booleanPreferencesKey("lyricsRomanizeKyrgyz")
+val LyricsRomanizeMacedonianKey = booleanPreferencesKey("lyricsRomanizeMacedonian")
 val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
-/** Every other non-Latin script (Chinese, Cyrillic, Arabic, Thai…) in Latin letters (see LyricsRomanizer). */
-val LyricsRomanizeOtherKey = booleanPreferencesKey("lyricsRomanizeOther")
-/** The globe in the lyrics: pronunciation under lines in another script. On by default. */
-val LyricsShowPronunciationKey = booleanPreferencesKey("lyricsShowPronunciation")
-/** The translate button in the lyrics: each line in the phone's language beneath it. */
-val LyricsShowTranslationKey = booleanPreferencesKey("lyricsShowTranslation")
+val LyricsRomanizePunjabiKey = booleanPreferencesKey("lyricsRomanizePunjabi")
+val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
+val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
-/** The language lyric translations are written in; blank follows the phone. */
-val LyricsTranslateLanguageKey = stringPreferencesKey("lyricsTranslateLanguage")
-val UseLyricsV2Key = booleanPreferencesKey("useLyricsV2")
+val OpenRouterApiKey = stringPreferencesKey("openRouterApiKey")
+val AiProviderKey = stringPreferencesKey("aiProvider")
+val OpenRouterBaseUrlKey = stringPreferencesKey("openRouterBaseUrl")
+val OpenRouterModelKey = stringPreferencesKey("openRouterModel")
+val TranslateModeKey = stringPreferencesKey("translateMode")
+val TranslateLanguageKey = stringPreferencesKey("translateLanguage")
+val DeeplApiKey = stringPreferencesKey("deeplApiKey")
+val DeeplFormalityKey = stringPreferencesKey("deeplFormality")
+val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
+val FlamingoBrightSingingWordsKey = booleanPreferencesKey("flamingoBrightSingingWords")
+val FlamingoWordSwellKey = booleanPreferencesKey("flamingoWordSwell")
+val FlamingoGlowColorKey = intPreferencesKey("flamingoGlowColor")
+val AppleMusicLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
+val LyricsStandardBlurKey = booleanPreferencesKey("lyricsStandardBlur")
 
-// Queue lyrics pre-load settings
-val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_enabled")
+val LiquidGlassGlobalEnabledKey = booleanPreferencesKey("liquidGlassGlobalEnabled")
+val LiquidGlassAdaptiveContrastKey = booleanPreferencesKey("liquidGlassAdaptiveContrast")
+val LiquidGlassTextColorKey = intPreferencesKey("liquidGlassTextColor")
+val LiquidGlassSurfaceTintColorKey = intPreferencesKey("liquidGlassSurfaceTintColor")
+val LiquidGlassSurfaceOpacityKey = floatPreferencesKey("liquidGlassSurfaceOpacity")
+
+/** Which [com.ozyern.exhale.ui.component.GlassStyle] every glass surface uses. */
+val LiquidGlassStyleKey = stringPreferencesKey("liquidGlassStyle")
+
+/** Selection puck wash colour as an ARGB int. 0 = adaptive to the theme. */
+val LiquidGlassPuckColorKey = intPreferencesKey("liquidGlassPuckColor")
+
+/** Selection puck wash opacity at rest, 0..1. */
+val LiquidGlassPuckOpacityKey = floatPreferencesKey("liquidGlassPuckOpacity")
+
+/** Specular rim colour as an ARGB int. 0 = default white. */
+val LiquidGlassHighlightColorKey = intPreferencesKey("liquidGlassHighlightColor")
+
+/** Specular rim opacity, 0..1. */
+val LiquidGlassHighlightOpacityKey = floatPreferencesKey("liquidGlassHighlightOpacity")
+val LiquidGlassVibrancyKey = floatPreferencesKey("liquidGlassVibrancy")
+val LiquidGlassBlurRadiusKey = floatPreferencesKey("liquidGlassBlurRadius")
+/** 0.3..1 backdrop resolution of the long-press menu glass. 1 = full resolution. */
+val MenuBackdropResolutionKey = floatPreferencesKey("menuBackdropResolution")
+val LiquidGlassLensHeightKey = floatPreferencesKey("liquidGlassLensHeight")
+val LiquidGlassLensAmountKey = floatPreferencesKey("liquidGlassLensAmount")
+val LiquidGlassChromaticAberrationKey = booleanPreferencesKey("liquidGlassChromaticAberration")
+val LiquidGlassDepthEffectKey = booleanPreferencesKey("liquidGlassDepthEffect")
+val LiquidGlassMiniPlayerEnabledKey = booleanPreferencesKey("liquidGlassMiniPlayerEnabled")
+val LiquidGlassNavBarEnabledKey = booleanPreferencesKey("liquidGlassNavBarEnabled")
+val LiquidGlassSidePanelEnabledKey = booleanPreferencesKey("liquidGlassSidePanelEnabled")
+val LiquidGlassSidePanelVibrancyKey = floatPreferencesKey("liquidGlassSidePanelVibrancy")
+val LiquidGlassSidePanelBlurRadiusKey = floatPreferencesKey("liquidGlassSidePanelBlurRadius")
+val LiquidGlassSidePanelLensHeightKey = floatPreferencesKey("liquidGlassSidePanelLensHeight")
+val LiquidGlassSidePanelLensAmountKey = floatPreferencesKey("liquidGlassSidePanelLensAmount")
+val LiquidGlassSidePanelColorKey = intPreferencesKey("liquidGlassSidePanelColor")
+val LiquidGlassSidePanelSurfaceOpacityKey = floatPreferencesKey("liquidGlassSidePanelSurfaceOpacity")
+val LiquidGlassSidePanelTextColorKey = intPreferencesKey("liquidGlassSidePanelTextColor")
+val SideBarCollapsedKey = booleanPreferencesKey("sideBarCollapsed")
+val PlayerLayoutOrderKey = stringPreferencesKey("playerLayoutOrder")
+val PlayerLayoutHiddenSlotsKey = stringPreferencesKey("playerLayoutHiddenSlots")
+val AutoDjMixingEnabledKey = booleanPreferencesKey("autoDjMixingEnabled")
+
+/** Corner radius (dp) for the app's floating bottom sheets (menus, dialogs). */
+val SheetCornerRadiusKey = floatPreferencesKey("sheetCornerRadius")
+
+/** Off by default. Adds loop rolls, echo tails, and turntable brakes to transitions that may expose a seam. */
+val CreativeTransitionsEnabledKey = booleanPreferencesKey("creativeTransitionsEnabled")
+val DjReverbTypeKey = stringPreferencesKey("djReverbType")
+val DjDelayTypeKey = stringPreferencesKey("djDelayType")
+val StemQualityKey = stringPreferencesKey("stemQuality")
+val DemucsModelUrlKey = stringPreferencesKey("demucsModelUrl")
+val DemucsAutoDownloadKey = booleanPreferencesKey("demucsAutoDownload")
+/** Opens or closes fullscreen lyrics with one tap. Off keeps the two-tap flow. */
+val OneTapFullscreenLyricsKey = booleanPreferencesKey("oneTapFullscreenLyrics")
+/** Controls collapse toward the top by default; false collapses them toward the bottom. */
+val FullscreenLyricsCollapseTopKey = booleanPreferencesKey("fullscreenLyricsCollapseTop")
+val HideVolumeBarKey = booleanPreferencesKey("hideVolumeBar")
+val AppleMusicUiKey = booleanPreferencesKey("appleMusicUi")
+/** Shows a multi-icon tab row instead of the simple mini bar. Off by default. */
+val MiniBarTabStyleKey = booleanPreferencesKey("miniBarTabStyle")
+
+/** Which bottom dock the app draws (Settings > Appearance > Dock). */
+val DockStyleKey = stringPreferencesKey("dockStyle")
+
+enum class DockStyle {
+    /** This branch's folding tab bar. The default. */
+    FOLDING,
+
+    /** Master's classic dock: its own fold, and a glass capsule riding on the selected tab. */
+    CLASSIC,
+}
+
+/** Shows the sound-search and shuffle buttons on Home. On by default. */
+val ShowHomeFabKey = booleanPreferencesKey("showHomeFab")
+
+/** `0` keeps the default 4:3 height; other values set an explicit height in dp. */
+val HomeHeroCardHeightOverrideKey = intPreferencesKey("homeHeroCardHeightOverrideDp")
+/** `0` keeps a square tile; other values set an explicit height in dp. */
+val SpeedDialCardHeightOverrideKey = intPreferencesKey("speedDialCardHeightOverrideDp")
+/** `0` keeps each card's default radius; other values set one shared radius in dp. */
+val HomeCardCornerRadiusOverrideKey = intPreferencesKey("homeCardCornerRadiusOverrideDp")
 
 /**
- * Publish timed lyrics to the OxygenOS / ColorOS lock screen ("Live Space").
- *
- * On every other ROM this is inert — the payload rides along on metadata we already build and is
- * simply ignored — so it defaults on. The switch exists for anyone who would rather their lyrics
- * not leave the app at all.
+ * The big hero card at the top of Home. Off by default: the vertical grid below
+ * it shows the same content without spending a screen height on one track.
  */
-val EnableLockScreenLyricsKey = booleanPreferencesKey("enableLockScreenLyrics")
+val HomeHeroCardEnabledKey = booleanPreferencesKey("homeHeroCardEnabled")
+
+/** Custom Home section order as newline-separated stable ids; empty, unknown, or missing ids use defaults. */
+val HomeSectionOrderKey = stringPreferencesKey("homeSectionOrder")
+
+/** Newline-separated ids of hidden Home sections; sections without an id remain visible. */
+val HomeSectionHiddenKey = stringPreferencesKey("homeSectionHidden")
+
+/** Newline-separated routes omitted from the bottom navigation. Home and Library stay available. */
+val HiddenNavigationRoutesKey = stringPreferencesKey("hiddenNavigationRoutes")
+
+/** Show YouTube's mood/genre filter chips (Energize, Relax, Feel good) in Home's top bar. */
+val ShowHomeMoodFiltersKey = booleanPreferencesKey("showHomeMoodFilters")
+
+/** Columns in Home's vertical "Keep Listening" grid. 0 (default) = 2. */
+val HomeGridColumnsOverrideKey = intPreferencesKey("homeGridColumnsOverride")
 
 /**
- * Exhale's own lyrics screen over the lock screen, put up when the screen goes off while music
- * plays. The one lock-screen lyric path that works on stock ColorOS; needs "Display over other apps".
+ * Forces the tablet sidebar layout on a device that would otherwise get the
+ * bottom bar, so the wide layout can be tried out on a phone.
  */
-val LockScreenLyricsOverlayKey = booleanPreferencesKey("lockScreenLyricsOverlay")
+val ForceTabletLayoutKey = booleanPreferencesKey("forceTabletLayout")
+
+val HomeBackgroundEnabledKey = booleanPreferencesKey("homeBackgroundEnabled")
+
+/** Exhale master's live background behind Home: the playing song's artwork, moving slowly. */
+val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
+
+/** The same live background under the Apple Music v2 and Espresso players. */
+val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
+val HomeBackgroundPathKey = stringPreferencesKey("homeBackgroundPath")
+
+/** JSON object of audio output device name to the SF symbol the user picked for it. */
+val AudioDeviceIconsKey = stringPreferencesKey("audioDeviceIcons")
+/** JSON object of audio output device names to user-facing display-name overrides. */
+val AudioDeviceNamesKey = stringPreferencesKey("audioDeviceNames")
+val HomeBackgroundBlurKey = floatPreferencesKey("homeBackgroundBlur")
+val HomeBackgroundDimKey = floatPreferencesKey("homeBackgroundDim")
+val HomeBackgroundAnimateKey = booleanPreferencesKey("homeBackgroundAnimate")
+
+/** 0.3..1 scale of the device's own screen resolution used when storing a
+ *  picked background image. 1 (default) = full screen resolution. */
+val HomeBackgroundQualityKey = floatPreferencesKey("homeBackgroundQuality")
 
 /**
- * Write the line currently playing into the media session's own subtitle, so it appears on the
- * lock screen's standard media card.
- *
- * **Defaults to on, because it is the only one of the two lyric paths that works on a phone with
- * nothing installed on it.** [EnableLockScreenLyricsKey] publishes an OPlus `lyricInfo` document
- * to the ColorOS lock-screen lyric page, and that page is private vendor SystemUI gated on a
- * package whitelist a third-party player is never added to. The community bridge that opens it is
- * an LSPosed module and says so in its own requirements: without root, that path can be
- * spec-perfect and still paint nothing. The media card is the platform control every Android lock
- * screen has drawn since 11, it has no whitelist, and it renders whatever the session's subtitle
- * says.
- *
- * The two are not free to combine, and this used to be hard-gated off whenever the Live Space
- * path was on for that reason: the integration spec is explicit that a player must keep `TITLE`,
- * `ARTIST` and `DISPLAY_SUBTITLE` stable for the current track, because OPlus reads them as track
- * identity, so a line-by-line rewrite looks like the track changing every few seconds and its
- * metadata debounce can drop the `lyricInfo` document.
- *
- * That gate is gone, and its removal is the fix rather than a regression. The conflict is only
- * real on a phone where the Live Space path *works at all* — i.e. one with the bridge module
- * installed — and gating on a preference that is on by default meant the stock case, which is
- * almost every case, shipped with both channels silently dark. Trading a broken default for a
- * one-switch fix on rooted phones is the right way round. Users who have the bridge turn this
- * off; the description in Settings says so.
- *
- * The cost while it is on: the same field feeds the notification shade, Bluetooth head units and
- * Android Auto, so the artist name is replaced by the lyric everywhere the session is read.
+ * App-wide background/text color, independent of Liquid Glass — applies to
+ * Home's plain background (when no custom image is set) and the shared nav
+ * chrome's fallback color when Liquid Glass is off. 0 (default) means
+ * "unset": every call site keeps its exact current fallback color, so a user
+ * who never touches this setting sees no change at all.
  */
-val LyricsOnMediaCardKey = booleanPreferencesKey("lyricsOnMediaCard")
-val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
+val AppBackgroundColorKey = intPreferencesKey("appBackgroundColor")
+val AppTextColorKey = intPreferencesKey("appTextColor")
+val LibraryBackgroundModeKey = stringPreferencesKey("libraryBackgroundMode")
+/** True when HomeBackgroundPathKey points at a video file instead of an image. */
+val HomeBackgroundIsVideoKey = booleanPreferencesKey("homeBackgroundIsVideo")
+val IosOverscrollKey = booleanPreferencesKey("iosOverscroll")
+
+val CustomFontEnabledKey = booleanPreferencesKey("customFontEnabled")
+val CustomFontPathKey = stringPreferencesKey("customFontPath")
+val CustomFontNameKey = stringPreferencesKey("customFontName")
+/** When on, the installed custom font renders only on artist names instead of app-wide. */
+val CustomFontArtistOnlyKey = booleanPreferencesKey("customFontArtistOnly")
+
+// 8spine Modules
+val ModuleSourcesKey = stringPreferencesKey("moduleSources")
+val EnabledModulesKey = stringPreferencesKey("enabledModules")
+val ModuleSettingsKey = stringPreferencesKey("moduleSettings")
+val FetchedModulesKey = stringPreferencesKey("fetchedModules")
+
+
+val LyricsAnimationStyleKey = stringPreferencesKey("lyricsAnimationStyle")
+/** Big bold lines swept word by word, the stack blurred away either side, until another style is picked. */
+val DefaultLyricsAnimationStyle get() = LyricsAnimationStyle.STANDARD
+enum class LyricsAnimationStyle {
+    FLAMINGO,
+    NONE,
+    FADE,
+    GLOW,
+    SLIDE,
+    KARAOKE,
+    APPLE,
+    APPLE_V2,
+    STANDARD,
+    EXHALE_1,
+    LYRICS_V2,
+    METRO_LYRICS,
+
+    /**
+     * the reference app's treatment: Apple Music's karaoke view, rendered by
+     * `com.mocharealm.accompanist:lyrics-ui`. The only style that animates the whole
+     * column rather than one line at a time, which is what the smooth catch-up scroll,
+     * the depth-of-field falloff and duet (left/right) alignment all need.
+     */
+    ARCHIVE_TUNE,
+
+    /** Lines on a tilted plane that recedes into a starfield, like an opening crawl. */
+    STAR_CRAWL,
+
+    /** Exhale master's Melody: every word a note on one curving line, a point of light running along it. */
+    MELODY,
+}
+
+val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
+val LyricsFontKey = stringPreferencesKey("lyricsFont")
+val LyricsCustomFontKey = stringPreferencesKey("lyricsCustomFont")
+val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val RepeatModeKey = intPreferencesKey("repeatMode")
 
 val SearchSourceKey = stringPreferencesKey("searchSource")
 val SwipeThumbnailKey = booleanPreferencesKey("swipeThumbnail")
+val CanvasThumbnailAnimationKey = booleanPreferencesKey("canvasThumbnailAnimation")
+val CanvasSourceKey = stringPreferencesKey("canvasSource")
+
+// Ambient Mode settings are separate from the main player canvas preferences.
+val AmbientVideoCanvasEnabledKey = booleanPreferencesKey("ambientVideoCanvasEnabled")
+val AmbientCanvasSourceKey = stringPreferencesKey("ambientCanvasSource")
+val AmbientVideoCanvasBlurKey = floatPreferencesKey("ambientVideoCanvasBlur")
+val AmbientVideoCanvasDimKey = floatPreferencesKey("ambientVideoCanvasDim")
+val AmbientProgressRingEnabledKey = booleanPreferencesKey("ambientProgressRingEnabled")
+val AmbientPlaybackFeedbackEnabledKey = booleanPreferencesKey("ambientPlaybackFeedbackEnabled")
+val AmbientSeekTimeEnabledKey = booleanPreferencesKey("ambientSeekTimeEnabled")
+val AmbientSeekHapticsEnabledKey = booleanPreferencesKey("ambientSeekHapticsEnabled")
+val AmbientTrackInfoEnabledKey = booleanPreferencesKey("ambientTrackInfoEnabled")
+val AmbientLyricsTextSizeKey = floatPreferencesKey("ambientLyricsTextSize")
+val AmbientTapToPlayPauseEnabledKey = booleanPreferencesKey("ambientTapToPlayPauseEnabled")
+val AmbientSwipeNavigationEnabledKey = booleanPreferencesKey("ambientSwipeNavigationEnabled")
+val AmbientTrackTransitionsEnabledKey = booleanPreferencesKey("ambientTrackTransitionsEnabled")
+val AmbientAutoHideBackButtonEnabledKey = booleanPreferencesKey("ambientAutoHideBackButtonEnabled")
+val AmbientCanvasSideFitEnabledKey = booleanPreferencesKey("ambientCanvasSideFitEnabled")
+val AmbientCanvasAnchorSideKey = stringPreferencesKey("ambientCanvasAnchorSide")
+val AmbientCanvasFitModeKey = stringPreferencesKey("ambientCanvasFitMode")
+val AmbientCanvasSideWidthKey = floatPreferencesKey("ambientCanvasSideWidth")
+val AmbientCanvasSideGradientKey = floatPreferencesKey("ambientCanvasSideGradient")
+val AmbientCanvasGradientSpreadKey = floatPreferencesKey("ambientCanvasGradientSpread")
+val AmbientCanvasFarVeilKey = floatPreferencesKey("ambientCanvasFarVeil")
+val AmbientCanvasEdgeFeatherKey = floatPreferencesKey("ambientCanvasEdgeFeather")
+
+enum class AmbientCanvasAnchorSide {
+    AUTO,
+    LEFT,
+    RIGHT,
+}
+
+enum class AmbientCanvasFitMode {
+    FIT,
+    ZOOM,
+    STRETCH,
+}
+
+enum class CanvasSource {
+    AUTO,
+    APPLE_MUSIC,
+    EXHALE,
+    TIDAL,
+    SPOTIFY,
+}
 val SwipeSensitivityKey = floatPreferencesKey("swipeSensitivity")
 
 enum class SearchSource {
@@ -832,286 +943,265 @@ enum class SearchSource {
 }
 
 val VisitorDataKey = stringPreferencesKey("visitorData")
-
-/** `hl|gl` the cached visitor id was minted under, so a locale change can invalidate it. */
-val VisitorDataLocaleKey = stringPreferencesKey("visitorDataLocale")
 val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
-val PoTokenKey = stringPreferencesKey("poToken")
 val AccountNameKey = stringPreferencesKey("accountName")
 val AccountEmailKey = stringPreferencesKey("accountEmail")
 val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
 
-val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
-val PoTokenGvsKey = stringPreferencesKey("poTokenGvs")
-val PoTokenPlayerKey = stringPreferencesKey("poTokenPlayer")
-val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
-val PoTokenSourceUrlKey = stringPreferencesKey("poTokenSourceUrl")
+
+/** JSON array of SavedAccount (see SavedAccount.kt) — every channel seen at login, for instant tap-to-switch. */
+val SavedAccountsKey = stringPreferencesKey("savedAccounts")
 
 val LanguageCodeToName =
     mapOf(
-        "en" to "English (US)",
+        "af" to "Afrikaans",
+        "az" to "Azərbaycan",
+        "id" to "Bahasa Indonesia",
+        "ms" to "Bahasa Malaysia",
+        "ca" to "Català",
+        "cs" to "Čeština",
+        "da" to "Dansk",
+        "de" to "Deutsch",
+        "et" to "Eesti",
         "en-GB" to "English (UK)",
+        "en" to "English (US)",
+        "es" to "Español (España)",
+        "es-419" to "Español (Latinoamérica)",
+        "eu" to "Euskara",
+        "fil" to "Filipino",
+        "fr" to "Français",
+        "fr-CA" to "Français (Canada)",
+        "gl" to "Galego",
+        "hr" to "Hrvatski",
+        "zu" to "IsiZulu",
+        "is" to "Íslenska",
+        "it" to "Italiano",
+        "sw" to "Kiswahili",
+        "lt" to "Lietuvių",
+        "hu" to "Magyar",
+        "nl" to "Nederlands",
+        "no" to "Norsk",
+        "or" to "Odia",
+        "uz" to "O‘zbe",
+        "pl" to "Polski",
+        "pt-PT" to "Português",
+        "pt" to "Português (Brasil)",
+        "ro" to "Română",
+        "sq" to "Shqip",
+        "sk" to "Slovenčina",
+        "sl" to "Slovenščina",
+        "fi" to "Suomi",
+        "sv" to "Svenska",
+        "bo" to "Tibetan བོད་སྐད།",
+        "vi" to "Tiếng Việt",
+        "tr" to "Türkçe",
+        "bg" to "Български",
+        "ky" to "Кыргызча",
+        "kk" to "Қазақ Тілі",
+        "mk" to "Македонски",
+        "mn" to "Монгол",
+        "ru" to "Русский",
+        "sr" to "Српски",
+        "uk" to "Українська",
+        "el" to "Ελληνικά",
+        "hy" to "Հայերեն",
+        "iw" to "עברית",
+        "ur" to "اردو",
+        "ar" to "العربية",
+        "fa" to "فارسی",
+        "ne" to "नेपाली",
+        "mr" to "मराठी",
+        "hi" to "हिन्दी",
+        "bn" to "বাংলা",
+        "pa" to "ਪੰਜਾਬੀ",
+        "gu" to "ગુજરાતી",
+        "ta" to "தமிழ்",
+        "te" to "తెలుగు",
+        "kn" to "ಕನ್ನಡ",
+        "ml" to "മലയാളം",
+        "si" to "සිංහල",
+        "th" to "ภาษาไทย",
+        "lo" to "ລາວ",
+        "my" to "ဗမာ",
+        "ka" to "ქართული",
+        "am" to "አማርኛ",
+        "km" to "ខ្មែរ",
+        "zh-CN" to "中文 (简体)",
+        "zh-TW" to "中文 (繁體)",
+        "zh-HK" to "中文 (香港)",
         "ja" to "日本語",
         "ko" to "한국어",
-        "vi" to "Tiếng Việt",
-        "zh" to "中文",
-        "zh-CN" to "简体中文",
-        "zh-TW" to "繁體中文",
-        "fr" to "Français",
-        "de" to "Deutsch",
-        "es" to "Español",
-        "pt" to "Português",
-        "pt-BR" to "Português (Brasil)",
-        "ru" to "Русский",
-        "it" to "Italiano",
-        "nl" to "Nederlands",
-        "pl" to "Polski",
-        "tr" to "Türkçe",
-        "ar" to "العربية",
-        "hi" to "हिन्दी",
-        "th" to "ไทย",
-        "id" to "Bahasa Indonesia",
-        "ms" to "Bahasa Melayu",
-        "uk" to "Українська",
-        "cs" to "Čeština",
-        "el" to "Ελληνικά",
-        "he" to "עברית",
-        "hu" to "Magyar",
-        "ro" to "Română",
-        "fi" to "Suomi",
-        "da" to "Dansk",
-        "no" to "Norsk",
-        "sv" to "Svenska",
-        "sk" to "Slovenčina",
-        "bg" to "Български",
-        "hr" to "Hrvatski",
-        "sr" to "Срpsки",
-        "lt" to "Lietuvių",
-        "lv" to "Latviešu",
-        "et" to "Eesti",
     )
 
 val CountryCodeToName =
     mapOf(
-        "JP" to "Japan",
-        "KR" to "South Korea",
-        "US" to "United States",
-        "GB" to "United Kingdom",
-        "CN" to "China",
-        "TW" to "Taiwan",
-        "HK" to "Hong Kong",
-        "FR" to "France",
-        "DE" to "Germany",
-        "ES" to "Spain",
-        "MX" to "Mexico",
-        "BR" to "Brazil",
-        "RU" to "Russia",
-        "IT" to "Italy",
-        "NL" to "Netherlands",
-        "PL" to "Poland",
-        "TR" to "Turkey",
+        "DZ" to "Algeria",
+        "AR" to "Argentina",
         "AU" to "Australia",
+        "AT" to "Austria",
+        "AZ" to "Azerbaijan",
+        "BH" to "Bahrain",
+        "BD" to "Bangladesh",
+        "BY" to "Belarus",
+        "BE" to "Belgium",
+        "BO" to "Bolivia",
+        "BA" to "Bosnia and Herzegovina",
+        "BR" to "Brazil",
+        "BG" to "Bulgaria",
+        "KH" to "Cambodia",
         "CA" to "Canada",
+        "CL" to "Chile",
+        "HK" to "Hong Kong",
+        "CO" to "Colombia",
+        "CR" to "Costa Rica",
+        "HR" to "Croatia",
+        "CY" to "Cyprus",
+        "CZ" to "Czech Republic",
+        "DK" to "Denmark",
+        "DO" to "Dominican Republic",
+        "EC" to "Ecuador",
+        "EG" to "Egypt",
+        "SV" to "El Salvador",
+        "EE" to "Estonia",
+        "FI" to "Finland",
+        "FR" to "France",
+        "GE" to "Georgia",
+        "DE" to "Germany",
+        "GH" to "Ghana",
+        "GR" to "Greece",
+        "GT" to "Guatemala",
+        "HN" to "Honduras",
+        "HU" to "Hungary",
+        "IS" to "Iceland",
         "IN" to "India",
         "ID" to "Indonesia",
-        "TH" to "Thailand",
-        "VN" to "Vietnam",
-        "PH" to "Philippines",
+        "IQ" to "Iraq",
+        "IE" to "Ireland",
+        "IL" to "Israel",
+        "IT" to "Italy",
+        "JM" to "Jamaica",
+        "JP" to "Japan",
+        "JO" to "Jordan",
+        "KZ" to "Kazakhstan",
+        "KE" to "Kenya",
+        "KR" to "South Korea",
+        "KW" to "Kuwait",
+        "LA" to "Lao",
+        "LV" to "Latvia",
+        "LB" to "Lebanon",
+        "LY" to "Libya",
+        "LI" to "Liechtenstein",
+        "LT" to "Lithuania",
+        "LU" to "Luxembourg",
+        "MK" to "Macedonia",
         "MY" to "Malaysia",
-        "SG" to "Singapore",
-        "AR" to "Argentina",
-        "CL" to "Chile",
-        "CO" to "Colombia",
+        "MT" to "Malta",
+        "MX" to "Mexico",
+        "ME" to "Montenegro",
+        "MA" to "Morocco",
+        "NP" to "Nepal",
+        "NL" to "Netherlands",
+        "NZ" to "New Zealand",
+        "NI" to "Nicaragua",
+        "NG" to "Nigeria",
+        "NO" to "Norway",
+        "OM" to "Oman",
+        "PK" to "Pakistan",
+        "PA" to "Panama",
+        "PG" to "Papua New Guinea",
+        "PY" to "Paraguay",
         "PE" to "Peru",
-        "ZA" to "South Africa",
-        "EG" to "Egypt",
+        "PH" to "Philippines",
+        "PL" to "Poland",
+        "PT" to "Portugal",
+        "PR" to "Puerto Rico",
+        "QA" to "Qatar",
+        "RO" to "Romania",
+        "RU" to "Russian Federation",
         "SA" to "Saudi Arabia",
+        "SN" to "Senegal",
+        "RS" to "Serbia",
+        "SG" to "Singapore",
+        "SK" to "Slovakia",
+        "SI" to "Slovenia",
+        "ZA" to "South Africa",
+        "ES" to "Spain",
+        "LK" to "Sri Lanka",
+        "SE" to "Sweden",
+        "CH" to "Switzerland",
+        "TW" to "Taiwan",
+        "TZ" to "Tanzania",
+        "TH" to "Thailand",
+        "TN" to "Tunisia",
+        "TR" to "Turkey",
+        "UG" to "Uganda",
+        "UA" to "Ukraine",
         "AE" to "United Arab Emirates",
+        "GB" to "United Kingdom",
+        "US" to "United States",
+        "UY" to "Uruguay",
+        "VE" to "Venezuela (Bolivarian Republic)",
+        "VN" to "Vietnam",
+        "YE" to "Yemen",
+        "ZW" to "Zimbabwe",
     )
 
-// App rating / star prompt preferences
-val LaunchCountKey = intPreferencesKey("launch_count")
-val HasPressedStarKey = booleanPreferencesKey("has_pressed_star")
-val RemindAfterKey = intPreferencesKey("remind_after")
+val SuggestionRegionSlugToName =
+    mapOf(
+        "system" to "System Default",
+        "us" to "Global (USA)",
+        "in" to "India",
+        "gb" to "United Kingdom",
+        "ca" to "Canada",
+        "au" to "Australia",
+        "jp" to "Japan",
+        "kr" to "South Korea",
+        "de" to "Germany",
+        "fr" to "France",
+        "br" to "Brazil",
+        "mx" to "Mexico",
+        "ru" to "Russia",
+        "it" to "Italy",
+        "es" to "Spain",
+        "nl" to "Netherlands",
+        "se" to "Sweden",
+        "no" to "Norway",
+        "dk" to "Denmark",
+        "fi" to "Finland",
+        "pl" to "Poland",
+        "tr" to "Turkey",
+        "za" to "South Africa",
+        "ng" to "Nigeria",
+        "id" to "Indonesia",
+        "my" to "Malaysia",
+        "ph" to "Philippines",
+        "th" to "Thailand",
+        "vn" to "Vietnam",
+        "tw" to "Taiwan",
+        "hk" to "Hong Kong",
+        "sg" to "Singapore",
+        "ar" to "Argentina",
+        "co" to "Colombia",
+        "cl" to "Chile",
+        "pe" to "Peru",
+        "eg" to "Egypt",
+        "sa" to "Saudi Arabia",
+        "ae" to "United Arab Emirates",
+        "il" to "Israel"
+    )
 
-// Song Preferences onboarding (language -> contextual artists)
-val SongPreferencesCompletedKey = booleanPreferencesKey("song_preferences_completed")
-val PreferredAudioLanguagesKey = stringPreferencesKey("preferred_audio_languages") // CSV of language codes
-val PreferredArtistsKey = stringPreferencesKey("preferred_artists") // CSV of artist names
+// Lyrics outside the app (see playback/LiveLyricsPublisher).
+/** The ColorOS / OxygenOS Live Space lyric document on the media session. */
+val EnableLockScreenLyricsKey = booleanPreferencesKey("enableLockScreenLyrics")
+/** Exhale's own lyrics screen over the keyguard while music plays. */
+val LockScreenLyricsOverlayKey = booleanPreferencesKey("lockScreenLyricsOverlay")
+/** The line being sung written into the lock-screen media card in place of the artist. */
+val LyricsOnMediaCardKey = booleanPreferencesKey("lyricsOnMediaCard")
 
-// Update settings
-val EnableUpdateNotificationKey = booleanPreferencesKey("enableUpdateNotification")
-val UpdateChannelKey = stringPreferencesKey("updateChannel")
-val LastUpdateCheckKey = longPreferencesKey("lastUpdateCheck")
-val LastNotifiedVersionKey = stringPreferencesKey("lastNotifiedVersion")
-
-val GitHubContributorsEtagKey = stringPreferencesKey("github_contributors_etag")
-val GitHubContributorsJsonKey = stringPreferencesKey("github_contributors_json")
-val GitHubContributorsLastCheckedAtKey = longPreferencesKey("github_contributors_last_checked_at")
-
-// NOTE: key names bumped to "_exhale" to orphan any stale cache from the old
-// Exhale repository (which held 3.x releases). Forces a fresh fetch from ozyern/Exhale.
-val GitHubReleasesEtagKey = stringPreferencesKey("github_releases_etag_exhale")
-val GitHubReleasesJsonKey = stringPreferencesKey("github_releases_json_exhale")
-val GitHubReleasesLastCheckedAtKey = longPreferencesKey("github_releases_last_checked_at_exhale")
-val GitHubReleasesFingerprintKey = stringPreferencesKey("github_releases_fingerprint_exhale")
-
-/** A relay the listener runs (or was given) themselves; when set, it is used instead of the shared list. */
-val TogetherRelayUrlKey = stringPreferencesKey("togetherRelayUrl")
-val TogetherOnlineEndpointCacheKey = stringPreferencesKey("together_online_endpoint_cache")
-val TogetherOnlineEndpointLastCheckedAtKey = longPreferencesKey("together_online_endpoint_last_checked_at")
-
-enum class UpdateChannel {
-    STABLE,
-    NIGHTLY,
-}
-
-
-// Always On Display
-
-enum class AodStyle {
-    CLASSIC,
-    BACKGROUND,
-    MINIMAL,
-    LARGE,
-    SPOTLIGHT,
-}
-
-enum class AodArtShape {
-    ROUNDED,
-    CIRCLE,
-    SQUIRCLE,
-    DIAMOND,
-    HEXAGON,
-    STAR,
-    ARCH,
-    PETAL,
-}
-
-enum class AodControlStyle {
-    ROUNDED,
-    SQUARE,
-    ACCENT,
-    MINIMAL_FLAT,
-}
-
-val AodStyleKey = stringPreferencesKey("aod_style")
-val AodArtShapeKey = stringPreferencesKey("aod_art_shape")
-
-val AodDarknessKey = floatPreferencesKey("aod_darkness")
-val AodArtSizeKey = floatPreferencesKey("aod_art_size")
-
-val AodShowTitleKey = booleanPreferencesKey("aod_show_title")
-val AodShowArtistKey = booleanPreferencesKey("aod_show_artist")
-val AodShowTimeKey = booleanPreferencesKey("aod_show_time_labels")
-val AodShowProgressKey = booleanPreferencesKey("aod_show_progress")
-val AodShowControlsKey = booleanPreferencesKey("aod_show_controls")
-
-// AOD Auto-activation timeout (seconds): 0 = never, 15, 30, 60, 120
-val AodAutoActivationKey = intPreferencesKey("aod_auto_activation_seconds")
-
-// AOD Fullscreen mode (hide system UI)
-val AodFullscreenKey = booleanPreferencesKey("aod_fullscreen_mode")
-
-/** Intensidad del spotlight (0.0 – 1.0) */
-val AodSpotlightIntensityKey = floatPreferencesKey("aod_spotlight_intensity")
-
-/** Pulso / breathing del spotlight */
-val AodSpotlightPulseKey = booleanPreferencesKey("aod_spotlight_pulse")
-
-/** Duración de las transiciones entre canciones en ms */
-val AodTransitionDurationKey = intPreferencesKey("aod_transition_duration")
-
-/** Estilo visual de los botones de control */
-val AodControlStyleKey = stringPreferencesKey("aod_control_style")
-
-/** Escala de texto global (0.8 – 1.4) */
-val AodTextScaleKey = floatPreferencesKey("aod_text_scale")
-
-/** Mostrar reloj del sistema en el AOD */
-val AodShowClockKey = booleanPreferencesKey("aod_show_clock")
-val AodShowLyricsKey = booleanPreferencesKey("aod_show_lyrics")
-
-/** Offline mode switched on by hand: Home and playback keep to what is on the phone. */
-val OfflineModeKey = booleanPreferencesKey("offline_mode")
-
-val AodClockFormatKey = booleanPreferencesKey("aod_clock_24h")
-
-val LyricsLineBlurKey = booleanPreferencesKey("lyricsLineBlur")
-
-val LyricsSyncOffsetKey = intPreferencesKey("lyrics_sync_offset")
+/** The cold-start intro, from Exhale master: the liquid lens (the default), the neon (retro) mark, or none. */
+val IntroStyleKey = stringPreferencesKey("introStyle")
 
 
-enum class CanvasSource {
-    AUTO,
-    APPLE_MUSIC,
-    TIDAL,
-}
-
-// Home Screen Widget (ExhalePlayerWidget)
-
-enum class WidgetBackgroundMode {
-    BLUR,
-    DOMINANT_COLOR,
-    SOLID,
-}
-
-val WidgetBackgroundModeKey = stringPreferencesKey("widget_background_mode")
-
-val WidgetScrimOpacityKey = floatPreferencesKey("widget_scrim_opacity")
-
-val WidgetCornerRadiusKey = floatPreferencesKey("widget_corner_radius")
-
-val WidgetShowProgressBarKey = booleanPreferencesKey("widget_show_progress_bar")
-
-
-val SpotifySpDcKey = stringPreferencesKey("spotify_sp_dc")
-val SpotifySpKeyKey = stringPreferencesKey("spotify_sp_key")
-val SpotifyAccessTokenKey = stringPreferencesKey("spotify_access_token")
-val SpotifyAccessTokenExpiresAtKey = longPreferencesKey("spotify_access_token_expires_at")
-val SpotifyAccountNameKey = stringPreferencesKey("spotify_account_name")
-val SpotifyAccountAvatarUrlKey = stringPreferencesKey("spotify_account_avatar_url")
-val ShowSpotifyPlaylistsKey = booleanPreferencesKey("show_spotify_playlists")
-val SpotifyLibraryPlaylistsCacheKey = stringPreferencesKey("spotify_library_playlists_cache")
-/** How the open dock (state A) draws its tabs. The folded dock is the same in every style. */
-val DockStyleKey = stringPreferencesKey("dockStyle")
-
-/**
- * The cold-start intro: off, Exhale's own (the neon mark that beats and opens onto the app); on,
- * the liquid-lens film ported from AETHER (the mark under a dome of oil, then the wordmark decoding
- * out of type).
- */
-val LensSplashKey = booleanPreferencesKey("lensSplash")
-
-/** The Espresso player: the song on an instrument cluster. Wins over Liquid Glass when both are set. */
-val EspressoPlayerKey = booleanPreferencesKey("espressoPlayer")
-
-/** A gear beside the account picture at the top of Home, Library and Mood & Genres. Off by default. */
-val SettingsShortcutKey = booleanPreferencesKey("settingsShortcut")
-
-/** The tallest music video picture to fetch, in lines (1080, 720, ...); 0 is Auto. */
-val MusicVideoQualityKey = intPreferencesKey("musicVideoQuality")
-
-/** Full-screen music video zoomed to fill the display, cropping the edges, rather than fitted inside it. */
-val MusicVideoFillKey = booleanPreferencesKey("musicVideoFill")
-
-/** Where the Settings page keeps its search bar. */
-val SettingsSearchPositionKey = stringPreferencesKey("settingsSearchPosition")
-
-enum class SettingsSearchPosition {
-    /** iOS's place: a capsule at the foot of the page, resting on the dock, in reach of a thumb. */
-    BOTTOM,
-
-    /** Under the page title, where most Android settings put it. */
-    TOP,
-}
-
-enum class DockStyle {
-    /** Convx 2.0.4's dock: its fold, glass, glyphs and red, ported from its own code. The default. */
-    CONVX,
-
-    /** The glass capsule riding on the selected tab. (The classic dock, as it was before Convx.) */
-    LIQUID,
-}
+enum class IntroStyle { NEON, LENS, OFF }

@@ -1,22 +1,18 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.utils
 
 import android.content.Context
-import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,89 +20,52 @@ import com.ozyern.exhale.extensions.toEnum
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.properties.ReadOnlyProperty
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
-object PreferenceStore {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _prefs = MutableStateFlow<Preferences?>(null)
-    @Volatile private var started = false
 
-    fun start(context: Context) {
-        if (started) return
-        synchronized(this) {
-            if (started) return
-            started = true
-            scope.launch {
-                context.dataStore.data.collect { preferences ->
-                    _prefs.value = preferences
-                }
-            }
-        }
-    }
+private val preferenceSnapshot = AtomicReference<Preferences?>(null)
 
-    fun <T> get(key: Preferences.Key<T>): T? = _prefs.value?.get(key)
+private val preferenceMirrorStarted = AtomicBoolean(false)
 
-    /**
-     * Every setting, as one shared flow, once the store has loaded; null before. The composables
-     * read through this rather than each opening its own DataStore subscription.
-     */
-    val loaded: kotlinx.coroutines.flow.Flow<Preferences>? get() = if (_prefs.value != null) _prefs.filterNotNull() else null
-
-    fun launchEdit(
-        dataStore: DataStore<Preferences>,
-        block: MutablePreferences.() -> Unit,
-    ) {
-        scope.launch {
-            dataStore.edit { prefs ->
-                prefs.block()
-            }
-        }
+private fun DataStore<Preferences>.startPreferenceMirror() {
+    if (!preferenceMirrorStarted.compareAndSet(false, true)) return
+    CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+        data.collect { preferenceSnapshot.set(it) }
     }
 }
 
+fun DataStore<Preferences>.warmPreferenceMirror() = startPreferenceMirror()
+
+/** Never waits for disk. */
+@PublishedApi
+internal fun DataStore<Preferences>.cachedPreferenceSnapshot(): Preferences? {
+    startPreferenceMirror()
+    return preferenceSnapshot.get()
+}
+
+/** Blocks if the first preference snapshot is unavailable. */
+private fun DataStore<Preferences>.snapshot(): Preferences {
+    startPreferenceMirror()
+    preferenceSnapshot.get()?.let { return it }
+    return runBlocking(Dispatchers.IO) { data.first() }
+        .also { preferenceSnapshot.set(it) }
+}
+
 operator fun <T> DataStore<Preferences>.get(key: Preferences.Key<T>): T? =
-    PreferenceStore.get(key)
-        ?: if (Looper.getMainLooper().thread == Thread.currentThread()) {
-            null
-        } else {
-            runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(1500) {
-                    data.first()[key]
-                }
-            }
-        }
+    snapshot()[key]
 
-operator fun <T> DataStore<Preferences>.get(
+fun <T> DataStore<Preferences>.get(
     key: Preferences.Key<T>,
     defaultValue: T,
-): T =
-    PreferenceStore.get(key)
-        ?: if (Looper.getMainLooper().thread == Thread.currentThread()) {
-            defaultValue
-        } else {
-            runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(1500) {
-                    data.first()[key]
-                } ?: defaultValue
-            }
-        }
-
-suspend fun <T> DataStore<Preferences>.getAsync(key: Preferences.Key<T>): T? =
-    data.first()[key]
-
-suspend fun <T> DataStore<Preferences>.getAsync(
-    key: Preferences.Key<T>,
-    defaultValue: T,
-): T = data.first()[key] ?: defaultValue
+): T = snapshot()[key] ?: defaultValue
 
 fun <T> preference(
     context: Context,
@@ -126,25 +85,29 @@ fun <T> rememberPreference(
     defaultValue: T,
 ): MutableState<T> {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val store = context.dataStore
 
-    // Opens on the saved value, not the default. Starting from the default drew one frame of the
-    // wrong state (a toggle flicking over, a dock in the other style) and recomposed every reader
-    // a frame later when the store answered.
-    val initial = remember { PreferenceStore.get(key) ?: defaultValue }
+    // Defaults are displayed until loading completes, never persisted here.
+    val initialValue = remember(store, key, defaultValue) {
+        store.cachedPreferenceSnapshot()?.get(key) ?: defaultValue
+    }
     val state =
-        remember {
-            (PreferenceStore.loaded ?: context.dataStore.data)
+        remember(store, key, defaultValue) {
+            store.data
                 .map { it[key] ?: defaultValue }
                 .distinctUntilChanged()
-        }.collectAsState(initial)
+        }.collectAsStateWithLifecycle(initialValue)
 
-    return remember {
+    return remember(store, key, coroutineScope, state) {
         object : MutableState<T> {
             override var value: T
                 get() = state.value
                 set(value) {
-                    PreferenceStore.launchEdit(context.dataStore) {
-                        this[key] = value
+                    coroutineScope.launch {
+                        store.edit {
+                            it[key] = value
+                        }
                     }
                 }
 
@@ -161,22 +124,28 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     defaultValue: T,
 ): MutableState<T> {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val store = context.dataStore
 
-    val initial = remember { PreferenceStore.get(key).toEnum(defaultValue = defaultValue) }
+    val initialValue = remember(store, key, defaultValue) {
+        store.cachedPreferenceSnapshot()?.get(key).toEnum(defaultValue = defaultValue)
+    }
     val state =
-        remember {
-            (PreferenceStore.loaded ?: context.dataStore.data)
+        remember(store, key, defaultValue) {
+            store.data
                 .map { it[key].toEnum(defaultValue = defaultValue) }
                 .distinctUntilChanged()
-        }.collectAsState(initial)
+        }.collectAsStateWithLifecycle(initialValue)
 
-    return remember {
+    return remember(store, key, coroutineScope, state) {
         object : MutableState<T> {
             override var value: T
                 get() = state.value
                 set(value) {
-                    PreferenceStore.launchEdit(context.dataStore) {
-                        this[key] = value.name
+                    coroutineScope.launch {
+                        store.edit {
+                            it[key] = value.name
+                        }
                     }
                 }
 

@@ -1,22 +1,16 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.menu
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.foundation.layout.Column
-import com.ozyern.exhale.ui.component.Next
-import com.ozyern.exhale.ui.component.MenuDividers
-import com.ozyern.exhale.ui.component.MenuSurfaceSection
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.menuBottomInset
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,13 +20,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import com.ozyern.exhale.ui.component.MenuListItem as ListItem
+import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -40,15 +37,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.LocalDatabase
+import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.ArtistSongSortType
+import com.ozyern.exhale.db.entities.SpeedDialItem
 import com.ozyern.exhale.db.entities.Artist
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.ui.component.ArtistListItem
+import com.ozyern.exhale.ui.component.CoverSearchDialog
+import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.IosMenuItemData
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
+import com.ozyern.exhale.utils.SongBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -62,10 +65,21 @@ fun ArtistMenu(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
+    val database = LocalDatabase.current.get()
     val playerConnection = LocalPlayerConnection.current ?: return
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
     val artistState = database.artist(originalArtist.id).collectAsState(initial = originalArtist)
     val artist = artistState.value ?: originalArtist
+    val isPinned by database.speedDialDao.isPinned(artist.id).collectAsState(initial = false)
+    var showCoverSearch by rememberSaveable { mutableStateOf(false) }
+    if (showCoverSearch) {
+        CoverSearchDialog(
+            initialQuery = artist.artist.name,
+            onDismiss = { showCoverSearch = false },
+            apply = { url -> SongBundle.applyArtistCover(context, database, artist.id, url) },
+        )
+    }
 
     ArtistListItem(
         artist = artist,
@@ -81,76 +95,124 @@ fun ArtistMenu(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     LazyColumn(
-        userScrollEnabled = true,
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + com.ozyern.exhale.ui.component.menuBottomInset(),
+            bottom = 8.dp + menuBottomInset(),
         ),
     ) {
         item {
-            // Enhanced Action Grid using NewMenuComponents
             NewActionGrid(
                 actions = buildList {
-                    if (artist.songCount > 0) {
-                        add(
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.play),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                text = stringResource(R.string.play),
-                                onClick = {
-                                    coroutineScope.launch {
-                                        val songs = withContext(Dispatchers.IO) {
-                                            database
-                                                .artistSongs(artist.id, ArtistSongSortType.CREATE_DATE, true)
-                                                .first()
-                                                .map { it.toMediaItem() }
+                    if (!isGuest) {
+                        if (artist.songCount > 0) {
+                            add(
+                                NewAction(
+                                    icon = {
+                                        SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    text = stringResource(R.string.play),
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val songs = withContext(Dispatchers.IO) {
+                                                database
+                                                    .artistSongs(artist.id, ArtistSongSortType.CREATE_DATE, true)
+                                                    .first()
+                                                    .map { it.toMediaItem() }
+                                            }
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = artist.artist.name,
+                                                    items = songs,
+                                                ),
+                                            )
                                         }
-                                        playerConnection.playQueue(
-                                            ListQueue(
+                                        onDismiss()
+                                    }
+                                )
+                            )
+
+                            add(
+                                NewAction(
+                                    icon = {
+                                        SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    text = stringResource(R.string.shuffle),
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val songs = withContext(Dispatchers.IO) {
+                                                database
+                                                    .artistSongs(artist.id, ArtistSongSortType.CREATE_DATE, true)
+                                                    .first()
+                                                    .map { it.toMediaItem() }
+                                                    .shuffled()
+                                            }
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = artist.artist.name,
+                                                    items = songs,
+                                                ),
+                                            )
+                                        }
+                                        onDismiss()
+                                    }
+                                )
+                            )
+                        }
+                    }
+
+                    add(
+                        NewAction(
+                            icon = {
+                                SymbolIcon(symbol = if (isPinned) sf("minus") else sf("plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                            },
+                            text = if (isPinned) "Unpin" else "Pin",
+                            onClick = {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    if (isPinned) {
+                                        database.speedDialDao.delete(artist.id)
+                                    } else {
+                                        database.speedDialDao.insert(
+                                            SpeedDialItem(
+                                                id = artist.id,
                                                 title = artist.artist.name,
-                                                items = songs,
-                                            ),
+                                                subtitle = null,
+                                                thumbnailUrl = artist.artist.thumbnailUrl,
+                                                type = "ARTIST"
+                                            )
                                         )
                                     }
-                                    onDismiss()
                                 }
-                            )
+                                onDismiss()
+                            }
                         )
+                    )
 
+                    if (!artist.artist.isYouTubeArtist) {
                         add(
                             NewAction(
                                 icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.shuffle),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    SymbolIcon(symbol = sf("photo"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                                 },
-                                text = stringResource(R.string.shuffle),
+                                text = stringResource(R.string.search_cover),
+                                onClick = { showCoverSearch = true }
+                            )
+                        )
+                        add(
+                            NewAction(
+                                icon = {
+                                    SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                },
+                                text = stringResource(R.string.artist_download_image),
                                 onClick = {
                                     coroutineScope.launch {
-                                        val songs = withContext(Dispatchers.IO) {
-                                            database
-                                                .artistSongs(artist.id, ArtistSongSortType.CREATE_DATE, true)
-                                                .first()
-                                                .map { it.toMediaItem() }
-                                                .shuffled()
-                                        }
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = artist.artist.name,
-                                                items = songs,
-                                            ),
-                                        )
+                                        val saved = SongBundle.downloadArtistImage(context, database, artist.id, artist.artist.name)
+                                        Toast.makeText(
+                                            context,
+                                            if (saved) R.string.artist_image_downloaded else R.string.artist_image_not_found,
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                     }
                                     onDismiss()
                                 }
@@ -162,22 +224,17 @@ fun ArtistMenu(
                         add(
                             NewAction(
                                 icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.share),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                                 },
                                 text = stringResource(R.string.share),
                                 onClick = {
                                     onDismiss()
-                                    val intent = Intent().apply {
+                                val intent = Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "https://music.youtube.com/channel/${artist.id}"
+                                            com.ozyern.exhale.utils.ShareUtils.artistUrl(artist.id)
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(intent, null))
@@ -186,40 +243,29 @@ fun ArtistMenu(
                         )
                     }
                 },
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                columns = if (isGuest) 1 else 3
             )
         }
+
         item {
-            Spacer(Modifier.height(14.dp))
-            MenuSurfaceSection {
-                Column {
-                    val dividers = MenuDividers()
-
-
-        // Subscribe/Subscribed button
-        run { dividers.Next()
-
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                headlineContent = {
-                    Text(text = if (artist.artist.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(if (artist.artist.bookmarkedAt != null) R.drawable.subscribed else R.drawable.subscribe),
-                        contentDescription = null,
+            IosMenuGroup(
+                items = listOf(
+                    IosMenuItemData(
+                        title = {
+                            Text(text = if (artist.artist.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))
+                        },
+                        icon = {
+                            SymbolIcon(symbol = if (artist.artist.bookmarkedAt != null) sf("bell.fill") else sf("bell.badge"), contentDescription = null)
+                        },
+                        onClick = {
+                            database.transaction {
+                                update(artist.artist.toggleLike())
+                            }
+                        }
                     )
-                },
-                modifier = Modifier.clickable {
-                    database.transaction {
-                        update(artist.artist.toggleLike())
-                    }
-                }
+                )
             )
-        }
-    
-                }
-            }
         }
     }
 }

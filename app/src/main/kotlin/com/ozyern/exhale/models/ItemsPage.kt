@@ -1,15 +1,14 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.models
 
-import com.ozyern.exhale.innertube.models.YTItem
+import androidx.compose.runtime.Stable
+import com.music.innertube.models.YTItem
 
+@Stable
 data class ItemsPage(
     val items: List<YTItem>,
     val continuation: String?,

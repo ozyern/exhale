@@ -1,275 +1,92 @@
-name: Release
+name: Stable Release Build
 
-# Push a tag and the release builds itself: one release per version, carrying the Android APK
-# and, attached to the same release once it is published, the Windows setup.
-#
-#   git tag v1.0.103 && git push origin v1.0.103
-#
-# The tag is the source of truth for the version: the job refuses to build if the
-# tag and `versionName` in app/build.gradle.kts disagree, because a release whose
-# tag says 1.0.103 and whose APK reports 1.0.102 will never stop offering itself as
-# an update to its own users.
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to build and publish (e.g. v1.0.103)'
+        description: 'Release tag (e.g. v1.0.0)'
         required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build_stable:
+    name: Build GitHub APK variants
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          submodules: recursive
 
-      - name: Resolve the tag
-        id: tag
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Check the tag against versionName
-        run: |
-          GRADLE_VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
-          echo "tag=${{ steps.tag.outputs.version }}  gradle=$GRADLE_VERSION"
-          if [ "${{ steps.tag.outputs.version }}" != "$GRADLE_VERSION" ]; then
-            echo "::error::Tag v$GRADLE_VERSION expected — the tag and versionName must match."
-            exit 1
-          fi
-
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
-          java-version: 21
+          java-version: '21'
+          distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
 
-      # The keystore lives in secrets, never in the repository. Without it the build
-      # would silently fall back to the debug key (see app/build.gradle.kts), so this
-      # step fails loudly instead — a debug-signed APK on a release page cannot be
-      # replaced later by a properly signed one.
-      - name: Restore the signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Generate debug.keystore
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 is not set. Add the three signing secrets before tagging a release."
-            exit 1
-          fi
+          mkdir -p ~/.android
+          keytool -genkey -v \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+        run: |
           mkdir -p app/keystore
           echo "$KEYSTORE_BASE64" | base64 -d > app/keystore/release.keystore
 
-      # One APK. Splitting by ABI saved about a megabyte and cost a decision nobody
-      # outside this repository can make — a release page that asks whether you are
-      # arm64, armeabi-v7a, x86 or x86_64 is a page most people close.
-      - name: Build the release APK
+      - name: Build Universal GMS Release APK
         env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          # The app's API keys; a missing one only switches its feature off.
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleUniversalRelease
+          ./gradlew assembleUniversalGmsRelease assembleArm32GmsRelease assembleUniversalFossRelease assembleArm32FossRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
-      # Gradle names it after the module. The published name carries the version, so a
-      # file sitting in someone's Downloads folder says which build it is.
-      - name: Name the APK
+      - name: Prepare APKs and updater metadata
+        env:
+          UPDATER_IMAGE_URL: ${{ vars.UPDATER_IMAGE_URL }}
         run: |
-          mkdir -p out
-          cp app/build/outputs/apk/universal/release/app-universal-release.apk \
-             "out/Exhale-${{ steps.tag.outputs.version }}.apk"
-          cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          test "${TAG#v}" = "$VERSION"
+          VERSION_CODE=$(python3 -c 'import sys; a,b,c=(int(v) for v in sys.argv[1].split(".")); print((a*10000+b*100+c)*10000+9999)' "$VERSION")
+          cp app/build/outputs/apk/universalGms/release/*.apk exhale-universal-gms.apk
+          cp app/build/outputs/apk/arm32Gms/release/*.apk exhale-arm32-gms.apk
+          cp app/build/outputs/apk/universalFoss/release/*.apk exhale-universal-foss.apk
+          cp app/build/outputs/apk/arm32Foss/release/*.apk exhale-arm32-foss.apk
+          IMAGE_ARGS=()
+          if [ -n "${UPDATER_IMAGE_URL:-}" ]; then IMAGE_ARGS+=(--image "$UPDATER_IMAGE_URL"); fi
+          python3 tools/publish_updater_metadata.py --version "$VERSION" --version-code "$VERSION_CODE" --release-notes ".github/release-notes/$TAG.md" --output updater.json "${IMAGE_ARGS[@]}" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk
 
-      # The notes come out of CHANGELOG.md so the release page, the website and the
-      # app's own changelog screen cannot disagree about what shipped.
-      - name: Extract the release notes
-        run: |
-          python3 - <<'PY' > out/NOTES.md
-          import re, io
-          version = "${{ steps.tag.outputs.version }}"
-          text = io.open('CHANGELOG.md', encoding='utf-8').read()
-          start = text.find(f'## [{version}]')
-          if start == -1:
-              print(f'Exhale {version}.')
-          else:
-              body = text[start:]
-              nxt = re.search(r'\n## \[', body[1:])
-              print(body[: nxt.start() + 1] if nxt else body)
-          PY
-          head -20 out/NOTES.md
-
-      - name: Publish the release
+      - name: Upload APKs and updater metadata to Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${{ steps.tag.outputs.tag }}" \
-            --repo "${{ github.repository }}" \
-            --title "Exhale ${{ steps.tag.outputs.version }}" \
-            --notes-file out/NOTES.md \
-            "out/Exhale-${{ steps.tag.outputs.version }}.apk" \
-            out/SHA256SUMS.txt
-
-  # A release made with github.token does not fire other workflows' release
-  # events, but a workflow_dispatch does go through. The site build pulls the new
-  # APK into the F-Droid repo.
-  fdroid:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Rebuild the site and its F-Droid repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run website.yml --repo "${{ github.repository }}" --ref master
-
-  # The Windows setup, attached to the same release. Exhale's own installer
-  # (desktop/installer/ExhaleSetup.cs) carries the app image inside it, so signing
-  # happens twice: the app's own files before they are packed, then the setup itself.
-  # Signing goes through SignPath once these repository settings exist:
-  #   variables  SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
-  #   secret     SIGNPATH_API_TOKEN
-  # with two artifact configurations in the SignPath project, "app" and "setup" (see
-  # .signpath/). Until then the setup is published unsigned.
-  windows:
-    needs: release
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Resolve the tag
-        id: tag
-        shell: bash
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          VERSION="${VERSION%-windows}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      # The Windows app reports versionName as its version, and its updater compares that with the tag.
-      - name: Check the tag against versionName
-        shell: bash
-        run: |
-          GRADLE_VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
-          echo "tag=${{ steps.tag.outputs.version }}  gradle=$GRADLE_VERSION"
-          if [ "${{ steps.tag.outputs.version }}" != "$GRADLE_VERSION" ]; then
-            echo "::error::Tag v$GRADLE_VERSION expected — the tag and versionName must match."
-            exit 1
-          fi
-
-      # The JetBrains Runtime SDK, with jpackage: the installed app keeps its custom title bar on it.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: jetbrains
-          java-version: 21
-          java-package: jdk
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Fetch libmpv
-        shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./desktop/scripts/fetch-libmpv.ps1
-
-      - name: Build the app image and uninstaller
-        shell: pwsh
-        env:
-          EXHALE_PACKAGE_JDK: ${{ env.JAVA_HOME }}
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-        run: ./desktop/scripts/build-installer.ps1 -Stage Prepare -Unsigned
-
-      - name: Upload the app for signing
-        id: app
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: exhale-app-unsigned
-          path: desktop/build/installer/stage/
-          retention-days: 1
-
-      # Waits for the release to be approved in SignPath, then puts the signed files back.
-      - name: Sign the app
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v1
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: app
-          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 14400
-          output-artifact-directory: desktop/build/installer/stage-signed
-
-      - name: Use the signed app
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        shell: pwsh
-        run: |
-          Remove-Item desktop/build/installer/stage -Recurse -Force
-          Move-Item desktop/build/installer/stage-signed desktop/build/installer/stage
-
-      - name: Build the setup
-        shell: pwsh
-        run: ./desktop/scripts/build-installer.ps1 -Stage Package -Unsigned
-
-      - name: Upload the setup for signing
-        id: setup
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: exhale-setup-unsigned
-          path: desktop/build/installer/Exhale-Setup-${{ steps.tag.outputs.version }}.exe
-          retention-days: 1
-
-      - name: Sign the setup
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v1
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: setup
-          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 14400
-          output-artifact-directory: out/signed
-
-      # Onto the release the Android job published. The checksum list is shared with the APK; the
-      # Windows updater checks its download against it.
-      - name: Attach the setup to the release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          SETUP="Exhale-Setup-${{ steps.tag.outputs.version }}.exe"
-          mkdir -p out
-          if [ -f "out/signed/$SETUP" ]; then cp "out/signed/$SETUP" out/; else cp "desktop/build/installer/$SETUP" out/; fi
-          cd out
-          gh release download "${{ steps.tag.outputs.tag }}" --repo "${{ github.repository }}" --pattern SHA256SUMS.txt --clobber
-          sha256sum "$SETUP" >> SHA256SUMS.txt
-          cat SHA256SUMS.txt
-          gh release upload "${{ steps.tag.outputs.tag }}" --repo "${{ github.repository }}" --clobber "$SETUP" SHA256SUMS.txt
+          gh release upload "$TAG" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk updater.json --repo "${{ github.repository }}" --clobber

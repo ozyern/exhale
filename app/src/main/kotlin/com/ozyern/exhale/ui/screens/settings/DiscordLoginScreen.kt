@@ -1,229 +1,169 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.settings
 
 import android.annotation.SuppressLint
-import android.util.Log
+import android.net.Uri
+import android.os.Build
 import android.view.ViewGroup
-import android.webkit.*
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ozyern.exhale.BuildConfig
-import com.ozyern.exhale.R
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
+import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.DiscordTokenKey
-import com.ozyern.exhale.ui.component.LiquidBackButton
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberPreference
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import org.json.JSONTokener
+
+// Discord's web app removes window.localStorage from the page; an about:blank iframe
+// shares the origin and still exposes the real storage.
+private const val DISCORD_TOKEN_SCRIPT = """(() => {
+    const read = () => {
+        try { const v = window.localStorage.getItem('token'); if (v) return v; } catch (_) {}
+        let frame;
+        try {
+            frame = document.body.appendChild(document.createElement('iframe'));
+            return frame.contentWindow.localStorage.getItem('token') || '';
+        } catch (_) { return ''; } finally { if (frame) frame.remove(); }
+    };
+    const value = read();
+    if (!value) return '';
+    try { return JSON.parse(value); } catch (_) { return value; }
+})()"""
+
+private const val MOTOROLA = "motorola"
+private const val SAMSUNG_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14; SM-S921U; Build/UP1A.231005.007) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36"
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscordLoginScreen(navController: NavController) {
-    val scope = rememberCoroutineScope()
-    var discordToken by rememberPreference(DiscordTokenKey, "")
+    val discordTokenPref = rememberPreference(DiscordTokenKey, "")
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var isCompleting by remember { mutableStateOf(false) }
+    var tokenCaptured by remember { mutableStateOf(false) }
 
-    fun completeLogin(token: String) {
-        if (isCompleting) return
-        val trimmed = token.trim()
-        if (trimmed.isEmpty() || trimmed == "null" || trimmed == "error") return
-        isCompleting = true
-        discordToken = trimmed
-        webView?.stopLoading()
-        webView?.loadUrl("about:blank")
-        navController.navigateUp()
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                removeAllViews()
+                destroy()
+            }
+            webView = null
+        }
     }
 
-    AndroidView(
-        modifier = Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .fillMaxSize(),
-        factory = { context ->
-            WebView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+    SettingsScaffold(
+        navController = navController,
+        title = stringResource(R.string.action_login),
+        // A login form, not a feed — nothing scrolls under the bar, so the
+        // compact title is simply always there.
+        titleAlpha = 1f,
+        pageColor = AppTheme.colorScheme.background,
+    ) {
+        AndroidView(
+            // Keep WebView out of the backdrop capture; recording it causes flicker.
+            modifier = Modifier
+                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+                .fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
 
-                if (BuildConfig.DEBUG) {
-                    WebView.setWebContentsDebuggingEnabled(true)
-                }
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.setSupportMultipleWindows(false)
+                    // Discord's 2FA challenge (and its captcha widget) runs on a
+                    // separate origin and needs third-party cookies to complete —
+                    // WebView blocks those by default, so 2FA accounts got stuck
+                    // partway through login with no visible error.
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.setSupportZoom(true)
-                settings.builtInZoomControls = true
+                    // Motorola WebView needs the Samsung user agent to complete Discord login.
+                    // See: https://github.com/dead8309/Kizzy/issues/345#issuecomment-2699729072
+                    if (Build.MANUFACTURER.equals(MOTOROLA, ignoreCase = true)) {
+                        settings.userAgentString = SAMSUNG_USER_AGENT
+                    }
 
-                CookieManager.getInstance().apply {
-                    removeAllCookies(null)
-                    flush()
-                }
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            super.onPageFinished(view, url)
+                            val uri = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                            if (tokenCaptured || uri?.host != "discord.com" || uri.path?.trimEnd('/') != "/app") return
 
-                WebStorage.getInstance().deleteAllData()
+                            // Wait until Discord's app shell has finished loading before reading
+                            // its own-origin storage. Keep the page visible if the token is not
+                            // available yet so the user can recover or retry the login.
+                            var attempts = 0
+                            val captureTask = object : Runnable {
+                                override fun run() {
+                                    if (tokenCaptured || view.url?.let { current ->
+                                            runCatching { Uri.parse(current) }.getOrNull()?.let {
+                                                it.host == "discord.com" && it.path?.trimEnd('/') == "/app"
+                                            }
+                                        } != true
+                                    ) return
 
-                addJavascriptInterface(object {
-                    @JavascriptInterface
-                    fun onRetrieveToken(token: String) {
-                        // Never logged: the token is the account.
-                        scope.launch(Dispatchers.Main) {
-                            // Only from Discord's own page, never from wherever the view wandered.
-                            if (isDiscordUrl(webView?.url)) completeLogin(token)
+                                    attempts++
+                                    view.evaluateJavascript(DISCORD_TOKEN_SCRIPT) { encodedValue ->
+                                        if (tokenCaptured) return@evaluateJavascript
+                                        val storedValue = runCatching {
+                                            JSONTokener(encodedValue.orEmpty()).nextValue() as? String
+                                        }.getOrNull().orEmpty()
+                                        val token = runCatching {
+                                            JSONTokener(storedValue).nextValue() as? String
+                                        }.getOrNull() ?: storedValue.removeSurrounding("\"")
+                                        if (token.isNotBlank() && token != "null" && token != "undefined") {
+                                            tokenCaptured = true
+                                            discordTokenPref.value = token
+                                            navController.navigateUp()
+                                        } else if (attempts < 12) {
+                                            view.postDelayed(this, 500)
+                                        }
+                                    }
+                                }
+                            }
+                            view.post(captureTask)
                         }
                     }
-                }, "Android")
 
-                webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String) {
-                        if (isCompleting) return
-                        if (!isDiscordUrl(url)) return
-                        if (url.contains("/login")) return
-
-                        val js = """
-                            (function() {
-                                function cleanToken(t) {
-                                    if (!t) return null;
-                                    try {
-                                        var s = String(t);
-                                        if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') {
-                                            s = s.slice(1, -1);
-                                        }
-                                        return s;
-                                    } catch (e) { return null; }
-                                }
-
-                                function send(t) {
-                                    var s = cleanToken(t);
-                                    if (s && s !== "null" && s !== "error") {
-                                        Android.onRetrieveToken(s);
-                                        return true;
-                                    }
-                                    return false;
-                                }
-
-                                function tryLocalStorage() {
-                                    try {
-                                        return send(window.localStorage.getItem("token") || window.localStorage.token);
-                                    } catch (e) { return false; }
-                                }
-
-                                function tryIframe() {
-                                    try {
-                                        var i = document.createElement('iframe');
-                                        i.style.display = 'none';
-                                        document.body.appendChild(i);
-                                        var alt = i.contentWindow.localStorage.token || i.contentWindow.localStorage.getItem("token");
-                                        return send(alt);
-                                    } catch (e) { return false; }
-                                }
-
-                                function tryWebpack() {
-                                    try {
-                                        var w = window.webpackChunkdiscord_app;
-                                        if (!w || !w.push) return false;
-                                        var token = null;
-                                        w.push([[Math.random()], {}, function(req) {
-                                            try {
-                                                for (var k in req.c) {
-                                                    var m = req.c[k];
-                                                    var exp = m && m.exports && m.exports.default;
-                                                    if (exp && typeof exp.getToken === "function") {
-                                                        token = exp.getToken();
-                                                        break;
-                                                    }
-                                                }
-                                            } catch (e) {}
-                                        }]);
-                                        return send(token);
-                                    } catch (e) { return false; }
-                                }
-
-                                function run() {
-                                    if (tryLocalStorage()) return;
-                                    if (tryWebpack()) return;
-                                    tryIframe();
-                                }
-
-                                run();
-                                setTimeout(run, 1200);
-                                setTimeout(run, 3000);
-                            })();
-                        """.trimIndent()
-
-                        view.evaluateJavascript(js, null)
-                    }
-
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): Boolean {
-                        if (isCompleting) return true
-                        return false
-                    }
+                    webView = this
+                    loadUrl("https://discord.com/login")
                 }
-
-                webChromeClient = object : WebChromeClient() {
-                    override fun onJsAlert(
-                        view: WebView,
-                        url: String,
-                        message: String,
-                        result: JsResult
-                    ): Boolean {
-                        scope.launch(Dispatchers.Main) { completeLogin(message) }
-                        result.confirm()
-                        return true
-                    }
-                }
-
-                webView = this
-                loadUrl("https://discord.com/login")
             }
-        }
-    )
-
-    SettingsTopAppBar(
-        title = { Text(stringResource(R.string.action_login)) },
-        navigationIcon = {
-            LiquidBackButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-                icon = R.drawable.chevron_back,
-            )
-        }
-    )
+        )
+    }
 
     BackHandler(enabled = webView?.canGoBack() == true) {
         webView?.goBack()
     }
-}
-
-/** Discord's own https pages, by host — not any address that merely mentions discord.com. */
-private fun isDiscordUrl(url: String?): Boolean {
-    val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull() ?: return false
-    if (!uri.scheme.equals("https", ignoreCase = true)) return false
-    val host = uri.host?.lowercase() ?: return false
-    return host == "discord.com" || host.endsWith(".discord.com")
 }

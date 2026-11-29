@@ -1,13 +1,11 @@
-/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+/**
+ * Convx Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
  */
-
-
 
 package com.ozyern.exhale.ui.screens.artist
 
+import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
@@ -23,12 +21,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
+import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.ios.compat.AppTheme
+import com.ozyern.exhale.ui.ios.compat.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,38 +44,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.utils.rememberGridColumns
 import com.ozyern.exhale.constants.CONTENT_TYPE_ALBUM
 import com.ozyern.exhale.constants.CONTENT_TYPE_HEADER
+import com.ozyern.exhale.constants.GridItemSize
+import com.ozyern.exhale.constants.GridItemsSizeKey
 import com.ozyern.exhale.constants.GridThumbnailHeight
-import com.ozyern.exhale.ui.component.LiquidBackButton
+import com.ozyern.exhale.ui.component.ListScrollRail
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.LibraryAlbumGridItem
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.utils.backToMain
+import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.viewmodels.ArtistAlbumsViewModel
+import com.ozyern.exhale.ui.component.ScreenLargeTitle
+import com.ozyern.exhale.ui.component.ScreenScaffold
+import com.ozyern.exhale.ui.component.rememberTitleCollapseProgressState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistAlbumsScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
-    viewModel: ArtistAlbumsViewModel = hiltViewModel(),
+    viewModel: ArtistAlbumsViewModel = koinViewModel(),
 ) {
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
-    val artist by viewModel.artist.collectAsState()
-    val albums by viewModel.albums.collectAsState()
+    val artist by viewModel.artist.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
 
     val coroutineScope = rememberCoroutineScope()
     val lazyGridState = rememberLazyGridState()
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
     var inSelectMode by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSaveable(
@@ -96,14 +103,31 @@ fun ArtistAlbumsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
+    val visibleAlbums = remember(albums) { albums.distinctBy { it.id } }
+    val artistAlbumsTitleProgress = rememberTitleCollapseProgressState(lazyGridState)
+
+    ScreenScaffold(
+        title = artist?.artist?.name.orEmpty(),
+        // A grid has no title item to measure against, so this rides the grid's
+        // own scroll offset — see the LazyGridState overload.
+        titleAlpha = 0f,
+        titleAlphaProvider = { artistAlbumsTitleProgress.value },
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
+    ) { chrome ->
         LazyVerticalGrid(
             state = lazyGridState,
-            columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
+            columns = rememberGridColumns(),
+            modifier = chrome.contentModifier(),
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
         ) {
+            item(
+                key = "title",
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                ScreenLargeTitle(artist?.artist?.name.orEmpty())
+            }
+
             item(
                 key = "header",
                 span = { GridItemSpan(maxLineSpan) },
@@ -117,14 +141,14 @@ fun ArtistAlbumsScreen(
 
                     Text(
                         text = pluralStringResource(R.plurals.n_album, albums.size, albums.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        style = AppTheme.typography.titleSmall,
+                        color = AppTheme.colorScheme.secondary
                     )
                 }
             }
 
             items(
-                items = albums.distinctBy { it.id },
+                items = visibleAlbums,
                 key = { it.id },
                 contentType = { CONTENT_TYPE_ALBUM }
             ) { album ->
@@ -140,17 +164,12 @@ fun ArtistAlbumsScreen(
             }
         }
 
-        TopAppBar(
-        colors = com.ozyern.exhale.ui.component.transparentTopBarColors(),
-            title = { com.ozyern.exhale.ui.component.HeadingStyle { Text(artist?.artist?.name.orEmpty()) } },
-            navigationIcon = {
-                LiquidBackButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                    icon = R.drawable.chevron_back,
-                )
-            },
-            scrollBehavior = scrollBehavior
+        // No sort control on this screen -- albums arrive in release order -- so the rail
+        // is a proportional thumb rather than letters.
+        ListScrollRail(
+            lazyGridState = lazyGridState,
+            itemCount = visibleAlbums.size,
+            sectionIndexMap = null,
         )
 
         SnackbarHost(

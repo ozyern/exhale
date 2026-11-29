@@ -2,35 +2,57 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- lyrics-ui declares minSdk 29, the app ships to 26. The only thing that
+         reaches it is the ARCHIVE_TUNE lyrics style, and Lyrics.kt gates that
+         branch on API 29 so the library is unreachable below its own floor;
+         everything else on 26-28 falls through to the plain lyrics list. -->
+    <uses-sdk tools:overrideLibrary="com.mocharealm.accompanist.lyrics.ui" />
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+    <!-- Exhale Connect: reaching Exhale for Windows on the same Wi-Fi. Newer Android versions gate
+         local-network access behind this; ignored where it does not exist. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Local audio file access -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Ringtone save on API 26-28 only: writes to the public Ringtones dir
+         via java.io.File, which needs this below scoped storage (API 29+).
+         RingtoneHelper.kt's Q+ branch uses MediaStore instead and needs none. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <!-- Bluetooth device connection -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <!--
-        Lets the in-app updater hand a downloaded APK to the system installer. This only grants the
-        ability to *ask*: on API 26+ the user must still allow this app to install unknown apps,
-        which Updater.installApk checks for and Updater.requestInstallPermission sends them to.
-    -->
+    <!-- Legacy Bluetooth permissions for Android 11 and below -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+
+    <!-- Microphone feature for music recognition (not required) -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Required for installing downloaded updates. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Android TV -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <queries>
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
-        <!-- ColorOS Live Lyrics Bridge: without this Android 11+ hides it, the check always said
-             "not installed", and the per-line subtitle kept rewriting metadata under a lock
-             screen that was trying to draw the lyric document. -->
+        <!-- ColorOS Live Lyrics Bridge, so whether it is installed can be checked. -->
         <package android:name="io.github.andrealtb.lockscreenlyrics" />
     </queries>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -40,84 +62,136 @@
         android:name=".App"
         android:allowBackup="true"
         android:appCategory="audio"
-        android:largeHeap="true"
+        android:banner="@mipmap/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher_gold"
-        android:roundIcon="@mipmap/ic_launcher_gold"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         android:theme="@style/Theme.Exhale"
         tools:targetApi="tiramisu">
-        <uses-library
-            android:name="org.apache.http.legacy"
-            android:required="false" />
 
-        <!--
-            OxygenOS / ColorOS "Live Space" opt-in.
-
-            Stock ColorOS keeps a whitelist of players allowed into its media-history stack, which
-            is what keeps the lock-screen music card (and its lyric surface) alive after our
-            process has been fully stopped. This flag asks to be admitted alongside it. It is inert
-            on every other ROM — an unread meta-data string — and grants nothing by itself: the
-            lyrics themselves travel as `lyricInfo` on the media session. See OplusLiveLyrics.
-        -->
+        <!-- ColorOS keeps a player's lock-screen card alive after its process stops only for
+             apps that ask; inert everywhere else. Lyrics travel as lyricInfo on the session. -->
         <meta-data
             android:name="io.github.andrealtb.lockscreenlyrics.OPLUS_MEDIA_HISTORY"
             android:value="true" />
 
-        <!-- Chromecast: which receiver to talk to and how; see playback/cast/CastOptionsProvider. -->
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.ozyern.exhale.playback.cast.CastOptionsProvider" />
+        <!-- Exhale's lyrics over the lock screen; see playback/LockScreenLyrics. -->
+        <activity
+            android:name=".playback.LockScreenLyricsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.ozyern.exhale.locklyrics"
+            android:showWhenLocked="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Exhale" />
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
+
+        <activity
+            android:name=".ui.screens.CrashActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Exhale"
+            android:excludeFromRecents="true"
+            android:process=":crash" />
+
+        <!-- The launcher entry point lives entirely in the <activity-alias> blocks at the
+             bottom of this file: exactly one is enabled at a time, which is how the in-app
+             icon picker works. This activity therefore carries no LAUNCHER filter itself. -->
+        <activity
+            android:name=".WelcomeActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:theme="@style/Theme.Exhale.Starting" />
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:supportsPictureInPicture="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density"
             android:theme="@style/Theme.Exhale"
             android:windowSoftInputMode="adjustResize">
-            <!--
-                MAIN/LAUNCHER used to live here. It moved to the two <activity-alias> entries at
-                the bottom of this file so the launcher icon can be swapped at runtime: a
-                component's icon is fixed at install time, but WHICH component the launcher shows
-                is not, so an app icon picker is really an alias picker. Everything else this
-                activity answers to — VIEW, MUSIC_PLAYER, the deep links below — stays on the
-                activity itself, because those are about what it can open, not about how it is
-                listed.
-            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.MUSIC_PLAYER" />
 
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <category android:name="android.intent.category.APP_MUSIC" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
+            <!-- Listen Together invite link (HTTPS App Link - works after APK installation verification) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="vivimusic-listen-together.onrender.com" />
+                <data android:pathPrefix="/listen" />
+            </intent-filter>
+
+            <!-- Party invite: exhale://party/CODE -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data
-                    android:host="together"
-                    android:scheme="exhale" />
+                <data android:scheme="exhale" />
+                <data android:host="party" />
             </intent-filter>
 
-            <!-- "Play … on Exhale" from Gemini / Assistant. Its own filter with no <data>: the
-                 platform's play-from-search intent carries no URI, so the YouTube filters below
-                 (which list this action but require a link) never matched it. -->
+            <!-- General Exhale scheme for direct deep links (exhale://watch?v=..., exhale://playlist?list=..., etc.) -->
             <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="exhale" />
+            </intent-filter>
+
+            <!-- Custom scheme for direct opens from browser (works in ALL browsers) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="vivimusic" />
+                <data android:host="listen" />
+            </intent-filter>
+
+            <!-- Links shared from Exhale (exhale.ozyern.me). Verified separately from the YouTube
+                 hosts below, against /.well-known/assetlinks.json on the domain. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="exhale.ozyern.me" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/channel/" />
+                <data android:pathPrefix="/browse/" />
             </intent-filter>
 
             <!-- Youtube filter -->
-            <intent-filter>
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
@@ -147,7 +221,8 @@
                 <data android:pathPrefix="/search" />
             </intent-filter>
 
-            <intent-filter>
+
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
@@ -172,21 +247,6 @@
                 <data android:scheme="vnd.youtube.launch" />
             </intent-filter>
 
-            <!-- Open with: song files from a file manager, a download or an attachment -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="content" />
-                <data android:scheme="file" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="application/ogg" />
-                <data android:mimeType="application/x-ogg" />
-                <data android:mimeType="application/x-flac" />
-            </intent-filter>
-
             <!-- Share filter -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -201,6 +261,68 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".core.updater.UpdateInstallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Exhale" />
+
+        <receiver
+            android:name=".core.updater.UpdateInstallReceiver"
+            android:exported="false" />
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!-- App-icon variants. Exactly one is enabled; see utils/AppIcon.kt. Alias names are
+             what launchers pin shortcuts to, so .LauncherWhite keeps its name for the gold icon. -->
+        <!-- Default: the GTA VI celebration icon. -->
+        <activity-alias
+            android:name=".LauncherGtavi"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The neon gold mark on black, the icon before GTA VI. -->
+        <activity-alias
+            android:name=".LauncherWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gold"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_gold"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The black mark on a yellow tile. -->
+        <activity-alias
+            android:name=".LauncherYellow"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_yellow"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_yellow"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.FileProvider"
@@ -211,6 +333,32 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
+        <provider
+            android:name="com.dpi.DensityScaler"
+            android:authorities="${applicationId}.com.dpi.DensityScaler"
+            android:enabled="true"
+            android:exported="false" />
+
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+
+        <!-- Quick Settings: play or pause the last queue. -->
+        <service
+            android:name=".widget.PlaybackTile"
+            android:exported="true"
+            android:icon="@drawable/play"
+            android:label="@string/playback_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
+
         <service
             android:name=".playback.MusicService"
             android:exported="true"
@@ -220,7 +368,6 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
 
@@ -234,6 +381,11 @@
             </intent-filter>
         </service>
 
+        <!-- Receiver for Listen Together notification actions (Approve/Reject) -->
+        <receiver
+            android:name=".listentogether.ListenTogetherActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">
@@ -242,113 +394,88 @@
             </intent-filter>
         </receiver>
 
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- Music Widget -->
         <receiver
-            android:name=".widget.ExhalePlayerWidgetReceiver"
+            android:name=".widget.MusicWidgetReceiver"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_music_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ozyern.exhale.widget.PLAY_PAUSE" />
+                <action android:name="com.ozyern.exhale.widget.LIKE" />
+                <action android:name="com.ozyern.exhale.widget.UPDATE_WIDGET" />
             </intent-filter>
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/exhale_player_widget" />
+                android:resource="@xml/music_widget_info" />
         </receiver>
 
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
-        <meta-data
-            android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/status" />
-
+        <!-- Per-widget configuration screen (APPWIDGET_CONFIGURE) -->
         <activity
-            android:name=".playback.LockScreenLyricsActivity"
-            android:exported="false"
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
             android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity="com.ozyern.exhale.locklyrics"
-            android:showWhenLocked="true"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.Exhale" />
-
-        <activity
-            android:name=".DebugActivity"
-            android:exported="false"
-            android:process=":crash"
             android:theme="@style/Theme.Exhale">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.screens.settings.PoTokenExtractionActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Exhale" />
-        <!--
-            App icon packs.
-            ==============
-
-            Exactly one of these is enabled at a time; the enabled one is the app's entry in the
-            launcher and supplies its icon. `AppIconPack.apply()` flips them with
-            PackageManager.setComponentEnabledSetting.
-
-            Both are `targetActivity=".MainActivity"`, so this changes nothing about what launching
-            the app does — an alias is a second name for the same activity, not a second activity.
-
-            Gold is `enabled="true"` in the manifest and the older mark is not, which makes the
-            gold mark the state a fresh install boots into and the state the app falls back to if
-            the stored preference is ever unreadable. `AppIconPack.DEFAULT_PACK` is the other half
-            of that statement and has to agree with it, because `current()` reads
-            COMPONENT_ENABLED_STATE_DEFAULT as "whatever the manifest said".
-
-            The alias names do not track the labels. `.MainActivityDefault` is the older, black-on-
-            gold mark, now shown as "Classic": an alias name is a public component identity, and
-            renaming it would orphan every home-screen shortcut pinned to it.
-
-            The pack also decides the mark in the app bar and on the boot splash (see
-            AppIconPack), so this is the one place the choice is recorded and everywhere else
-            reads it back from PackageManager.
-
-            Caveat worth knowing before touching this: on most launchers the icon visibly
-            disappears and comes back when the alias flips, and a home-screen shortcut pinned to
-            the old alias can be left dead. That is inherent to the technique, not a bug here, and
-            it is why the picker says so out loud.
-        -->
-        <activity-alias
-            android:name=".MainActivityDefault"
-            android:targetActivity=".MainActivity"
+        <!-- Now Playing Widget (Apple Music styled, row + square + wide) -->
+        <receiver
+            android:name=".widget.NowPlayingWidgetReceiver"
             android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:label="@string/app_name">
+            android:label="@string/widget_now_playing">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.APP_MUSIC" />
-                <category android:name="android.intent.category.DEFAULT" />
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ozyern.exhale.widget.UPDATE_WIDGET" />
             </intent-filter>
-        </activity-alias>
 
-        <activity-alias
-            android:name=".MainActivityGold"
-            android:targetActivity=".MainActivity"
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_widget_info" />
+        </receiver>
+
+        <!-- Lyrics Widget -->
+        <receiver
+            android:name=".widget.LyricsWidgetReceiver"
             android:exported="true"
-            android:enabled="true"
-            android:icon="@mipmap/ic_launcher_gold"
-            android:roundIcon="@mipmap/ic_launcher_gold"
-            android:label="@string/app_name">
+            android:label="@string/widget_lyrics">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.APP_MUSIC" />
-                <category android:name="android.intent.category.DEFAULT" />
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ozyern.exhale.widget.UPDATE_WIDGET" />
             </intent-filter>
-        </activity-alias>
 
-        <!-- Lets the platform profiler trace a release build from the shell (frame timing, Perfetto). -->
-        <profileable android:shell="true" tools:targetApi="29" />
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lyrics_widget_info" />
+        </receiver>
+
+        <!-- Turntable Widget -->
+        <receiver
+            android:name=".widget.TurntableWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_turntable">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ozyern.exhale.widget.TURNTABLE_PLAY_PAUSE" />
+                <action android:name="com.ozyern.exhale.widget.TURNTABLE_LIKE" />
+                <action android:name="com.ozyern.exhale.widget.UPDATE_TURNTABLE_WIDGET" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/turntable_widget_info" />
+        </receiver>
+
+        <!-- Google Cast Options Provider -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.ozyern.exhale.cast.CastOptionsProvider" />
     </application>
 
 </manifest>

@@ -1124,7 +1124,7 @@ namespace ExhaleSetup
             var panel = Heading("Your privacy", "Exhale has no account of its own, no ads and no analytics. It only connects to the services that play and describe your music.");
             panel.Children[1].SetValue(MarginProperty, new Thickness(0, 10, 0, 18));
             panel.Children.Add(PrivacyRow("YouTube Music", "Search, streaming, and your library and playlists if you sign in."));
-            panel.Children.Add(PrivacyRow("Lyrics, artwork and FLAC", "Lyric sites, Apple Music and Tidal (moving covers) and archive.org get a song's title and artist."));
+            panel.Children.Add(PrivacyRow("Lyrics, artwork and lossless", "Lyric sites, Apple Music and Tidal (moving covers) and the lossless sources get a song's title and artist. A shared Apple Music or Deezer link is looked up there."));
             panel.Children.Add(PrivacyRow("Updates", "GitHub is asked for new releases. You can turn this off in Settings."));
             panel.Children.Add(PrivacyRow("Last.fm, ListenBrainz, Discord", "Off until you turn them on in Settings."));
 

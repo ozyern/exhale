@@ -106,9 +106,9 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalMenuState
-import com.ozyern.exhale.ui.component.LyricsV2
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.utils.ShowMediaInfo
+import com.ozyern.exhale.ui.utils.resize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.util.Locale
@@ -183,44 +183,32 @@ internal fun EspressoPlayerScreen(
     var panel by remember { mutableStateOf(EspressoPanel.Cover) }
     val palette = rememberArtworkPalette(mediaMetadata.thumbnailUrl)
     val vinyl by animateColorAsState(palette.accent, tween(900), label = "espressoVinyl")
-    val flight = LocalCoverFlight.current
-    val artRequest = mediaMetadata.thumbnailUrl?.let {
-        com.ozyern.exhale.ui.component.playerArtworkRequest(androidx.compose.ui.platform.LocalContext.current, it)
+    // The same request, URL and decode size as every other player cover here, so the dock-to-player
+    // morph's flying cover and this one share one decoded bitmap.
+    val artContext = androidx.compose.ui.platform.LocalContext.current
+    val artRequest = mediaMetadata.thumbnailUrl?.let { url ->
+        remember(url) {
+            coil3.request.ImageRequest.Builder(artContext)
+                .data(url.resize(1200, 1200))
+                .size(coil3.size.Size.ORIGINAL)
+                .placeholderMemoryCacheKey(url.resize(1200, 1200))
+                .build()
+        }
     }
     // The player arriving: 0 on the dock, 1 open. Everything that rises or fades in reads it where
     // it is drawn, so the trip is a draw pass per frame and never a recomposition.
     val arrive: () -> Float = { playerSheetState.progress.coerceIn(0f, 1f) }
 
-    val playerShown = com.ozyern.exhale.ui.component.LocalPlayerShown.current
+    val playerShown = !playerSheetState.isCollapsed
     // The room moves with the music. The bass, as it is heard (the meter in the audio chain,
     // read a frame at a time and timed to the speaker): up at once on a beat and down slowly
     // after it, so the light under the record, its rim and the cover all take the kick together.
     val pulse = remember { mutableFloatStateOf(0f) }
-    val listening by rememberUpdatedState(isPlaying && playerShown)
-    LaunchedEffect(Unit) {
-        val reader = com.ozyern.exhale.playback.AudioLevels.Reader()
-        val levels = FloatArray(2)
-        var last = 0L
-        while (true) {
-            if (!listening && pulse.floatValue < 0.004f) {
-                pulse.floatValue = 0f
-                androidx.compose.runtime.snapshotFlow { listening }.first { it }
-                last = 0L
-            }
-            withFrameNanos { now ->
-                val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceIn(0f, 0.05f)
-                last = now
-                val heard = listening && reader.sample(System.nanoTime(), playerConnection.player.currentPosition, levels)
-                val bass = if (heard) (levels[1] * 0.75f + levels[0] * 0.25f).coerceIn(0f, 1f) else 0f
-                val fallen = pulse.floatValue - dt * 1.9f
-                // Up three quarters of the way in one frame, never a hard step; down on its own time.
-                pulse.floatValue = if (bass > fallen) fallen.coerceAtLeast(0f) + (bass - fallen.coerceAtLeast(0f)) * 0.75f else fallen.coerceAtLeast(0f)
-            }
-        }
-    }
+    // Master drives this from a meter in its audio chain, which this build does not have: the
+    // room keeps still to the beat, and everything else about it moves as there.
     // The cover is never quite still while the song plays: a slow breath of zoom and a drift
     // across the picture, on the shared ambient clock, eased out when the song is paused.
-    val drift by com.ozyern.exhale.ui.component.rememberAmbientSeconds(running = isPlaying && playerShown)
+    val drift by rememberEspressoAmbientSeconds(running = isPlaying && playerShown)
     val liveness by animateFloatAsState(if (isPlaying) 1f else 0f, tween(900), label = "espressoLive")
 
     val openMenu: () -> Unit = {
@@ -238,8 +226,7 @@ internal fun EspressoPlayerScreen(
     Box(
         modifier
             .fillMaxSize()
-            .background(Lounge)
-            .then(flight?.run { Modifier.fullSpace() } ?: Modifier),
+            .background(Lounge),
     ) {
         // ---- The room, and the cover dissolving into it ----
         //
@@ -276,17 +263,9 @@ internal fun EspressoPlayerScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(heroHeight)
-                    .then(
-                        flight?.run {
-                            Modifier.reportFull { look ->
-                                // The travelling cover lands as this one is drawn: at its zoom, dissolving at its foot.
-                                look.scale = coverScale()
-                                look.dim = 0.24f * (1f - liveness)
-                                look.footFade = HeroFade
-                                look.footFloor = 0f
-                            }
-                        } ?: Modifier,
-                    )
+                    // The dock's cover flies up into this one as the player rises, dissolving at
+                    // its foot as it lands (see PlayerMorph.rise).
+                    .fullArtworkMorphTarget(cornerRadiusPx = 0f, travels = true, heroMask = true)
                     .graphicsLayer {
                         alpha = coverDim
                         clip = true
@@ -409,17 +388,39 @@ internal fun EspressoPlayerScreen(
                                     if (forward) playerConnection.seekToNext() else playerConnection.seekToPrevious()
                                 },
                         )
-                        EspressoPanel.Lyrics -> LyricsV2(
+                        EspressoPanel.Lyrics -> com.ozyern.exhale.ui.component.Lyrics(
                             sliderPositionProvider = sliderPositionProvider,
+                            showLyrics = true,
+                            textSizeOverride = 24f,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = 14.dp),
                         )
-                        EspressoPanel.Queue -> NowPlayingQueue(
-                            navController = navController,
-                            playerSheetState = playerSheetState,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        EspressoPanel.Queue -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val queueSheetState = com.ozyern.exhale.ui.component.rememberBottomSheetState(
+                                dismissedBound = 0.dp,
+                                expandedBound = maxHeight,
+                                initialAnchor = com.ozyern.exhale.ui.component.expandedAnchor,
+                                animateOnMount = false,
+                            )
+                            Queue(
+                                state = queueSheetState,
+                                playerBottomSheetState = playerSheetState,
+                                navController = navController,
+                                background = Color.Transparent,
+                                onBackgroundColor = Cream,
+                                TextBackgroundColor = Cream,
+                                textButtonColor = Cream,
+                                iconButtonColor = Cream,
+                                pureBlack = false,
+                                showInlineLyrics = false,
+                                showHeaderRow = false,
+                                sheetDraggable = false,
+                                handleBack = false,
+                                applyTopSystemInset = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
@@ -470,8 +471,22 @@ internal fun EspressoPlayerScreen(
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
+                // What is decoding now, read as the Apple Music player's badge reads it: the live
+                // format, with the stored row only where it agrees with it. The row alone went
+                // stale -- a download or another source rewrites it -- and this said AAC 320 kbps
+                // while the other player, rightly, said Lossless.
+                val liveFormat = rememberLiveAudioFormat(playerConnection)
+                val storedFormat = currentFormat?.takeIf { it.agreesWith(liveFormat) }
                 Text(
-                    text = espressoStream(currentFormat),
+                    text = espressoStream(
+                        mime = storedFormat?.mimeType ?: liveFormat?.sampleMimeType,
+                        codecs = storedFormat?.codecs ?: liveFormat?.codecs,
+                        bitrate = storedFormat?.bitrate?.takeIf { it > 0 }
+                            ?: liveFormat?.averageBitrate?.takeIf { it > 0 }
+                            ?: liveFormat?.bitrate?.takeIf { it > 0 },
+                        sampleRate = storedFormat?.sampleRate?.takeIf { it > 0 }
+                            ?: liveFormat?.sampleRate?.takeIf { it > 0 },
+                    ),
                     style = TextStyle(fontFamily = RecordCaps, fontSize = 10.sp, letterSpacing = 2.4.sp),
                     color = Brass.copy(alpha = 0.85f),
                     modifier = Modifier.padding(top = 8.dp),
@@ -664,17 +679,27 @@ private fun grainTile(): androidx.compose.ui.graphics.ImageBitmap {
 private class EspressoKey(val icon: Int, val on: Boolean = false, val primary: Boolean = false, val onClick: () -> Unit)
 
 /** "FLAC  ·  44.1 KHZ  ·  1411 KBPS": the pressing, in the label's small capitals. */
-private fun espressoStream(format: FormatEntity?): String {
-    if (format == null) return "STREAMING"
-    val codec = when {
-        format.codecs.contains("opus", ignoreCase = true) -> "OPUS"
-        format.codecs.contains("flac", ignoreCase = true) || format.mimeType.contains("flac", ignoreCase = true) -> "FLAC"
-        format.codecs.startsWith("mp4a", ignoreCase = true) -> "AAC"
-        else -> format.mimeType.substringAfter('/').uppercase(Locale.ROOT)
+private fun espressoStream(mime: String?, codecs: String?, bitrate: Int?, sampleRate: Int?): String {
+    if (mime == null && codecs == null) return "STREAMING"
+    val quality = audioQualityLabel(mime = mime, codecs = codecs, bitrate = bitrate, sampleRate = sampleRate)
+    val codec = when (codecFamily(mime, codecs)) {
+        "flac" -> "FLAC"
+        "alac" -> "ALAC"
+        "opus" -> "OPUS"
+        "eac3" -> "DOLBY ATMOS"
+        "aac" -> "AAC"
+        "mp3" -> "MP3"
+        else -> mime?.substringAfter('/')?.uppercase(Locale.ROOT) ?: "STREAMING"
     }
-    val rate = format.sampleRate?.takeIf { it > 0 }?.let { "  ·  ${"%.1f".format(Locale.ROOT, it / 1000f).removeSuffix(".0")} KHZ" }.orEmpty()
-    val bits = if (format.bitrate > 0) "  ·  ${format.bitrate / 1000} KBPS" else ""
-    return codec + rate + bits
+    val rate = sampleRate?.takeIf { it > 0 }
+        ?.let { "  ·  ${"%.1f".format(Locale.ROOT, it / 1000f).removeSuffix(".0")} KHZ" }.orEmpty()
+    // Lossless says so, as the other player does; lossy gives its bitrate.
+    val tail = when {
+        quality?.lossless == true -> "  ·  ${quality.label.uppercase(Locale.ROOT)}"
+        bitrate != null && bitrate > 0 -> "  ·  ${bitrate / 1000} KBPS"
+        else -> ""
+    }
+    return codec + rate + tail
 }
 
 /**
@@ -765,7 +790,8 @@ private fun EspressoTurntable(
     val duration by rememberUpdatedState(durationProvider)
     val scrubTo by rememberUpdatedState(onScrub)
     val scrubDone by rememberUpdatedState(onScrubEnd)
-    val shown = com.ozyern.exhale.ui.component.LocalPlayerShown.current
+    // Shown whenever it is composed: the sheet here only builds the player once it moves.
+    val shown = true
 
     // How far the song has got, 0 to 1: read fifteen times a second while it plays, and only drawn.
     val head = remember { mutableFloatStateOf(0f) }
