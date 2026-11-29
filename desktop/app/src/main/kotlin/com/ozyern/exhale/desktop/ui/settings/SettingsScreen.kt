@@ -2196,6 +2196,16 @@ private fun ConnectedDevicesCard() {
             OutlinedButton(onClick = { connect.forget(device.id) }) { Text("Forget") }
         }
     }
+    if (devices.isNotEmpty()) {
+        RowDivider()
+        RowShell(
+            "Reconnect",
+            "Drops the link to your phone; it finds this PC again in a second or two. For when the two have fallen out of step.",
+            null,
+        ) {
+            OutlinedButton(onClick = { connect.reconnect() }) { Text("Reconnect") }
+        }
+    }
 
     // The phone's remote, while one is connected and playing something.
     val nowOnPhone = phone?.second

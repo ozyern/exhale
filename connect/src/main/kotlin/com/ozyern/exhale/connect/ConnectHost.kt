@@ -54,7 +54,7 @@ class ConnectHost(
             while (server === socket) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
                 client.tcpNoDelay = true
-                // Phones ping every 20s; a minute of silence is a phone that left the Wi-Fi.
+                // Phones ping every few seconds; silence past a few missed pings is a phone that left the Wi-Fi.
                 client.soTimeout = ConnectClient.READ_TIMEOUT_MS
                 val link = Link(client, ::handle, ::closed) { l, message, error ->
                     log("could not handle ${message::class.simpleName} from ${l.peerName ?: l.remoteHost}: ${error.javaClass.simpleName}: ${error.message}")
@@ -90,6 +90,11 @@ class ConnectHost(
         store.forget(peerId)
         links.filter { it.peerId == peerId }.forEach { it.close("forgotten on this PC") }
         onPeersChanged(store.devices())
+    }
+
+    /** Drops every phone's link; each finds this PC again by itself within a second or two. */
+    fun reconnectAll() {
+        links.forEach { it.close("reconnect asked for on this PC") }
     }
 
     /** Ids of the paired phones linked right now. */

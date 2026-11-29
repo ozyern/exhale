@@ -144,6 +144,9 @@ class PhoneConnectBridge(
     override fun handoff(handoff: ConnectMessage.Handoff) {
         val items = handoff.queue.map { it.toMediaMetadata().toMediaItem() }
         if (items.isEmpty()) return
+        // The music is coming here: no longer the PC's song on show, or the queue would go back.
+        PcMirror.stop()
+        lastPc = null
         service.playQueue(
             ListQueue(
                 items = items,

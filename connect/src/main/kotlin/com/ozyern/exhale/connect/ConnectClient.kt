@@ -60,6 +60,16 @@ class ConnectClient(
     /** Try again now rather than after the backoff. */
     fun nudge() = synchronized(lock) { lock.notifyAll() }
 
+    /** Set by [reconnect]: the next try goes at once, skipping the wait after a short-lived link. */
+    @Volatile private var reconnectNow = false
+
+    /** Drops the link (if any) and looks for the PC again at once: the Settings "Reconnect" button. */
+    fun reconnect() {
+        reconnectNow = true
+        link?.close("reconnect asked for on this phone")
+        nudge()
+    }
+
     /**
      * Queues [message] for the PC; true when there is a link to send it on. The write happens on
      * this client's own sender thread, in order: callers are the player and the UI on Android's
@@ -168,12 +178,20 @@ class ConnectClient(
                 // on the instant (the close nudges this loop) turned whatever closed it into a
                 // connect-disconnect loop many times a second. The wait is a plain sleep, so the nudges
                 // that would cut it short are ignored; it resets once a link has stayed up.
-                if (System.currentTimeMillis() - openedAt < STABLE_LINK_MS) {
+                if (reconnectNow) {
+                    reconnectNow = false
+                    dropBackoffMs = DROP_BACKOFF_MIN_MS
+                } else if (System.currentTimeMillis() - openedAt < STABLE_LINK_MS) {
                     sleepQuietly(dropBackoffMs)
                     dropBackoffMs = (dropBackoffMs * 2).coerceAtMost(DROP_BACKOFF_MAX_MS)
                 } else {
                     dropBackoffMs = DROP_BACKOFF_MIN_MS
                 }
+                continue
+            }
+            if (reconnectNow) {
+                reconnectNow = false
+                backoffMs = 2_000L
                 continue
             }
             waitFor(backoffMs)
@@ -257,7 +275,7 @@ class ConnectClient(
         Socket().apply {
             connect(InetSocketAddress(host, port), 1_500)
             tcpNoDelay = true
-            // The PC answers every ping; a minute of silence is a dead link, not a quiet one.
+            // The PC answers every ping, so silence past a few missed ones is a dead link.
             soTimeout = READ_TIMEOUT_MS
         }
     }.getOrNull()
@@ -277,11 +295,16 @@ class ConnectClient(
     }
 
     companion object {
-        const val PING_EVERY_MS = 20_000L
+        /**
+         * Often enough that a link the Wi-Fi dropped silently is noticed in seconds, not a minute:
+         * until it is, everything sent on it goes nowhere, and the two devices fall out of step.
+         */
+        const val PING_EVERY_MS = 6_000L
         /** A link that lasts this long has settled; one that drops sooner is backed off from. */
         const val STABLE_LINK_MS = 10_000L
         const val DROP_BACKOFF_MIN_MS = 1_000L
         const val DROP_BACKOFF_MAX_MS = 30_000L
-        const val READ_TIMEOUT_MS = 60_000
+        /** Four missed pings; still over 20 s, so a phone on an older build (pinging every 20 s) keeps its link. */
+        const val READ_TIMEOUT_MS = 25_000
     }
 }

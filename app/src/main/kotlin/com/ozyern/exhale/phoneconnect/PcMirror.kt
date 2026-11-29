@@ -184,13 +184,14 @@ class MirrorPlayer(private val local: Player) : ForwardingPlayer(local) {
 }
 
 /**
- * [artists] as the player shows them: "On <PC> · artists" while the PC plays in the phone's
- * player, so it is plain where the sound is.
+ * [artists] as the player shows them: "artists · On <PC>" while the PC plays in the phone's
+ * player, so it is plain where the sound is. The artist leads: in front, the device's name pushed
+ * it past the end of a short line, and the artist looked lost.
  */
 @androidx.compose.runtime.Composable
 fun rememberArtistLine(artists: String): String {
     val device = PcMirror.device.collectAsStateLocal()
-    return device?.let { if (artists.isBlank()) "On $it" else "On $it · $artists" } ?: artists
+    return device?.let { if (artists.isBlank()) "On $it" else "$artists · On $it" } ?: artists
 }
 
 @androidx.compose.runtime.Composable

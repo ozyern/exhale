@@ -1944,7 +1944,8 @@ private fun PlayerV2Content(
                         eightDEnabled = eightD,
                         onToggleEightD = { eightD = !eightD },
                         // No routed device is the phone's own speaker: a speaker, not the AirPlay glyph.
-                        outputSymbol = audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "speaker.wave.2.fill",
+                        outputSymbol = rememberRemoteOutputSymbol()
+                            ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "speaker.wave.2.fill",
                     )
                 }
             }

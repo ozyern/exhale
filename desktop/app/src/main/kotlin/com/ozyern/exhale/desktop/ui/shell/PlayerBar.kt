@@ -219,10 +219,11 @@ private fun NowPlayingSlot(
                                 AudioFormatBadges(state, compact = true, contentColor = MaterialTheme.colorScheme.onSurface)
                             }
                         }
-                        // "On <phone>" first while the phone's playback is the one showing.
+                        // "artists · On <phone>" while the phone's playback is the one showing: the
+                        // artist leads, or the device's name pushed it off the end of the line.
                         val line = listOfNotNull(
-                            remoteDevice?.let { "On $it" },
                             current.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
+                            remoteDevice?.let { "On $it" },
                             current.album?.name?.takeIf { remoteDevice == null && it.isNotBlank() },
                         ).joinToString(if (remoteDevice != null) " · " else " — ")
                         Text(

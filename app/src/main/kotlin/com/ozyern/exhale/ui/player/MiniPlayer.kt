@@ -515,7 +515,7 @@ private fun NewMiniPlayer(
                         .background(color = primaryColor.copy(alpha = 0.1f))
                         .clickable { showRoutePopover = true }
                 ) {
-                    SymbolIcon(symbol = if (isBluetoothConnected) sf("headphones") else sf("hifispeaker.fill"), contentDescription = stringResource(R.string.audio_devices), size = 16.dp, tint = primaryColor)
+                    SymbolIcon(symbol = sf(rememberRemoteOutputSymbol() ?: if (isBluetoothConnected) "headphones" else "hifispeaker.fill"), contentDescription = stringResource(R.string.audio_devices), size = 16.dp, tint = primaryColor)
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))

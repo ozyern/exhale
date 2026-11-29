@@ -419,7 +419,7 @@ fun V2RoutePopover(
             val mirroredFrom by com.ozyern.exhale.phoneconnect.PcMirror.device.collectAsState()
             (connectStatus as? com.ozyern.exhale.connect.ConnectStatus.Connected)?.let { connected ->
                 HandoffRow(
-                    symbols = listOf("laptopcomputer", "desktopcomputer", "display", "speaker.wave.2.fill"),
+                    symbols = listOf("desktopcomputer", "laptopcomputer", "display", "speaker.wave.2.fill"),
                     label = if (mirroredFrom != null) "Play on this phone" else "Continue on ${connected.peer.name}",
                     onClick = {
                         if (mirroredFrom != null) {
@@ -506,5 +506,21 @@ private fun HandoffRow(symbols: List<String>, label: String, onClick: () -> Unit
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/**
+ * The output button's glyph while another device plays this player's music: a computer for the
+ * paired PC, a watch while the watch is the speaker. Null while the sound is on this phone.
+ */
+@Composable
+internal fun rememberRemoteOutputSymbol(): String? {
+    val pc by com.ozyern.exhale.phoneconnect.PcMirror.device.collectAsState()
+    val onWatch by com.ozyern.exhale.wear.WatchHandoff.onWatch.collectAsState()
+    // sf() throws on a name the bundled set lacks, so each falls back along its list.
+    return when {
+        pc != null -> listOf("desktopcomputer", "laptopcomputer", "display").firstOrNull { SfSymbol.named(it) != null }
+        onWatch -> listOf("applewatch", "applewatch.radiowaves.left.and.right").firstOrNull { SfSymbol.named(it) != null }
+        else -> null
     }
 }

@@ -484,7 +484,12 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
      * and the transport goes to it through [Remote.command]. Nothing is loaded or heard here, and no
      * listens are counted. Starting anything here ends it.
      */
-    class Remote(val device: String, val command: (ConnectAction, Long?) -> Unit)
+    class Remote(
+        val device: String,
+        val command: (ConnectAction, Long?) -> Unit,
+        /** A queue chosen here while the other device plays: it plays there, from the index. */
+        val playThere: (queue: List<SongItem>, index: Int) -> Unit,
+    )
 
     private var remote: Remote? = null
     private var remoteClock: Job? = null
@@ -567,6 +572,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun play(queue: List<SongItem>, index: Int, startAtSeconds: Double? = null) {
         val song = queue.getOrNull(index) ?: return
+        // The other device is the one playing: what is chosen here plays there, as on a cast
+        // device, and shows here once it reports back. "Play here" is how the music moves over.
+        remote?.let { source ->
+            _state.update { it.copy(queue = queue, index = index) }
+            _position.value = startAtSeconds ?: 0.0
+            source.playThere(queue, index)
+            return
+        }
         if (_state.value.shuffle) {
             unshuffled = queue
             val rest = queue.filterIndexed { i, _ -> i != index }.shuffled()

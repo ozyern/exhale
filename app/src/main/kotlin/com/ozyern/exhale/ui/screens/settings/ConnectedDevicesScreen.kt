@@ -115,11 +115,21 @@ fun ConnectedDevicesScreen(navController: NavController) {
             ConnectStatus.Unpaired -> "Not paired with a PC yet"
         }
         IosSettingsGroup(
-            items = listOf(
+            items = listOfNotNull(
                 IosSettingsItem(
                     icon = painterResource(if (status is ConnectStatus.Connected) R.drawable.cast_connected else R.drawable.cast),
                     title = { Text(statusText) },
                 ),
+                // Drops the link and finds the PC again at once, without waiting out the backoff.
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.refresh),
+                    title = { Text("Reconnect") },
+                    description = { Text("Connects to your PC again now, if the two have fallen out of step.") },
+                    onClick = {
+                        PhoneConnect.reconnect()
+                        message = null
+                    },
+                ).takeIf { status !is ConnectStatus.Unpaired },
             ),
         )
 

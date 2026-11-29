@@ -2177,6 +2177,10 @@ class MusicService :
             return
         }
 
+        // While the PC's song is showing here, a new choice plays on the PC, as it would on a cast
+        // device: this player holds it paused, and the PC is handed the queue once it is known.
+        val onPc = playWhenReady && com.ozyern.exhale.phoneconnect.PcMirror.active
+        val playHere = playWhenReady && !onPc
         currentQueue = queue
         queueTitle = null
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, false)
@@ -2187,7 +2191,7 @@ class MusicService :
         queue.preloadItem?.let { preloadItem ->
             player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
-            player.playWhenReady = playWhenReady
+            player.playWhenReady = playHere
         }
         scope.launch(SilentHandler) {
             val initialStatus =
@@ -2220,7 +2224,14 @@ class MusicService :
                     initialStatus.position,
                 )
                 player.prepare()
-                player.playWhenReady = playWhenReady
+                player.playWhenReady = playHere
+            }
+            if (onPc) {
+                com.ozyern.exhale.phoneconnect.PhoneConnect.playOnPc(
+                    initialStatus.items,
+                    initialStatus.mediaItemIndex.coerceAtLeast(0),
+                    initialStatus.position,
+                )
             }
 
             // Prefetch current and next stream URLs off the loader thread.

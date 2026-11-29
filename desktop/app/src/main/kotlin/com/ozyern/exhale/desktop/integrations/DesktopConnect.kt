@@ -276,6 +276,9 @@ object DesktopConnect {
             is ConnectMessage.Handoff -> {
                 val songs = message.queue.map { it.toSongItem() }
                 if (songs.isEmpty()) return
+                // The music is coming here: no longer the phone's song on show, or it would go back.
+                player.endMirror()
+                lastPhone = null
                 player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0)
                 if (!message.play) scope?.launch { delay(1_500); if (player.state.value.isPlaying) player.togglePlayPause() }
             }
@@ -315,7 +318,16 @@ object DesktopConnect {
         val queue = phone.queue.ifEmpty { listOf(track) }
         val name = _devices.value.firstOrNull { it.id == peerId }?.name ?: "phone"
         player.mirror(
-            source = DesktopPlayer.Remote(name) { action, value -> host?.send(peerId, ConnectMessage.Command(action, value)) },
+            source = DesktopPlayer.Remote(
+                device = name,
+                command = { action, value -> host?.send(peerId, ConnectMessage.Command(action, value)) },
+                playThere = { songs, index ->
+                    host?.send(
+                        peerId,
+                        ConnectMessage.Handoff(songs.drop(index).take(HANDOFF_QUEUE).map { it.toTrack() }, 0, 0L),
+                    )
+                },
+            ),
             queue = queue.map { it.toSongItem() },
             index = phone.index.coerceIn(0, queue.lastIndex),
             positionSeconds = phone.positionAt(now) / 1000.0,
@@ -393,6 +405,13 @@ object DesktopConnect {
     )
 
     private const val QUEUE_SENT = 50
+    /** Songs sent with a queue handed to the phone: plenty to play on, and the message stays small. */
+    private const val HANDOFF_QUEUE = 100
+
+    /** Drops the links to the phones; each finds this PC again by itself in a second or two. */
+    fun reconnect() {
+        host?.reconnectAll()
+    }
 }
 
 /** Timed lines as LRC, the form the phone reads; nothing for lyrics that are not timed. */

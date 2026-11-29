@@ -25,6 +25,7 @@ import com.ozyern.exhale.connect.PairStore
 import com.ozyern.exhale.connect.PairedDevice
 import com.ozyern.exhale.connect.positionAt
 import com.ozyern.exhale.connect.receivedNow
+import com.ozyern.exhale.extensions.metadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,9 +80,13 @@ object PhoneConnect {
     /** Every other address on the Wi-Fi's subnet, asked one by one when broadcasts are dropped. */
     @Volatile private var subnet: List<InetAddress> = emptyList()
 
+    /** The app, for starting the player when the PC hands a song over while it is not running. */
+    private var appContext: Context? = null
+
     fun init(context: Context) {
         if (client != null) return
         val app = context.applicationContext
+        appContext = app
         val pairs = PairStore(app.filesDir)
         store = pairs
         _devices.value = pairs.devices()
@@ -120,6 +125,8 @@ object PhoneConnect {
     /** The playback service plugs in here while it runs. */
     fun attach(player: Player) {
         this.player = player
+        // A song the PC handed over before the player was up plays now.
+        appContext?.let(HandoffWaiting::take)?.let { handoff -> main.post { player.handoff(handoff) } }
         if (client?.isConnected == true) snapshotOf(player)?.let { client?.send(it) }
     }
 
@@ -201,6 +208,22 @@ object PhoneConnect {
         return true
     }
 
+    /**
+     * A queue chosen on the phone while the PC's song is showing here: the PC plays it, from
+     * [index] at [positionMs]. The phone's player holds the same queue, paused, so the mirror
+     * carries straight on with the PC's report of it.
+     */
+    fun playOnPc(items: List<androidx.media3.common.MediaItem>, index: Int, positionMs: Long) {
+        if (client?.isConnected != true) return
+        val from = index.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        val queue = items.drop(from).take(HANDOFF_QUEUE).mapNotNull { it.metadata?.toTrack() }
+        if (queue.isEmpty()) return
+        client?.send(ConnectMessage.Handoff(queue, 0, positionMs.coerceAtLeast(0)))
+    }
+
+    /** Drops the link to the PC and finds it again straight away (Settings → Connected devices). */
+    fun reconnect() = client?.reconnect()
+
     /** "Continue on PC": the PC takes over this queue where it is, and the phone pauses. */
     fun handOffToPc(): Boolean {
         val p = player ?: return false
@@ -216,7 +239,9 @@ object PhoneConnect {
             // On this phone's clock: the PC's may be seconds off, which showed as a jumpy position.
             is ConnectMessage.NowPlaying -> _pc.value = message.receivedNow()
             is ConnectMessage.Command -> player?.command(message)
+            // The player may not be running (the app unused for a while): kept until it is.
             is ConnectMessage.Handoff -> player?.handoff(message)
+                ?: appContext?.let { HandoffWaiting.hold(it, message, pcName()) }
             is ConnectMessage.Library -> library?.apply(message)
             is ConnectMessage.Lyrics -> _pcLyrics.value = message
             else -> Unit
@@ -274,6 +299,9 @@ object PhoneConnect {
             InetAddress.getByAddress(byteArrayOf((bcast ushr 24).toByte(), (bcast ushr 16).toByte(), (bcast ushr 8).toByte(), bcast.toByte()))
         }.getOrNull()
     }
+
+    /** Songs sent with a queue handed to the PC: plenty to play on, and the message stays small. */
+    private const val HANDOFF_QUEUE = 100
 
     private fun deviceName(context: Context): String =
         runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()

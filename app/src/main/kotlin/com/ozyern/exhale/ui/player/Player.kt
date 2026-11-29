@@ -3176,7 +3176,7 @@ fun BottomSheetPlayer(
                                         modifier = Modifier.align(Alignment.Center),
                                     ) {
                                         SymbolIcon(
-                                            symbol = sf(audioDeviceIcons.symbol(audioOutput?.name, audioOutput?.type)),
+                                            symbol = sf(rememberRemoteOutputSymbol() ?: audioDeviceIcons.symbol(audioOutput?.name, audioOutput?.type)),
                                             bounceOnEnter = true,
                                             bounceOnChange = true,
                                             bounceOnTouch = true,
