@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -24,6 +25,7 @@ import androidx.wear.compose.foundation.BasicSwipeToDismissBox
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import com.ozyern.exhale.wear.ui.LyricsScreen
 import com.ozyern.exhale.wear.ui.PlayerScreen
+import com.ozyern.exhale.wear.playback.Speaker
 import com.ozyern.exhale.wearlink.Command
 
 /**
@@ -36,7 +38,7 @@ class WearActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         link = PhoneLink(this, lifecycleScope)
-        setContent { ExhaleWearApp(link, onClose = ::finish) }
+        setContent { ExhaleWearApp(link) }
         // An update the phone sent that needs the wearer's yes: shown as soon as the app is up,
         // which is why the phone opens it after sending one.
         lifecycleScope.launch {
@@ -60,24 +62,47 @@ class WearActivity : ComponentActivity() {
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun ExhaleWearApp(link: PhoneLink, onClose: () -> Unit) {
-    val nowPlaying by link.nowPlaying.collectAsState()
+private fun ExhaleWearApp(link: PhoneLink) {
+    val context = LocalContext.current
+    val fromPhone by link.nowPlaying.collectAsState()
+    val onWatch by Speaker.state.collectAsState()
     val artwork by link.artwork.collectAsState()
     val lyrics by link.lyrics.collectAsState()
     val reachable by link.phoneReachable.collectAsState()
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    // While the watch is the speaker its own player is what plays; the phone follows it from song
+    // to song, so the artwork and lyrics it sends still match.
+    val nowPlaying = onWatch ?: fromPhone
+    val speaker = onWatch != null
 
     val player = @Composable {
         PlayerScreen(
             nowPlaying = nowPlaying,
             artwork = artwork,
             phoneReachable = reachable,
-            onClose = onClose,
             onLyrics = { showLyrics = true },
-            onTogglePlay = { link.send(Command.TogglePlay) },
-            onPrevious = { link.send(Command.Previous) },
-            onNext = { link.send(Command.Next) },
+            onTogglePlay = { if (speaker) Speaker.togglePlay() else link.send(Command.TogglePlay) },
+            onPrevious = { if (speaker) Speaker.previous() else link.send(Command.Previous) },
+            onNext = { if (speaker) Speaker.next() else link.send(Command.Next) },
+            onOutput = {
+                if (speaker) {
+                    // The phone carries on from exactly where the watch is.
+                    Speaker.reportPlace()
+                    link.send(Command.PlayOnPhone)
+                } else {
+                    link.send(Command.PlayOnWatch)
+                }
+            },
+            onVolume = { steps ->
+                if (speaker) {
+                    Speaker.nudgeVolume(context, steps)
+                } else {
+                    link.send(Command.Volume(steps))
+                    null
+                }
+            },
         )
     }
     if (!showLyrics) {
@@ -96,7 +121,7 @@ private fun ExhaleWearApp(link: PhoneLink, onClose: () -> Unit) {
                 nowPlaying = nowPlaying,
                 lyrics = lyrics,
                 artwork = artwork,
-                onSeek = { link.send(Command.SeekTo(it)) },
+                onSeek = { if (speaker) Speaker.seekTo(it) else link.send(Command.SeekTo(it)) },
             )
         }
     }

@@ -8,16 +8,24 @@ package com.ozyern.exhale.wear
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import com.ozyern.exhale.wear.playback.Speaker
 import com.ozyern.exhale.wearlink.WearLink
 
 /**
- * Woken by Play services only when the phone's Settings ask something of the watch: which build is
- * installed, or here is a newer one. Never runs otherwise, so it costs the watch nothing at rest.
+ * Woken by Play services only when the phone asks something of the watch: which build is
+ * installed, here is a newer one, or play this here (the watch as the speaker). Never runs
+ * otherwise, so it costs the watch nothing at rest.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PhoneRequestListener : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (event.path == WearLink.WATCH_INFO_REQUEST_PATH) SelfUpdate.publishInfo(this)
+        val path = event.path
+        when {
+            path == WearLink.WATCH_INFO_REQUEST_PATH -> SelfUpdate.publishInfo(this)
+            path.startsWith(WearLink.SPEAKER_PATH + "/") ->
+                Speaker.handle(this, path.substringAfterLast('/'), event.data)
+        }
     }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {

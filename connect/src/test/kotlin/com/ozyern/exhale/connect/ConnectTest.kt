@@ -35,6 +35,25 @@ class ConnectProtocolTest {
         assertNull(ConnectCodec.decode("""{"type":"from_the_future","x":1}"""))
         assertNull(ConnectCodec.decode("not json"))
     }
+
+    @Test fun thePositionRunsOnWhilePlayingAndStopsAtTheEnd() {
+        val track = ConnectTrack("abc123", "Espresso", "Sabrina Carpenter", durationMs = 175_000)
+        val playing = ConnectMessage.NowPlaying(track, playing = true, positionMs = 42_000, sentAtMs = 1_000)
+        assertEquals(42_000, playing.positionAt(1_000))
+        assertEquals(47_500, playing.positionAt(6_500))
+        assertEquals(175_000, playing.positionAt(10_000_000))
+        // A clock that reads earlier than the message never runs it backwards.
+        assertEquals(42_000, playing.positionAt(0))
+        val paused = playing.copy(playing = false)
+        assertEquals(42_000, paused.positionAt(60_000))
+    }
+
+    @Test fun aMessageIsReStampedOnThisClock() {
+        val sent = ConnectMessage.NowPlaying(null, playing = true, positionMs = 5_000, sentAtMs = 99_999_999)
+        val received = sent.receivedNow(nowMs = 2_000)
+        assertEquals(2_000, received.sentAtMs)
+        assertEquals(6_000, received.positionAt(3_000))
+    }
 }
 
 class PairingTest {

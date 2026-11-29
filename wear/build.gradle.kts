@@ -1,7 +1,7 @@
 import java.util.Properties
 
 // Exhale for Wear OS: now playing, controls and lyrics on the watch, for the song playing on the
-// phone. It talks to the phone over the Wear OS Data Layer, so it pairs with the phone's GMS build.
+// phone (or the PC it is linked to), and the watch as a speaker the phone streams to. It talks to the phone over the Wear OS Data Layer, so it pairs with the phone's GMS build.
 // The Data Layer only connects apps with the same application id and signing key as the phone app.
 
 val localProperties = Properties().apply {
@@ -81,4 +81,8 @@ dependencies {
     implementation(libs.play.services.wearable)
     implementation(libs.coroutines.play.services)
     implementation(libs.kotlinx.coroutines.core)
+    // The watch as the speaker: a player reading from the phone, in a session so it plays on
+    // with the screen off.
+    implementation(libs.media3)
+    implementation(libs.media3.session)
 }

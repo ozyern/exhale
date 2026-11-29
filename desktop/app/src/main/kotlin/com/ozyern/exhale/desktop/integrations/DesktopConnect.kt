@@ -12,6 +12,8 @@ import com.ozyern.exhale.connect.ConnectMessage
 import com.ozyern.exhale.connect.ConnectTrack
 import com.ozyern.exhale.connect.LibrarySync
 import com.ozyern.exhale.connect.PlayEntry
+import com.ozyern.exhale.connect.positionAt
+import com.ozyern.exhale.connect.receivedNow
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.connect.PairStore
 import com.ozyern.exhale.connect.PairedDevice
@@ -193,6 +195,20 @@ object DesktopConnect {
         host?.send(id, ConnectMessage.Command(action, value))
     }
 
+    /**
+     * "Play here": this PC takes over what the phone is playing, from where it is, and the phone
+     * pauses. False when the phone has nothing to hand over.
+     */
+    fun takeOverFromPhone(): Boolean {
+        val player = player ?: return false
+        val (peerId, remote) = _phone.value ?: return false
+        val songs = remote.queue.ifEmpty { listOfNotNull(remote.track) }.map { it.toSongItem() }
+        if (songs.isEmpty()) return false
+        player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0)
+        host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
+        return true
+    }
+
     /** "Continue on phone": the phone takes over this queue where it is, and this PC pauses. */
     fun handOffToPhone(): Boolean {
         val player = player ?: return false
@@ -221,7 +237,8 @@ object DesktopConnect {
                 player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0)
                 if (!message.play) scope?.launch { delay(1_500); if (player.state.value.isPlaying) player.togglePlayPause() }
             }
-            is ConnectMessage.NowPlaying -> _phone.value = peerId to message
+            // On this PC's clock: the phone's may be seconds off, which showed as a jumpy position.
+            is ConnectMessage.NowPlaying -> _phone.value = peerId to message.receivedNow()
             is ConnectMessage.Library -> applyLibrary(message)
             else -> Unit
         }

@@ -157,6 +157,16 @@ fun ConnectedDevicesScreen(navController: NavController) {
                             onClick = { PhoneConnect.commandPc(ConnectAction.NEXT) },
                         )
                     },
+                    track?.let {
+                        IosSettingsItem(
+                            icon = painterResource(R.drawable.play),
+                            title = { Text("Play here") },
+                            description = { Text("Carries on with what the PC is playing on this phone, and pauses the PC.") },
+                            onClick = {
+                                message = if (PhoneConnect.takeOverFromPc()) null else "The player is still starting. Try again in a moment."
+                            },
+                        )
+                    },
                     IosSettingsItem(
                         icon = painterResource(R.drawable.cast),
                         title = { Text("Continue on PC") },

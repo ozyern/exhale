@@ -23,6 +23,8 @@ import com.ozyern.exhale.connect.ConnectMessage
 import com.ozyern.exhale.connect.ConnectStatus
 import com.ozyern.exhale.connect.PairStore
 import com.ozyern.exhale.connect.PairedDevice
+import com.ozyern.exhale.connect.positionAt
+import com.ozyern.exhale.connect.receivedNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -154,6 +156,29 @@ object PhoneConnect {
         client?.send(ConnectMessage.Command(action, value))
     }
 
+    /** The connected PC's name, or null while none is linked. */
+    fun pcName(): String? = (status.value as? ConnectStatus.Connected)?.peer?.name
+
+    /**
+     * "Play here": the phone takes over what the PC is playing, from where it is, and the PC
+     * pauses. False when the PC has nothing to hand over or the phone's player is not running.
+     */
+    fun takeOverFromPc(): Boolean {
+        val p = player ?: return false
+        val remote = _pc.value ?: return false
+        if (remote.track == null || client?.isConnected != true) return false
+        val queue = remote.queue.ifEmpty { listOfNotNull(remote.track) }
+        p.handoff(
+            ConnectMessage.Handoff(
+                queue = queue,
+                index = remote.index.coerceIn(0, queue.lastIndex),
+                positionMs = remote.positionAt(System.currentTimeMillis()),
+            ),
+        )
+        commandPc(ConnectAction.PAUSE)
+        return true
+    }
+
     /** "Continue on PC": the PC takes over this queue where it is, and the phone pauses. */
     fun handOffToPc(): Boolean {
         val p = player ?: return false
@@ -166,7 +191,8 @@ object PhoneConnect {
 
     private fun handle(message: ConnectMessage) {
         when (message) {
-            is ConnectMessage.NowPlaying -> _pc.value = message
+            // On this phone's clock: the PC's may be seconds off, which showed as a jumpy position.
+            is ConnectMessage.NowPlaying -> _pc.value = message.receivedNow()
             is ConnectMessage.Command -> player?.command(message)
             is ConnectMessage.Handoff -> player?.handoff(message)
             is ConnectMessage.Library -> library?.apply(message)

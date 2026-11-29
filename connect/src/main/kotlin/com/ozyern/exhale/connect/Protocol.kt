@@ -132,3 +132,20 @@ object ConnectCodec {
         json.decodeFromString(ConnectMessage.serializer(), line)
     }.getOrNull()
 }
+
+/**
+ * Where the song is at [nowMs], carried on from [ConnectMessage.NowPlaying.positionMs] while it
+ * plays and held at the song's end. [nowMs] is on the clock [ConnectMessage.NowPlaying.sentAtMs]
+ * was read on: a receiver re-stamps a message with [receivedNow] first, as the two devices' clocks
+ * can be seconds apart.
+ */
+fun ConnectMessage.NowPlaying.positionAt(nowMs: Long): Long {
+    val moved = if (playing) (nowMs - sentAtMs).coerceAtLeast(0) else 0
+    val at = positionMs + moved
+    val duration = track?.durationMs ?: 0
+    return if (duration > 0) at.coerceAtMost(duration) else at
+}
+
+/** This message as if it had been sent just now on this device's clock, for [positionAt]. */
+fun ConnectMessage.NowPlaying.receivedNow(nowMs: Long = System.currentTimeMillis()): ConnectMessage.NowPlaying =
+    copy(sentAtMs = nowMs)

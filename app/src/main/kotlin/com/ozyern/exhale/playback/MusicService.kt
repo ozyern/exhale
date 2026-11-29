@@ -779,6 +779,7 @@ class MusicService :
             players = playerFlow,
             current = currentMediaMetadata,
             lyricsFor = { id -> database.lyrics(id).map { it?.lyrics } },
+            streams = { streamResolver.createDataSourceFactory() },
         ).also { it.start() }
 
         // Defer Cast initialization until after startup; it can block the main thread.

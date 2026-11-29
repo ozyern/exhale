@@ -7,9 +7,10 @@
 package com.ozyern.exhale.wear.ui
 
 import android.graphics.Bitmap
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,8 +118,20 @@ fun LyricsScreen(
             if (current < 0) return@LaunchedEffect
             following = true
             try {
-                // contentPadding already puts the first item at the middle, so index alone centres it.
-                listState.animateScrollToItem(current)
+                val layout = listState.layoutInfo
+                val line = layout.visibleItemsInfo.firstOrNull { it.index == current }
+                if (line != null) {
+                    // On screen already: glide it to the middle on a soft spring, the way the
+                    // lines drift up as the song goes on.
+                    val middle = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+                    listState.animateScrollBy(
+                        (line.offset + line.size / 2 - middle).toFloat(),
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessVeryLow * 2.5f),
+                    )
+                } else {
+                    // contentPadding already puts the first item at the middle, so index alone centres it.
+                    listState.animateScrollToItem(current)
+                }
             } finally {
                 following = false
             }
@@ -138,27 +151,30 @@ fun LyricsScreen(
         ) {
             itemsIndexed(lines, key = { index, line -> "$index:${line.timeMs}" }) { index, line ->
                 val active = index == current
-                val emphasis by animateFloatAsState(if (active) 1f else 0f, tween(260), label = "lyricLine")
-                val colour by animateColorAsState(
-                    if (active) Color.White else Color.White.copy(alpha = 0.38f),
-                    tween(260),
-                    label = "lyricColour",
+                // Read in the layer only: a line lighting up redraws it, never recomposes the list.
+                val emphasis by animateFloatAsState(
+                    if (active) 1f else 0f,
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+                    label = "lyricLine",
                 )
+                val sung = index < current
                 BasicText(
                     line.text,
                     style = TextStyle(
-                        color = colour,
-                        fontSize = 17.sp,
-                        lineHeight = 21.sp,
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        lineHeight = 23.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
-                            val scale = 0.94f + 0.06f * emphasis
+                            val scale = 0.92f + 0.08f * emphasis
                             scaleX = scale
                             scaleY = scale
+                            // Lines already sung fade further than those to come.
+                            alpha = (if (sung) 0.28f else 0.4f) + (1f - (if (sung) 0.28f else 0.4f)) * emphasis
                         }
                         .clickable(remember { MutableInteractionSource() }, indication = null) { onSeek(line.timeMs) }
                         .padding(vertical = 7.dp),

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The glyphs the watch draws, as plain paths: filled and rounded like the phone's player icons. */
-enum class Glyph { Play, Pause, Next, Previous, Close, Lyrics }
+enum class Glyph { Play, Pause, Next, Previous, Close, Lyrics, Watch, Phone, Computer, Volume }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, size: Dp, tint: Color = Color.White, modifier: Modifier = Modifier) {
@@ -35,6 +35,10 @@ fun GlyphIcon(glyph: Glyph, size: Dp, tint: Color = Color.White, modifier: Modif
             Glyph.Previous -> drawSkip(tint, forward = false)
             Glyph.Close -> drawClose(tint)
             Glyph.Lyrics -> drawLyrics(tint)
+            Glyph.Watch -> drawWatch(tint)
+            Glyph.Phone -> drawPhone(tint)
+            Glyph.Computer -> drawComputer(tint)
+            Glyph.Volume -> drawVolume(tint)
         }
     }
 }
@@ -110,4 +114,65 @@ private fun DrawScope.drawLyrics(tint: Color) {
     val dot = w * 0.075f
     drawCircle(tint, dot, Offset(w * 0.39f, h * 0.43f))
     drawCircle(tint, dot, Offset(w * 0.61f, h * 0.43f))
+}
+
+private fun DrawScope.drawWatch(tint: Color) {
+    val w = size.width
+    val h = size.height
+    val stroke = w * 0.09f
+    // The case, with a band above and below it.
+    drawRoundRect(tint, topLeft = Offset(w * 0.36f, h * 0.06f), size = Size(w * 0.28f, h * 0.2f), cornerRadius = CornerRadius(w * 0.04f))
+    drawRoundRect(tint, topLeft = Offset(w * 0.36f, h * 0.74f), size = Size(w * 0.28f, h * 0.2f), cornerRadius = CornerRadius(w * 0.04f))
+    drawRoundRect(
+        tint,
+        topLeft = Offset(w * 0.24f, h * 0.22f),
+        size = Size(w * 0.52f, h * 0.56f),
+        cornerRadius = CornerRadius(w * 0.16f),
+        style = Stroke(width = stroke),
+    )
+}
+
+private fun DrawScope.drawPhone(tint: Color) {
+    val w = size.width
+    val h = size.height
+    drawRoundRect(
+        tint,
+        topLeft = Offset(w * 0.28f, h * 0.08f),
+        size = Size(w * 0.44f, h * 0.84f),
+        cornerRadius = CornerRadius(w * 0.1f),
+        style = Stroke(width = w * 0.09f),
+    )
+    drawLine(tint, Offset(w * 0.43f, h * 0.8f), Offset(w * 0.57f, h * 0.8f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawComputer(tint: Color) {
+    val w = size.width
+    val h = size.height
+    drawRoundRect(
+        tint,
+        topLeft = Offset(w * 0.1f, h * 0.16f),
+        size = Size(w * 0.8f, h * 0.52f),
+        cornerRadius = CornerRadius(w * 0.07f),
+        style = Stroke(width = w * 0.09f),
+    )
+    drawLine(tint, Offset(w * 0.5f, h * 0.7f), Offset(w * 0.5f, h * 0.82f), strokeWidth = w * 0.09f)
+    drawLine(tint, Offset(w * 0.3f, h * 0.85f), Offset(w * 0.7f, h * 0.85f), strokeWidth = w * 0.09f, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawVolume(tint: Color) {
+    val w = size.width
+    val h = size.height
+    val cone = Path().apply {
+        moveTo(w * 0.1f, h * 0.38f)
+        lineTo(w * 0.28f, h * 0.38f)
+        lineTo(w * 0.5f, h * 0.18f)
+        lineTo(w * 0.5f, h * 0.82f)
+        lineTo(w * 0.28f, h * 0.62f)
+        lineTo(w * 0.1f, h * 0.62f)
+        close()
+    }
+    fillRounded(cone, tint)
+    val stroke = Stroke(width = w * 0.08f, cap = StrokeCap.Round)
+    drawArc(tint, -45f, 90f, false, topLeft = Offset(w * 0.4f, h * 0.3f), size = Size(w * 0.3f, h * 0.4f), style = stroke)
+    drawArc(tint, -50f, 100f, false, topLeft = Offset(w * 0.4f, h * 0.14f), size = Size(w * 0.52f, h * 0.72f), style = stroke)
 }

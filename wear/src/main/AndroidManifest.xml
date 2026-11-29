@@ -4,11 +4,15 @@
     <uses-feature android:name="android.hardware.type.watch" />
 
     <!--
-        No wake lock, no ambient mode and no background service, on purpose: everything here runs
-        only while the screen is on and the app is in front. Watches with a second, low-power chip
-        (OnePlus Watch) hand over to it whenever the Wear OS processor can sleep, so an app that
-        never holds it awake is what lets the watch spend its time on the efficient chip.
+        No ambient mode and no background work while the watch only shows the phone: everything
+        then runs only while the screen is on and the app is in front, so watches with a second,
+        low-power chip (OnePlus Watch) can spend their time on it. The one exception is the wearer
+        choosing to play on the watch: WatchPlaybackService then plays on with the screen off,
+        holding the processor only while it plays.
     -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <!-- Updates sent from the phone's "Exhale for Wear OS" settings (SelfUpdate). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -54,7 +58,10 @@
             </intent-filter>
         </activity>
 
-        <!-- The phone's Settings asking what is installed, and sending an update. -->
+        <!--
+            The phone's Settings asking what is installed, and sending an update; and the phone
+            driving the watch as its speaker.
+        -->
         <service
             android:name=".PhoneRequestListener"
             android:exported="true">
@@ -63,6 +70,13 @@
                 <data
                     android:host="*"
                     android:pathPrefix="/exhale/watch"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/exhale/speaker"
                     android:scheme="wear" />
             </intent-filter>
             <intent-filter>
@@ -77,5 +91,15 @@
         <receiver
             android:name=".InstallResultReceiver"
             android:exported="false" />
+
+        <!-- The watch as the speaker: plays what the phone hands it, read through the phone. -->
+        <service
+            android:name=".playback.WatchPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

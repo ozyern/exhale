@@ -45,6 +45,12 @@ data class NowPlaying(
     val sentAtMs: Long,
     val hasPrevious: Boolean,
     val hasNext: Boolean,
+    /** The device it plays on when that is not the phone (the paired PC); empty for the phone. */
+    val device: String = "",
+    /** True while this watch is the speaker. */
+    val watchSpeaker: Boolean = false,
+    /** Waiting for sound: a song just loaded, or the stream caught up with. */
+    val buffering: Boolean = false,
 ) {
     /** Where the song is now, carried on from [positionMs] while it plays. */
     fun positionAt(nowMs: Long): Long {
@@ -150,6 +156,8 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) : DataClien
             sentAtMs = map.getLong(keys.SENT_AT_MS),
             hasPrevious = map.getBoolean(keys.HAS_PREVIOUS, true),
             hasNext = map.getBoolean(keys.HAS_NEXT, true),
+            device = map.getString(keys.DEVICE).orEmpty(),
+            watchSpeaker = map.getBoolean(keys.WATCH_SPEAKER),
         )
         val asset = map.getAsset(keys.ARTWORK)
         if (asset == null) {

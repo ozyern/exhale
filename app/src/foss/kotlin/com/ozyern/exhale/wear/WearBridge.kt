@@ -7,6 +7,7 @@
 package com.ozyern.exhale.wear
 
 import android.content.Context
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import com.ozyern.exhale.models.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ class WearBridge(
     players: StateFlow<ExoPlayer?>,
     current: StateFlow<MediaMetadata?>,
     lyricsFor: (String) -> Flow<String?>,
+    streams: () -> DataSource.Factory,
 ) {
     fun start() = Unit
 

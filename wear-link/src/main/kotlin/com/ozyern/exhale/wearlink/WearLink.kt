@@ -34,6 +34,32 @@ object WearLink {
     /** Opens the watch app on the phone's say-so (`exhale-wear://<package>/update`). */
     const val UPDATE_URI_SCHEME = "exhale-wear"
 
+    /**
+     * The phone driving the watch as its speaker: a message on `SPEAKER_PATH/<command>`, one of
+     * [Speaker]'s commands. The watch answers each change of its player with [SPEAKER_STATUS_PATH].
+     */
+    const val SPEAKER_PATH = "/exhale/speaker"
+
+    /** Watch to phone: what the watch's own player is doing (a DataMap of [Keys]). */
+    const val SPEAKER_STATUS_PATH = "/exhale/speaker-status"
+
+    /**
+     * A Wearable channel the watch's player reads one song through. The watch writes the song's
+     * URI, its cache key, a byte position and a length (-1 to the end); the phone answers with
+     * [STREAM_OK] or [STREAM_FAILED], the length it can serve (-1 when unknown), then the bytes.
+     */
+    const val STREAM_PATH = "/exhale/stream"
+    const val STREAM_OK = 0
+    const val STREAM_FAILED = 1
+
+    /** What the phone tells the watch's player to do, as the last segment of [SPEAKER_PATH]. */
+    object Speaker {
+        /** DataMap: [Keys.TRACKS] (the song to play first), [Keys.POSITION_MS], [Keys.PLAYING]. */
+        const val LOAD = "load"
+        /** The phone took the music back: the watch stops and lets go of its player. */
+        const val STOP = "stop"
+    }
+
     object Keys {
         const val SONG_ID = "songId"
         const val TITLE = "title"
@@ -53,6 +79,22 @@ object WearLink {
         const val APK_SHA256 = "apkSha256"
         /** When the watch answered, so an answer left from an earlier ask is not taken as fresh. */
         const val ANSWERED_AT_MS = "answeredAtMs"
+
+        /**
+         * The device the song plays on when it is not the phone itself, such as the paired PC.
+         * Empty for the phone. The watch's buttons still go to the phone, which passes them on.
+         */
+        const val DEVICE = "device"
+        /** True while the watch is the speaker: the watch's own player is what plays. */
+        const val WATCH_SPEAKER = "watchSpeaker"
+        /** The songs for the watch's player, the playing one first (a DataMap list). */
+        const val TRACKS = "tracks"
+        /** The address the phone's player reads a song from, which the watch streams it by. */
+        const val URI = "uri"
+        /** The key the phone's caches know a song by. */
+        const val CACHE_KEY = "cacheKey"
+        /** The watch player's Player.STATE_*. */
+        const val STATE = "state"
     }
 
     /** Longest side of the artwork sent to the watch: sharp on a 480 px screen, small on the wire. */
@@ -67,6 +109,12 @@ sealed class Command {
     data class SeekTo(val positionMs: Long) : Command()
     /** The watch has just opened: send the current state again even if it has not changed. */
     data object Refresh : Command()
+    /** Play on the watch's own speaker or headphones, streamed from the phone. */
+    data object PlayOnWatch : Command()
+    /** Bring the music back from the watch to the phone, at the watch's place. */
+    data object PlayOnPhone : Command()
+    /** The crown turned: [steps] of volume up (positive) or down, on whatever is playing. */
+    data class Volume(val steps: Int) : Command()
 
     fun encode(): ByteArray = when (this) {
         TogglePlay -> "toggle"
@@ -74,6 +122,9 @@ sealed class Command {
         Previous -> "previous"
         is SeekTo -> "seek:$positionMs"
         Refresh -> "refresh"
+        PlayOnWatch -> "speaker:watch"
+        PlayOnPhone -> "speaker:phone"
+        is Volume -> "volume:$steps"
     }.toByteArray(Charsets.UTF_8)
 
     companion object {
@@ -85,6 +136,9 @@ sealed class Command {
                 text == "next" -> Next
                 text == "previous" -> Previous
                 text == "refresh" -> Refresh
+                text == "speaker:watch" -> PlayOnWatch
+                text == "speaker:phone" -> PlayOnPhone
+                text.startsWith("volume:") -> text.removePrefix("volume:").toIntOrNull()?.takeIf { it != 0 }?.let(::Volume)
                 text.startsWith("seek:") -> text.removePrefix("seek:").toLongOrNull()?.takeIf { it >= 0 }?.let(::SeekTo)
                 else -> null
             }
@@ -98,14 +152,22 @@ data class LyricLine(val timeMs: Long, val text: String)
 object Lyrics {
     private val stamp = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
 
+    /** A word's timing, `<00:12.34>` or with its end as well, `<00:12.340|00:12.900>`. */
+    private val wordStamp = Regex("""<\d{1,3}:\d{2}(?:[.:]\d{1,3})?(?:\|\d{1,3}:\d{2}(?:[.:]\d{1,3})?)?>""")
+
+    /** Who sings a line (`{agent:v1}`) and backing vocals (`{bg}`): markup, not words. */
+    private val voiceMark = Regex("""\{(?:agent:[^}]*|bg)}""")
+    private val spaces = Regex("""\s+""")
+
     /**
      * The timed lines of LRC [text], in order. A line with several stamps appears once at each;
-     * word-timing marks and blank lines are dropped. Unsynced text gives an empty list.
+     * word timing, voice markup and blank lines are dropped. Unsynced text gives an empty list.
      */
     fun parse(text: String?): List<LyricLine> {
         if (text.isNullOrBlank()) return emptyList()
         val lines = mutableListOf<LyricLine>()
-        text.lineSequence().forEach { raw ->
+        // Lyrics stored as one escaped string carry their line breaks as a literal backslash-n.
+        text.replace("\\n", "\n").lineSequence().forEach { raw ->
             val stamps = stamp.findAll(raw).toList()
             if (stamps.isEmpty()) return@forEach
             // Only the stamps at the start of the line time it; later ones are word timing.
@@ -117,15 +179,24 @@ object Lyrics {
                 end = match.range.last + 1
             }
             if (leading.isEmpty()) return@forEach
-            val words = raw.substring(end)
-                .replace(Regex("""<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>"""), "")
-                .replace(stamp, "")
-                .trim()
+            val words = words(raw.substring(end))
             if (words.isEmpty()) return@forEach
             leading.forEach { lines += LyricLine(it.toMillis(), words) }
         }
         return lines.sortedBy { it.timeMs }
     }
+
+    /**
+     * The sung words of a line's text, with every timing and voice mark taken out. A mark is
+     * removed without a space in its place: word-timed lines keep their own spaces between words,
+     * and a mark inside a word (one per syllable) must not split it.
+     */
+    internal fun words(line: String): String = line
+        .replace(wordStamp, "")
+        .replace(stamp, "")
+        .replace(voiceMark, "")
+        .replace(spaces, " ")
+        .trim()
 
     /** The index of the line being sung at [positionMs], or -1 before the first. */
     fun currentIndex(lines: List<LyricLine>, positionMs: Long): Int {
@@ -156,4 +227,14 @@ object Lyrics {
         }
         return (minutes * 60 + seconds) * 1000 + millis
     }
+}
+
+/** Which player the watch shows: the phone's own, or another device the phone is linked to. */
+object PlaybackSource {
+    /**
+     * True when the watch should show the other device (the paired PC): it has a song and the
+     * phone is not playing, and it is either playing or the phone has nothing of its own to show.
+     */
+    fun showOtherDevice(phoneHasSong: Boolean, phonePlaying: Boolean, otherHasSong: Boolean, otherPlaying: Boolean): Boolean =
+        otherHasSong && !phonePlaying && (otherPlaying || !phoneHasSong)
 }
