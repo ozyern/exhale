@@ -293,9 +293,10 @@ fun audioQualitySpecs(
     val shownBitrate = bitrate
         ?: if (lossless && sampleRate != null && bitDepth != null) sampleRate * bitDepth * (channels ?: 2) else null
     val tier = when {
-        lossless && isHiRes(sampleRate, bitDepth) -> "Hi-Res Lossless (above 16-bit or 48 kHz)"
-        lossless -> "Lossless (16-bit, up to 48 kHz)"
-        else -> "Lossy (compressed)"
+        // The tier alone: the bit depth and sample rate rows below already say what it means.
+        lossless && isHiRes(sampleRate, bitDepth) -> "Hi-Res Lossless"
+        lossless -> "Lossless"
+        else -> "Lossy"
     }
     return listOfNotNull(
         AudioSpec.QUALITY to tier,

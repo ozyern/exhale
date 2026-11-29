@@ -40,7 +40,7 @@ class AudioQualityLabelTest {
     @Test
     fun `spec sheet lists every known fact and derives lossless bitrate`() {
         val specs = audioQualitySpecs("audio/flac", null, null, 96_000, 24, 2, "Internet Archive").toMap()
-        assertEquals("Hi-Res Lossless (above 16-bit or 48 kHz)", specs[AudioSpec.QUALITY])
+        assertEquals("Hi-Res Lossless", specs[AudioSpec.QUALITY])
         assertEquals("FLAC", specs[AudioSpec.CODEC])
         assertEquals("24-bit", specs[AudioSpec.BIT_DEPTH])
         assertEquals("96 kHz", specs[AudioSpec.SAMPLE_RATE])
@@ -49,7 +49,7 @@ class AudioQualityLabelTest {
         assertEquals("Internet Archive", specs[AudioSpec.SOURCE])
 
         val lossy = audioQualitySpecs("audio/webm", "opus", 151_018, 48_000, null, null).toMap()
-        assertEquals("Lossy (compressed)", lossy[AudioSpec.QUALITY])
+        assertEquals("Lossy", lossy[AudioSpec.QUALITY])
         assertNull(lossy[AudioSpec.BIT_DEPTH])
         assertNull(lossy[AudioSpec.CHANNELS])
     }
