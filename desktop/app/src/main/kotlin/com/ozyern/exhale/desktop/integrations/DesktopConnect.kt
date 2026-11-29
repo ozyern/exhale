@@ -108,7 +108,7 @@ object DesktopConnect {
         // The phone carries the position forward between messages from [ConnectMessage.NowPlaying.sentAtMs].
         scope.launch {
             player.state
-                .map { s -> Snapshot(s.current?.id, s.isPlaying, s.seekGeneration, s.volume, s.index, s.queue.size) }
+                .map { s -> Snapshot(s.current?.id, s.isPlaying && !s.isLoading && !s.isBuffering, s.seekGeneration, s.volume, s.index, s.queue.size) }
                 .distinctUntilChanged()
                 .collect { sendState() }
         }
@@ -320,7 +320,10 @@ object DesktopConnect {
         val state: PlayerState = player.state.value
         return ConnectMessage.NowPlaying(
             track = state.current?.toTrack(),
-            playing = state.isPlaying,
+            // Only while the sound is really moving: a song still loading (or a stream waiting on
+            // data) said "playing", the phone ran its lyrics on ahead, and they jumped back to the
+            // start once the song began.
+            playing = state.isPlaying && !state.isLoading && !state.isBuffering,
             positionMs = (player.position.value * 1000).toLong(),
             volume = state.volume,
             // The phone shows what is up next; a few dozen is plenty and keeps the message small.
