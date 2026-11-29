@@ -207,6 +207,9 @@ class MainActivity : ComponentActivity() {
                     val introDone = {
                         introPlayedThisProcess = true
                         showIntro = false
+                        // The optional startup work waited for the intro, so it never competed
+                        // with the film for a frame.
+                        (application as App).initializeAfterFirstDraw()
                     }
                     when (introStyle) {
                         com.ozyern.exhale.constants.IntroStyle.LENS ->
@@ -216,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        window.decorView.doOnPreDraw {
+        if (!playIntro) window.decorView.doOnPreDraw {
             // A frame-clock callback runs before drawing. Post first, then wait for
             // the queue to become idle so optional startup never competes for that frame.
             window.decorView.post {
