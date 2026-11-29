@@ -177,6 +177,63 @@ class ConnectLinkTest {
         }
     }
 
+    /** Pairs a phone with [pc] on [port] the way the app does, and returns its store. */
+    private fun pairedPhone(pc: ConnectHost, hostStore: PairStore, port: Int): PairStore {
+        val phoneStore = PairStore(tempDir("phone-paired"))
+        val pairer = ConnectClient(phoneStore, { "Test Phone" }, { InetAddress.getLoopbackAddress() }, onStatus = {}, onMessage = {})
+        val code = pc.openPairing()
+        assertNull(pairer.pair(Beacon(hostStore.selfId, "Test PC", port).apply { host = "127.0.0.1" }, code))
+        pairer.stop()
+        return phoneStore
+    }
+
+    /** A phone that ends the link says why, and the PC's log carries it rather than a bare reset. */
+    @Test fun theSideThatClosesSaysWhy() {
+        val hostStore = PairStore(tempDir("host4"))
+        val port = freePort()
+        val log = CopyOnWriteArrayList<String>()
+        val host = ConnectHost(hostStore, { "Test PC" }, {}, { _, _ -> }, port = port, discoveryPort = freePort(), log = { log += it })
+        host.start()
+        try {
+            val phoneStore = pairedPhone(host, hostStore, port)
+            val connected = CountDownLatch(1)
+            val client = ConnectClient(phoneStore, { "Test Phone" }, { InetAddress.getLoopbackAddress() },
+                onStatus = { if (it is ConnectStatus.Connected) connected.countDown() }, onMessage = {})
+            client.start()
+            assertTrue(connected.await(5, TimeUnit.SECONDS))
+            client.stop()
+            val stopped = { log.firstOrNull { "connect stopped on this phone" in it } }
+            val deadline = System.currentTimeMillis() + 3_000
+            while (stopped() == null && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertTrue("$log", stopped()?.contains("the other side closed it: connect stopped on this phone") == true)
+            // The pairing link before it closed with its own reason too, not a bare "closed here".
+            assertTrue("$log", log.any { "the other side closed it: pairing done" in it })
+        } finally {
+            host.stop()
+        }
+    }
+
+    /** The app's status listener throwing on the loop's thread used to end the loop for good. */
+    @Test fun aThrowingStatusListenerDoesNotStopTheLink() {
+        val hostStore = PairStore(tempDir("host5"))
+        val port = freePort()
+        val host = ConnectHost(hostStore, { "Test PC" }, {}, { _, _ -> }, port = port, discoveryPort = freePort())
+        host.start()
+        try {
+            val phoneStore = pairedPhone(host, hostStore, port)
+            val client = ConnectClient(phoneStore, { "Test Phone" }, { InetAddress.getLoopbackAddress() },
+                onStatus = { error("listener bug") }, onMessage = {})
+            client.start()
+            val deadline = System.currentTimeMillis() + 5_000
+            while (!client.isConnected && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertTrue(client.isConnected)
+            assertTrue(phoneStore.selfId in host.connectedIds())
+            client.stop()
+        } finally {
+            host.stop()
+        }
+    }
+
     @Test fun aStrangerWithoutTheKeyIsTurnedAway() {
         val hostStore = PairStore(tempDir("host2"))
         val port = freePort()

@@ -107,6 +107,14 @@ sealed class ConnectMessage {
 
     @Serializable @SerialName("pong")
     data object Pong : ConnectMessage()
+
+    /**
+     * Sent just before a side closes the link, with why. A link one side ended for its own reasons
+     * otherwise reads on the other as a bare reset, and only the side that closed it knew the cause.
+     * Peers from before this message skip it as an unknown line.
+     */
+    @Serializable @SerialName("bye")
+    data class Bye(val reason: String) : ConnectMessage()
 }
 
 /** One message per line, so a reader never has to find where a message ends. */

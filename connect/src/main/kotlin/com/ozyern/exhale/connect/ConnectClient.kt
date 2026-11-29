@@ -60,7 +60,21 @@ class ConnectClient(
     /** Try again now rather than after the backoff. */
     fun nudge() = synchronized(lock) { lock.notifyAll() }
 
-    fun send(message: ConnectMessage): Boolean = link?.send(message) == true
+    /**
+     * Queues [message] for the PC; true when there is a link to send it on. The write happens on
+     * this client's own sender thread, in order: callers are the player and the UI on Android's
+     * main thread, where a socket write throws NetworkOnMainThreadException, and that ended every
+     * link the moment it came up while something was playing.
+     */
+    fun send(message: ConnectMessage): Boolean {
+        val current = link?.takeIf { it.isOpen } ?: return false
+        outbox.execute { current.send(message) }
+        return true
+    }
+
+    private val outbox = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "exhale-connect-send").apply { isDaemon = true }
+    }
 
     val isConnected: Boolean get() = link?.isOpen == true && link?.peerId != null
 
@@ -94,7 +108,7 @@ class ConnectClient(
             when (message) {
                 is ConnectMessage.Hello -> {
                     if (message.version != CONNECT_PROTOCOL_VERSION) {
-                        result.set(ConnectMessage.Rejected.Reason.VERSION); done.countDown(); l.close()
+                        result.set(ConnectMessage.Rejected.Reason.VERSION); done.countDown(); l.close("pairing: another protocol version")
                     } else {
                         nonce = message.nonce
                         l.send(ConnectMessage.PairRequest(store.selfId, selfName(), Pairing.codeProof(code, message.nonce, store.selfId)))
@@ -107,15 +121,15 @@ class ConnectClient(
                         result.set(null)
                     }
                     done.countDown()
-                    l.close()
+                    l.close(if (secret != null) "pairing done" else "pairing: the key did not open")
                 }
-                is ConnectMessage.Rejected -> { result.set(message.reason); done.countDown(); l.close() }
+                is ConnectMessage.Rejected -> { result.set(message.reason); done.countDown(); l.close("pairing rejected: ${message.reason}") }
                 else -> Unit
             }
         }, onClosed = { done.countDown() })
         pairing.start("exhale-connect-pair")
         done.await(10, TimeUnit.SECONDS)
-        pairing.close()
+        pairing.close("pairing: no answer in time")
         if (result.get() == null) {
             link?.close("paired with another PC") // Drop any link to an older PC; the loop picks the new one up at once.
             nudge()
@@ -235,7 +249,7 @@ class ConnectClient(
     private fun heartbeat() {
         while (running) {
             Thread.sleep(PING_EVERY_MS)
-            link?.takeIf { it.peerId != null }?.send(ConnectMessage.Ping)
+            if (isConnected) send(ConnectMessage.Ping)
         }
     }
 
@@ -255,7 +269,11 @@ class ConnectClient(
     private fun setStatus(next: ConnectStatus) {
         if (next == status) return
         status = next
-        onStatus(next)
+        // The app's listener runs on this loop's thread: one that throws must not end the loop,
+        // which would leave the phone never reconnecting until the app restarted.
+        runCatching { onStatus(next) }.onFailure { error ->
+            log("status listener failed on $next: ${error.javaClass.simpleName}: ${error.message}")
+        }
     }
 
     companion object {
