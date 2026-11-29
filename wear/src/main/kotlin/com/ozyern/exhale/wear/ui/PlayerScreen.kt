@@ -90,6 +90,15 @@ internal object WearColors {
     val Accent = Color(0xFFFF6482)
 }
 
+/** The volume panel closes after this long untouched. */
+private const val VOLUME_PANEL_IDLE_MS = 4_000L
+
+/** One step of the phone's media volume, about what a phone's 15-step slider moves. */
+private const val PHONE_VOLUME_STEP = 1f / 15f
+
+/** One step of the PC's 0..100 volume, as the phone passes the watch's steps on (4 a step). */
+private const val PC_VOLUME_STEP = 0.04f
+
 /** How long the output button waits on the phone before it gives up on a tap. */
 private const val OUTPUT_WAIT_MS = 6_000L
 
@@ -134,6 +143,26 @@ fun PlayerScreen(
         delay(1_400)
         volumeShownAt = 0L
     }
+    // The level as the phone (or the watch's own player) last reported it.
+    LaunchedEffect(nowPlaying?.volume) { nowPlaying?.volume?.let { volumeLevel = it } }
+    // The volume panel, from the button at the foot; it closes by itself once left alone.
+    var volumeOpen by remember { mutableStateOf(false) }
+    var volumeTouchedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(volumeOpen, volumeTouchedAt) {
+        if (!volumeOpen) return@LaunchedEffect
+        delay(VOLUME_PANEL_IDLE_MS)
+        volumeOpen = false
+    }
+    /**
+     * [steps] of volume from the crown or the panel. The new level shows at once: the watch's own
+     * player knows it; for the phone or the PC it is stepped here and corrected by their report.
+     */
+    fun stepVolume(steps: Int) {
+        val step = if (nowPlaying?.device.isNullOrEmpty()) PHONE_VOLUME_STEP else PC_VOLUME_STEP
+        val known = onVolume(steps)
+        volumeLevel = known ?: ((volumeLevel ?: nowPlaying?.volume ?: 0.5f) + steps * step).coerceIn(0f, 1f)
+        volumeTouchedAt = System.currentTimeMillis()
+    }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     BoxWithConstraints(
@@ -146,8 +175,9 @@ fun PlayerScreen(
                 val steps = (crownAccumulated / CROWN_PX_PER_STEP).toInt()
                 if (steps != 0) {
                     crownAccumulated -= steps * CROWN_PX_PER_STEP
-                    volumeLevel = onVolume(steps)
-                    volumeShownAt = System.currentTimeMillis()
+                    stepVolume(steps)
+                    // The panel shows the level itself; the edge readout is for the player alone.
+                    if (!volumeOpen) volumeShownAt = System.currentTimeMillis()
                 }
                 true
             }
@@ -257,11 +287,86 @@ fun PlayerScreen(
             enabled = nowPlaying != null,
             modifier = Modifier.placeAt(maxWidth / 2 + footSide, footY, footButton),
         ) { GlyphIcon(Glyph.Lyrics, footButton * 0.5f) }
+        // Between them, lowest on the screen: the volume.
+        GlassButton(
+            onClick = {
+                volumeOpen = true
+                volumeTouchedAt = System.currentTimeMillis()
+            },
+            contentDescription = stringResource(R.string.volume),
+            size = footButton,
+            enabled = nowPlaying != null,
+            modifier = Modifier.placeAt(maxWidth / 2, maxHeight * 0.9f, footButton),
+        ) { GlyphIcon(Glyph.Volume, footButton * 0.5f) }
 
         // The volume while the crown turns: an arc along the right edge, as the system draws it.
         if (volumeAlpha > 0.01f) {
             VolumeIndicator(level = volumeLevel, round = round, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = volumeAlpha })
         }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = volumeOpen,
+            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 500f), initialScale = 0.92f),
+            exit = fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(140), targetScale = 0.96f),
+        ) {
+            VolumePanel(
+                level = volumeLevel,
+                onStep = ::stepVolume,
+                onClose = { volumeOpen = false },
+            )
+        }
+    }
+}
+
+/**
+ * The volume over the player: the level as a ring with its percentage, and large − and + either
+ * side. The crown turns it too. A tap anywhere else closes it.
+ */
+@Composable
+private fun VolumePanel(level: Float?, onStep: (Int) -> Unit, onClose: () -> Unit) {
+    val eased by animateFloatAsState(level ?: 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "watchVolumePanel")
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+    ) {
+        val ring = maxWidth * 0.5f
+        val centreY = maxHeight * 0.5f
+        Canvas(Modifier.placeAt(maxWidth / 2, centreY, ring).size(ring)) {
+            val stroke = 7.dp.toPx()
+            val inset = stroke / 2
+            val arc = Size(size.width - stroke, size.height - stroke)
+            // A 270° ring open at the foot, filling clockwise from the lower left.
+            drawArc(Color.White.copy(alpha = 0.2f), 135f, 270f, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (level != null) {
+                drawArc(WearColors.Accent, 135f, 270f * eased, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            GlyphIcon(Glyph.Volume, 18.dp)
+            BasicText(
+                level?.let { "${kotlin.math.round(it.coerceIn(0f, 1f) * 100f).toInt()}%" } ?: "–",
+                style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            )
+        }
+        val button = maxWidth * 0.2f
+        val side = maxWidth * 0.36f
+        GlassButton(
+            onClick = { onStep(-1) },
+            contentDescription = "Volume down",
+            size = button,
+            modifier = Modifier.placeAt(maxWidth / 2 - side, centreY, button),
+        ) { BasicText("−", style = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)) }
+        GlassButton(
+            onClick = { onStep(1) },
+            contentDescription = "Volume up",
+            size = button,
+            modifier = Modifier.placeAt(maxWidth / 2 + side, centreY, button),
+        ) { BasicText("+", style = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)) }
     }
 }
 

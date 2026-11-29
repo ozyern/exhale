@@ -91,7 +91,28 @@ class MirrorPlayer(private val local: Player) : ForwardingPlayer(local) {
         if (listeners.isEmpty()) PcMirror.unregister(this)
     }
 
-    private val remote get() = PcMirror.remote
+    /**
+     * The device playing this player's song instead of the phone, if any: the PC while its song is
+     * mirrored here, or the watch while it is the speaker.
+     */
+    private val remote: Remote?
+        get() {
+            PcMirror.remote?.let { pc ->
+                return Remote(pc.playing, pc.positionAt(System.currentTimeMillis()), pc.track?.durationMs ?: 0) { action, value ->
+                    PhoneConnect.commandPc(action, value)
+                }
+            }
+            val watch = com.ozyern.exhale.wear.WatchHandoff.speaker ?: return null
+            val send = com.ozyern.exhale.wear.WatchHandoff.commandWatch ?: return null
+            return Remote(watch.playing, watch.positionAt(System.currentTimeMillis()), watch.durationMs, send)
+        }
+
+    private class Remote(
+        val playing: Boolean,
+        val positionMs: Long,
+        val durationMs: Long,
+        val send: (ConnectAction, Long?) -> Unit,
+    )
 
     override fun isPlaying(): Boolean = remote?.playing ?: super.isPlaying()
 
@@ -99,15 +120,13 @@ class MirrorPlayer(private val local: Player) : ForwardingPlayer(local) {
 
     override fun getPlaybackState(): Int = if (remote != null) Player.STATE_READY else super.getPlaybackState()
 
-    override fun getCurrentPosition(): Long =
-        remote?.positionAt(System.currentTimeMillis()) ?: super.getCurrentPosition()
+    override fun getCurrentPosition(): Long = remote?.positionMs ?: super.getCurrentPosition()
 
     override fun getContentPosition(): Long = currentPosition
 
-    override fun getBufferedPosition(): Long = remote?.let { duration } ?: super.getBufferedPosition()
+    override fun getBufferedPosition(): Long = if (remote != null) duration else super.getBufferedPosition()
 
-    override fun getDuration(): Long =
-        remote?.track?.durationMs?.takeIf { it > 0 } ?: super.getDuration()
+    override fun getDuration(): Long = remote?.durationMs?.takeIf { it > 0 } ?: super.getDuration()
 
     override fun getContentDuration(): Long = duration
 
@@ -151,14 +170,14 @@ class MirrorPlayer(private val local: Player) : ForwardingPlayer(local) {
         if (!command(ConnectAction.PREVIOUS)) super.seekToPreviousMediaItem()
     }
 
-    /** Sends [action] to the PC while mirroring; false when not, for the phone's own player. */
+    /** Sends [action] to the device playing; false when the phone plays, for its own player. */
     private fun command(action: ConnectAction, value: Long? = null): Boolean {
-        if (remote == null) return false
-        PhoneConnect.commandPc(action, value)
+        val target = remote ?: return false
+        target.send(action, value)
         return true
     }
 
-    /** Tells the screens' listeners the PC's state moved, as the phone's player would. */
+    /** Tells the listeners (the screens, the system's media controls) the other device's state moved. */
     internal fun dispatchChange(jumped: Boolean) {
         if (listeners.isEmpty()) return
         val playing = isPlaying

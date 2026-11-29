@@ -43,5 +43,33 @@ object WatchHandoff {
     internal fun report(watchName: String?, onWatch: Boolean) {
         _watchName.value = watchName
         _onWatch.value = onWatch && watchName != null
+        if (!onWatch) speaker = null
+    }
+
+    /** What the watch's player is doing while it is the speaker, as it last reported. */
+    class SpeakerStatus(
+        val playing: Boolean,
+        val positionMs: Long,
+        val durationMs: Long,
+        /** Wall clock when the report arrived, to carry the position on from. */
+        val receivedAtMs: Long,
+    ) {
+        fun positionAt(nowMs: Long): Long {
+            val at = positionMs + if (playing) (nowMs - receivedAtMs).coerceAtLeast(0) else 0
+            return if (durationMs > 0) at.coerceAtMost(durationMs) else at
+        }
+    }
+
+    /** Set by the Wear bridge while the watch plays: the phone's controls show and drive it. */
+    @Volatile var speaker: SpeakerStatus? = null
+        internal set
+
+    /** Sends the phone's transport to the watch's player; set by the Wear bridge. */
+    @Volatile internal var commandWatch: ((com.ozyern.exhale.connect.ConnectAction, Long?) -> Unit)? = null
+
+    /** The watch reported: the phone's screens and the system's media controls follow it. */
+    internal fun speakerChanged(status: SpeakerStatus?, jumped: Boolean) {
+        speaker = status
+        com.ozyern.exhale.phoneconnect.PcMirror.changed(jumped)
     }
 }

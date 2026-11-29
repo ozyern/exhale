@@ -103,8 +103,11 @@ class WearBridge(
     /** True while the watch is the speaker. Main thread. Reported to the phone's output sheet. */
     private var watchSpeaker = false
         set(value) {
+            val was = field
             field = value
             WatchHandoff.report(watchName, value)
+            // The phone's controls go back to showing its own player.
+            if (was && !value) WatchHandoff.speakerChanged(null, jumped = true)
         }
 
     /** The connected watch's name, null with none; refreshed on start and when the sheet asks. */
@@ -151,6 +154,8 @@ class WearBridge(
             changes.tryEmit(Unit)
         }.launchIn(scope)
         jobs += current.onEach { changes.tryEmit(Unit) }.launchIn(scope)
+        // The phone's controls (its player, notification, lock screen) driving the watch's player.
+        WatchHandoff.commandWatch = { action, value -> commandWatch(action, value) }
         // "Continue on watch" and "Play on this phone" from the phone's output sheet.
         jobs += WatchHandoff.requests.onEach { request ->
             when (request) {
@@ -192,6 +197,7 @@ class WearBridge(
         }
         jobs.forEach { it.cancel() }
         jobs.clear()
+        WatchHandoff.commandWatch = null
         watchName = null
         WatchHandoff.report(null, false)
         listening?.removeListener(this)
@@ -271,13 +277,22 @@ class WearBridge(
     private fun Command.goesToPc() = this == Command.TogglePlay || this == Command.Next ||
         this == Command.Previous || this is Command.SeekTo || this is Command.Volume
 
-    /** The phone's media volume, a step per crown notch, showing the system's slider as keys do. */
+    /** The phone's media volume, a step per crown notch or button press on the watch. */
     private fun adjustPhoneVolume(steps: Int) {
         val audio = context.getSystemService(android.media.AudioManager::class.java) ?: return
         val direction = if (steps > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER
         repeat(kotlin.math.abs(steps).coerceAtMost(MAX_VOLUME_STEPS)) {
             runCatching { audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direction, 0) }
         }
+        // The watch shows the level it lands on.
+        changes.tryEmit(Unit)
+    }
+
+    /** The phone's media volume, 0..1, or null when it cannot be read. */
+    private fun phoneVolume(): Float? {
+        val audio = context.getSystemService(android.media.AudioManager::class.java) ?: return null
+        val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: return null
+        return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
     }
 
     /**
@@ -324,6 +339,27 @@ class WearBridge(
         publishNowPlaying(force = true)
     }
 
+    /** The phone's transport, for the watch's player while it is the speaker. */
+    private fun commandWatch(action: ConnectAction, value: Long?) {
+        if (!watchSpeaker) return
+        val status = watchStatus
+        when (action) {
+            ConnectAction.PLAY -> sendToWatch(WearLink.Speaker.PLAY)
+            ConnectAction.PAUSE -> sendToWatch(WearLink.Speaker.PAUSE)
+            ConnectAction.TOGGLE -> sendToWatch(if (status?.playing == true) WearLink.Speaker.PAUSE else WearLink.Speaker.PLAY)
+            ConnectAction.NEXT -> sendToWatch(WearLink.Speaker.NEXT)
+            ConnectAction.PREVIOUS -> sendToWatch(WearLink.Speaker.PREVIOUS)
+            ConnectAction.SEEK -> value?.let { sendToWatch(WearLink.Speaker.SEEK, it.toString().encodeToByteArray()) }
+            ConnectAction.SKIP_TO -> value?.toInt()?.let { offset ->
+                // The watch has no queue jump: a step at a time, which is all a notification asks for.
+                repeat(kotlin.math.abs(offset).coerceAtMost(MAX_SKIP)) {
+                    sendToWatch(if (offset > 0) WearLink.Speaker.NEXT else WearLink.Speaker.PREVIOUS)
+                }
+            }
+            ConnectAction.VOLUME -> Unit
+        }
+    }
+
     /** Takes the music back from the watch, at the watch's place; plays on here when [resumeHere]. */
     private suspend fun stopWatchSpeaker(resumeHere: Boolean) {
         if (!watchSpeaker) return
@@ -363,8 +399,16 @@ class WearBridge(
             return
         }
         // A watch still playing after this phone's player came back up is still the speaker.
+        val previous = watchStatus
         watchSpeaker = true
         watchStatus = status
+        val now = System.currentTimeMillis()
+        val jumped = previous == null || previous.songId != status.songId ||
+            kotlin.math.abs(previous.positionAt(now) - status.positionAt(now)) > JUMP_MS
+        WatchHandoff.speakerChanged(
+            WatchHandoff.SpeakerStatus(status.playing, status.positionMs, status.durationMs, status.receivedAtMs),
+            jumped,
+        )
         val player = players.value
         if (player != null && player.currentMediaItem?.mediaId != status.songId) {
             // The watch moved on by itself: the phone's queue follows, paused, so its screens and
@@ -410,6 +454,7 @@ class WearBridge(
                 map.putBoolean(keys.HAS_PREVIOUS, true)
                 map.putBoolean(keys.HAS_NEXT, pc.queue.size > 1)
                 map.putString(keys.DEVICE, PhoneConnect.pcName().orEmpty())
+                map.putFloat(keys.VOLUME, (pc.volume / 100f).coerceIn(0f, 1f))
                 art = track.id to track.artworkUrl
             }
             song != null && player != null -> {
@@ -427,6 +472,7 @@ class WearBridge(
                 map.putBoolean(keys.HAS_NEXT, player.hasNextMediaItem())
                 map.putString(keys.DEVICE, "")
                 map.putBoolean(keys.WATCH_SPEAKER, watchSpeaker)
+                phoneVolume()?.let { map.putFloat(keys.VOLUME, it) }
                 art = song.id to song.thumbnailUrl
             }
             else -> map.putString(keys.SONG_ID, "")
@@ -615,5 +661,9 @@ class WearBridge(
         const val PC_VOLUME_STEP = 4
         const val MAX_VOLUME_STEPS = 5
         const val DEFAULT_WATCH_NAME = "Watch"
+        /** The watch's position moving by more than this between reports is a seek, not playback. */
+        const val JUMP_MS = 1_500L
+        /** The most single skips a queue jump is sent to the watch as. */
+        const val MAX_SKIP = 10
     }
 }

@@ -58,6 +58,13 @@ object WearLink {
         const val LOAD = "load"
         /** The phone took the music back: the watch stops and lets go of its player. */
         const val STOP = "stop"
+        /** The phone's controls (its notification, lock screen, headset) driving the watch's player. */
+        const val PLAY = "play"
+        const val PAUSE = "pause"
+        const val NEXT = "next"
+        const val PREVIOUS = "previous"
+        /** Payload: the position in ms, as decimal text. */
+        const val SEEK = "seek"
     }
 
     object Keys {
@@ -95,6 +102,8 @@ object WearLink {
         const val CACHE_KEY = "cacheKey"
         /** The watch player's Player.STATE_*. */
         const val STATE = "state"
+        /** The volume of whatever is playing (the phone's media volume, or the PC's), 0..1; absent when unknown. */
+        const val VOLUME = "volume"
     }
 
     /** Longest side of the artwork sent to the watch: sharp on a 480 px screen, small on the wire. */

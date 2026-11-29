@@ -1066,7 +1066,8 @@ class MusicService :
             .debounce(300)
             .distinctUntilChanged()
             .collect(scope) {
-                if (player.playbackState == Player.STATE_READY) {
+                // Not merely ready: a paused song at 0:00 got a running clock from here on every start.
+                if (player.isPlaying) {
                     currentSong.value?.let { song ->
                         updateDiscordRPC(song, true)
                     }
@@ -1410,7 +1411,9 @@ class MusicService :
         }
         mediaSession =
             MediaLibrarySession
-                .Builder(this, player, mediaLibrarySessionCallback)
+                // The system's media controls read the player through the mirror: while the PC or the
+                // watch plays, they show that device's progress and play state, and drive it.
+                .Builder(this, com.ozyern.exhale.phoneconnect.MirrorPlayer(player), mediaLibrarySessionCallback)
                 .setSessionActivity(
                     PendingIntent.getActivity(
                         this,
@@ -3022,9 +3025,14 @@ class MusicService :
             } else {
                 audioResources.releaseWifiLock()
             }
-            if (!player.isPlaying && !events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
-                scope.launch {
-                    discordRpc?.close()
+            // Paused (or stopped at the start of a song): Discord's clock must stop with it, or it
+            // counts on from where it was forever. After a moment, so the gap between two songs
+            // does not take the status down and put it straight back.
+            if (!player.isPlaying) {
+                discordUpdateJob?.cancel()
+                discordUpdateJob = scope.launch {
+                    delay(DISCORD_PAUSE_GRACE_MS)
+                    if (!player.isPlaying) discordRpc?.close()
                 }
             }
         }
@@ -3669,8 +3677,13 @@ class MusicService :
         val activityType = if (advancedMode) dataStore.get(DiscordActivityTypeKey, "listening") else "listening"
         val activityName = if (advancedMode) dataStore.get(DiscordActivityNameKey, "") else ""
 
+        // Discord runs a timer from the start time it is given: only ever send one while the song
+        // is really playing. Every caller goes through here, including ones that looked the song
+        // up first and may land just after a pause.
+        if (!player.isPlaying) return
         discordUpdateJob?.cancel()
         discordUpdateJob = scope.launch {
+            if (!player.isPlaying) return@launch
             discordRpc?.updateSong(
                 song,
                 player.currentPosition,
@@ -4640,7 +4653,7 @@ class MusicService :
         _playerFlow.value = player
 
         try {
-            (mediaSession as MediaSession).player = player
+            (mediaSession as MediaSession).player = com.ozyern.exhale.phoneconnect.MirrorPlayer(player)
         } catch (e: Exception) {
             timber.log.Timber.e(e, "Failed to swap player in MediaSession")
         }
@@ -4757,6 +4770,8 @@ class MusicService :
     private val scrobbleCoordinator = ScrobbleCoordinator()
 
     companion object {
+        /** How long a pause lasts before the Discord status is taken down (not between two songs). */
+        private const val DISCORD_PAUSE_GRACE_MS = 1_500L
         /** Songs ahead of the playing one whose FLAC copy is searched for in advance. */
         private const val ARCHIVE_PREFETCH_AHEAD = 2
         /** Below this much left, a copy found mid-song waits for the next play instead. */

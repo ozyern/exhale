@@ -75,6 +75,11 @@ object Speaker {
                 }
             }
             WearLink.Speaker.STOP -> release()
+            WearLink.Speaker.PLAY -> if (player?.playWhenReady == false) togglePlay()
+            WearLink.Speaker.PAUSE -> player?.pause()
+            WearLink.Speaker.NEXT -> next()
+            WearLink.Speaker.PREVIOUS -> previous()
+            WearLink.Speaker.SEEK -> payload?.decodeToString()?.toLongOrNull()?.let(::seekTo)
         }
     }
 
@@ -120,6 +125,13 @@ object Speaker {
 
     /** Tells the phone exactly where the watch is, just before the music goes back to it. */
     fun reportPlace() = report()
+
+    /** The watch's own media volume, 0..1, or null when it cannot be read. */
+    private fun watchVolume(context: Context): Float? {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return null
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: return null
+        return audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+    }
 
     /** The crown while the watch is the speaker: [steps] of the watch's own media volume. */
     fun nudgeVolume(context: Context, steps: Int): Float? {
@@ -200,6 +212,7 @@ object Speaker {
             device = "",
             watchSpeaker = true,
             buffering = p.playbackState == Player.STATE_BUFFERING,
+            volume = app?.let(::watchVolume),
         )
     }
 

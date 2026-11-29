@@ -51,6 +51,8 @@ data class NowPlaying(
     val watchSpeaker: Boolean = false,
     /** Waiting for sound: a song just loaded, or the stream caught up with. */
     val buffering: Boolean = false,
+    /** The volume of whatever plays, 0..1, or null when the phone did not say. */
+    val volume: Float? = null,
 ) {
     /** Where the song is now, carried on from [positionMs] while it plays. */
     fun positionAt(nowMs: Long): Long {
@@ -158,6 +160,7 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) : DataClien
             hasNext = map.getBoolean(keys.HAS_NEXT, true),
             device = map.getString(keys.DEVICE).orEmpty(),
             watchSpeaker = map.getBoolean(keys.WATCH_SPEAKER),
+            volume = if (map.containsKey(keys.VOLUME)) map.getFloat(keys.VOLUME).coerceIn(0f, 1f) else null,
         )
         val asset = map.getAsset(keys.ARTWORK)
         if (asset == null) {
