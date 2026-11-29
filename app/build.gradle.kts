@@ -192,6 +192,8 @@ android {
     // token tests warrant.
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric tests read the app's assets (the schemas ForeignSchemaRepair works from).
+        unitTests.isIncludeAndroidResources = true
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
@@ -435,6 +437,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)
+    // The upgrade from Exhale master's library, tested on the JVM (MasterLibraryUpgradeTest).
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)

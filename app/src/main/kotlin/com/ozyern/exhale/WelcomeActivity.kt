@@ -75,7 +75,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Forum
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFEllipsisBubble
 import com.ozyern.exhale.ui.ios.compat.Button
 import androidx.compose.material3.ButtonDefaults
@@ -458,29 +457,12 @@ fun WelcomePagerScreen(onFinished: () -> Unit) {
                             iconTint = Color(0xFF8d6e00),
                             title = "Star on GitHub",
                             description = "Help us reach more people by starring our repository.",
-                            shape = topCardShape,
+                            shape = RoundedCornerShape(20.dp),
                             control = {
                                 SymbolIcon(symbol = sf("chevron.right"), contentDescription = null, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             onClick = {
                                 uriHandler.safeOpenUri(context, "https://github.com/ozyern/exhale")
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        PermissionCard(
-                            icon = rememberVectorPainter(SfSymbols.Monochrome.SFEllipsisBubble),
-                            iconColor = Color(0xFF67d4ff),
-                            iconTint = Color(0xFF004e5d),
-                            title = "Built on Convx",
-                            description = "Exhale is built on Convx by CosmicTaser. Go give it a look.",
-                            shape = bottomCardShape,
-                            control = {
-                                SymbolIcon(symbol = sf("chevron.right"), contentDescription = null, tint = AppTheme.colorScheme.onSurfaceVariant)
-                            },
-                            onClick = {
-                                uriHandler.safeOpenUri(context, "https://github.com/cosmictaserdev-creator/Convx")
                             }
                         )
 

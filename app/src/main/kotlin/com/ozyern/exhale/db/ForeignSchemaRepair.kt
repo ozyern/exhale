@@ -29,9 +29,16 @@ import java.io.File
  * their defaults. Tables only master has (its tags) are left alone. The views are made again and
  * the identity Room checks is set to this build's, so its own upgrades then run from there as if
  * the file had always been its own. A library that is already this build's is not touched.
+ *
+ * Before anything is changed, the library is copied whole to `song.db.before-upgrade`
+ * ([BACKUP_SUFFIX]), so a repair that fails, or a phone switched off half way, can never cost
+ * anyone their library: the copy is there to put back.
  */
 internal object ForeignSchemaRepair {
     private const val TAG = "ForeignSchemaRepair"
+
+    /** The untouched copy of master's library, kept beside it. */
+    const val BACKUP_SUFFIX = ".before-upgrade"
 
     /** The versions at which master's schema and this build's differ, with this build's for each. */
     private val DIVERGENT_VERSIONS = 23..27
@@ -58,6 +65,7 @@ internal object ForeignSchemaRepair {
                 .filter { entity -> columnsOf(db, entity.getString("tableName")) != expectedColumns(entity) }
             if (mismatched.isEmpty()) return
             Log.i(TAG, "Library at version $version is not this build's: rebuilding ${mismatched.map { it.getString("tableName") }}")
+            backUp(db, file)
 
             db.execSQL("PRAGMA foreign_keys = OFF")
             db.beginTransaction()
@@ -101,6 +109,21 @@ internal object ForeignSchemaRepair {
         } finally {
             db.close()
         }
+    }
+
+    /**
+     * Copies the library, as it is now, beside itself. Everything in the write-ahead log is folded
+     * into the file first, so the one copy holds it all. An existing copy is kept: it is the
+     * oldest, untouched one.
+     */
+    private fun backUp(db: SQLiteDatabase, file: File) {
+        val backup = File(file.path + BACKUP_SUFFIX)
+        if (backup.exists()) return
+        db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        val partial = File(backup.path + ".part")
+        file.copyTo(partial, overwrite = true)
+        check(partial.renameTo(backup)) { "could not keep a copy of the library before the upgrade" }
+        Log.i(TAG, "Kept a copy of the library at ${backup.name}")
     }
 
     /** Remakes [entity]'s table in this build's shape, carrying over the columns the two share. */
