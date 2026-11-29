@@ -102,6 +102,14 @@ sealed class ConnectMessage {
     @Serializable @SerialName("library")
     data class Library(val likes: List<LikeEntry> = emptyList(), val plays: List<PlayEntry> = emptyList(), val full: Boolean = false) : ConnectMessage()
 
+    /**
+     * The timed lyrics (LRC) of the song the sender is playing, so the other side can show them in
+     * step with it. Sent when they are known for a new song, and again when a link opens. Empty
+     * [lrc] means the song has none. Peers from before this message skip it as an unknown line.
+     */
+    @Serializable @SerialName("lyrics")
+    data class Lyrics(val songId: String, val lrc: String) : ConnectMessage()
+
     @Serializable @SerialName("ping")
     data object Ping : ConnectMessage()
 

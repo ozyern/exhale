@@ -23,6 +23,7 @@ class ConnectProtocolTest {
             ConnectMessage.Handoff(listOf(track), 0, 12_345),
             ConnectMessage.Rejected(ConnectMessage.Rejected.Reason.WRONG_CODE),
             ConnectMessage.Ping,
+            ConnectMessage.Lyrics("abc123", "[00:01.00]First line\n[00:04.50]Second"),
         )
         for (message in messages) {
             val line = ConnectCodec.encode(message)

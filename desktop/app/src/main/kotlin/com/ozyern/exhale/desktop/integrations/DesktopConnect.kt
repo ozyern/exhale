@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -55,6 +56,13 @@ object DesktopConnect {
     /** What the connected phone is playing, and which phone: drives the PC's remote for it. */
     val phone: StateFlow<Pair<String, ConnectMessage.NowPlaying>?> = _phone.asStateFlow()
 
+    private val _phoneLyrics = MutableStateFlow<ConnectMessage.Lyrics?>(null)
+    /** The timed lyrics of what the phone is playing, as it sent them; check the song id. */
+    val phoneLyrics: StateFlow<ConnectMessage.Lyrics?> = _phoneLyrics.asStateFlow()
+
+    /** The lyrics of this PC's song, last told to the phones: sent again when a phone comes in. */
+    @Volatile private var ownLyrics: ConnectMessage.Lyrics? = null
+
     private var host: ConnectHost? = null
     private var library: LibrarySync? = null
     /** The history's newest song as last seen, so a change at the top reads as a new play. */
@@ -77,7 +85,10 @@ object DesktopConnect {
                 _devices.value = devices
                 _connected.value = host?.connectedIds().orEmpty()
                 val phone = _phone.value
-                if (phone != null && phone.first !in _connected.value) _phone.value = null
+                if (phone != null && phone.first !in _connected.value) {
+                    _phone.value = null
+                    _phoneLyrics.value = null
+                }
             },
             onMessage = { peerId, message -> scope.launch(Dispatchers.Main) { handle(peerId, message) } },
             log = ::logConnect,
@@ -87,6 +98,7 @@ object DesktopConnect {
                 host?.send(peerId, nowPlaying(player))
                 // Likes and history both ways: everything once on arrival, then changes as they happen.
                 host?.send(peerId, sync.snapshot())
+                ownLyrics?.let { host?.send(peerId, it) }
             },
         )
         host = created
@@ -99,6 +111,25 @@ object DesktopConnect {
                 .map { s -> Snapshot(s.current?.id, s.isPlaying, s.seekGeneration, s.volume, s.index, s.queue.size) }
                 .distinctUntilChanged()
                 .collect { sendState() }
+        }
+        // The playing song's lyrics, for the phone (and its watch) to show in step with it. Asked
+        // once the duration is known, as the player's own lyrics are, so both share one lookup.
+        scope.launch {
+            player.state
+                .map { s -> s.current?.let { it to (s.durationSeconds > 0) } }
+                .distinctUntilChanged()
+                .collectLatest { pair ->
+                    val (song, durationKnown) = pair ?: return@collectLatest
+                    if (!durationKnown) return@collectLatest
+                    val lyrics = runCatching {
+                        com.ozyern.exhale.desktop.lyrics.LyricsRepository.lyricsFor(song, player.state.value.durationSeconds.toInt())
+                    }.getOrNull()
+                    val message = ConnectMessage.Lyrics(song.id, lyrics?.toLrc().orEmpty())
+                    if (message != ownLyrics) {
+                        ownLyrics = message
+                        host?.broadcast(message)
+                    }
+                }
         }
         // Likes: whatever changed here since last time is told to the phone.
         scope.launch(Dispatchers.IO) {
@@ -240,6 +271,7 @@ object DesktopConnect {
             // On this PC's clock: the phone's may be seconds off, which showed as a jumpy position.
             is ConnectMessage.NowPlaying -> _phone.value = peerId to message.receivedNow()
             is ConnectMessage.Library -> applyLibrary(message)
+            is ConnectMessage.Lyrics -> _phoneLyrics.value = message
             else -> Unit
         }
     }
@@ -309,6 +341,15 @@ object DesktopConnect {
     )
 
     private const val QUEUE_SENT = 50
+}
+
+/** Timed lines as LRC, the form the phone reads; nothing for lyrics that are not timed. */
+private fun com.ozyern.exhale.desktop.lyrics.Lyrics.toLrc(): String {
+    val synced = this as? com.ozyern.exhale.desktop.lyrics.Lyrics.Synced ?: return ""
+    return synced.lines.joinToString("\n") { line ->
+        val centis = line.timeMs.coerceAtLeast(0) / 10
+        "[%02d:%02d.%02d]%s".format(centis / 6000, centis / 100 % 60, centis % 100, line.text)
+    }
 }
 
 internal fun SongItem.toTrack() = ConnectTrack(

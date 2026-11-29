@@ -52,6 +52,13 @@ object PhoneConnect {
     /** What the connected PC is playing: drives the phone's remote for it. */
     val pc: StateFlow<ConnectMessage.NowPlaying?> = _pc.asStateFlow()
 
+    private val _pcLyrics = MutableStateFlow<ConnectMessage.Lyrics?>(null)
+    /** The timed lyrics of what the PC is playing, as it sent them; check the song id. */
+    val pcLyrics: StateFlow<ConnectMessage.Lyrics?> = _pcLyrics.asStateFlow()
+
+    /** The lyrics of the phone's own song, last told to the PC: sent again when a link opens. */
+    @Volatile private var ownLyrics: ConnectMessage.Lyrics? = null
+
     /** The playback side: what the phone is playing, and how to obey the PC. */
     interface Player {
         fun nowPlaying(): ConnectMessage.NowPlaying
@@ -97,8 +104,10 @@ object PhoneConnect {
                     // Just in: tell the PC what is playing here, and swap libraries.
                     main.post { player?.let(::snapshotOf)?.let { client?.send(it) } }
                     library?.let { client?.send(it.snapshot()) }
+                    ownLyrics?.let { client?.send(it) }
                 } else {
                     _pc.value = null
+                    _pcLyrics.value = null
                 }
             },
             onMessage = { message -> main.post { handle(message) } },
@@ -130,6 +139,14 @@ object PhoneConnect {
     private fun snapshotOf(player: Player): ConnectMessage.NowPlaying? = runCatching { player.nowPlaying() }
         .onFailure { android.util.Log.w("ExhaleConnect", "could not read what is playing", it) }
         .getOrNull()
+
+    /** The phone's song has these lyrics (empty: none): the PC shows them in step with it. */
+    fun lyricsChanged(songId: String, lrc: String) {
+        val message = ConnectMessage.Lyrics(songId, lrc)
+        if (message == ownLyrics) return
+        ownLyrics = message
+        if (client?.isConnected == true) client?.send(message)
+    }
 
     /** Try to reach the PC now rather than after the backoff (the app came back to the front). */
     fun nudge() = client?.nudge()
@@ -196,6 +213,7 @@ object PhoneConnect {
             is ConnectMessage.Command -> player?.command(message)
             is ConnectMessage.Handoff -> player?.handoff(message)
             is ConnectMessage.Library -> library?.apply(message)
+            is ConnectMessage.Lyrics -> _pcLyrics.value = message
             else -> Unit
         }
     }

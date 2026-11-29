@@ -16,6 +16,10 @@ import com.ozyern.exhale.playback.MusicService
 import com.ozyern.exhale.playback.queues.ListQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -29,8 +33,23 @@ class PhoneConnectBridge(
 ) : PhoneConnect.Player, Player.Listener {
     private var listening: ExoPlayer? = null
     private var follow: Job? = null
+    private var lyrics: Job? = null
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun start() {
+        // The playing song's lyrics, for the PC to show in step with it.
+        lyrics = scope.launch {
+            val database = runCatching {
+                org.koin.core.context.GlobalContext.get().get<com.ozyern.exhale.db.MusicDatabase>()
+            }.getOrNull() ?: return@launch
+            service.currentMediaMetadata
+                .map { it?.id }
+                .distinctUntilChanged()
+                .flatMapLatest { id ->
+                    if (id == null) flowOf(null) else database.lyrics(id).map { id to it?.lyrics.orEmpty() }
+                }
+                .collect { pair -> pair?.let { (id, lrc) -> PhoneConnect.lyricsChanged(id, lrc) } }
+        }
         follow = scope.launch {
             service.playerFlow.collect { next ->
                 listening?.removeListener(this@PhoneConnectBridge)
@@ -44,6 +63,7 @@ class PhoneConnectBridge(
 
     fun stop() {
         follow?.cancel()
+        lyrics?.cancel()
         listening?.removeListener(this)
         listening = null
         PhoneConnect.detach(this)

@@ -86,7 +86,7 @@ fun rememberShowsOtherDevice(): Boolean {
 /**
  * What the paired PC is playing, live: its song, "On <PC>" with the time, a hairline of progress
  * that moves with the song, play/pause for the PC, and "Play here" to carry the song on on this
- * phone. Tapping it opens Connected devices.
+ * phone. Tapping it opens the PC's song large, with its lyrics in step.
  */
 @Composable
 fun OtherDevicePill(

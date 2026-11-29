@@ -1284,8 +1284,8 @@ internal fun AppRootContent(
                                         }
                                 )
                                 com.ozyern.exhale.ui.player.OtherDevicePill(
-                                    visible = showsOtherDevice && !playerAboveBars,
-                                    onOpen = { navController.navigate("settings/connected_devices") },
+                                    visible = showsOtherDevice && !playerAboveBars && currentRoute != "other_device",
+                                    onOpen = { navController.navigate("other_device") },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .widthIn(max = 500.dp)

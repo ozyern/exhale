@@ -66,11 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.connect.ConnectAction
-import com.ozyern.exhale.connect.ConnectMessage
-import com.ozyern.exhale.connect.positionAt
 import com.ozyern.exhale.desktop.player.DesktopPlayer
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.LoadingRing
@@ -103,6 +99,8 @@ fun PlayerBar(
     onArtBounds: (Rect) -> Unit,
     artAlpha: () -> Float,
     modifier: Modifier = Modifier,
+    /** Opens the phone's song large, with its lyrics, while the bar shows the phone. */
+    onOpenOtherDevice: () -> Unit = {},
 ) {
     val backdrop = LocalAppBackdrop.current ?: return
     val shape = RoundedCornerShape(percent = 50)
@@ -110,9 +108,7 @@ fun PlayerBar(
     val hasSong = song != null
     // The phone's playback takes the bar while it plays and this PC does not: the bar then shows
     // it live and its buttons drive the phone.
-    val phone by com.ozyern.exhale.desktop.integrations.DesktopConnect.phone.collectAsState()
-    val connected by com.ozyern.exhale.desktop.integrations.DesktopConnect.connected.collectAsState()
-    val remote = phone?.takeIf { (id, np) -> id in connected && np.track != null && !state.isPlaying && (np.playing || !hasSong) }?.second
+    val remote = rememberOtherDevice(pcPlaying = state.isPlaying, pcHasSong = hasSong)
 
     Row(
         modifier
@@ -139,7 +135,7 @@ fun PlayerBar(
             BarButton(TransportIcons.Forward, "Next on phone", iconSize = 26) { command(ConnectAction.NEXT, null) }
             BarToggle(TransportIcons.Repeat, "Repeat", active = false, enabled = false, onClick = {})
             Spacer(Modifier.width(10.dp))
-            OtherDeviceSlot(remote, modifier = Modifier.weight(1f).fillMaxHeight())
+            OtherDeviceSlot(remote, onOpen = onOpenOtherDevice, modifier = Modifier.weight(1f).fillMaxHeight())
         } else {
             BarToggle(TransportIcons.Shuffle, "Shuffle", active = state.shuffle, enabled = hasSong, onClick = player::toggleShuffle)
             BarButton(TransportIcons.Backward, "Previous", enabled = hasSong, iconSize = 26, onClick = player::previous)
@@ -279,82 +275,6 @@ private fun NowPlayingSlot(
             )
         }
     }
-}
-
-/**
- * What the paired phone plays, while it has the bar: cover, title and "On <phone> · time", the
- * song's progress as the same hairline, moving once a second from the phone's last word, and
- * "Play here" to carry the song on on this PC.
- */
-@Composable
-private fun OtherDeviceSlot(remote: ConnectMessage.NowPlaying, modifier: Modifier) {
-    val track = remote.track ?: return
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(remote) {
-        now = System.currentTimeMillis()
-        while (remote.playing) {
-            delay(1_000L - now % 1_000L)
-            now = System.currentTimeMillis()
-        }
-    }
-    val positionMs = remote.positionAt(now)
-    val durationMs = track.durationMs
-    val phoneName = com.ozyern.exhale.desktop.integrations.DesktopConnect.connectedPhoneName() ?: "phone"
-    Box(modifier.padding(vertical = 4.dp)) {
-        Row(Modifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-            ) {
-                AsyncImage(track.artworkUrl?.resizedThumbnail(240), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.width(10.dp))
-            AnimatedContent(
-                targetState = track,
-                contentKey = { it.id },
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-                label = "bar_other_device_song",
-                modifier = Modifier.weight(1f),
-            ) { current ->
-                Column(verticalArrangement = Arrangement.Center) {
-                    Text(current.title, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "On $phoneName · ${clock(positionMs)}" + if (durationMs > 0) " / ${clock(durationMs)}" else "",
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            BarButton(TransportIcons.Play, "Play here") {
-                com.ozyern.exhale.desktop.integrations.DesktopConnect.takeOverFromPhone()
-            }
-        }
-        val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-        val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        val rail = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-        androidx.compose.foundation.Canvas(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 6.dp)
-                .offset(y = 5.dp)
-                .height(3.dp),
-        ) {
-            val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-            drawRoundRect(rail, cornerRadius = radius)
-            drawRoundRect(fill, size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height), cornerRadius = radius)
-        }
-    }
-}
-
-private fun clock(ms: Long): String {
-    val seconds = (ms / 1000).coerceAtLeast(0)
-    return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
 /** Where the sound goes: every output Windows offers, the one in use ticked. */

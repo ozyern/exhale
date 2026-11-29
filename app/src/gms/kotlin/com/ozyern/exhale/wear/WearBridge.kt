@@ -154,8 +154,16 @@ class WearBridge(
             .launchIn(scope)
         // A burst of player events (a skip is several) goes out as one update.
         jobs += changes.debounce(250).onEach { publishNowPlaying() }.launchIn(scope)
+        // The shown song's lyrics: the PC sends its own; the phone's come from its library.
         jobs += shownSongId
-            .flatMapLatest { id -> if (id == null) flowOf(null to null) else lyricsFor(id).map { id to it } }
+            .flatMapLatest { id ->
+                when {
+                    id == null -> flowOf(null to null)
+                    else -> kotlinx.coroutines.flow.combine(lyricsFor(id), PhoneConnect.pcLyrics) { own, pc ->
+                        id to (pc?.takeIf { it.songId == id && it.lrc.isNotBlank() }?.lrc ?: own)
+                    }
+                }
+            }
             .distinctUntilChanged()
             .onEach { (id, lyrics) -> publishLyrics(id, lyrics) }
             .launchIn(scope)
