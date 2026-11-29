@@ -40,6 +40,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -172,6 +173,8 @@ internal fun SharedTransitionScope.ExpandedTabs(
         var instance: DampedDragAnimation? = null
     }
     val holder = remember { DampedDragHolder() }
+    // Set when a drag picked the tab: its slot then glides in without the tap's press.
+    var settleFromDrag by remember { mutableStateOf(false) }
     val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr) {
         DampedDragAnimation(
             animationScope = animationScope,
@@ -196,10 +199,11 @@ internal fun SharedTransitionScope.ExpandedTabs(
             onDragStopped = {
                 val targetIndex = targetValue.fastRoundToInt().coerceIn(0, tabsCount - 1)
                 if (currentIndex != targetIndex) {
+                    settleFromDrag = true
                     currentIndex = targetIndex
                     currentTabs.value.getOrNull(targetIndex)?.onClick?.invoke()
                 } else {
-                    animateToValue(targetIndex.toFloat())
+                    animateToValue(targetIndex.toFloat(), pressed = false)
                 }
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
@@ -224,7 +228,9 @@ internal fun SharedTransitionScope.ExpandedTabs(
         snapshotFlow { currentIndex }
             .drop(1)
             .collectLatest { index ->
-                dampedDragAnimation.animateToValue(index.toFloat())
+                val fromDrag = settleFromDrag
+                settleFromDrag = false
+                dampedDragAnimation.animateToValue(index.toFloat(), pressed = !fromDrag)
             }
     }
 

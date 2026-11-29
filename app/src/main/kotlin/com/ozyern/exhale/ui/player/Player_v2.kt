@@ -955,9 +955,25 @@ private fun PlayerV2Content(
             androidx.compose.animation.SharedTransitionLayout(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    AnimatedContent(
-                        // In wide layout, keep artwork in the pane and show lyrics in the controls column.
-                        targetState = if (wideLyrics) PlayerInternalState.COVER else playerState,
+                    // In wide layout, keep artwork in the pane and show lyrics in the controls column.
+                    val pageTarget = if (wideLyrics) PlayerInternalState.COVER else playerState
+                    val pageTransitionState = remember { androidx.compose.animation.core.SeekableTransitionState(pageTarget) }
+                    LaunchedEffect(pageTarget) {
+                        if (pageTransitionState.currentState == pageTarget && pageTransitionState.targetState == pageTarget) return@LaunchedEffect
+                        // The page being opened is built first, held at the start of the move, and the
+                        // flight starts only once it has drawn. Building it is a heavy frame or more
+                        // (the lyrics page, the cover with its video); started on the tap, the flight's
+                        // clock ran on through that stall, so the cover sat still and then appeared
+                        // most of the way to the header, where the reference glides the whole way.
+                        // Mid-flight, a new tap turns the move round from where it is instead.
+                        if (pageTransitionState.currentState == pageTransitionState.targetState) {
+                            pageTransitionState.seekTo(0f, pageTarget)
+                            androidx.compose.runtime.withFrameNanos {}
+                            androidx.compose.runtime.withFrameNanos {}
+                        }
+                        pageTransitionState.animateTo(pageTarget)
+                    }
+                    androidx.compose.animation.core.rememberTransition(pageTransitionState, label = "InternalWindow").AnimatedContent(
                         transitionSpec = {
                             // One movement, as the reference player has it: the cover and the title
                             // travel into the header together on a single ease, and the pages only
@@ -971,7 +987,6 @@ private fun PlayerV2Content(
                             }
                         },
                         modifier = Modifier.fillMaxSize(),
-                        label = "InternalWindow"
                     ) { targetState ->
                         if (targetState == PlayerInternalState.COVER && videoCover) {
                             val frameRatio = videoStream?.let { it.width.coerceAtLeast(1).toFloat() / it.height.coerceAtLeast(1) } ?: (16f / 9f)

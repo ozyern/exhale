@@ -30,6 +30,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -130,6 +131,7 @@ internal fun FoldingTabGroup(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
+        var settleFromDrag by remember { mutableStateOf(false) }
         val dampedDragAnimation = remember(animationScope, tabsCount) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -146,19 +148,24 @@ internal fun FoldingTabGroup(
                 pressedScale = 1f,
                 pressedScaleY = 1.16f,
                 // The dock moves slowly and lands softly: the slot glides to its tab with a
-                // hint of overshoot, and the lens swells and settles instead of snapping.
+                // hint of overshoot. The lens, though, goes down at once on release, as the
+                // reference's does (within a frame or two); on slow springs it sat swollen over the
+                // new tab for most of a second after the finger had left.
                 valueStiffness = DockSettleStiffness,
                 valueDampingRatio = DockSettleDamping,
-                pressStiffness = 150f,
-                scaleStiffness = 90f,
+                pressStiffness = LensPressStiffness,
+                scaleStiffness = LensShapeStiffness,
                 dragFollowStiffness = DockFollowStiffness,
                 onDragStarted = {},
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     // Releasing on the current tab still navigates: it is how a detail screen returns to its tab root.
                     if (targetIndex == currentIndex) onSelected(targetIndex)
+                    // The drag's own release deflates the lens; the glide onto the tab must not
+                    // press it again (that swelled it back up over the new tab).
+                    settleFromDrag = targetIndex != currentIndex
                     currentIndex = targetIndex
-                    animateToValue(targetIndex.toFloat())
+                    animateToValue(targetIndex.toFloat(), pressed = false)
                     animationScope.launch { offsetAnimation.animateTo(0f, spring(0.8f, 90f, 0.5f)) }
                 },
                 onDrag = { _, dragAmount ->
@@ -177,7 +184,9 @@ internal fun FoldingTabGroup(
             snapshotFlow { currentIndex }
                 .drop(1)
                 .collectLatest { index ->
-                    dampedDragAnimation.animateToValue(index.toFloat())
+                    val fromDrag = settleFromDrag
+                    settleFromDrag = false
+                    dampedDragAnimation.animateToValue(index.toFloat(), pressed = !fromDrag)
                     if (index != selectedTabIndex()) onSelected(index)
                 }
         }
@@ -361,6 +370,10 @@ internal fun FoldingTabGroup(
 
 /** The slot's glide to a tab: about two thirds of a second, landing with a slight overshoot. */
 private const val DockSettleStiffness = 85f
+/** How fast the lens swells on a press and goes down on release (the reference's is 1000). */
+private const val LensPressStiffness = 600f
+/** How fast the lens changes shape (the reference's is 250). */
+private const val LensShapeStiffness = 250f
 private const val DockSettleDamping = 0.8f
 
 /** While dragged the slot trails the finger by a beat rather than sticking to it. */

@@ -176,14 +176,17 @@ class DampedDragAnimation(
      * left the puck at 1.39x scale). The finally guarantees the pressed
      * morphology always deflates, even when a newer tap supersedes this one.
      */
-    fun animateToValue(value: Float) {
+    fun animateToValue(value: Float, pressed: Boolean = true) {
         followTarget = Float.NaN
         settleJob?.cancel()
         settleJob = animationScope.launch {
             mutatorMutex.mutate {
                 var released = false
                 try {
-                    press()
+                    // A tap swells the lens as it moves; the end of a drag does not: the lens is
+                    // already deflating from the release, and pressing it again here swelled it back
+                    // up over the new tab, where it sat before going down a second time.
+                    if (pressed) press()
                     val targetValue = if (value.isFinite()) value.coerceIn(valueRange) else valueAnimation.value
                     valueAnimation.animateTo(targetValue, valueAnimationSpec)
                     if (velocityAnimation.value != 0f) {
