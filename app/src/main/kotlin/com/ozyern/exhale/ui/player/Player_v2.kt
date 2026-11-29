@@ -1027,8 +1027,8 @@ private fun PlayerV2Content(
                                                 // Reserve exactly the title row (8 + two 22pt lines + 16);
                                                 // larger text grows it with fontScale.
                                                 val artworkHeight = minOf(
-                                                    // Square: the cover ends where the title gets room to
-                                                    // breathe above the controls, rather than crowding them.
+                                                    // Taller than square, as the reference's hero: the cover owns the
+                                                    // top of the screen, short only of the title row on a short one.
                                                     (constraints.maxWidth * HERO_COVER_ASPECT).roundToInt(),
                                                     (constraints.maxHeight - (24.dp + 44.dp * fontScale).roundToPx() + overlap).coerceAtLeast(1),
                                                 )
@@ -2596,8 +2596,8 @@ private fun heroFootStrength(travel: Float): Float {
 /** How long freshly composed lyrics stay hidden while the panel scrolls to the sung line. */
 private const val LYRICS_SETTLE_MS = 90L
 
-/** The hero cover's height for its width. */
-private const val HERO_COVER_ASPECT = 1f
+/** The hero cover's height for its width: the reference's 524 × 393, where the bleed's seam is (heroSeamPx). */
+private const val HERO_COVER_ASPECT = 524f / 393f
 
 /** The lyrics and queue header thumbnail's corner radius. */
 private val HeaderArtworkCorner = 7.dp

@@ -191,8 +191,10 @@ fun NowPlayingBackground(
     ) {
         val (liveSetting) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
         // Master's live ground, under the hero as well as the square: the cover's colours moving
-        // slowly, and the cover itself bled down the screen beneath the banner.
-        val liveGround = live && liveSetting && videoLook == null
+        // slowly, and the cover itself bled down the screen beneath the banner. An animated cover
+        // keeps it too: its palette is sampled over the clip's first seconds, and dropping the
+        // ground when that landed faded the bleed out a few seconds into every such song.
+        val liveGround = live && liveSetting
         if (hero && videoLook == null && !liveGround) {
             // The cover's own colours, hung from where the hero stops: the screen carries on in the
             // colours the cover ends in.
@@ -220,7 +222,7 @@ fun NowPlayingBackground(
             animationSpec = tween(if (showBleed) 650 else 180),
             label = "nowPlayingBleedIn",
         )
-        if ((!hero || liveGround) && videoLook == null && bleedAlpha > 0f) {
+        if ((!hero || liveGround) && bleedAlpha > 0f) {
             androidx.compose.animation.Crossfade(
                 targetState = artworkUrl,
                 animationSpec = tween(transitionMillis),
