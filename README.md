@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/ozyern/exhale/releases/latest"><img src="https://img.shields.io/github/v/release/ozyern/exhale?label=release&style=for-the-badge&labelColor=0d1117&color=F5B700" alt="Latest release"></a>
   <a href="https://github.com/ozyern/exhale/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fozyern%2Fexhale%2Fmaster%2Fassets%2Fdownloads.json&style=for-the-badge&labelColor=0d1117" alt="Total downloads (GitHub and SourceForge)"></a>
-  <a href="https://github.com/ozyern/exhale/releases/latest"><img src="https://img.shields.io/badge/platform-Android%2013%2B%20%C2%B7%20Windows%2010%2F11-F5B700?style=for-the-badge&labelColor=0d1117" alt="Android 13+ and Windows 10/11"></a>
+  <a href="https://github.com/ozyern/exhale/releases/latest"><img src="https://img.shields.io/badge/platform-Android%208.0%2B%20%C2%B7%20Windows%2010%2F11-F5B700?style=for-the-badge&labelColor=0d1117" alt="Android 8.0+ and Windows 10/11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-F5B700?style=for-the-badge&labelColor=0d1117" alt="License: GPL-3.0"></a>
 </p>
 
@@ -90,7 +90,7 @@ Built in Kotlin with Jetpack Compose throughout — no legacy Views anywhere. Th
 Grab the latest `.apk` from the [Releases](https://github.com/ozyern/Exhale/releases) page and sideload it.
 F-Droid is coming soon.
 
-**Requirements:** Android 13 (API 33) or newer.
+**Requirements:** Android 8.0 (API 26) or newer.
 
 On **Windows 10 or 11 (64-bit)**, download `Exhale-Setup-<version>.exe` from the same release — every
 release carries both the APK and the Windows setup. It installs for your user only, with no admin
