@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.R
+import com.ozyern.exhale.utils.rememberAppIcon
 import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.core.updater.UpdateUiState
 import com.ozyern.exhale.ui.component.ColorOsVersionText
@@ -358,7 +359,7 @@ private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
         val art = rememberLayerBackdrop()
         Box(Modifier.matchParentSize().layerBackdrop(art)) {
             Image(
-                painter = painterResource(R.drawable.exhale_about_card),
+                painter = painterResource(rememberAppIcon().aboutCardRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
