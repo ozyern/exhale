@@ -191,3 +191,6 @@ apk-out/
 
 # libmpv for the Windows app is ~120 MB; fetched by desktop/scripts/fetch-libmpv.ps1.
 /desktop/resources/windows/*.dll
+
+# Each version's release notes ship inside the app.
+!app/src/main/assets/changelogs/*.md

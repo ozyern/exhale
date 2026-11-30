@@ -30,6 +30,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.ozyern.exhale.R
+import com.ozyern.exhale.utils.rememberAppIcon
 
 /**
  * The software update page's artwork, edge to edge, recorded into [backdrop] so the cards laid
@@ -40,7 +41,7 @@ import com.ozyern.exhale.R
 fun UpdateArtwork(backdrop: LayerBackdrop, modifier: Modifier = Modifier, dim: Float = 0f) {
     Box(modifier.fillMaxSize().background(Color.Black).layerBackdrop(backdrop)) {
         Image(
-            painter = painterResource(R.drawable.exhale_update_bg),
+            painter = painterResource(rememberAppIcon().updateArtRes),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
