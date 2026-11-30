@@ -1,0 +1,40 @@
+/* ==========================================================================
+   Exhale 1.0.601 — 1.0.506's page relit in the GTA VI palette of its key art:
+   sunset pink into neon violet. Only the tokens change; every rule is 506's.
+   ========================================================================== */
+
+.a6.a6-vi {
+  --gold-1: #ffe0f4;
+  --gold-2: #ff8ad8;
+  --gold-3: #e255ff;
+  --gold-4: #8a63ff;
+  --glow-a: 236, 72, 196;
+  --glow-b: 124, 92, 255;
+  --glow-c: 255, 150, 220;
+}
+
+/* Text on the pill and button fills: a deep plum instead of 506's brown-black. */
+.a6-vi .a6-head-brand b,
+.a6-vi .a6-head-cta {
+  color: #1d0624;
+}
+
+/* The hero numeral: 506's frosted white with a pink glint where it had a cream one. */
+.a6-vi .kh-plain-num {
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 238, 250, 0.85) 20%,
+    rgba(255, 190, 236, 0.98) 40%,
+    #ffffff 50%,
+    rgba(240, 226, 255, 0.72) 65%,
+    rgba(252, 244, 255, 0.88) 85%,
+    #ffffff 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
+          drop-shadow(0 0 28px rgba(255, 170, 230, 0.42))
+          drop-shadow(0 15px 35px rgba(0, 0, 0, 0.45));
+}

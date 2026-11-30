@@ -32,7 +32,7 @@ const reduced = () =>
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
-function useScrollVars() {
+export function useScrollVars() {
   useEffect(() => {
     const root = document.querySelector('.a6')
     if (!root) return undefined
@@ -134,7 +134,7 @@ function Window({ shot, className = '' }) {
  * Clear over the key visual; a bar of frosted glass with a hairline once the page moves under it.
  * It stands in for the site's link row, which sat over the hero as a line of small grey words.
  */
-function Header({ chapters }) {
+export function Header({ chapters, version = '1.0.506' }) {
   const [active, setActive] = useState(null)
   const [scrolled, setScrolled] = useState(false)
 
@@ -167,7 +167,7 @@ function Header({ chapters }) {
         <Link className="a6-head-brand" to="/" aria-label="Exhale, home">
           <img src="/logo.png" alt="" width="26" height="26" />
           <span>Exhale</span>
-          <b>1.0.506</b>
+          <b>{version}</b>
         </Link>
         <nav className="a6-head-links" aria-label="Chapters">
           {chapters.filter((c) => c.id !== 'get').map((c) => (
@@ -325,7 +325,7 @@ function Highlights() {
 /* -------------------------------------------------------- shared pieces */
 
 /** One enormous line that brightens as it crosses the middle of the screen (ColorOS 17). */
-function BigLine({ eyebrow, children }) {
+export function BigLine({ eyebrow, children }) {
   return (
     <header className="a6-bigline" data-centre>
       <p className="a6-eyebrow">{eyebrow}</p>
@@ -334,7 +334,7 @@ function BigLine({ eyebrow, children }) {
   )
 }
 
-function Beats({ beats }) {
+export function Beats({ beats }) {
   return (
     <div className="a6-beats">
       {beats.map((b) => (
