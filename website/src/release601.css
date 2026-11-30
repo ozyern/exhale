@@ -731,3 +731,76 @@
   .ug-list { grid-template-columns: 1fr 1fr; justify-self: center; gap: 6px; }
   .ug-list li { font-size: 13px; padding: 6px 12px 6px 6px; }
 }
+
+/* ------------------------------------------------------------- opening */
+
+/* The opening wears 1.0.506's hero (release506.css), relit in the key art's pink and violet, with
+   1.0.601's three devices on its stage in place of 506's phones. Only the tokens and the stage
+   change; the timing is 506's (--settle, --fl, --fr, --lock are set by .a6-hero). */
+.a6.a6-vi {
+  --gold-1: #ffe0f4;
+  --gold-2: #ff8ad8;
+  --gold-3: #e255ff;
+  --gold-4: #8a63ff;
+  --glow-a: 236, 72, 196;
+  --glow-b: 124, 92, 255;
+  --glow-c: 255, 150, 220;
+}
+
+.a6-vi .a6-hero-601 { height: 340vh; }
+
+/* the stage: rises out of the bottom as the number dissolves, settles, then lifts and steps back
+   as the lockup lands so the words sit under the devices, never on them */
+.a6-hero-trio {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 3;
+  width: min(960px, 80vw, 100vh);
+  opacity: var(--mid-in);
+  transform:
+    translate(calc(-50% + var(--mx, 0px) * 0.3), calc(-50% + (1 - var(--settle-e)) * 60vh - var(--lock-e) * 17vh + var(--my, 0px) * 0.3))
+    scale(calc(1.18 - var(--settle-e) * 0.18 - var(--lock-e) * 0.22));
+  will-change: transform, opacity;
+}
+
+/* the phone sweeps in from the left and the watch from the right, each on 506's quartic ease */
+.a6-hero-trio .r6-trio-phone {
+  opacity: clamp(0, calc(var(--fl) * 3), 1);
+  transform: translateX(calc((1 - var(--fl-e)) * -60vw)) rotate(calc((1 - var(--fl-e)) * -10deg));
+}
+
+.a6-hero-trio .r6-trio-watch {
+  opacity: clamp(0, calc(var(--fr) * 3), 1);
+  transform: translateX(calc((1 - var(--fr-e)) * 60vw)) rotate(calc((1 - var(--fr-e)) * 10deg));
+}
+
+.a6[data-static='true'] .a6-hero-trio { position: relative; left: auto; top: auto; margin: 110px auto 0; transform: none; }
+
+/* .r6 zeroes heading margins and lets links inherit; 506's hero needs its own back */
+.a6-vi .kh-plain-name { margin: -0.02em 0 0; }
+.a6-vi .kh-plain-line { margin: 0.38em 0 0; }
+.a6-vi .a6-eyebrow { margin: 0 0 14px; }
+.a6-vi .a6-hero-dek { margin: 14px auto 0; }
+.a6-vi .kh-pill-primary { color: #000; }
+.a6-vi .kh-pill-secondary { color: #fff; }
+
+/* 506's frosted numeral, with a pink glint where it had a cream one */
+.a6-vi .kh-plain-num {
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 238, 250, 0.85) 20%,
+    rgba(255, 190, 236, 0.98) 40%,
+    #ffffff 50%,
+    rgba(240, 226, 255, 0.72) 65%,
+    rgba(252, 244, 255, 0.88) 85%,
+    #ffffff 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
+          drop-shadow(0 0 28px rgba(255, 170, 230, 0.42))
+          drop-shadow(0 15px 35px rgba(0, 0, 0, 0.45));
+}

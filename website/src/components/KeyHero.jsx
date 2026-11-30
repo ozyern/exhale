@@ -90,6 +90,8 @@ export default function KeyHero({
   id = 'overview',
   version = '506',
   fullVersion = '1.0.506',
+  /** The centre phone, its screen already in it; each release can bring its own. */
+  midSrc = '/hero/oppo_dev_phone_middle.png',
   name = 'Exhale',
   line = 'Silky Smooth. Knows your music.',
   title = 'Ultra fluid. Knows your music.',
@@ -204,8 +206,8 @@ export default function KeyHero({
             }}
           >
             <img
-              src="/hero/oppo_dev_phone_middle.png"
-              alt="Exhale 506 on portrait flagship phone"
+              src={midSrc}
+              alt={`Exhale ${fullVersion} on portrait flagship phone`}
               className="kh-mid-app"
               loading="eager"
               decoding="async"

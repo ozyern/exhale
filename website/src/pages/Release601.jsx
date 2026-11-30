@@ -3,6 +3,9 @@ import { SiteFooter } from '../components/Chrome.jsx'
 import { Link } from '../router.jsx'
 import { ALL_RELEASES, releasePath } from '../releases.js'
 import { REPO } from '../content.js'
+import { useScrollVars } from './Release506.jsx'
+import '../components/keyhero.css'
+import '../release506.css'
 import '../release601.css'
 
 /*
@@ -25,7 +28,7 @@ export function usePins(root) {
   useEffect(() => {
     const node = root.current
     if (!node) return undefined
-    const pins = [...node.querySelectorAll('[data-pin]')]
+    const pins = [...node.querySelectorAll('[data-pin]')].filter((pin) => !pin.closest('.a6'))
     let frame = 0
     const apply = () => {
       frame = 0
@@ -115,7 +118,7 @@ function Header({ release }) {
   return (
     <header className="r6-head">
       <Link className="r6-brand" to="/" aria-label="Exhale, home">
-        <img src="/logo.png" alt="" width="26" height="26" />
+        <img src="/logo-601.png" alt="" width="26" height="26" />
         <span>Exhale</span>
         <b>{release.version}</b>
       </Link>
@@ -127,38 +130,46 @@ function Header({ release }) {
   )
 }
 
-function Hero({ release, kicker, actions }) {
+/**
+ * The opening, as 1.0.506's page opens: the release number large over the key art, dissolving as
+ * the page scrolls, then the line, the dek and the buttons landing. 506's own rules (release506.css,
+ * driven by useScrollVars), relit in the 601 palette by `.a6-vi`. As the number dissolves the
+ * laptop rises into the stage, the phone and the watch sweep in from either side, and the lockup
+ * lands beneath them.
+ */
+function Opening({ release }) {
   return (
-    <section className="r6-hero" data-pin>
-      <div className="r6-sticky">
-        <div className="r6-art" aria-hidden="true" style={{ backgroundImage: `url('${release.heroImage}')` }} />
-        <div className="r6-hero-copy">
-          <p className="r6-kicker">{kicker ?? `Exhale ${release.version}`}</p>
-          <h1 className="r6-h1">{release.tagline[0]}<br />{release.tagline[1]}</h1>
-          <div className="r6-actions">
-            {actions ?? (
-              <>
-                <a className="r6-btn" href={apk601(release)}>Download for Android</a>
-                <a className="r6-btn r6-btn-ghost" href={setup601(release)}>Download for Windows</a>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="r6-hero-stage">
-          <Trio shots={release.page.trio} />
-        </div>
-      </div>
-    </section>
-  )
-}
+    <div className="a6 a6-vi">
+      <section className="a6-hero a6-hero-601" data-pin>
+        <div className="a6-hero-stage">
+          <div className="a6-hero-bg" aria-hidden="true" style={{ backgroundImage: `url('${release.heroImage}')` }} />
+          <div className="a6-hero-vignette" aria-hidden="true" />
 
-/** The 1.0.601 hero on its own, for the home page: the same stage, its own pinned scroll. */
-export function HomeHero({ release, kicker, actions }) {
-  const root = useRef(null)
-  usePins(root)
-  return (
-    <div className="r6 r6-home" ref={root} id="overview">
-      <Hero release={release} kicker={kicker} actions={actions} />
+          <div className="a6-hero-kv">
+            <p className="kh-plain-num a6-hero-num">{release.code}</p>
+            <h1 className="kh-plain-name">Exhale</h1>
+            <p className="kh-plain-line">What’s new in {release.version}</p>
+          </div>
+
+          <div className="a6-hero-trio" aria-hidden="true">
+            <Trio shots={release.page.trio} />
+          </div>
+
+          <div className="a6-hero-lockup">
+            <p className="a6-eyebrow">{release.eyebrow} · {release.date}</p>
+            <h2 className="a6-hero-title">
+              <span>{release.tagline[0]}</span> <span className="a6-gold">{release.tagline[1]}</span>
+            </h2>
+            <p className="a6-hero-dek">{release.dek}</p>
+            <div className="a6-hero-actions">
+              <a className="kh-pill kh-pill-primary" href={apk601(release)}>Download for Android</a>
+              <a className="kh-pill kh-pill-secondary" href={setup601(release)}>Download for Windows</a>
+            </div>
+          </div>
+
+          <div className="a6-scroll-cue" aria-hidden="true"><span /></div>
+        </div>
+      </section>
     </div>
   )
 }
@@ -299,7 +310,7 @@ function GetIt({ release }) {
     <section className="r6-get" id="get">
       <div className="r6-art" aria-hidden="true" style={{ backgroundImage: `url('${release.heroImage}')` }} />
       <div className="r6-get-inner">
-        <img className="r6-get-icon" src="/logo.png" alt="" width="88" height="88" />
+        <img className="r6-get-icon" src="/logo-601.png" alt="" width="88" height="88" />
         <h2 className="r6-h2">Get Exhale {release.version}.</h2>
         <p className="r6-lede">Free and open source. One APK for Android 8.0 and later with the watch app inside, and a setup for Windows 10 and 11.</p>
         <div className="r6-actions">
@@ -330,21 +341,10 @@ function GetIt({ release }) {
   )
 }
 
-/** The Connect and watch sequences on their own, for the home page. */
-export function HomeShowcase({ release }) {
-  const root = useRef(null)
-  usePins(root)
-  return (
-    <div className="r6 r6-home-show" ref={root}>
-      <Connect data={release.page.relay} />
-      <WatchSequence data={release.page.watch} />
-    </div>
-  )
-}
-
 export default function Release601({ release }) {
   const root = useRef(null)
   usePins(root)
+  useScrollVars()
 
   useEffect(() => {
     const hash = window.location.hash.slice(1)
@@ -359,7 +359,7 @@ export default function Release601({ release }) {
     <div className="r6" ref={root}>
       <Header release={release} />
       <main>
-        <Hero release={release} />
+        <Opening release={release} />
         <Connect data={p.relay} />
         <WatchSequence data={p.watch} />
         <Bento player={p.player} sound={p.sound} />

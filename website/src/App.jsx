@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Changelog from './components/Changelog.jsx'
 import { AnnounceBar, RELEASE_PATH, SiteFooter, TopBar } from './components/Chrome.jsx'
+import Dock from './components/Dock.jsx'
+import Features from './components/Features.jsx'
 import Words from './components/Words.jsx'
 import HighlightSlider from './components/HighlightSlider.jsx'
 import Segments from './components/Segments.jsx'
-import { HomeHero, HomeShowcase } from './pages/Release601.jsx'
-import { GLYPHS } from './components/Features.jsx'
+import Phone from './components/Phone.jsx'
+import KeyHero from './components/KeyHero.jsx'
 import './home.css'
 import {
   ABOUT_FACTS,
   APK_URL,
   FEATURES,
+  LYRICS_VIDEO,
   OPEN_FACTS,
+  RELEASES,
   REPO,
+  SHOT,
+  SHOTS,
+  SHOTS_304,
+  SHOT304,
   VERSION,
 } from './content.js'
-import { useHeroScroll, useReveals } from './hooks.js'
+import { useHeroScroll, useOnScreen, useReveals, prefersReducedMotion } from './hooks.js'
 import { Link } from './router.jsx'
 import { LATEST_RELEASE } from './releases.js'
 
@@ -25,18 +33,21 @@ const SHOT_405 = {
   settings: { src: '/shots/405-settings.jpg', alt: 'Library: the Exhale card, then playlists, artists, albums and songs as grouped glass tables.' },
 }
 
-/** Screens from the 1.0.506 build, taken on a phone. */
-const SHOT_506 = {
+/** Screens from the 1.0.601 build, taken on a phone. */
+const SHOT_601 = {
   home: { src: '/shots/601-phone-home.jpg', alt: 'Home in 1.0.601: Top Picks for You, the mini player above the glass tab bar.' },
+  player: { src: '/shots/601-phone-player.jpg', alt: 'The player in 1.0.601: the cover across the top, its colours washing into the controls, Hi-Res Lossless under the bar.' },
   lyrics: { src: '/shots/601-phone-lyrics.jpg', alt: 'Word-synced lyrics for Sugar Talking, the sung words lit, Hi-Res Lossless under the progress bar.' },
-  about: { src: '/shots/601-phone-about.jpg', alt: 'About: the Exhale 1.0.601 card over the GTA VI artwork, saying Exhale is up to date.' },
+  about: { src: '/shots/601-phone-about.jpg', alt: 'About: the Exhale 1.0.601 card, saying Exhale is up to date.' },
+  update: { src: '/shots/601-phone-update.jpg', alt: 'Software Update: Exhale 1.0.601 is up to date.' },
 }
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'highlights', label: 'Highlights' },
-  { id: 'connect', label: 'Connect' },
-  { id: 'watch', label: 'Watch' },
+  { id: 'film', label: 'Ultra fluid' },
+  { id: 'lyrics', label: 'Lyrics' },
+  { id: 'design', label: 'Design' },
   { id: 'features', label: 'Features' },
   { id: 'download', label: 'Download' },
 ]
@@ -66,14 +77,274 @@ function Bars({ active, onSelect }) {
  * rising out of the bottom. Arrows and dots underneath, as on Apple's pages.
  */
 const HIGHLIGHTS = [
-  { shot: SHOT_506.home, lead: 'Home leads with what you play.', rest: 'Top Picks for You, learned from your own listening, with the mini player above the glass dock.' },
-  { shot: { src: '/shots/601-phone-player.jpg', alt: 'The player in 1.0.601: the cover across the top, its colours washing into the controls, Hi-Res Lossless under the bar.' }, lead: 'A player rebuilt around the cover.', rest: 'The artwork washes into the controls, and Hi-Res is told apart from Lossless.' },
-  { shot: SHOT_506.lyrics, lead: 'Lyrics land on the word.', rest: 'The line being sung lights up as it is sung, from every source Exhale for Windows asks.' },
-  { shot: SHOT_506.about, lead: 'Dressed for the icon you pick.', rest: 'With the GTA VI icon, the About card wears its artwork too.' },
-  { shot: { src: '/shots/601-phone-update.jpg', alt: 'Software Update over the GTA VI artwork: Exhale 1.0.601 is up to date.' }, lead: 'It updates itself.', rest: 'Check, download and install without leaving the app, and keep everything you had.' },
+  { shot: SHOT_601.home, lead: 'Home leads with what you play.', rest: 'Top Picks for You, learned from your own listening, with the mini player above the glass dock.' },
+  { shot: SHOT_601.player, lead: 'A player rebuilt around the cover.', rest: 'The artwork washes into the controls, and Hi-Res is told apart from Lossless.' },
+  { shot: SHOT_601.lyrics, lead: 'Lyrics land on the word.', rest: 'The line being sung lights up as it is sung, and the rest fall out of focus.' },
+  { shot: { src: '/shots/downloaded.jpg', alt: 'Downloaded: three songs saved to the phone, ready with no network.' }, lead: 'It plays with the radio off.', rest: 'Downloads play with no network at all, cover edge to edge.' },
+  { shot: SHOT_405.artist, lead: 'Artists, the way they should look.', rest: 'Portrait, story and the songs that matter, on one page.' },
+  { shot: SHOT_601.about, lead: 'Dressed for the icon you pick.', rest: 'Pick the GTA VI icon and the About card wears its artwork too.' },
+  { shot: SHOT_601.update, lead: 'It updates itself.', rest: 'Check, download and install without leaving the app, and keep everything you had.' },
 ]
 
 /* ------------------------------------------------------------------ film */
+
+/**
+ * "Ultra fluid." The 1.0.405 film, as ColorOS's "smooth to the touch" section
+ * shows its own: the title over a framed card, and as the page scrolls the
+ * card grows — wider, square-cornered — until the film fills the window and
+ * holds there a moment before the page moves on.
+ *
+ * Scroll-linked through one custom property written from a rAF-throttled
+ * handler, so scrolling never re-renders React. Plays muted while on screen.
+ */
+function Film({ running }) {
+  const section = useRef(null)
+  const video = useRef(null)
+  const live = useOnScreen(section, '0px')
+
+  useEffect(() => {
+    const node = section.current
+    if (!node) return undefined
+    const reduced = prefersReducedMotion()
+    let frame = 0
+    let travel = 1
+    let nodeTop = 0
+    const measure = () => {
+      const rect = node.getBoundingClientRect()
+      nodeTop = window.scrollY + rect.top
+      travel = Math.max(1, (rect.height - window.innerHeight) * 0.55)
+    }
+    const apply = () => {
+      frame = 0
+      const dist = window.scrollY - nodeTop
+      const p = reduced ? 1 : Math.min(1, Math.max(0, dist / travel))
+      node.style.setProperty('--film', p.toFixed(4))
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(apply)
+    }
+    const onResize = () => {
+      measure()
+      apply()
+    }
+    measure()
+    apply()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  useEffect(() => {
+    const v = video.current
+    if (!v) return
+    if (live && running) v.play().catch(() => {})
+    else v.pause()
+  }, [live, running])
+
+  const watch = () => {
+    const v = video.current
+    if (!v) return
+    v.currentTime = 0
+    v.play().catch(() => {})
+    v.requestFullscreen?.().catch(() => {})
+  }
+
+  return (
+    <section className="film" id="film" ref={section}>
+      <div className="film-stick">
+        <div className="film-head">
+          <p className="film-kicker">The system runs smoothly</p>
+          <h2 className="film-title">
+            Ultra fluid. <span className="gold">Knows your music.</span>
+          </h2>
+        </div>
+        <div className="film-frame">
+          <video
+            ref={video}
+            src="/media/film-506.mp4"
+            poster="/media/film-506-poster.jpg"
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="The Exhale 1.0.506 promo film."
+          />
+          <button type="button" className="film-watch" onClick={watch}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+            Watch the film
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ tour */
+
+/**
+ * Lyrics, as one wide panel.
+ *
+ * The claim is entirely in the timing, so this is the one place on the page
+ * that plays the recording rather than showing a still — and it plays only
+ * while the panel is on screen and the page has not been paused.
+ */
+function LyricsPanel({ running }) {
+  const ref = useRef(null)
+  const live = useOnScreen(ref, '0px')
+
+  return (
+    <section className="tour-lyrics reveal" id="lyrics" ref={ref}>
+      <div className="tour-copy">
+        <div className="live-pill" aria-label="Live synced playback indicator">
+          <span className="eq-bars" aria-hidden="true">
+            <span className="eq-bar" />
+            <span className="eq-bar" />
+            <span className="eq-bar" />
+            <span className="eq-bar" />
+          </span>
+          <span>Live Synced Audio</span>
+        </div>
+        <p className="kicker">Lyrics</p>
+        <h2 className="headline">
+          Every word, <span className="gold">on time.</span>
+        </h2>
+        <p className="lede">
+          Synced lyrics that light a word at a time, with the lines you have
+          not reached falling out of focus behind them. Matched on title and
+          artist, not duration alone — this song’s words, not a same-length
+          stranger’s.
+        </p>
+        <p className="tour-note">A screen recording of the shipping build, at normal speed.</p>
+      </div>
+      <div className="tour-lyrics-device">
+        <Phone shots={SHOTS} index={SHOT.lyrics} video={{ ...LYRICS_VIDEO, on: true, running: running && live }} />
+      </div>
+    </section>
+  )
+}
+
+/**
+ * A tile with a real screen rising out of its bottom edge.
+ *
+ * No device frame: at this size a frame is a border around a screenshot that
+ * spends its pixels on bezel. The screen is cropped by the tile instead, so it
+ * reads as the app coming up through the page rather than a picture of a
+ * phone lying on it.
+ */
+const handleCardMouseEnter = (e) => {
+  e.currentTarget._cachedRect = e.currentTarget.getBoundingClientRect()
+}
+
+const handleCardSpotlight = (e) => {
+  let rect = e.currentTarget._cachedRect
+  if (!rect) {
+    rect = e.currentTarget.getBoundingClientRect()
+    e.currentTarget._cachedRect = rect
+  }
+  e.currentTarget.style.setProperty('--card-mx', `${(e.clientX - rect.left).toFixed(1)}px`)
+  e.currentTarget.style.setProperty('--card-my', `${(e.clientY - rect.top).toFixed(1)}px`)
+}
+
+function ShotTile({ kicker, title, body, shot, crop = 'top', delay = 0 }) {
+  // An index into the 1.0.304 set, or a shot of its own.
+  const pic = typeof shot === 'number' ? SHOTS_304[shot] : shot
+  return (
+    <article className="ft reveal" style={{ '--d': `${delay}ms` }} onMouseEnter={handleCardMouseEnter} onMouseMove={handleCardSpotlight}>
+      <div className="ft-copy">
+        <p className="ft-kicker">{kicker}</p>
+        <h3 className="ft-title">{title}</h3>
+        <p className="ft-body">{body}</p>
+      </div>
+      <div className="ft-shot" data-crop={crop}>
+        <img
+          src={pic.src}
+          alt={pic.alt}
+          width="720"
+          height="1280"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+    </article>
+  )
+}
+
+function Design() {
+  const [dock, setDock] = useState(0)
+
+  return (
+    <section className="tour-design shell" id="design">
+      <div className="tour-head">
+        <p className="kicker reveal">Design</p>
+        <h2 className="headline reveal" style={{ '--d': '80ms' }}>
+          Built like the phone
+          <br />
+          <span className="gold">it runs on.</span>
+        </h2>
+      </div>
+
+      <div className="ft-grid">
+        {/* The one tile you can put your hands on: the dock is rebuilt in
+            markup rather than photographed, and a screenshot can't be
+            dragged. */}
+        <article className="ft ft-wide reveal" onMouseEnter={handleCardMouseEnter} onMouseMove={handleCardSpotlight}>
+          <div className="ft-copy">
+            <p className="ft-kicker">The material</p>
+            <h3 className="ft-title">Liquid glass, not a picture of one.</h3>
+            <p className="ft-body">
+              The dock, the sheets and the search field blur what is actually
+              behind them and bend it at the rim, every frame. Drag the
+              capsule — it stretches the way it travels and overshoots before
+              it settles.
+            </p>
+          </div>
+          <div className="dock-demo ft-dock">
+            <div className="dock-demo-art" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+            <Dock active={dock} onSelect={setDock} compact />
+          </div>
+        </article>
+
+        <ShotTile
+          kicker="Color"
+          title="The song brings its own color."
+          body="The player takes its palette from the cover, with the artwork filling the screen behind the controls."
+          shot={SHOT_601.player}
+          crop="middle"
+        />
+        <ShotTile
+          kicker="Offline"
+          title="It plays with the radio off."
+          body="Downloads play with no network at all, and the queue skips to what is actually on the phone."
+          shot={SHOT304.downloads}
+          delay={90}
+        />
+        <ShotTile
+          kicker="Home"
+          title="It leads with what you play."
+          body="Top Picks for You, learned from your own listening, then Recently Played — at Apple Music’s rhythm."
+          shot={SHOT_601.home}
+        />
+        <ShotTile
+          kicker="Library"
+          title="One material, everywhere."
+          body="Grouped glass tables, hairlines inset to the label, and a coloured glyph on every row."
+          shot={SHOT_405.settings}
+          delay={90}
+        />
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ page */
 
 function CopyCodeBlock({ text, children }) {
   const [copied, setCopied] = useState(false)
@@ -112,6 +383,7 @@ function CopyCodeBlock({ text, children }) {
 }
 
 export default function App() {
+  const [ambient, setAmbient] = useState(!prefersReducedMotion())
   const [section, setSection] = useState(0)
   const [notes, setNotes] = useState(false)
 
@@ -181,39 +453,43 @@ export default function App() {
           <div className="ambient-orb ambient-orb-2" />
           <div className="ambient-orb ambient-orb-3" />
         </div>
-        <HomeHero
-          release={LATEST_RELEASE}
-          kicker={<Link to={RELEASE_PATH}>New in Exhale {LATEST_RELEASE.version}</Link>}
-          actions={
-            <>
-              <a className="r6-btn" href={APK_URL}>Download for Android</a>
-              <Link className="r6-btn r6-btn-ghost" to={RELEASE_PATH}>What’s new in {LATEST_RELEASE.version}</Link>
-            </>
+        <KeyHero
+          id="overview"
+          version="601"
+          fullVersion={VERSION}
+          line="One library. Every screen you own."
+          midSrc="/hero/oppo_dev_phone_middle-601.png"
+          title="One library. Every screen you own."
+          body="Your phone, your PC and now your watch play as one, lyrics in step on all three. Open source, for Android 8.0 and newer."
+          primary={
+            <a className="kh-pill kh-pill-primary" href={APK_URL} target="_blank" rel="noreferrer">
+              Download Exhale
+            </a>
+          }
+          secondary={
+            <Link className="kh-pill kh-pill-secondary" to={RELEASE_PATH}>
+              What’s new ›
+            </Link>
           }
         />
         <HighlightSlider
           items={HIGHLIGHTS}
-          title={<>Get the highlights.</>}
+          title={<>Get the <span className="gold">highlights.</span></>}
         />
 
-        <HomeShowcase release={LATEST_RELEASE} />
+        <Film running={ambient} />
 
-        <section className="r6 r6-feats" id="features">
-          <header className="r6-sec-head">
-            <h2 className="r6-h2">And everything else.</h2>
-            <p className="r6-lede">The rest of what Exhale does, on every phone it runs on.</p>
-          </header>
-          <div className="r6-featgrid">
-            {FEATURES.map((f, i) => (
-              <article className={`ft6 ${i < 2 ? 'ft6-big' : ''} ${i >= FEATURES.length - 2 ? 'ft6-wide' : ''}`} key={f.title} style={{ '--card': `url('/hero/601-card-${(i % 6) + 1}.jpg')` }}>
-                <span className="ft6-glyph" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="26" height="26">{GLYPHS[f.glyph]}</svg>
-                </span>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
-              </article>
-            ))}
-          </div>
+        <div className="tour shell">
+          <LyricsPanel running={ambient} />
+        </div>
+
+        <Design />
+
+        <section className="tour-features shell" id="features">
+          <h2 className="bigtitle">
+            <Words text="And everything else." accent={2} />
+          </h2>
+          <Features items={FEATURES} />
         </section>
 
         <section className="finale shell" id="download">
