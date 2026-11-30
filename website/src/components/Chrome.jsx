@@ -39,7 +39,7 @@ export function AnnounceBar() {
         <span className="announce-text">
           <strong className="announce-ver">Exhale {RELEASE.version}</strong>
           <span className="announce-sep" aria-hidden="true">—</span>
-          <span className="announce-body">Live glass, word-synced lyrics & now on Windows Desktop</span>
+          <span className="announce-body">Your phone, PC and watch, playing as one</span>
         </span>
         <span className="announce-go" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

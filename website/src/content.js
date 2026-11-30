@@ -8,9 +8,9 @@
 
 export const REPO = 'https://github.com/ozyern/exhale'
 export const RELEASES = `${REPO}/releases/latest`
-export const APK_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.506/Exhale-1.0.506.apk'
-export const WINDOWS_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.506/Exhale-Setup-1.0.506.exe'
-export const VERSION = '1.0.506'
+export const APK_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk'
+export const WINDOWS_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-Setup-1.0.601.exe'
+export const VERSION = '1.0.601'
 
 /**
  * Palettes. `rose` is the app's DefaultThemeColor; the other two are what
@@ -155,7 +155,7 @@ export const FEATURES = [
  * wrong.
  */
 export const OPEN_FACTS = [
-  { value: 'Android 13+', body: 'compileSdk 37, targetSdk 36, minSdk 33' },
+  { value: 'Android 8.0+', body: 'compileSdk 37, targetSdk 36, minSdk 26' },
   { value: '100% Kotlin', body: 'Jetpack Compose, not one XML layout' },
   { value: 'GPL-3.0', body: 'Read it, build it, fork it, pass it on' },
   { value: 'One APK', body: 'arm64, arm32 and x86 in a single file' },
@@ -165,8 +165,8 @@ export const OPEN_FACTS = [
 export const ABOUT_FACTS = [
   { label: 'Version', value: VERSION },
   { label: 'Architecture', value: 'Universal' },
-  { label: 'Size', value: '41 MB' },
-  { label: 'Requires', value: 'Android 13' },
+  { label: 'Size', value: '131 MB' },
+  { label: 'Requires', value: 'Android 8.0' },
 ]
 
 /**

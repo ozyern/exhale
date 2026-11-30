@@ -18,7 +18,7 @@ const s = {
   strokeLinejoin: 'round',
 }
 
-const GLYPHS = {
+export const GLYPHS = {
   update: (
     <>
       <path {...s} d="M20 12a8 8 0 1 1-2.34-5.66" />
