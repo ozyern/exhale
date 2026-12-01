@@ -29,7 +29,6 @@ import { LATEST_RELEASE } from './releases.js'
 
 /** Screens from the 1.0.405 build, taken on a phone. */
 const SHOT_405 = {
-  artist: { src: '/shots/405-artist.jpg', alt: 'Sabrina Carpenter’s artist page: her portrait full bleed, Play between follow and shuffle, the latest album, then Top songs.' },
   settings: { src: '/shots/405-settings.jpg', alt: 'Library: the Exhale card, then playlists, artists, albums and songs as grouped glass tables.' },
 }
 
@@ -38,6 +37,8 @@ const SHOT_601 = {
   home: { src: '/shots/601-phone-home.jpg', alt: 'Home in 1.0.601: Top Picks for You, the mini player above the glass tab bar.' },
   player: { src: '/shots/601-phone-player.jpg', alt: 'The player in 1.0.601: the cover across the top, its colours washing into the controls, Hi-Res Lossless under the bar.' },
   lyrics: { src: '/shots/601-phone-lyrics.jpg', alt: 'Word-synced lyrics for Sugar Talking, the sung words lit, Hi-Res Lossless under the progress bar.' },
+  downloaded: { src: '/shots/601-phone-downloaded.jpg', alt: 'Downloaded: three songs saved to the phone, ready with no network, above the glass tab bar.' },
+  artist: { src: '/shots/601-phone-artist.jpg', alt: 'Sabrina Carpenter’s artist page: her portrait full bleed, Play between info and favourite, Man’s Best Friend, then Top songs.' },
   about: { src: '/shots/601-phone-about.jpg', alt: 'About: the Exhale 1.0.601 card, saying Exhale is up to date.' },
   update: { src: '/shots/601-phone-update.jpg', alt: 'Software Update: Exhale 1.0.601 is up to date.' },
 }
@@ -80,8 +81,8 @@ const HIGHLIGHTS = [
   { shot: SHOT_601.home, lead: 'Home leads with what you play.', rest: 'Top Picks for You, learned from your own listening, with the mini player above the glass dock.' },
   { shot: SHOT_601.player, lead: 'A player rebuilt around the cover.', rest: 'The artwork washes into the controls, and Hi-Res is told apart from Lossless.' },
   { shot: SHOT_601.lyrics, lead: 'Lyrics land on the word.', rest: 'The line being sung lights up as it is sung, and the rest fall out of focus.' },
-  { shot: { src: '/shots/downloaded.jpg', alt: 'Downloaded: three songs saved to the phone, ready with no network.' }, lead: 'It plays with the radio off.', rest: 'Downloads play with no network at all, cover edge to edge.' },
-  { shot: SHOT_405.artist, lead: 'Artists, the way they should look.', rest: 'Portrait, story and the songs that matter, on one page.' },
+  { shot: SHOT_601.downloaded, lead: 'It plays with the radio off.', rest: 'Downloads play with no network at all, cover edge to edge.' },
+  { shot: SHOT_601.artist, lead: 'Artists, the way they should look.', rest: 'Portrait, story and the songs that matter, on one page.' },
   { shot: SHOT_601.about, lead: 'Dressed for the icon you pick.', rest: 'Pick the GTA VI icon and the About card wears its artwork too.' },
   { shot: SHOT_601.update, lead: 'It updates itself.', rest: 'Check, download and install without leaving the app, and keep everything you had.' },
 ]
@@ -165,13 +166,13 @@ function Film({ running }) {
         <div className="film-frame">
           <video
             ref={video}
-            src="/media/film-506.mp4"
-            poster="/media/film-506-poster.jpg"
+            src="/media/film-601.mp4"
+            poster="/media/film-601-poster.jpg"
             muted
             loop
             playsInline
             preload="metadata"
-            aria-label="The Exhale 1.0.506 promo film."
+            aria-label="The Exhale 1.0.601 promo film."
           />
           <button type="button" className="film-watch" onClick={watch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
