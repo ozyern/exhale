@@ -210,6 +210,7 @@ export default function KeyHero({
               alt={`Exhale ${fullVersion} on portrait flagship phone`}
               className="kh-mid-app"
               loading="eager"
+              fetchPriority="high"
               decoding="async"
             />
           </div>

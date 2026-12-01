@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useScrolled } from '../hooks.js'
 import { Link } from '../router.jsx'
-import { MAINTAINER, RELEASES, REPO, TELEGRAM, TELEGRAM_CHANNEL } from '../content.js'
-import { LATEST_RELEASE as RELEASE } from '../releases.js'
+import { MAINTAINER, RELEASES, REPO, TELEGRAM, TELEGRAM_CHANNEL, VERSION } from '../content.js'
 import { DownloadIcon, GithubIcon, Mark, TelegramIcon } from '../icons.jsx'
 
-export const RELEASE_PATH = `/release/${RELEASE.version}`
+export const RELEASE_PATH = `/release/${VERSION}`
 
 /*
  * The parts every page wears.
@@ -37,7 +36,7 @@ export function AnnounceBar() {
           New
         </span>
         <span className="announce-text">
-          <strong className="announce-ver">Exhale {RELEASE.version}</strong>
+          <strong className="announce-ver">Exhale {VERSION}</strong>
           <span className="announce-sep" aria-hidden="true">—</span>
           <span className="announce-body">Your phone, PC and watch, playing as one</span>
         </span>
@@ -80,7 +79,7 @@ export function TopBar() {
           Download
         </a>
         <Link className="hide-sm" to={RELEASE_PATH}>
-          {RELEASE.version}
+          {VERSION}
         </Link>
         <a className="hide-sm" href={`${REPO}/releases`} target="_blank" rel="noreferrer">
           Releases
@@ -169,7 +168,7 @@ export function SiteFooter({ onNotes }) {
             <h4>This release</h4>
             <ul>
               <li>
-                <Link to={RELEASE_PATH}>Exhale {RELEASE.version}</Link>
+                <Link to={RELEASE_PATH}>Exhale {VERSION}</Link>
               </li>
               {onNotes ? (
                 <li>

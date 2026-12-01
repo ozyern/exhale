@@ -109,7 +109,7 @@ export const SHOTS_304 = [
 
 export const SHOT304 = { home: 0, player: 1, lyrics: 2, downloads: 3, settings: 4, about: 5 }
 
-/** Screen capture, re-encoded for the web: 30fps, no audio track, ~230KB. */
+/** Screen capture, re-encoded for the web: 60fps, no audio track, ~1.1MB. */
 export const LYRICS_VIDEO = {
   src: '/media/lyrics.mp4',
   poster: '/media/lyrics-poster.jpg',

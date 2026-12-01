@@ -8,11 +8,11 @@
     <title>Exhale — a music player that breathes</title>
     <meta
       name="description"
-      content="A fast, open-source music player for Android. Live liquid glass, lyrics on the beat, and color that follows your album art."
+      content="A fast, open-source music player for Android, Windows, and Wear OS. Live liquid glass, word-synced lyrics on the beat, lossless playback, and color that follows your album art."
     />
     <meta
       name="keywords"
-      content="Exhale, music player, Android music player, open source music player, liquid glass, synced lyrics, offline music player, FLAC, lossless audio, ColorOS, Apple Music style, Android 13"
+      content="Exhale, Exhale 1.0.601, music player, Android music player, Windows music player, Wear OS music app, open source music player, liquid glass, word-synced lyrics, offline music player, FLAC, Hi-Res Lossless, Music Together"
     />
     <meta name="author" content="Aditya Jha (@ozyern)" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -23,12 +23,13 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href="https://exhale.ozyern.me/" />
+    <link rel="alternate" href="https://exhale.ozyern.me/" hreflang="en" />
 
-    <!-- Critical Assets Preload for instant LCP rendering & zero layout shifts -->
+    <!-- Critical LCP assets & primary display fonts (deduplicated) -->
     <link rel="preload" href="/fonts/DisplaySans-VF.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/DisplaySans-Bold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/hero/banner-bg.png" as="image" />
-    <link rel="preload" href="/hero/oppo_dev_phone_middle-601.png" as="image" />
+    <link rel="preload" href="/hero/banner-bg.png" as="image" fetchpriority="high" />
+    <link rel="preload" href="/hero/oppo_dev_phone_middle-601.png" as="image" fetchpriority="high" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Exhale" />
@@ -37,16 +38,18 @@
     <meta property="og:title" content="Exhale — a music player that breathes" />
     <meta
       property="og:description"
-      content="A fast, open-source music player for Android. Live liquid glass, lyrics on the beat, and color that follows your album art."
+      content="A fast, open-source music player for Android, Windows, and Wear OS. Live liquid glass, word-synced lyrics on the beat, lossless playback, and color that follows your album art."
     />
     <meta property="og:image" content="https://exhale.ozyern.me/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Exhale 1.0.601 — One library. Every screen you own." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://exhale.ozyern.me/" />
     <meta name="twitter:title" content="Exhale — a music player that breathes" />
     <meta
       name="twitter:description"
-      content="A fast, open-source music player for Android. Live liquid glass, lyrics on the beat, and color that follows your album art."
+      content="A fast, open-source music player for Android, Windows, and Wear OS. Live liquid glass, word-synced lyrics on the beat, lossless playback, and color that follows your album art."
     />
     <meta name="twitter:image" content="https://exhale.ozyern.me/og.png" />
     <meta name="twitter:creator" content="@ozyern" />
@@ -59,22 +62,41 @@
           "@type": "SoftwareApplication",
           "@id": "https://exhale.ozyern.me/#app",
           "name": "Exhale",
-          "operatingSystem": "Android 8.0 or later",
+          "url": "https://exhale.ozyern.me/",
+          "operatingSystem": "Android 8.0 or later, Windows, Wear OS",
+          "softwareRequirements": "Android 8.0 (API 26) or newer",
           "applicationCategory": "MultimediaApplication",
           "applicationSubCategory": "Music Player",
-          "downloadUrl": "https://github.com/ozyern/exhale/releases/download/v1.0.405/Exhale-1.0.405.apk",
-          "softwareVersion": "1.0.405",
+          "softwareVersion": "1.0.601",
+          "datePublished": "2026-11-30",
+          "downloadUrl": "https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk",
+          "releaseNotes": "https://exhale.ozyern.me/release/1.0.601",
+          "screenshot": "https://exhale.ozyern.me/og.png",
+          "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+          "featureList": [
+            "Live refracting liquid glass UI",
+            "Word-synced lyrics matched on title and artist",
+            "Hi-Res Lossless FLAC, WAV and AIFF playback",
+            "Cross-device sync across Android, Windows and Wear OS",
+            "Offline downloads playback with no network",
+            "Music Together hotspot and relay listening"
+          ],
           "offers": {
             "@type": "Offer",
             "price": "0",
             "priceCurrency": "USD"
           },
-          "description": "A fast, open-source music player for Android. Live liquid glass, lyrics on the beat, and color that follows your album art.",
+          "description": "A fast, open-source music player for Android, Windows, and Wear OS. Live liquid glass, word-synced lyrics on the beat, lossless playback, and color that follows your album art.",
           "author": {
             "@type": "Person",
+            "@id": "https://github.com/ozyern#person",
             "name": "Aditya Jha",
             "url": "https://github.com/ozyern"
-          }
+          },
+          "sameAs": [
+            "https://github.com/ozyern/exhale",
+            "https://t.me/exhalemusic"
+          ]
         },
         {
           "@type": "WebSite",
@@ -82,21 +104,30 @@
           "url": "https://exhale.ozyern.me/",
           "name": "Exhale",
           "description": "Exhale — a music player that breathes",
-          "inLanguage": "en-US"
+          "inLanguage": "en-US",
+          "publisher": {
+            "@id": "https://github.com/ozyern#person"
+          }
         }
       ]
     }
     </script>
 
+    <!-- Non-blocking fallback webfont load behind self-hosted DisplaySans -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
-    <link rel="preload" href="/fonts/DisplaySans-VF.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/DisplaySans-Bold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/DisplaySans-Medium.woff2" as="font" type="font/woff2" crossorigin />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <style>
       @font-face {
         font-family: 'DisplaySans';
@@ -138,8 +169,13 @@
 
     <noscript>
       <div style="padding: 24px; color: #fff; background: #000; font-family: sans-serif; text-align: center;">
-        <p>Exhale is a fast, open-source music player for Android 8.0+.</p>
-        <p><a href="https://github.com/ozyern/exhale/releases/download/v1.0.405/Exhale-1.0.405.apk" style="color: #ed5564;">Download Exhale 1.0.405 APK</a> | <a href="/support" style="color: #ed5564;">Support & FAQ</a> | <a href="/release/1.0.405" style="color: #ed5564;">Release Notes</a></p>
+        <p>Exhale is a fast, open-source music player for Android 8.0+, Windows, and Wear OS.</p>
+        <p>
+          <a href="https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk" style="color: #ffca28;">Download Exhale 1.0.601 APK</a> |
+          <a href="https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-Setup-1.0.601.exe" style="color: #ffca28;">Windows Installer</a> |
+          <a href="/release/1.0.601" style="color: #ffca28;">1.0.601 Release Notes</a> |
+          <a href="/support" style="color: #ffca28;">Support &amp; FAQ</a>
+        </p>
       </div>
       <header>
         <nav aria-label="Main Navigation">
@@ -151,7 +187,9 @@
           <a href="#design">Design</a>
           <a href="#features">Features</a>
           <a href="#download">Download APK</a>
-          <a href="/release/1.0.405">Exhale 1.0.405 Release Notes</a>
+          <a href="/release/1.0.601">Exhale 1.0.601 Release Notes</a>
+          <a href="/release/1.0.506">Exhale 1.0.506</a>
+          <a href="/release/1.0.405">Exhale 1.0.405</a>
           <a href="/release/1.0.304">Exhale 1.0.304</a>
           <a href="/release/1.0.203">Exhale 1.0.203</a>
           <a href="/support">Support and FAQ</a>
@@ -160,59 +198,59 @@
 
       <main>
         <section id="overview">
-          <h1>Exhale — a music player that breathes</h1>
-          <p>Ultra fluid. Knows your music. A fast, open-source music player for Android 8.0 and later.</p>
-          <p>Live liquid glass on every surface, synchronized lyrics that land on the beat, and dynamic colors that follow whatever is playing. Built with no accounts, no ads, no telemetry, and full offline playback.</p>
+          <h1>Exhale — One library. Every screen you own.</h1>
+          <p>Your phone, your PC and now your watch play as one, lyrics in step on all three. A fast, open-source music player for Android 8.0 and newer.</p>
+          <p>Live liquid glass on every surface, word-synced lyrics that land on the beat, lossless FLAC playback, and dynamic colors that follow whatever is playing. No accounts, no ads, no telemetry.</p>
           <div>
-            <a href="https://github.com/ozyern/exhale/releases/download/v1.0.405/Exhale-1.0.405.apk">Download Exhale v1.0.405 Universal APK</a>
-            <a href="/release/1.0.405">Read the 1.0.405 Release Notes</a>
+            <a href="https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk">Download Exhale v1.0.601 Universal APK</a>
+            <a href="https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-Setup-1.0.601.exe">Download Exhale v1.0.601 for Windows</a>
+            <a href="/release/1.0.601">Read the 1.0.601 Release Notes</a>
           </div>
         </section>
 
         <section id="highlights">
           <h2>Get the highlights</h2>
-          <p>Exhale is designed to look, move, and feel like modern flagship mobile operating systems:</p>
           <ul>
-            <li><strong>Home leads with what you play:</strong> Top Picks for You is learned from your listening history, ready to play immediately.</li>
-            <li><strong>The song brings its own color:</strong> Full-bleed album artwork tints the entire player, background glow, and controls with organic gradients.</li>
-            <li><strong>Lyrics land on the word:</strong> Word-by-word synchronized lyrics light up in real time, with horizontal view and always-on display support.</li>
-            <li><strong>Plays with the radio off:</strong> Downloaded tracks play with no internet connection, and the queue skips smoothly to available music.</li>
-            <li><strong>Artists the way they should look:</strong> High-resolution artist portraits, latest releases, top tracks, and stories.</li>
-            <li><strong>One material, everywhere:</strong> Liquid glass tables, floating capsules, and jelly docks across every screen down to Settings.</li>
-            <li><strong>Updates itself:</strong> Built-in APK updater checks, downloads, and installs without external stores or browser redirects.</li>
+            <li><strong>Home leads with what you play:</strong> Top Picks for You, learned from your own listening, with the mini player above the glass dock.</li>
+            <li><strong>A player rebuilt around the cover:</strong> The artwork washes into the controls, and Hi-Res is told apart from Lossless.</li>
+            <li><strong>Lyrics land on the word:</strong> The line being sung lights up as it is sung, and the rest fall out of focus.</li>
+            <li><strong>It plays with the radio off:</strong> Downloads play with no network at all, cover edge to edge.</li>
+            <li><strong>Artists, the way they should look:</strong> Portrait, story and the songs that matter, on one page.</li>
+            <li><strong>Dressed for the icon you pick:</strong> Pick the GTA VI icon and the About card wears its artwork too.</li>
+            <li><strong>It updates itself:</strong> Check, download and install without leaving the app, and keep everything you had.</li>
           </ul>
         </section>
 
         <section id="film">
-          <h2>The system runs smoothly — Ultra fluid motion</h2>
-          <p>Liquid glass deforms toward touch, with specular highlights tracking your finger. Springs settle without wobble, and the dock smoothly folds into a compact circle as you scroll.</p>
+          <h2>The system runs smoothly — Ultra fluid. Knows your music.</h2>
+          <p>Liquid glass deforms toward touch, with specular highlights tracking your finger. Springs settle without wobble, and the dock smoothly folds as you scroll.</p>
         </section>
 
         <section id="lyrics">
           <h2>Lyrics — Every word, on time</h2>
-          <p>Synced lyrics matched strictly by title and artist. Words illuminate as they are sung while upcoming and past lines softly fall out of focus.</p>
+          <p>Synced lyrics matched strictly on title and artist. Words illuminate as they are sung while upcoming and past lines fall out of focus.</p>
         </section>
 
         <section id="design">
           <h2>Design — Built like the phone it runs on</h2>
-          <p>Real-time refraction and background blur rather than simulated layers. Responsive dock physics, seamless player expansion, and fluid tab switches.</p>
+          <p>Refracting liquid glass, artwork that tints every control, and hardware proportions matched to the screen in your hand.</p>
         </section>
 
         <section id="features">
           <h2>And everything else — Open-source music player features</h2>
           <ul>
-            <li><strong>Sound and Acoustics:</strong> 8D spatial audio, lossless FLAC/WAV/AIFF playback priority, and sound presets (Sped up, Nightcore, Slowed, Daycore, Vaporwave).</li>
-            <li><strong>Search and Discovery:</strong> Paste links from Spotify, Apple Music, Deezer, Tidal, SoundCloud, or YouTube; or find songs by lyrics.</li>
-            <li><strong>Offline and Storage:</strong> Export tagged .m4a files with embedded cover art and lyrics to your device's Music folder.</li>
-            <li><strong>Ecosystem:</strong> Chromecast streaming, Android per-app language settings, sleep timers, and Discord rich presence.</li>
+            <li><strong>Updates &amp; Self-hosting:</strong> In-app GitHub release updater across Android and Windows.</li>
+            <li><strong>Audio Quality:</strong> Local lossless FLAC, WAV and AIFF playback priority, spatial stages, and full-band equalizer.</li>
+            <li><strong>Offline &amp; Storage:</strong> Save tagged .m4a files with embedded cover art and synced lyrics to your Music folder.</li>
+            <li><strong>Ecosystem:</strong> Wear OS companion, Music Together hotspot sessions, Android Auto, Last.fm/ListenBrainz scrobbling, Discord presence, and backup/restore.</li>
           </ul>
         </section>
 
         <section id="download">
           <h2>Put it on your phone — Download Exhale APK</h2>
-          <p>One universal APK for every Android 8.0 or newer device (ARM64, ARM32, x86_64). 100% open-source under GPL-3.0.</p>
-          <p><a href="https://github.com/ozyern/exhale/releases/download/v1.0.405/Exhale-1.0.405.apk">Download Exhale v1.0.405 (41 MB Universal APK)</a></p>
-          <p><a href="/release/1.0.405">Read the full 1.0.405 release notes</a></p>
+          <p>One universal APK for Android 8.0 and later (arm64, arm32, and x86) with the Wear OS watch app inside. 100% Kotlin and GPL-3.0 open source.</p>
+          <p><a href="https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk">Download Exhale v1.0.601 (131 MB Universal APK)</a></p>
+          <p><a href="/release/1.0.601">Read the full 1.0.601 release notes</a></p>
         </section>
       </main>
 
@@ -221,10 +259,12 @@
           <h3>Exhale Music Player</h3>
           <ul>
             <li><a href="/">Home</a></li>
+            <li><a href="/release/1.0.601">Exhale 1.0.601</a></li>
+            <li><a href="/release/1.0.506">Exhale 1.0.506</a></li>
             <li><a href="/release/1.0.405">Exhale 1.0.405</a></li>
             <li><a href="/release/1.0.304">Exhale 1.0.304</a></li>
             <li><a href="/release/1.0.203">Exhale 1.0.203</a></li>
-            <li><a href="/support">Help & Support</a></li>
+            <li><a href="/support">Help &amp; Support</a></li>
             <li><a href="https://github.com/ozyern/exhale" target="_blank" rel="noreferrer">GitHub Repository</a></li>
             <li><a href="https://github.com/ozyern/exhale/blob/master/CHANGELOG.md" target="_blank" rel="noreferrer">Full Changelog</a></li>
           </ul>

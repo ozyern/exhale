@@ -509,6 +509,17 @@
   object-fit: cover;
   flex: none;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  animation: dockCoverSpin 16s linear infinite;
+  animation-play-state: paused;
+}
+
+.home .tour-design .dock-demo-mini[data-playing='true'] .dock-demo-cover {
+  animation-play-state: running;
+  box-shadow: 0 0 0 1px rgba(255, 224, 150, 0.35), 0 0 14px rgba(255, 179, 0, 0.28);
+}
+
+@keyframes dockCoverSpin {
+  to { transform: rotate(360deg); }
 }
 
 .home .tour-design .dock-demo-track {

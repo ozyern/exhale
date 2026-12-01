@@ -164,7 +164,10 @@ export default function HighlightSlider({ id = 'highlights', title = 'Get the hi
               <img
                 src={item.shot.src}
                 alt={item.shot.alt}
+                width="400"
+                height="711"
                 loading={index < 3 ? 'eager' : 'lazy'}
+                fetchPriority={index === 0 ? 'high' : undefined}
                 decoding="async"
                 draggable={false}
               />

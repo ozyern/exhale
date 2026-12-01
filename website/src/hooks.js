@@ -33,22 +33,11 @@ export function useReveals() {
     }
 
     observeAll()
-
-    let moTimer = 0
-    const mo = new MutationObserver(() => {
-      if (!moTimer) {
-        moTimer = window.setTimeout(() => {
-          moTimer = 0
-          observeAll()
-        }, 150)
-      }
-    })
-    mo.observe(document.body, { childList: true, subtree: true })
+    const raf = requestAnimationFrame(observeAll)
 
     return () => {
       io.disconnect()
-      mo.disconnect()
-      if (moTimer) window.clearTimeout(moTimer)
+      cancelAnimationFrame(raf)
     }
   }, [])
 }

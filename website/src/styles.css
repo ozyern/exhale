@@ -802,7 +802,7 @@ svg {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.09),
     0 16px 36px -16px rgba(0, 0, 0, 0.8);
-  transition: transform 0.45s var(--settle), box-shadow 0.45s var(--ease), border-color 0.45s var(--ease);
+  transition: opacity 0.65s var(--ease), transform 0.65s var(--settle), box-shadow 0.45s var(--ease), border-color 0.45s var(--ease);
 }
 
 .ft:hover {
@@ -912,7 +912,7 @@ svg {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.05);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: transform 0.35s var(--settle), background 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease);
+  transition: opacity 0.6s var(--ease), transform 0.55s var(--settle), background 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 
 .fx::after {
@@ -2251,18 +2251,17 @@ video.phone-shot {
    deck rather than as something settling into place. */
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 24px, 0) scale(0.985);
-  filter: blur(5px);
-  transition: opacity 0.85s var(--ease), transform 0.95s var(--settle), filter 0.85s var(--ease);
+  transform: translate3d(0, 20px, 0) scale(0.988);
+  transition: opacity 0.65s var(--ease), transform 0.85s var(--settle);
   transition-delay: var(--d, 0ms);
   backface-visibility: hidden;
-  will-change: opacity, transform, filter;
+  will-change: opacity, transform;
 }
 
 .reveal.in {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
-  filter: blur(0px);
+  will-change: auto;
 }
 
 /* The big titles fill in a word at a time with smooth upward cascade and blur clearing */
@@ -2271,10 +2270,10 @@ video.phone-shot {
   color: #45454a;
   opacity: 0.35;
   transform: translate3d(0, 8px, 0);
-  filter: blur(4px);
-  transition: color 0.6s var(--ease), opacity 0.6s var(--ease), transform 0.75s var(--settle), filter 0.6s var(--ease);
+  filter: blur(3px);
+  transition: color 0.55s var(--ease), opacity 0.55s var(--ease), transform 0.7s var(--settle), filter 0.55s var(--ease);
   transition-delay: var(--d, 0ms);
-  will-change: color, opacity, transform, filter;
+  will-change: opacity, transform, filter;
 }
 
 .words.in span {
@@ -2282,6 +2281,7 @@ video.phone-shot {
   opacity: 1;
   transform: translate3d(0, 0, 0);
   filter: blur(0px);
+  will-change: auto;
 }
 
 /* =========================================================== responsive */
@@ -4330,7 +4330,7 @@ html:has(.release) {
   background: #141416;
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 16px 40px -15px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: transform 0.45s var(--settle), box-shadow 0.45s var(--ease), border-color 0.45s var(--ease);
+  transition: opacity 0.65s var(--ease), transform 0.65s var(--settle), box-shadow 0.45s var(--ease), border-color 0.45s var(--ease);
 }
 
 .hl-card:hover {
@@ -5682,12 +5682,12 @@ main {
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(140px);
-  opacity: 0.16;
+  filter: blur(52px);
+  opacity: 0.17;
   pointer-events: none;
   will-change: transform;
   transform: translate3d(0, 0, 0);
-  contain: strict;
+  contain: layout paint;
 }
 
 .ambient-orb-1 {
@@ -5695,7 +5695,7 @@ main {
   left: -8%;
   width: 650px;
   height: 650px;
-  background: radial-gradient(circle, #ffb300 0%, rgba(255, 179, 0, 0.4) 45%, transparent 70%);
+  background: radial-gradient(circle, #ffb300 0%, rgba(255, 179, 0, 0.35) 38%, rgba(255, 179, 0, 0.08) 62%, transparent 74%);
   animation: orbDrift1 18s ease-in-out infinite alternate;
 }
 
@@ -5704,7 +5704,7 @@ main {
   right: -10%;
   width: 750px;
   height: 750px;
-  background: radial-gradient(circle, var(--iris) 0%, rgba(123, 108, 255, 0.4) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--iris) 0%, rgba(123, 108, 255, 0.35) 38%, rgba(123, 108, 255, 0.08) 62%, transparent 74%);
   animation: orbDrift2 22s ease-in-out infinite alternate;
 }
 
@@ -5713,7 +5713,7 @@ main {
   left: 15%;
   width: 700px;
   height: 700px;
-  background: radial-gradient(circle, var(--rose) 0%, rgba(237, 85, 100, 0.4) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--rose) 0%, rgba(237, 85, 100, 0.35) 38%, rgba(237, 85, 100, 0.08) 62%, transparent 74%);
   animation: orbDrift3 20s ease-in-out infinite alternate;
 }
 
@@ -5848,8 +5848,8 @@ main {
   content: '';
   position: absolute;
   top: 0;
-  left: -120%;
-  width: 70%;
+  left: 0;
+  width: 68%;
   height: 100%;
   background: linear-gradient(
     90deg,
@@ -5857,23 +5857,29 @@ main {
     rgba(255, 255, 255, 0.42) 50%,
     transparent 100%
   );
-  transform: skewX(-24deg);
+  transform: translate3d(-180%, 0, 0) skewX(-24deg);
   animation: btnShimmerSweep 5.5s ease-in-out infinite;
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
 @keyframes btnShimmerSweep {
   0%, 75% {
-    left: -120%;
+    transform: translate3d(-180%, 0, 0) skewX(-24deg);
     opacity: 0;
   }
   80% {
     opacity: 1;
   }
   100% {
-    left: 220%;
+    transform: translate3d(320%, 0, 0) skewX(-24deg);
     opacity: 0;
   }
+}
+
+.route-loading {
+  min-height: 100vh;
+  background: #000;
 }
 
 /* ============================================== universal resolution architecture */

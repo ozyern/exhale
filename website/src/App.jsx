@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import Changelog from './components/Changelog.jsx'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AnnounceBar, RELEASE_PATH, SiteFooter, TopBar } from './components/Chrome.jsx'
 import Dock, { DOCK_TABS } from './components/Dock.jsx'
 import Features from './components/Features.jsx'
@@ -32,7 +31,8 @@ import {
 } from './content.js'
 import { useHeroScroll, useOnScreen, useReveals, prefersReducedMotion } from './hooks.js'
 import { Link } from './router.jsx'
-import { LATEST_RELEASE } from './releases.js'
+
+const Changelog = lazy(() => import('./components/Changelog.jsx'))
 
 /** Screens from the 1.0.405 build, taken on a phone. */
 const SHOT_405 = {
@@ -108,7 +108,7 @@ const HIGHLIGHTS = [
 function Film({ running }) {
   const section = useRef(null)
   const video = useRef(null)
-  const live = useOnScreen(section, '0px')
+  const live = useOnScreen(section, '240px 0px')
 
   useEffect(() => {
     const node = section.current
@@ -202,7 +202,7 @@ function Film({ running }) {
  */
 function LyricsPanel({ running }) {
   const ref = useRef(null)
-  const live = useOnScreen(ref, '0px')
+  const live = useOnScreen(ref, '220px 0px')
 
   return (
     <section className="tour-lyrics reveal" id="lyrics" ref={ref}>
@@ -393,7 +393,7 @@ function Design() {
             </div>
 
             <div className="dock-demo-stack">
-              <div className="dock-demo-mini glass">
+              <div className="dock-demo-mini glass" data-playing={playing}>
                 <img className="dock-demo-cover" src={track.art} alt="" width="38" height="38" />
                 <div className="dock-demo-track">
                   <b>{track.title}</b>
@@ -509,6 +509,7 @@ export default function App() {
   const [ambient, setAmbient] = useState(!prefersReducedMotion())
   const [section, setSection] = useState(0)
   const [notes, setNotes] = useState(false)
+  const [notesMounted, setNotesMounted] = useState(false)
 
   useEffect(() => {
     const scrollParam = new URLSearchParams(window.location.search).get('scroll')
@@ -520,7 +521,10 @@ export default function App() {
   // Stable, because the sheet's effect takes it as a dependency and a fresh
   // identity every render would tear the scroll lock down and rebuild it.
   const closeNotes = useCallback(() => setNotes(false), [])
-  const openNotes = useCallback(() => setNotes(true), [])
+  const openNotes = useCallback(() => {
+    setNotesMounted(true)
+    setNotes(true)
+  }, [])
 
   useReveals()
   useHeroScroll()
@@ -684,8 +688,11 @@ export default function App() {
 
       <SiteFooter onNotes={openNotes} />
 
-
-      <Changelog open={notes} onClose={closeNotes} />
+      {notesMounted ? (
+        <Suspense fallback={null}>
+          <Changelog open={notes} onClose={closeNotes} />
+        </Suspense>
+      ) : null}
     </div>
   )
 }
