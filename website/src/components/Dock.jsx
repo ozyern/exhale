@@ -1,27 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { HomeIcon, LibraryIcon, RadioIcon, SearchIcon } from '../icons.jsx'
+import { ExploreIcon, HomeIcon, LibraryIcon, RadioIcon, SearchIcon } from '../icons.jsx'
 
-const TABS = [
+export const DOCK_TABS = [
   { label: 'Home', Icon: HomeIcon },
-  { label: 'Mood & Genres', short: 'Moods', Icon: RadioIcon },
+  { label: 'Radio', Icon: RadioIcon },
   { label: 'Library', Icon: LibraryIcon },
+  { label: 'Explore', Icon: ExploreIcon },
+  { label: 'Search', Icon: SearchIcon },
 ]
 
 /**
  * The dock, rebuilt for the browser.
  *
- * Same construction as the app's `LiquidTabBar`: equal-width slots, and a
- * glass capsule that is a separate layer sliding between them rather than a
- * background color switching from one tab to the next.
- *
- * Interactive dragging support: you can click any tab, or grab and drag the
- * capsule directly across the tabs with elastic spring physics.
+ * Same construction as Exhale 1.0.601's `LiquidTabBar`: five equal-width
+ * slots inside one translucent glass pill, with a luminous lens capsule that
+ * stretches and glides across tabs on drag or tap.
  */
 export default function Dock({
   active,
   onSelect,
   compact = false,
-  withSearch = true,
+  withSearch = false,
 }) {
   const [stretching, setStretching] = useState(false)
   const [dragPos, setDragPos] = useState(null)
@@ -35,7 +34,7 @@ export default function Dock({
     if (index !== active) {
       setStretching(true)
       window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setStretching(false), 320)
+      timer.current = window.setTimeout(() => setStretching(false), 340)
     }
     onSelect(index)
   }
@@ -47,25 +46,29 @@ export default function Dock({
     dragStart.current = {
       startX: e.clientX,
       startActive: active,
-      slotWidth: (rect.width - 8) / TABS.length,
+      slotWidth: (rect.width - 8) / DOCK_TABS.length,
       moved: false,
+      captured: false,
+      pointerId: e.pointerId,
     }
-    e.currentTarget.setPointerCapture?.(e.pointerId)
   }
 
   const handlePointerMove = (e) => {
     if (!dragStart.current) return
-    const { startX, startActive, slotWidth } = dragStart.current
+    const { startX, startActive, slotWidth, captured, pointerId } = dragStart.current
     const deltaX = e.clientX - startX
     if (Math.abs(deltaX) > 4) {
       dragStart.current.moved = true
+      if (!captured) {
+        dragStart.current.captured = true
+        e.currentTarget.setPointerCapture?.(pointerId)
+      }
       const rawPos = startActive + deltaX / slotWidth
-      // Elastic resistance past boundaries
       let clampedPos = rawPos
       if (rawPos < 0) {
         clampedPos = rawPos * 0.35
-      } else if (rawPos > TABS.length - 1) {
-        clampedPos = (TABS.length - 1) + (rawPos - (TABS.length - 1)) * 0.35
+      } else if (rawPos > DOCK_TABS.length - 1) {
+        clampedPos = (DOCK_TABS.length - 1) + (rawPos - (DOCK_TABS.length - 1)) * 0.35
       }
       setDragPos(clampedPos)
     }
@@ -75,7 +78,7 @@ export default function Dock({
     if (!dragStart.current) return
     const { moved } = dragStart.current
     if (moved && dragPos !== null) {
-      const nearest = Math.max(0, Math.min(TABS.length - 1, Math.round(dragPos)))
+      const nearest = Math.max(0, Math.min(DOCK_TABS.length - 1, Math.round(dragPos)))
       select(nearest)
     }
     dragStart.current = null
@@ -84,7 +87,7 @@ export default function Dock({
 
   const isDragging = dragPos !== null
   const currentPos = isDragging ? dragPos : active
-  const slot = `calc((100% - 8px) / ${TABS.length})`
+  const slot = `calc((100% - 8px) / ${DOCK_TABS.length})`
 
   return (
     <div className="dock-row">
@@ -109,14 +112,14 @@ export default function Dock({
           style={{
             width: slot,
             transform: `translateX(calc(${currentPos} * 100%)) scaleX(${
-              isDragging ? 1.08 : stretching ? 1.12 : 1
-            }) scaleY(${isDragging ? 0.94 : stretching ? 0.94 : 1})`,
+              isDragging ? 1.1 : stretching ? 1.14 : 1
+            }) scaleY(${isDragging ? 0.92 : stretching ? 0.93 : 1})`,
             transition: isDragging
               ? 'none'
-              : 'transform 0.48s cubic-bezier(0.18, 1, 0.22, 1), width 0.48s cubic-bezier(0.18, 1, 0.22, 1)',
+              : 'transform 0.52s cubic-bezier(0.18, 1, 0.22, 1), width 0.52s cubic-bezier(0.18, 1, 0.22, 1)',
           }}
         />
-        {TABS.map((tab, index) => {
+        {DOCK_TABS.map((tab, index) => {
           const on = isDragging ? Math.round(dragPos) === index : index === active
           return (
             <button
@@ -142,7 +145,7 @@ export default function Dock({
           type="button"
           className="dock-circle glass"
           aria-label="Search"
-          onClick={() => onSelect(active)}
+          onClick={() => onSelect(DOCK_TABS.length - 1)}
         >
           <SearchIcon />
         </button>

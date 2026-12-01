@@ -44,10 +44,19 @@ export const LibraryIcon = ({ filled }) => (
   </Svg>
 )
 
-export const SearchIcon = () => (
+export const ExploreIcon = ({ filled }) => (
   <Svg>
-    <circle cx="11" cy="11" r="6.4" {...s} />
-    <path {...s} d="m16 16 4 4" />
+    <rect x="4" y="4" width="6.8" height="6.8" rx="1.7" {...s} fill={filled ? 'currentColor' : 'none'} />
+    <rect x="13.2" y="4" width="6.8" height="6.8" rx="1.7" {...s} fill={filled ? 'currentColor' : 'none'} />
+    <rect x="4" y="13.2" width="6.8" height="6.8" rx="1.7" {...s} fill={filled ? 'currentColor' : 'none'} />
+    <rect x="13.2" y="13.2" width="6.8" height="6.8" rx="1.7" {...s} fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+)
+
+export const SearchIcon = ({ filled }) => (
+  <Svg>
+    <circle cx="11" cy="11" r="6.4" {...s} strokeWidth={filled ? 2.1 : s.strokeWidth} />
+    <path {...s} strokeWidth={filled ? 2.1 : s.strokeWidth} d="m16 16 4 4" />
   </Svg>
 )
 
