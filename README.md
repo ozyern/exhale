@@ -34,9 +34,9 @@ And since 1.0.506 there's **Exhale for Windows** too — the same library, lyric
 <p align="center">
   <img src="assets/screenshots/home.jpg" width="19%" alt="Home" />
   <img src="assets/screenshots/player.jpg" width="19%" alt="Now playing" />
-  <img src="assets/screenshots/lyrics.jpg" width="19%" alt="Synced lyrics" />
+  <img src="assets/screenshots/artist.jpg" width="19%" alt="Artist page" />
   <img src="assets/screenshots/about.jpg" width="19%" alt="About" />
-  <img src="assets/screenshots/listen-now.jpg" width="19%" alt="Listen Now" />
+  <img src="assets/screenshots/software-update.jpg" width="19%" alt="Software update" />
 </p>
 
 ### Windows
