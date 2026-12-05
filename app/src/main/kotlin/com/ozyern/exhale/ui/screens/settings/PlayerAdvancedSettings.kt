@@ -116,6 +116,11 @@ fun PlayerAdvancedSettings(
         defaultValue = SaavnAudioQuality.QUALITY_320
     )
 
+    val (searchQueueMode, onSearchQueueModeChange) = rememberEnumPreference(
+        com.ozyern.exhale.constants.SearchQueueModeKey,
+        defaultValue = com.ozyern.exhale.playback.queues.SearchQueueMode.SONG_MIX
+    )
+
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(
         AutoLoadMoreKey,
         defaultValue = true
@@ -294,6 +299,31 @@ fun PlayerAdvancedSettings(
                 IosSettingsGroup(
                     title = "Queue rules",
                     items = listOf(
+                        // Two choices, so a tap switches between them and the row shows the one in use.
+                        IosSettingsItem(
+                            icon = painterResource(R.drawable.search),
+                            title = { Text(stringResource(R.string.search_queue_mode)) },
+                            trailingContent = {
+                                Text(
+                                    stringResource(
+                                        when (searchQueueMode) {
+                                            com.ozyern.exhale.playback.queues.SearchQueueMode.SONG_MIX -> R.string.search_queue_mode_mix
+                                            com.ozyern.exhale.playback.queues.SearchQueueMode.SEARCH_RESULTS -> R.string.search_queue_mode_results
+                                        }
+                                    ),
+                                    color = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.secondaryLabel,
+                                )
+                            },
+                            onClick = {
+                                onSearchQueueModeChange(
+                                    if (searchQueueMode == com.ozyern.exhale.playback.queues.SearchQueueMode.SONG_MIX) {
+                                        com.ozyern.exhale.playback.queues.SearchQueueMode.SEARCH_RESULTS
+                                    } else {
+                                        com.ozyern.exhale.playback.queues.SearchQueueMode.SONG_MIX
+                                    }
+                                )
+                            }
+                        ),
                         IosSettingsItem(
                             icon = painterResource(R.drawable.playlist_add),
                             title = { Text(stringResource(R.string.auto_load_more)) },

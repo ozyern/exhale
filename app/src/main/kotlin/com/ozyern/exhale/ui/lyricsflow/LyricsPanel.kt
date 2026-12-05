@@ -609,7 +609,10 @@ internal fun CurrentLyricStrip(
         val index by remember(lines) {
             derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
         }
-        val current = lines.getOrNull(index)
+        val inBreak by remember(lines, clock) {
+            derivedStateOf { inLyricBreak(lines, index, clock.longValue) }
+        }
+        val current = lines.getOrNull(index)?.takeUnless { inBreak }
         val instrumental = current == null || current.isGap
         val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
         val intro = instrumental && firstSung >= 0 && index < firstSung
@@ -2893,7 +2896,11 @@ private fun CurrentLyricLine(
     val index by remember(lines) {
         derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
     }
-    val current = lines.getOrNull(index)
+    // Flips once as a break starts and once as it ends, so the strip is not recomposed per frame.
+    val inBreak by remember(lines, clock) {
+        derivedStateOf { inLyricBreak(lines, index, clock.longValue) }
+    }
+    val current = lines.getOrNull(index)?.takeUnless { inBreak }
     // Before the first line, and through instrumental breaks, show the note.
     val instrumental = current == null || current.isGap
     // Everything ahead of the first sung line is the intro — LRC files open on a

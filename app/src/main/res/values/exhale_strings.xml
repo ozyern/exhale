@@ -1629,4 +1629,16 @@
     <string name="lyrics_video_failed">Couldn\'t make the lyrics video</string>
     <string name="premium_audio">YouTube Premium audio</string>
     <string name="premium_audio_desc">Stream the higher-quality 256 kbps Opus. Needs a Premium account</string>
+    <string name="playing_from">Playing from %1$s</string>
+    <string name="playing_from_search">Playing from Search</string>
+    <string name="playing_from_album">Playing from Album</string>
+    <string name="playing_from_radio">Playing from Radio</string>
+    <string name="output_prefix_usb">USB-Audio</string>
+    <string name="output_prefix_bluetooth">Bluetooth</string>
+    <string name="output_prefix_wired">Wired</string>
+    <string name="output_prefix_hdmi">HDMI</string>
+    <string name="output_device_label">Audio output: %1$s</string>
+    <string name="search_queue_mode">When playing from search, queue</string>
+    <string name="search_queue_mode_mix">Mix based on the song</string>
+    <string name="search_queue_mode_results">Other search results</string>
 </resources>

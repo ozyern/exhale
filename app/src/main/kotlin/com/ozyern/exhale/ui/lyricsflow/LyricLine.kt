@@ -157,6 +157,11 @@ data class LyricLine(
     val alignment: LyricAlignment = LyricAlignment.Start,
     /** Display-only translation: drive its sweep and bloom from the original vocal. */
     val timingSource: LyricLine? = null,
+    /**
+     * [words] were shared out from the line's start alone rather than stated by the provider,
+     * so [endMs] is a guess at where the singing stops, not a fact.
+     */
+    val wordsEstimated: Boolean = false,
 ) {
     val isGap: Boolean get() = text.isEmpty()
 

@@ -80,6 +80,8 @@ import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.SuggestionItemHeight
 import com.ozyern.exhale.playback.queues.searchResultQueue
+import com.ozyern.exhale.playback.queues.SearchQueueMode
+import com.ozyern.exhale.constants.SearchQueueModeKey
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.YouTubeListItem
 import com.ozyern.exhale.ui.theme.AppleTokens
@@ -127,6 +129,7 @@ fun OnlineSearchScreen(
 
     val lazyListState = rememberLazyListState()
     val searchedSongsTitle = stringResource(R.string.queue_searched_songs)
+    val searchQueueMode by com.ozyern.exhale.utils.rememberEnumPreference(SearchQueueModeKey, SearchQueueMode.SONG_MIX)
 
     LaunchedEffect(Unit) {
         snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
@@ -324,11 +327,10 @@ fun OnlineSearchScreen(
                                     if (item.id == mediaMetadata?.id) {
                                         playerConnection.togglePlayPause()
                                     } else {
-                                        // Queue the whole suggestion list, not a one-song
-                                        // radio: the other rows the user can see should not
-                                        // vanish the moment one of them is tapped.
+                                        // The song's mix by default; the suggestion list itself when the
+                                        // "When playing from search" setting asks for the other results.
                                         playerConnection.playQueue(
-                                            searchResultQueue(item, viewState.items, searchedSongsTitle)
+                                            searchResultQueue(item, viewState.items, searchedSongsTitle, searchQueueMode)
                                         )
                                         onDismiss()
                                     }

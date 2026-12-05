@@ -114,7 +114,10 @@ fun getActiveAudioOutput(context: Context): ActiveAudioOutput? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
     val devices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-    devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_HEADSET }?.let {
+    // Many USB DACs enumerate as a plain USB device rather than a headset.
+    devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_DEVICE
+    }?.let {
         return ActiveAudioOutput(it.productName?.toString()?.takeIf(String::isNotBlank) ?: "USB Audio", AudioDeviceType.USB_HEADSET)
     }
     devices.firstOrNull {

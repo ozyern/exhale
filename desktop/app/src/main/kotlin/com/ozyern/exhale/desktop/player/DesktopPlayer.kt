@@ -863,8 +863,19 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun currentAudioOutput(): String = audioDevice ?: "auto"
 
+    private val _chosenOutputName = MutableStateFlow<String?>(null)
+
+    /**
+     * Windows' name for the output picked this session, or null on the default. mpv reports the
+     * default only as "auto", so which device that is stays unnamed rather than guessed.
+     */
+    val chosenOutputName: StateFlow<String?> = _chosenOutputName.asStateFlow()
+
     fun setAudioOutput(name: String) {
         audioDevice = name.takeUnless { it == "auto" }
+        _chosenOutputName.value = audioDevice?.let { device ->
+            audioOutputs().firstOrNull { it.name == device }?.description ?: device
+        }
         mpv.setProperty("audio-device", name)
     }
 

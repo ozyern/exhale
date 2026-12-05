@@ -85,6 +85,8 @@ import com.ozyern.exhale.constants.MiniPlayerBottomSpacing
 import com.ozyern.exhale.constants.MiniPlayerHeight
 import com.ozyern.exhale.constants.NavigationBarHeight
 import com.ozyern.exhale.playback.queues.searchResultQueue
+import com.ozyern.exhale.playback.queues.SearchQueueMode
+import com.ozyern.exhale.constants.SearchQueueModeKey
 import com.ozyern.exhale.ui.component.ChipsRow
 import com.ozyern.exhale.ui.component.EmptyPlaceholder
 import com.ozyern.exhale.ui.component.LocalMenuState
@@ -182,6 +184,7 @@ fun OnlineSearchResult(
 
     // Sibling results let a song tap queue this result set instead of starting one-song radio.
     val searchedSongsTitle = stringResource(R.string.queue_searched_songs)
+    val searchQueueMode by com.ozyern.exhale.utils.rememberEnumPreference(SearchQueueModeKey, SearchQueueMode.SONG_MIX)
     val ytItemContent: @Composable LazyItemScope.(YTItem, Int, List<YTItem>) -> Unit = { item: YTItem, index: Int, siblings: List<YTItem> ->
         val size = siblings.size
         val longClick = {
@@ -243,7 +246,7 @@ fun OnlineSearchResult(
                                 if (item.id == mediaMetadata?.id) {
                                     playerConnection.togglePlayPause()
                                 } else {
-                                    playerConnection.playQueue(searchResultQueue(item, siblings, searchedSongsTitle))
+                                    playerConnection.playQueue(searchResultQueue(item, siblings, searchedSongsTitle, searchQueueMode))
                                 }
                             }
 

@@ -27,6 +27,7 @@ import com.ozyern.exhale.playback.MusicService.MusicBinder
 import com.ozyern.exhale.playback.PlaybackRepeatMode
 import com.ozyern.exhale.constants.AskBeforeReplacingQueueKey
 import com.ozyern.exhale.playback.queues.ListQueue
+import com.ozyern.exhale.playback.queues.PlaybackSource
 import com.ozyern.exhale.playback.queues.Queue
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.get
@@ -211,6 +212,7 @@ class PlayerConnection(
     val crossfadeDurationMs = service.crossfadeDurationMs
 
     val queueTitle = MutableStateFlow<String?>(null)
+    val queueSource = MutableStateFlow<PlaybackSource?>(null)
     val queueWindows = MutableStateFlow<List<Timeline.Window>>(emptyList())
     val currentMediaItemIndex = MutableStateFlow(-1)
     val currentWindowIndex = MutableStateFlow(-1)
@@ -288,6 +290,7 @@ class PlayerConnection(
         playWhenReady.value = newPlayer.playWhenReady
         mediaMetadata.value = newPlayer.currentMetadata
         queueTitle.value = service.queueTitle
+        queueSource.value = service.queueSource
         queueWindows.value = newPlayer.getQueueWindows()
         currentWindowIndex.value = newPlayer.getCurrentQueueIndex()
         currentMediaItemIndex.value = newPlayer.currentMediaItemIndex
@@ -789,6 +792,7 @@ class PlayerConnection(
     ) {
         queueWindows.value = player.getQueueWindows()
         queueTitle.value = service.queueTitle
+        queueSource.value = service.queueSource
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
         publishQueueSnapshot(player)

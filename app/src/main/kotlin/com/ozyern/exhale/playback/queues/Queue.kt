@@ -12,6 +12,9 @@ import com.ozyern.exhale.models.MediaMetadata
 interface Queue {
     val preloadItem: MediaMetadata?
 
+    /** Where playback was started from; a titled list unless the queue says otherwise. */
+    val source: PlaybackSource get() = PlaybackSource.COLLECTION
+
     suspend fun getInitialStatus(): Status
 
     fun hasNextPage(): Boolean

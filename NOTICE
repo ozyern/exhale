@@ -63,3 +63,10 @@ no third-party names; this file is where that attribution lives.
 
 Convx was originally built on an open-source GPL-3.0 music player and has since diverged
 completely. It remains licensed under the GNU General Public License v3.0 (see LICENSE).
+
+## Now Playing page transition
+
+The cover-to-lyrics transition in app/.../ui/player/Player_v2.kt (single-ease collapse,
+offscreen-prewarmed lyrics layer revealed after landing) is adapted from BitChord
+(https://github.com/kushagrasinghx/BitChord), Copyright its contributors, licensed under GPL-3.0.
+See LICENSE.

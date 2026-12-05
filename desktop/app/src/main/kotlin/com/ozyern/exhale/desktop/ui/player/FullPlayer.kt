@@ -786,6 +786,7 @@ private fun NowPlayingColumn(
             AirPlayButton(player)
             PanelButton(TransportIcons.Queue, "Up Next", active = panel == PlayerPanel.Queue) { onToggle(PlayerPanel.Queue) }
         }
+        Box(Modifier.reveal(0.7f, 22.dp)) { OutputDeviceLine(player) }
 
         state.error?.let {
             Spacer(Modifier.height(8.dp))
@@ -1105,6 +1106,37 @@ private fun AirPlayButton(player: DesktopPlayer) {
             outputs = player.audioOutputs()
             open = true
         }
+        com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
+    }
+}
+
+/**
+ * The output picked for this session, in one quiet line under the row; a click opens the same
+ * output menu. Nothing on Windows' default, which mpv does not name.
+ */
+@Composable
+private fun OutputDeviceLine(player: DesktopPlayer) {
+    val name by player.chosenOutputName.collectAsState()
+    val device = name ?: return
+    var open by remember { mutableStateOf(false) }
+    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
+    Box {
+        Text(
+            text = device,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.6f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(top = 10.dp)
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable {
+                    outputs = player.audioOutputs()
+                    open = true
+                }
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
         com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
     }
 }

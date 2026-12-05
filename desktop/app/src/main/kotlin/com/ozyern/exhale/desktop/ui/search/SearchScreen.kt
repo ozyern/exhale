@@ -954,9 +954,10 @@ private fun AllResults(summary: SearchSummaryPage?, query: String, player: Deskt
             }
             item(key = "songs") {
                 ResultGrid(songs, rows = 4, modifier = Modifier.feedIntro(1f, intro)) { song, divider ->
-                    val i = songs.indexOf(song)
+                    // A tapped song plays its own radio, as everywhere else in search; "Play" above
+                    // is the way to queue the results themselves.
                     ResultRow(song, active = song.id == state.current?.id, playing = state.isPlaying, player = player, divider = divider) {
-                        player.play(songs, i)
+                        player.playItem(song)
                     }
                 }
             }

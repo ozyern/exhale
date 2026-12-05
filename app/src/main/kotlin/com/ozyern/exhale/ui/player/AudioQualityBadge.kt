@@ -323,7 +323,7 @@ private fun codecDisplayName(mime: String?, codecs: String?): String {
     }
 }
 
-private fun formatKhz(hz: Int): String =
+internal fun formatKhz(hz: Int): String =
     if (hz % 1000 == 0) "${hz / 1000} kHz" else "%.1f kHz".format(java.util.Locale.ROOT, hz / 1000f)
 
 private fun channelName(count: Int): String = when (count) {

@@ -303,6 +303,8 @@ val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
+/** What a song tapped in search queues after it: its mix, or the rest of the results. */
+val SearchQueueModeKey = stringPreferencesKey("searchQueueMode")
 val DisableLoadMoreWhenRepeatAllKey = booleanPreferencesKey("disableLoadMoreWhenRepeatAll")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
 /** Copy finished downloads into Music/Exhale as real .m4a files (Android 10+). */

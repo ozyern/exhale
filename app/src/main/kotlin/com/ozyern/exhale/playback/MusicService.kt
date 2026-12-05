@@ -220,6 +220,7 @@ import com.ozyern.exhale.playback.audio.SilenceDetectorAudioProcessor
 import com.ozyern.exhale.playback.audio.SpatialAudioProcessor
 import com.ozyern.exhale.playback.audio.VocalSuppressionAudioProcessor
 import com.ozyern.exhale.playback.queues.EmptyQueue
+import com.ozyern.exhale.playback.queues.PlaybackSource
 import com.ozyern.exhale.playback.queues.Queue
 import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.playback.queues.filterExplicit
@@ -452,6 +453,7 @@ class MusicService :
     private var currentQueue: Queue = EmptyQueue
     private var queueRequestVersion = 0L
     var queueTitle: String? = null
+    var queueSource: PlaybackSource? = null
 
     val currentMediaMetadata = MutableStateFlow<com.ozyern.exhale.models.MediaMetadata?>(null)
     private val currentSong =
@@ -2191,6 +2193,7 @@ class MusicService :
         val playHere = playWhenReady && !onPc
         currentQueue = queue
         queueTitle = null
+        queueSource = queue.source
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, false)
         if (!persistShuffleAcrossQueues) {
             player.shuffleModeEnabled = false
@@ -2299,6 +2302,7 @@ class MusicService :
                 if (initialStatus.title != null) {
                     queueTitle = initialStatus.title
                 }
+                queueSource = PlaybackSource.RADIO
 
                 val radioItems = initialStatus.items.filterNot { it.mediaId == currentMediaId }
                 replaceUpcomingItems(currentIndex, radioItems)

@@ -108,6 +108,11 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
+    /**
+     * The artwork's accent. Set, the played part runs from [activeColor] at the start of the
+     * bar to this at its end, so the fill warms into the cover's colour as the song goes on.
+     */
+    activeAccent: Color? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -253,14 +258,29 @@ fun ThinSlider(
             val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
-                    size = Size(
-                        filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
-                        size.height,
-                    ),
-                    cornerRadius = radius,
+                val fillSize = Size(
+                    filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
+                    size.height,
                 )
+                if (activeAccent != null) {
+                    // Spread over the whole bar, not the filled part, so a colour belongs to a
+                    // place in the song and the fill's tip does not change hue as it grows.
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(activeColor.copy(alpha = alpha), activeAccent.copy(alpha = alpha)),
+                            startX = 0f,
+                            endX = size.width,
+                        ),
+                        size = fillSize,
+                        cornerRadius = radius,
+                    )
+                } else {
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = alpha),
+                        size = fillSize,
+                        cornerRadius = radius,
+                    )
+                }
             }
         }
         // Composed only while switching or mixing. The infinite animation therefore costs no

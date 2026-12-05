@@ -8,6 +8,7 @@ package com.ozyern.exhale.playback.queues
 import androidx.media3.common.MediaItem
 import com.music.innertube.YouTube
 import com.music.innertube.models.WatchEndpoint
+import com.ozyern.exhale.extensions.metadata
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.models.MediaMetadata
 import kotlinx.coroutines.CancellationException
@@ -19,44 +20,59 @@ class YouTubeQueue(
     override val preloadItem: MediaMetadata? = null,
     @Volatile private var continuation: String? = null,
     private var restoredStatus: Queue.Status? = null,
+    // A watch endpoint with no list, or on a generated mix ("RD…"), plays as a radio.
+    override val source: PlaybackSource =
+        if (endpoint.playlistId.let { it.isNullOrEmpty() || it.startsWith("RD") }) PlaybackSource.RADIO
+        else PlaybackSource.COLLECTION,
+    /**
+     * The song this mix was started for. Set, every page leaves out that song's other versions
+     * and anything already queued (see [MixCleanup]).
+     */
+    mixOf: MediaMetadata? = null,
+    /** Played instead when the mix cannot be fetched at all. */
+    private val fallback: Queue.Status? = null,
 ) : Queue {
     private var retryCount = 0
     private val maxRetries = 3
+    private val origin = mixOf?.let { MixCleanup.identify(it.title, it.artists.map { artist -> artist.name }) }
+    private val queuedKeys = HashSet<String>()
 
     override suspend fun getInitialStatus(): Queue.Status {
         restoredStatus?.let {
             restoredStatus = null
             return it
         }
+        val status = mixOrFallback(fallback) { fetchInitialStatus() }
+        return if (origin == null) status else cleaned(status)
+    }
 
-        return withContext(IO) {
-            var lastException: Throwable? = null
-            
-            for (attempt in 0..maxRetries) {
-                try {
-                    val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
-                    endpoint = nextResult.endpoint
-                    continuation = nextResult.continuation
-                    retryCount = 0
-                    return@withContext Queue.Status(
-                        title = nextResult.title,
-                        items = nextResult.items.map { it.toMediaItem() },
-                        mediaItemIndex = nextResult.currentIndex ?: 0,
+    private suspend fun fetchInitialStatus(): Queue.Status = withContext(IO) {
+        var lastException: Throwable? = null
+
+        for (attempt in 0..maxRetries) {
+            try {
+                val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
+                endpoint = nextResult.endpoint
+                continuation = nextResult.continuation
+                retryCount = 0
+                return@withContext Queue.Status(
+                    title = nextResult.title,
+                    items = nextResult.items.map { it.toMediaItem() },
+                    mediaItemIndex = nextResult.currentIndex ?: 0,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastException = e
+                if (attempt == 0 && endpoint.videoId != null && endpoint.playlistId == null) {
+                    endpoint = WatchEndpoint(
+                        videoId = endpoint.videoId,
+                        playlistId = "RDAMVM${endpoint.videoId}"
                     )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    lastException = e
-                    if (attempt == 0 && endpoint.videoId != null && endpoint.playlistId == null) {
-                        endpoint = WatchEndpoint(
-                            videoId = endpoint.videoId,
-                            playlistId = "RDAMVM${endpoint.videoId}"
-                        )
-                    }
                 }
             }
-            throw lastException ?: Exception("Failed to get initial status")
         }
+        throw lastException ?: Exception("Failed to get initial status")
     }
 
     override fun hasNextPage(): Boolean = continuation != null
@@ -64,10 +80,10 @@ class YouTubeQueue(
     fun persistenceData() = endpoint to continuation
 
     override suspend fun nextPage(): List<MediaItem> {
-        return withContext(IO) {
+        val items = withContext(IO) {
             var lastException: Throwable? = null
             val pageContinuation = continuation
-            
+
             for (attempt in 0..maxRetries) {
                 try {
                     val nextResult = YouTube.next(endpoint, pageContinuation).getOrThrow()
@@ -87,7 +103,19 @@ class YouTubeQueue(
             }
             throw lastException ?: Exception("Failed to get next page")
         }
+        if (origin == null) return items
+        return synchronized(queuedKeys) {
+            MixCleanup.clean(items, keepIndex = -1, origin = origin, track = ::trackOf, seen = queuedKeys).items
+        }
     }
+
+    private fun cleaned(status: Queue.Status): Queue.Status = synchronized(queuedKeys) {
+        val result = MixCleanup.clean(status.items, status.mediaItemIndex, origin, ::trackOf, queuedKeys)
+        status.copy(items = result.items, mediaItemIndex = result.keptIndex)
+    }
+
+    private fun trackOf(item: MediaItem): MixCleanup.Track? =
+        item.metadata?.let { MixCleanup.identify(it.title, it.artists.map { artist -> artist.name }) }
 
     companion object {
         fun radio(song: MediaMetadata): YouTubeQueue {
@@ -98,3 +126,13 @@ class YouTubeQueue(
         }
     }
 }
+
+/** The mix, or [fallback] when it cannot be fetched; with no fallback the failure stands. */
+internal suspend fun mixOrFallback(fallback: Queue.Status?, fetchMix: suspend () -> Queue.Status): Queue.Status =
+    try {
+        fetchMix()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        fallback ?: throw e
+    }

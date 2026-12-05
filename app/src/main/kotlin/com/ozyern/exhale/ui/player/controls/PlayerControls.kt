@@ -157,6 +157,8 @@ internal fun PlayerScrubber(
     onScrubFinished: () -> Unit,
     /** The right-hand label shows the track's length rather than the time left. */
     showTotalDuration: Boolean = false,
+    /** The artwork's accent for the played part's gradient; null keeps the plain fill. */
+    accent: Color? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -182,6 +184,7 @@ internal fun PlayerScrubber(
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+            activeAccent = accent,
         )
         Box(
             modifier = Modifier

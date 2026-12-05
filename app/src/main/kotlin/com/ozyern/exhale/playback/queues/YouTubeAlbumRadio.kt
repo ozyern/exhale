@@ -21,6 +21,7 @@ class YouTubeAlbumRadio(
     private var restoredStatus: Queue.Status? = null,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
+    override val source: PlaybackSource get() = PlaybackSource.ALBUM
 
     private val endpoint: WatchEndpoint
         get() = WatchEndpoint(

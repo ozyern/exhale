@@ -64,6 +64,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,6 +120,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.menu.LyricsMenu
@@ -145,6 +148,8 @@ import com.ozyern.exhale.LocalTabView
 import com.ozyern.exhale.constants.ShowUpNextKey
 import com.ozyern.exhale.constants.HideVolumeBarKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.ozyern.exhale.ui.player.customize.AbsoluteFrameDiyStickers
 import com.ozyern.exhale.ui.player.customize.PlayerGlyph
 import androidx.compose.ui.graphics.graphicsLayer
@@ -722,6 +727,8 @@ private fun PlayerV2Content(
         referenceGradient?.takeIf { isHeroLook && additiveChrome }?.let { nowPlayingAccent(it.top) }
             ?: adaptivePrimary.copy(alpha = 0.62f)
     }
+    // The seek bar's fill runs from white into the cover's colour, as the background is tinted.
+    val scrubberAccent = remember(referenceGradient) { referenceGradient?.let { nowPlayingAccent(it.top) } }
     // The hero's title and artist, larger (the reference design's size); the square keeps Apple Music's 17.
     val trackMetaStyle = AppTheme.typography.bodyLarge.copy(
         fontSize = if (isHeroLook) 22.sp else 17.sp,
@@ -753,6 +760,32 @@ private fun PlayerV2Content(
     // The wide layout has room for the controls beside the pane, so lyrics and the queue never hide them.
     val controlsShown = controlsVisible || isWidePlayerLayout
 
+    // The lyrics are their own layer over the pages, not part of the lyrics page: laid out
+    // offscreen ahead of time, and shown only once the cover has landed in the header.
+    // Whether the page change into the lyrics has finished; false again the moment it turns back.
+    var lyricsLanded by remember { mutableStateOf(false) }
+    // Where the lyrics page's header ends, in the pane's pixels; -1 until the page has laid out.
+    // Read only while placing the layer, so the header folding away moves it without recomposing.
+    val lyricsSlotTopPx = remember { mutableFloatStateOf(-1f) }
+    // Song-scoped: a beat after a track settles, the lyrics are composed offscreen, so opening
+    // them costs nothing while the cover is moving. Opening sooner composes them on landing.
+    var lyricsPrewarmed by remember(mediaMetadata?.id) { mutableStateOf(false) }
+    LaunchedEffect(mediaMetadata?.id, state.isCollapsed, isPreviewOnly) {
+        if (state.isCollapsed || isPreviewOnly || isWidePlayerLayout) return@LaunchedEffect
+        delay(LYRICS_PREWARM_DELAY_MS)
+        lyricsPrewarmed = true
+    }
+    // Fades the layer up after the landing, on its own short curve, instead of over a cover still moving.
+    val lyricsPanelFade = remember { Animatable(if (playerState == PlayerInternalState.LYRICS) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { lyricsLanded }.collectLatest { landed ->
+            lyricsPanelFade.animateTo(
+                if (landed) 1f else 0f,
+                tween(LYRICS_PANEL_FADE_MS, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -781,17 +814,26 @@ private fun PlayerV2Content(
             // The reference design's credits: the title in white, the artist at 55%, both 20sp, each scrolling
             // when it overflows, the artist a beat after the title. Cross-faded on a track change.
             androidx.compose.animation.Crossfade(
-                targetState = (textMetadata?.title ?: "Unknown") to com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
+                targetState = Triple(
+                    textMetadata?.title ?: "Unknown",
+                    com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
+                    textMetadata?.explicit == true,
+                ),
                 animationSpec = tween(300),
                 label = "playerCredits",
-            ) { (title, artist) ->
+            ) { (title, artist, explicit) ->
                 var titleOverflowing by remember { mutableStateOf(false) }
+                val titleStyle = AppTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                val explicitBadge: (@Composable () -> Unit)? = if (explicit) {
+                    { ExplicitBadge(fontSize = titleStyle.fontSize, color = Color.White) }
+                } else null
                 Column {
                     com.ozyern.exhale.ui.player.controls.MarqueeText(
                         text = title,
-                        style = AppTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                        style = titleStyle,
                         color = Color.White,
                         enabled = !state.isCollapsed,
+                        leading = explicitBadge,
                         onOverflowChange = { titleOverflowing = it },
                         modifier = titleModifier.clickable {
                             state.collapseSoft()
@@ -926,6 +968,18 @@ private fun PlayerV2Content(
                         .background(adaptivePrimary.copy(alpha = 0.3f))
                         .clickable { state.collapseSoft() }
                 )
+                val playingFromAlpha by animateFloatAsState(
+                    targetValue = if (playerState == PlayerInternalState.COVER) 1f else 0f,
+                    label = "playingFromAlpha",
+                )
+                PlayingFromLabel(
+                    playerConnection = playerConnection,
+                    color = adaptivePrimary,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = 240.dp)
+                        .graphicsLayer { alpha = playingFromAlpha },
+                )
                 val partyViewModel: com.ozyern.exhale.viewmodels.JamViewModel = koinViewModel()
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }
@@ -972,6 +1026,12 @@ private fun PlayerV2Content(
                             androidx.compose.runtime.withFrameNanos {}
                         }
                         pageTransitionState.animateTo(pageTarget)
+                    }
+                    LaunchedEffect(pageTransitionState) {
+                        snapshotFlow {
+                            pageTransitionState.currentState == PlayerInternalState.LYRICS &&
+                                pageTransitionState.targetState == PlayerInternalState.LYRICS
+                        }.collect { lyricsLanded = it }
                     }
                     androidx.compose.animation.core.rememberTransition(pageTransitionState, label = "InternalWindow").AnimatedContent(
                         transitionSpec = {
@@ -1564,6 +1624,13 @@ private fun PlayerV2Content(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
+                                        // The lyrics layer sits where this slot is: reported before the
+                                        // slide and fade below, so it is where the slot rests, not where it travels.
+                                        .onGloballyPositioned { coordinates ->
+                                            if (targetState == PlayerInternalState.LYRICS) {
+                                                lyricsSlotTopPx.floatValue = coordinates.positionInParent().y
+                                            }
+                                        }
                                         .graphicsLayer {
                                             translationY = (1f - auxMount.value) * size.height
                                             alpha = auxMount.value
@@ -1583,66 +1650,9 @@ private fun PlayerV2Content(
                                             }
                                         )
                                 ) {
-                                    if (targetState == PlayerInternalState.LYRICS) {
-                                        // The synced lyrics are a heavy page to lay out: composed on the tap, they
-                                        // stalled the first frames of the flight, so the cover sat still and then
-                                        // jumped a third of its way. They are composed once the cover has landed
-                                        // and rise into place from there.
-                                        val lyricsLanded = this@AnimatedContent.transition.currentState == EnterExitState.Visible
-                                        var lyricsComposed by remember { mutableStateOf(lyricsLanded) }
-                                        if (lyricsLanded) lyricsComposed = true
-                                        val lyricsReveal = remember { Animatable(if (lyricsLanded) 1f else 0f) }
-                                        androidx.compose.runtime.LaunchedEffect(lyricsComposed) {
-                                            if (lyricsComposed && lyricsReveal.value < 1f) {
-                                                // A beat for the panel to scroll to the line being sung: shown at
-                                                // once, its first frame was the song's opening lines.
-                                                delay(LYRICS_SETTLE_MS)
-                                                lyricsReveal.animateTo(1f, tween(240, easing = SeamlessEasing))
-                                            }
-                                        }
-                                        Box(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    alpha = lyricsReveal.value
-                                                    translationY = (1f - lyricsReveal.value) * 18.dp.toPx()
-                                                },
-                                        ) {
-                                            if (lyricsComposed) Lyrics(
-                                                sliderPositionProvider = { sliderPosition ?: position },
-                                                showLyrics = true,
-                                                introKey = lyricsIntroKey,
-                                                controlsOpen = controlsVisible,
-                                                onRevealControls = { controlsVisible = true },
-                                                onHideControls = { controlsVisible = false },
-                                                // Level with the header artwork's left edge, as the reference has it.
-                                                flowGutter = 30.dp,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                            // Shares the lyrics menu setting; shown only when an AI provider is configured.
-                                            if (hasLyricsAiKey) {
-                                                val translationsOn by com.ozyern.exhale.lyrics.LyricsTranslationHelper.hasActiveTranslations.collectAsStateWithLifecycle()
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomStart)
-                                                        .padding(start = 32.dp, bottom = 12.dp)
-                                                        .size(34.dp)
-                                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                                        .background(Color.White.copy(alpha = if (translationsOn) 0.6f else 0.32f))
-                                                        .clickable {
-                                                            if (translationsOn) {
-                                                                com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerClearTranslations()
-                                                            } else {
-                                                                com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerManualTranslation()
-                                                            }
-                                                        },
-                                                ) {
-                                                    SymbolIcon(symbol = sf("character.bubble"), contentDescription = stringResource(R.string.ai_lyrics_translation), size = 18.dp, tint = Color(0xFFF5F5F5))
-                                                }
-                                            }
-                                        }
-                                    } else {
+                                    // The lyrics page's own slot stays empty: the words are drawn by the
+                                    // lyrics layer over the pages (see the end of the pane).
+                                    if (targetState == PlayerInternalState.QUEUE) {
                                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                                         val queueSheetState = rememberBottomSheetState(
                                             dismissedBound = 0.dp,
@@ -1693,6 +1703,63 @@ private fun PlayerV2Content(
                         }
                 }
             }
+            }
+            // The lyrics layer. Kept composed offscreen once prewarmed so its layout is done before it
+            // is needed, and drawn only after the cover has finished collapsing into the header;
+            // fading words in under a cover still in flight showed the same movement twice at once.
+            val lyricsPanelVisible = lyricsLanded && !wideLyrics
+            if (lyricsPanelVisible || (lyricsPrewarmed && !state.isCollapsed && !isWidePlayerLayout)) {
+                // Until the lyrics page has laid out once: its header row's padding, thumbnail and gap.
+                val estimatedSlotTop = if (isHeroLook) systemBarsTopPadding + 51.dp + 68.dp else 92.dp
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .layout { measurable, constraints ->
+                            val top = lyricsSlotTopPx.floatValue.takeIf { it >= 0f }?.roundToInt()
+                                ?: estimatedSlotTop.roundToPx()
+                            val height = (constraints.maxHeight - top).coerceAtLeast(0)
+                            val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, top) }
+                        }
+                        // Measured but out of reach of touches and drawing until it is shown.
+                        .offset { if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0) }
+                        .graphicsLayer { alpha = if (lyricsPanelVisible) lyricsPanelFade.value else 0f },
+                ) {
+                    Lyrics(
+                        sliderPositionProvider = { sliderPosition ?: position },
+                        showLyrics = true,
+                        introKey = lyricsIntroKey,
+                        controlsOpen = controlsVisible,
+                        // Only the shown layer may move the controls; the prewarmed one is out of sight.
+                        onRevealControls = { if (lyricsPanelVisible) controlsVisible = true },
+                        onHideControls = { if (lyricsPanelVisible) controlsVisible = false },
+                        // Level with the header artwork's left edge, as the reference has it.
+                        flowGutter = 30.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Shares the lyrics menu setting; shown only when an AI provider is configured.
+                    if (hasLyricsAiKey) {
+                        val translationsOn by com.ozyern.exhale.lyrics.LyricsTranslationHelper.hasActiveTranslations.collectAsStateWithLifecycle()
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 32.dp, bottom = 12.dp)
+                                .size(34.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color.White.copy(alpha = if (translationsOn) 0.6f else 0.32f))
+                                .clickable {
+                                    if (translationsOn) {
+                                        com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerClearTranslations()
+                                    } else {
+                                        com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerManualTranslation()
+                                    }
+                                },
+                        ) {
+                            SymbolIcon(symbol = sf("character.bubble"), contentDescription = stringResource(R.string.ai_lyrics_translation), size = 18.dp, tint = Color(0xFFF5F5F5))
+                        }
+                    }
+                }
             }
             }
             },
@@ -1796,6 +1863,7 @@ private fun PlayerV2Content(
                         },
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
+                        accent = scrubberAccent,
                         loading = false,
                         mixing = false,
                         transitionWindow = null,
@@ -1904,6 +1972,9 @@ private fun PlayerV2Content(
                 var eightD by rememberPreference(com.ozyern.exhale.constants.EightDEnabledKey, defaultValue = false)
                 val isLyricsActive = playerState == PlayerInternalState.LYRICS
                 val isQueueActive = playerState == PlayerInternalState.QUEUE
+                // The output line below the row takes the bottom inset in its place.
+                val showOutputLabel = !isWidePlayerLayout
+                Column(Modifier.fillMaxWidth()) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -1913,7 +1984,7 @@ private fun PlayerV2Content(
                             onClick = {},
                         )
                         .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp, bottom = bottomBarPad),
+                        .padding(top = 12.dp, bottom = if (showOutputLabel) 2.dp else bottomBarPad),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (showRoutePopover) V2RoutePopover(
@@ -1947,6 +2018,18 @@ private fun PlayerV2Content(
                         outputSymbol = rememberRemoteOutputSymbol()
                             ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "speaker.wave.2.fill",
                     )
+                }
+                if (showOutputLabel) {
+                    OutputDeviceLabel(
+                        playerConnection = playerConnection,
+                        color = adaptivePrimary,
+                        onOpenInAppPicker = { showAudioDeviceBottomSheet = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp)
+                            .padding(bottom = bottomBarPad),
+                    )
+                }
                 }
             }
             },
@@ -2060,6 +2143,70 @@ private fun PartyChip(code: String, members: Int, color: Color, onClick: () -> U
         Text("$code · $members", color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/**
+ * "Playing from …" under the grab handle, quiet enough to stay out of the artwork's way.
+ * Nothing when the queue has no source worth naming (an untitled list).
+ */
+@Composable
+private fun PlayingFromLabel(playerConnection: PlayerConnection, color: Color, modifier: Modifier = Modifier) {
+    val source by playerConnection.queueSource.collectAsStateWithLifecycle()
+    val title by playerConnection.queueTitle.collectAsStateWithLifecycle()
+    val text = when (source) {
+        com.ozyern.exhale.playback.queues.PlaybackSource.SEARCH -> stringResource(R.string.playing_from_search)
+        com.ozyern.exhale.playback.queues.PlaybackSource.ALBUM -> stringResource(R.string.playing_from_album)
+        com.ozyern.exhale.playback.queues.PlaybackSource.RADIO -> stringResource(R.string.playing_from_radio)
+        com.ozyern.exhale.playback.queues.PlaybackSource.COLLECTION ->
+            title?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.playing_from, it) }
+        null -> null
+    } ?: return
+    Text(
+        text = text,
+        color = color.copy(alpha = 0.5f),
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The rounded "E" before an explicit song's title: as tall as the title's capitals, on a
+ * muted fill so it reads as a tag on the title rather than a second word.
+ */
+@Composable
+private fun ExplicitBadge(fontSize: androidx.compose.ui.unit.TextUnit, color: Color) {
+    val side = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize * EXPLICIT_CAP_HEIGHT).toDp() }
+    val description = stringResource(R.string.explicit)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(side)
+            .clip(RoundedCornerShape(side * 0.24f))
+            .background(color.copy(alpha = 0.3f))
+            .semantics { contentDescription = description },
+    ) {
+        Text(
+            text = "E",
+            color = color.copy(alpha = 0.92f),
+            fontSize = fontSize * 0.5f,
+            fontWeight = FontWeight.Bold,
+            style = androidx.compose.ui.text.TextStyle(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            ),
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+/** Cap height of the player's title face, as a share of its font size. */
+private const val EXPLICIT_CAP_HEIGHT = 0.72f
 
 /** Draws a selected tab as a readable, softly tinted disc. */
 @Composable
@@ -2611,8 +2758,14 @@ private fun heroFootStrength(travel: Float): Float {
     return left * left
 }
 
-/** How long freshly composed lyrics stay hidden while the panel scrolls to the sung line. */
-private const val LYRICS_SETTLE_MS = 90L
+/** How long after a track settles the lyrics are composed offscreen, clear of the track change itself. */
+private const val LYRICS_PREWARM_DELAY_MS = 1_250L
+
+/** The lyrics layer's fade, run once the cover has landed in the header. */
+private const val LYRICS_PANEL_FADE_MS = 200
+
+/** The cover, credits and header travel between the player and a page header on this one ease. */
+private const val PAGE_COLLAPSE_MS = 420
 
 /** The hero cover's height for its width: the reference's 524 × 393, where the bleed's seam is (heroSeamPx). */
 private const val HERO_COVER_ASPECT = 524f / 393f
@@ -2630,8 +2783,8 @@ private fun Modifier.coverFlightClip(fill: Color, radius: () -> androidx.compose
         clip = true
     }.background(fill)
 
-/** Roughly how long the cover takes to settle between the player and a page header; paces the fades. */
-private const val PAGE_TRAVEL_MS = 300
+/** How long the cover takes to settle between the player and a page header; paces the fades. */
+private const val PAGE_TRAVEL_MS = PAGE_COLLAPSE_MS
 
 /**
  * Title, artist and buttons travelling between the player and a page header. Only the arriving
@@ -2657,9 +2810,8 @@ private fun androidx.compose.animation.SharedTransitionScope.pageTextMorph(
 )
 
 /**
- * The page change's one curve: cover, title and buttons all ride it, so they arrive together.
- * A spring, not a tween: tapping lyrics again mid-flight re-targets with the cover's current
- * velocity, so it turns round smoothly instead of stopping dead and restarting its curve.
- * Quick and barely under-damped: it lands in about 220 ms and settles with no visible bounce.
+ * The page change's one curve: the cover shrinking into the header, its corners and paused
+ * shrink letting go, and the title, artist and buttons moving beside it all ride this single
+ * ease, so the artwork and its credits travel as one block and land on the same frame.
  */
-private fun <T> pageMotion(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 560f)
+private fun <T> pageMotion(): FiniteAnimationSpec<T> = tween(PAGE_COLLAPSE_MS, easing = FastOutSlowInEasing)

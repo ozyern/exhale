@@ -116,6 +116,7 @@ internal fun toFlowLines(lyrics: String): List<LyricLine> {
                 )
             },
             alignment = if (entry.agent?.lowercase() == "v2") LyricAlignment.End else LyricAlignment.Start,
+            wordsEstimated = lead == null,
         )
     }
     val own = standalone.map { back ->
@@ -127,6 +128,7 @@ internal fun toFlowLines(lyrics: String): List<LyricLine> {
             text = text,
             words = voiced?.second ?: estimatedWords(text, back.time, nextMs),
             alignment = if (back.agent?.lowercase() == "v2") LyricAlignment.End else LyricAlignment.Start,
+            wordsEstimated = voiced == null,
         )
     }
     return (leads + own).sortedBy { it.timeMs }
