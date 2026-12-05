@@ -256,31 +256,37 @@ fun ThinSlider(
             // zero progress retires with the fill instead of sitting as a
             // dot under the sheen.
             val filled = size.width * fraction * fillFactor
-            if (filled > 0f) {
+            if (filled > 0f && activeAccent == null) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                val fillSize = Size(
-                    filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
-                    size.height,
+                drawRoundRect(
+                    color = activeColor.copy(alpha = alpha),
+                    size = Size(filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width), size.height),
+                    cornerRadius = radius,
                 )
-                if (activeAccent != null) {
+            }
+        }
+        // The gradient fill is drawn outside the dodge, in plain white into the artwork's accent.
+        // Dodged, its colours came from whatever was behind the bar, so the same fill looked
+        // tinted over one page and flat over another.
+        if (activeAccent != null) {
+            Canvas(Modifier.fillMaxWidth().height(height)) {
+                val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
+                val base = value.coerceIn(0f, 1f)
+                val filled = size.width * (base + (1f - base) * cover) * fillFactor
+                if (filled <= 0f) return@Canvas
+                val full = GRADIENT_FILL_ALPHA
+                val alpha = if (dragging) full else mixPulse?.alpha(full) ?: full
+                drawRoundRect(
                     // Spread over the whole bar, not the filled part, so a colour belongs to a
                     // place in the song and the fill's tip does not change hue as it grows.
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(activeColor.copy(alpha = alpha), activeAccent.copy(alpha = alpha)),
-                            startX = 0f,
-                            endX = size.width,
-                        ),
-                        size = fillSize,
-                        cornerRadius = radius,
-                    )
-                } else {
-                    drawRoundRect(
-                        color = activeColor.copy(alpha = alpha),
-                        size = fillSize,
-                        cornerRadius = radius,
-                    )
-                }
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.White.copy(alpha = alpha), activeAccent.copy(alpha = alpha)),
+                        startX = 0f,
+                        endX = size.width,
+                    ),
+                    size = Size(filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width), size.height),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
             }
         }
         // Composed only while switching or mixing. The infinite animation therefore costs no
@@ -307,6 +313,9 @@ fun ThinSlider(
 }
 
 private const val SHEEN_BAND_FRACTION = 0.34f
+
+/** The gradient fill's opacity: the plain fill's white. */
+private const val GRADIENT_FILL_ALPHA = 0.92f
 
 /** Share of the Automix window each feathered end takes, before the limits below. */
 private const val WINDOW_FEATHER_SHARE = 0.4f

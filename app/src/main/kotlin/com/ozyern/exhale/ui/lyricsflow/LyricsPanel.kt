@@ -2068,6 +2068,7 @@ internal fun LyricsPanel(
 
     // The list, and over it one way back to the song: scrolled away from the line being sung,
     // a single "sync" button (as in the classic lyrics view) brings the reading back to it.
+    val lineReveal = LocalLyricsReveal.current
     Box(modifier) {
         LazyColumn(
             state = listState,
@@ -2100,6 +2101,8 @@ internal fun LyricsPanel(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             itemsIndexed(lines) { index, line ->
+            // The Now Playing page change brings the visible lines in one after another.
+            Box(Modifier.lyricsLineReveal(lineReveal) { index - listState.firstVisibleItemIndex }) { run row@{
                 if (!isSynced && isGeniusSectionHeader(line.text)) {
                     val sectionTitle = line.text.removePrefix("[").removeSuffix("]").trim()
                     Column(
@@ -2125,12 +2128,12 @@ internal fun LyricsPanel(
                             )
                         }
                     }
-                    return@itemsIndexed
+                    return@row
                 }
 
                 if (!isSynced && line.isGap) {
                     Spacer(Modifier.height(14.dp))
-                    return@itemsIndexed
+                    return@row
                 }
 
                 // Off the line being sung, not off the line the panel is heading
@@ -2565,7 +2568,7 @@ internal fun LyricsPanel(
                     }
                     }
                 }
-            }
+            } } }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = browsingByDrag && !picking && isSynced,

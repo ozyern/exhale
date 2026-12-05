@@ -1001,7 +1001,7 @@ fun BottomSheetPlayer(
                         // swipe can leave resting a hair short of 1, and the bleed then never came
                         // back after the player was closed once. Expanded means the morph is over.
                         bleedVisible = { PlayerMorph.rise || state.isExpanded },
-                        pageShowing = { !v17ShowingCover },
+                        // Lyrics and the queue keep this ground; PlayerV2 darkens it with its own scrim as they open.
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = backgroundAlpha() }

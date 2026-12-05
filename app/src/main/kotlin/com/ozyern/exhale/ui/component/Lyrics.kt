@@ -54,6 +54,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.ozyern.exhale.ui.lyricsflow.lyricsLineReveal
 import com.ozyern.exhale.ui.ios.compat.BasicAlertDialog
 import com.ozyern.exhale.ui.ios.compat.Button
 import com.ozyern.exhale.ui.ios.compat.Card
@@ -728,6 +729,7 @@ fun Lyrics(
     val hasProviderRow = isLyricsProviderShown && !usesArchiveTuneRenderer && !usesFlamingoRenderer && !usesCrawlRenderer && !usesFlowRenderer
 
     val lazyListState = rememberLazyListState()
+    val lineReveal = com.ozyern.exhale.ui.lyricsflow.LocalLyricsReveal.current
     val rubber = rememberLyricRubber(lazyListState)
     
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
@@ -1063,7 +1065,11 @@ fun Lyrics(
                         key = { index, item -> "$index-${item.time}" } // Add stable key
                     ) { index, item ->
                     val itemWords = item.words.orEmpty()
-                    Box(Modifier.lyricRubber(rubber, index + if (hasProviderRow) 1 else 0)) {
+                    Box(
+                        Modifier
+                            .lyricRubber(rubber, index + if (hasProviderRow) 1 else 0)
+                            .lyricsLineReveal(lineReveal) { index - lazyListState.firstVisibleItemIndex },
+                    ) {
                     run {
                     val isSelected = selectedIndices.contains(index)
                     if ((lyricsAnimationStyle == LyricsAnimationStyle.STANDARD ||

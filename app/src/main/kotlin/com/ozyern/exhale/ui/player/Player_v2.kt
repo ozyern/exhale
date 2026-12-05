@@ -64,6 +64,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
@@ -786,9 +789,46 @@ private fun PlayerV2Content(
         }
     }
 
+    // One progress value, 0 the player to 1 lyrics or the queue, drives the whole page change on
+    // the phone: the artwork, the title, every fade, the lyrics' reveal and the scrim. A new tap
+    // mid-change turns it round from wherever it is.
+    val pageProgress = remember { Animatable(if (playerState == PlayerInternalState.COVER) 0f else 1f) }
+    // The page the header is for. Kept through a close, so what leaves is what was open.
+    var pagePanel by remember {
+        mutableStateOf(if (playerState == PlayerInternalState.QUEUE) PlayerInternalState.QUEUE else PlayerInternalState.LYRICS)
+    }
+    var pageOpening by remember { mutableStateOf(true) }
+    LaunchedEffect(playerState, isWidePlayerLayout) {
+        // The wide layout shows lyrics beside the cover, so that is no page change.
+        val open = playerState != PlayerInternalState.COVER &&
+            !(isWidePlayerLayout && playerState == PlayerInternalState.LYRICS)
+        if (playerState != PlayerInternalState.COVER) pagePanel = playerState
+        pageOpening = open
+        pageProgress.animateTo(
+            if (open) 1f else 0f,
+            tween(PageMorph.DURATION_MS, easing = FastOutSlowInEasing),
+        )
+    }
+    // Flips once per change, so the few things that cannot be drawn half-way recompose once.
+    val onPage by remember { derivedStateOf { pageProgress.value > 0.5f } }
+    // Lyrics to the queue and back with the header already up: a short crossfade, no travel.
+    val queueSwap = animateFloatAsState(
+        targetValue = if (pagePanel == PlayerInternalState.QUEUE) 1f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "queueSwap",
+    )
+    // The header hides with the controls while reading lyrics; the artwork and title in it too.
+    val pageHeaderShown = animateFloatAsState(
+        targetValue = if (pagePanel != PlayerInternalState.LYRICS || controlsShown) 1f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "pageHeaderShown",
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            // The background stays the artwork's own; lyrics and the queue only darken it a little.
+            .drawBehind { drawRect(Color.Black, alpha = PageMorph.SCRIM_MAX * pageProgress.value) }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -808,8 +848,10 @@ private fun PlayerV2Content(
         ) {
         val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
         val wideLyrics = isWidePlayerLayout && playerState == PlayerInternalState.LYRICS
-        val trackMetaRow: @Composable RowScope.(Modifier, Modifier, Modifier) -> Unit =
-            { titleModifier, artistModifier, actionsModifier ->
+        // Title, artist, actions, then the credits block as a whole (it travels on the phone's page change)
+        // and the DJ readout under it (it fades).
+        val trackMetaRow: @Composable RowScope.(Modifier, Modifier, Modifier, Modifier, Modifier) -> Unit =
+            { titleModifier, artistModifier, actionsModifier, creditsModifier, readoutModifier ->
         Column(modifier = Modifier.weight(1f)) {
             // The reference design's credits: the title in white, the artist at 55%, both 20sp, each scrolling
             // when it overflows, the artist a beat after the title. Cross-faded on a track change.
@@ -821,6 +863,7 @@ private fun PlayerV2Content(
                 ),
                 animationSpec = tween(300),
                 label = "playerCredits",
+                modifier = creditsModifier,
             ) { (title, artist, explicit) ->
                 var titleOverflowing by remember { mutableStateOf(false) }
                 val titleStyle = AppTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -854,7 +897,7 @@ private fun PlayerV2Content(
                 }
             }
             DjReadout(
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = readoutModifier.padding(top = 2.dp)
                     .flamingoChrome(additiveChrome)
                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha },
                 color = adaptiveSecondary,
@@ -908,6 +951,122 @@ private fun PlayerV2Content(
             }
         }
             }
+        // The lyrics and queue header's menu button: the lyrics menu, or with the queue up the song's options.
+        val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
+                                        IconButton(
+                                            modifier = Modifier.size(40.dp),
+                                            onClick = {
+                                                if (isQueue) {
+                                                    showV2Options = true
+                                                } else {
+                                                    mediaMetadata?.let { currentMetadata ->
+                                                        menuState.show {
+                                                            LyricsMenu(
+                                                                lyricsProvider = { currentLyrics },
+                                                                songProvider = { currentSong?.song },
+                                                                mediaMetadataProvider = { currentMetadata },
+                                                                onDismiss = menuState::dismiss,
+                                                                onShowOffsetDialog = {
+                                                                    bottomSheetPageState.show {
+                                                                        ShowOffsetDialog(
+                                                                            songProvider = { currentSong?.song }
+                                                                        )
+                                                                    }
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            PlayerGlyph(
+                                                slot = PlayerIconSlot.V2_MORE,
+                                                fallback = R.drawable.flamingo_more,
+                                                tint = adaptivePrimary,
+                                                modifier = Modifier.size(28.dp),
+                                                contentDescription = "Options",
+                                            )
+                                            if (isQueue) mediaMetadata?.let {
+                                                V2OptionsMenuHost(
+                                                    expanded = showV2Options,
+                                                    onDismiss = { showV2Options = false },
+                                                    mediaMetadata = it,
+                                                    isLiked = shownLike?.second == true,
+                                                    playerConnection = playerConnection,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onViewCredits = {
+                                                        bottomSheetPageState.showFloating { ShowMediaInfo(it.id) }
+                                                    },
+                                                    onShareLyrics = { playerState = PlayerInternalState.LYRICS },
+                        sleepTimerLabel = { sleepTimer.menuLabel },
+                        onOpenSleepTimer = { sleepTimer.showDialog.value = true },
+                        onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
+                                                    onMore = {
+                                                        com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
+                                                        menuState.show {
+                                                            PlayerMenu(
+                                                                mediaMetadata = mediaMetadata,
+                                                                navController = navController,
+                                                                playerBottomSheetState = state,
+                                                                onShowDetailsDialog = {
+                                                                    mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
+                                                                },
+                                                                onDismiss = menuState::dismiss
+                                                            )
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
+        }
+        // The queue, as the queue page shows it.
+        val queuePanel: @Composable () -> Unit = {
+                                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                        val queueSheetState = rememberBottomSheetState(
+                                            dismissedBound = 0.dp,
+                                            expandedBound = maxHeight,
+                                            initialAnchor = expandedAnchor,
+                                            animateOnMount = false,
+                                        )
+                                        // Ignore a restored dismissed state until the queue has opened once.
+                                        var queueOpened by remember { mutableStateOf(false) }
+                                        LaunchedEffect(queueSheetState.isExpanded) {
+                                            if (queueSheetState.isExpanded) queueOpened = true
+                                        }
+                                        LaunchedEffect(queueSheetState.isDismissed) {
+                                            if (queueOpened && queueSheetState.isDismissed) {
+                                                playerState = PlayerInternalState.COVER
+                                            }
+                                        }
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            Queue(
+                                                state = queueSheetState,
+                                                playerBottomSheetState = state,
+                                                navController = navController,
+                                                background = Color.Transparent,
+                                                onBackgroundColor = adaptivePrimary,
+                                                TextBackgroundColor = adaptivePrimary,
+                                                textButtonColor = adaptivePrimary,
+                                                iconButtonColor = adaptivePrimary,
+                                                pureBlack = false,
+                                                showInlineLyrics = false,
+                                                playerBackground = playerBackground,
+                                                showHeaderRow = false,
+                                                // Shuffle, repeat and the rest live in the bottom bar's pill.
+                                                showTogglePills = false,
+                                                // Not draggable: v2's queue is reached and left through
+                                                // the header thumbnail / queue toggle only, never a
+                                                // drag gesture nested inside the already-gestural
+                                                // player sheet.
+                                                sheetDraggable = false,
+                                                handleBack = false,
+                                                applyTopSystemInset = false,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        }
+        }
         // The controls' colour-dodge ink: dodged into the cover behind them, brighter on the bottom
         // row, the bars tinted with the cover. Off over a near-black cover, where a dodge shows nothing.
         androidx.compose.runtime.CompositionLocalProvider(
@@ -1005,7 +1164,609 @@ private fun PlayerV2Content(
             // Always composed: in video mode the cover page holds only a frame-shaped anchor, so the
             // lyrics and queue headers morph out of the picture exactly like they do from artwork.
             val videoCover = watchVideo && videoStream != null
-            run {
+            // The phone's pages. Nothing is swapped: the player page, the header and the lyrics are
+            // all laid out, and the one artwork and the one title travel between them on
+            // pageProgress, read only while drawing.
+            val usePageMorph = !isWidePlayerLayout && !videoCover && auxiliaryPageState == null
+            if (usePageMorph) {
+                val anchors = remember { PageMorphAnchors() }
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                // The banner's dissolving foot, inverted: opaque where the banner fades out.
+                val heroFootEraser = remember {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colorStops = Array(HeroMorphDissolveStops.size) { i ->
+                            val (at, color) = HeroMorphDissolveStops[i]
+                            at to Color.Black.copy(alpha = 1f - color.alpha)
+                        },
+                    )
+                }
+                val coverCornerPx = with(density) { (if (isHeroLook) 0.dp else 12.dp).toPx() }
+                val thumbCornerPx = with(density) { HeaderArtworkCorner.toPx() }
+                // Mid-change: the canvas video holds a still and the live drift and foot blur rest.
+                val pageMoving by remember {
+                    derivedStateOf { pageProgress.value > 0f && pageProgress.value < 1f }
+                }
+                val heroScale by animateFloatAsState(
+                    targetValue = if (isPlaying || isHeroLook) 1f else 0.729f,
+                    animationSpec = spring(
+                        dampingRatio = if (isPlaying || isHeroLook) 0.6f else 0.95f,
+                        stiffness = 160f,
+                    ),
+                    label = "heroScale",
+                )
+                // The paused card's resting scale, published without recomposing on its frames.
+                LaunchedEffect(Unit) {
+                    snapshotFlow { heroScale }.collect {
+                        if (!PlayerMorph.active) artworkRestScaleState.floatValue = it
+                    }
+                }
+                var heroWasUnsettled by remember { mutableStateOf(false) }
+                LaunchedEffect(state.isExpanded, state.isCollapsed, state.isDragging) {
+                    val settled = !state.isDragging && (state.isExpanded || state.isCollapsed)
+                    if (!settled) {
+                        heroWasUnsettled = true
+                    } else if (heroWasUnsettled && !PlayerMorph.active) {
+                        heroWasUnsettled = false
+                        artworkRestScaleState.floatValue =
+                            if (isHeroLook || playerConnection.player.playWhenReady) 1f else 0.729f
+                    }
+                }
+                val heroCrossfadeMs by playerConnection.crossfadeDurationMs.collectAsStateWithLifecycle()
+                val coverSettled = state.isExpanded && !state.isDragging && !PlayerMorph.active
+                val coverDriftClock = rememberCoverDrift(playing = isPlaying && !coverMotionReduced, settled = coverSettled)
+                val coverLive = animateFloatAsState(
+                    targetValue = if (isHeroLook && coverSettled) 1f else 0f,
+                    animationSpec = tween(if (coverSettled) 900 else 160),
+                    label = "coverLive",
+                )
+                val coverPauseDepth = animateFloatAsState(
+                    targetValue = if (isHeroLook && !isPlaying) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 170f),
+                    label = "coverPauseDepth",
+                )
+                // The player's cover at rest (the paused card shrunk) and where the art is at p.
+                fun restCover(): androidx.compose.ui.geometry.Rect =
+                    anchors.cover.scaledAbout(if (isHeroLook) 1f else artworkRestScaleState.floatValue)
+                fun artAt(p: Float): androidx.compose.ui.geometry.Rect {
+                    val from = restCover()
+                    val to = anchors.thumb.takeUnless { it.isEmpty } ?: from
+                    return PageMorph.artRect(p, from, to)
+                }
+
+                Box(Modifier.fillMaxSize().onPlaced { anchors.pane = it }) {
+                    // The squared card's shadow, under the art, letting go as it leaves.
+                    if (!isHeroLook && showPlayerThumbnailShadow) {
+                        Box(
+                            Modifier
+                                .layout { measurable, constraints ->
+                                    val c = restCover()
+                                    if (c.isEmpty) return@layout layout(0, 0) {}
+                                    val placeable = measurable.measure(
+                                        androidx.compose.ui.unit.Constraints.fixed(c.width.roundToInt(), c.height.roundToInt()),
+                                    )
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.place(c.left.roundToInt(), c.top.roundToInt())
+                                    }
+                                }
+                                .graphicsLayer { alpha = 1f - PageMorph.art(pageProgress.value) }
+                                .customSoftShadow(
+                                    elevation = playerThumbnailShadowElevation.dp,
+                                    cornerRadius = 12.dp,
+                                    enabled = true,
+                                ),
+                        )
+                    }
+                    // The neighbouring cover a swipe brings in (the squared card only).
+                    val peekSign by remember { derivedStateOf { kotlin.math.sign(heroDragOffset.value) } }
+                    val peekMetadata = if (committedFromId != null) committedPeek
+                        else if (peekSign > 0f) previousMediaMetadata else nextMediaMetadata
+                    if (peekMetadata != null && peekSign != 0f && !onPage) {
+                        val peekDirection = peekSign
+                        val screenWidthPx = LocalConfiguration.current.screenWidthDp * density.density
+                        Box(
+                            modifier = Modifier
+                                .layout { measurable, constraints ->
+                                    val c = anchors.cover
+                                    if (c.isEmpty) return@layout layout(0, 0) {}
+                                    val placeable = measurable.measure(
+                                        androidx.compose.ui.unit.Constraints.fixed(c.width.roundToInt(), c.height.roundToInt()),
+                                    )
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.place(c.left.roundToInt(), c.top.roundToInt())
+                                    }
+                                }
+                                .graphicsLayer { carouselCard(heroDragOffset.value - screenWidthPx * peekDirection, screenWidthPx) }
+                                .background(adaptiveSurface, RoundedCornerShape(if (isHeroLook) 0.dp else 12.dp))
+                                .clip(RoundedCornerShape(if (isHeroLook) 0.dp else 12.dp)),
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(peekMetadata.thumbnailUrl?.resize(1200, 1200))
+                                    .size(CoilSize.ORIGINAL)
+                                    .build(),
+                                contentDescription = "Cover Art",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
+
+                    // The one artwork. Laid out once as a square of the cover's longer side (what
+                    // ContentScale.Crop shows of a square cover), scaled down into the header, with a
+                    // rounded window that turns the hero's tall banner into the square thumbnail.
+                    Box(
+                        Modifier
+                            .layout { measurable, constraints ->
+                                val c = anchors.cover
+                                if (c.isEmpty) return@layout layout(0, 0) {}
+                                val side = maxOf(c.width, c.height).roundToInt()
+                                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(side, side))
+                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                    placeable.place(
+                                        (c.center.x - side / 2f).roundToInt(),
+                                        (c.center.y - side / 2f).roundToInt(),
+                                    )
+                                }
+                            }
+                            .then(
+                                rememberSwipeCardModifier(
+                                    enabled = playerState == PlayerInternalState.COVER && !onPage && !isHeroLook &&
+                                        playerBackground != PlayerBackgroundStyle.APPLE_MUSIC &&
+                                        !isListenTogetherGuest && committedFromId == null,
+                                    playerConnection = playerConnection,
+                                    offsetXAnimatable = heroDragOffset,
+                                    onCommit = { forward ->
+                                        committedFromId = artworkMetadata?.id ?: ""
+                                        committedPeek = if (forward) nextMediaMetadata else previousMediaMetadata
+                                    },
+                                )
+                            )
+                            .then(
+                                rememberDragToQueueModifier(
+                                    enabled = playerState == PlayerInternalState.COVER && !onPage && !isListenTogetherGuest,
+                                    state = state,
+                                    onOpenQueue = { playerState = PlayerInternalState.QUEUE },
+                                )
+                            )
+                            .graphicsLayer {
+                                val cover = anchors.cover
+                                if (cover.isEmpty) {
+                                    alpha = 0f
+                                    return@graphicsLayer
+                                }
+                                val p = pageProgress.value
+                                val travel = PageMorph.art(p)
+                                val square = maxOf(cover.width, cover.height)
+                                val r = artAt(p)
+                                val scale = maxOf(r.width, r.height) / square
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = r.center.x - cover.center.x
+                                translationY = r.center.y - cover.center.y
+                                val windowW = r.width / scale
+                                val windowH = r.height / scale
+                                val corner = androidx.compose.ui.util.lerp(coverCornerPx, thumbCornerPx, travel) / scale
+                                shape = WindowShape(
+                                    androidx.compose.ui.geometry.Rect(
+                                        (square - windowW) / 2f, (square - windowH) / 2f,
+                                        (square + windowW) / 2f, (square + windowH) / 2f,
+                                    ),
+                                    corner,
+                                )
+                                clip = true
+                                // The hero's dissolving foot is drawn into this layer below.
+                                compositingStrategy = if (isHeroLook && PageMorph.mask(p) > 0f) {
+                                    CompositingStrategy.Offscreen
+                                } else {
+                                    CompositingStrategy.Auto
+                                }
+                                // The dock-to-player flight carries its own copy of the cover meanwhile.
+                                val morphAlpha = when {
+                                    !PlayerMorph.active || PlayerMorph.pageCard -> 1f
+                                    !onPage -> 0f
+                                    isHeroLook -> 1f
+                                    !heroSelected -> fullArtworkEndpointAlpha(PlayerMorph.progress)
+                                    else -> 0f
+                                }
+                                alpha = morphAlpha * androidx.compose.ui.util.lerp(1f, pageHeaderShown.value, travel)
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                val p = pageProgress.value
+                                val mask = if (isHeroLook) PageMorph.mask(p) else 0f
+                                val cover = anchors.cover
+                                if (mask <= 0f || cover.isEmpty) return@drawWithContent
+                                // The banner's own fade (heroFadeBrush) over the window, eased out with p.
+                                val r = artAt(p)
+                                val scale = maxOf(r.width, r.height) / maxOf(cover.width, cover.height)
+                                val windowW = r.width / scale
+                                val windowH = r.height / scale
+                                val left = (size.width - windowW) / 2f
+                                val top = (size.height - windowH) / 2f
+                                // Erases what the foot hides, scaled by what is left of it, so the top of
+                                // the card is never dimmed on the way.
+                                translate(left, top) {
+                                    drawRect(
+                                        brush = heroFootEraser,
+                                        size = androidx.compose.ui.geometry.Size(windowW, windowH),
+                                        alpha = mask,
+                                        blendMode = BlendMode.DstOut,
+                                    )
+                                }
+                            }
+                            .then(if (!isHeroLook) Modifier.background(adaptiveSurface) else Modifier)
+                            .clickable(
+                                enabled = onPage,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { playerState = PlayerInternalState.COVER },
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val depth = coverPauseDepth.value.coerceIn(0f, 1f)
+                                    coverDrift(
+                                        t = coverDriftClock.value,
+                                        live = coverLive.value * (1f - PageMorph.art(pageProgress.value)) * (1f - depth),
+                                    )
+                                }
+                                .then(
+                                    if (isHeroLook && !pageMoving && !onPage) {
+                                        Modifier.heroFootLiveBlur(boxExtent = 1f, videoFrame = { heroVideoFrame.intValue })
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                        ) {
+                            ThumbnailImage(
+                                artworkUri = artworkMetadata?.thumbnailUrl?.resize(1200, 1200),
+                                cropArtwork = true,
+                                crossfadeMillis = heroCrossfadeMs.takeIf { it > 0 }?.toInt() ?: 200,
+                                contentKey = artworkMetadata?.id,
+                                preloadUrls = heroPreloadUrls,
+                                morphOnChange = committedFromId == null,
+                                bitmapStore = paneArtworkStore,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            CanvasVideoSurface(
+                                controller = canvasVideo,
+                                modifier = Modifier.fillMaxSize(),
+                                onFrame = if (isHeroLook) ({ heroVideoFrame.intValue++ }) else null,
+                                stillOnly = pageMoving,
+                            )
+                            if (isHeroLook) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = coverPauseDepth.value.coerceIn(0f, 1f) *
+                                                (1f - PageMorph.art(pageProgress.value))
+                                        }
+                                        .background(Color.Black.copy(alpha = COVER_PAUSE_DIM)),
+                                )
+                            }
+                        }
+                    }
+
+                    // The player page: where the cover rests, the Best Part pill and the credits row.
+                    Box(Modifier.fillMaxSize()) {
+                        if (showDiyStickers) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = PageMorph.playerChrome(pageProgress.value) }) {
+                                AbsoluteFrameDiyStickers(
+                                    rootCoordinates = diyRootCoordinates,
+                                    orientation = diyOrientation,
+                                    layout = diyLayout,
+                                    zFilter = { it < 0 },
+                                )
+                            }
+                        }
+                        Column(Modifier.fillMaxSize()) {
+                            if (!isHeroLook) Spacer(Modifier.weight(1f))
+                            Box(
+                                (if (isHeroLook) {
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .layout { measurable, constraints ->
+                                            val overlap = (constraints.maxWidth * 33f / 393f).roundToInt()
+                                            val artworkHeight = minOf(
+                                                (constraints.maxWidth * HERO_COVER_ASPECT).roundToInt(),
+                                                (constraints.maxHeight - (24.dp + 44.dp * fontScale).roundToPx() + overlap).coerceAtLeast(1),
+                                            )
+                                            val cover = measurable.measure(
+                                                constraints.copy(minHeight = artworkHeight, maxHeight = artworkHeight),
+                                            )
+                                            layout(cover.width, (artworkHeight - overlap).coerceAtLeast(0)) {
+                                                cover.placeRelative(0, 0)
+                                            }
+                                        }
+                                } else {
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 32.dp)
+                                        .aspectRatio(1f)
+                                })
+                                    .onGloballyPositioned { coordinates ->
+                                        anchors.boundsOf(coordinates)?.let { anchors.cover = it }
+                                    }
+                                    // Where a dock-to-player flight lands while the player page is up.
+                                    .then(
+                                        if (!onPage) {
+                                            if (isHeroLook) Modifier.fullArtworkMorphTarget(
+                                                cornerRadiusPx = 0f,
+                                                travels = true,
+                                                heroMask = true,
+                                                pauseShrinks = false,
+                                            ) else Modifier.fullArtworkMorphTarget(
+                                                cornerRadiusPx = coverCornerPx,
+                                                shadowPx = with(density) {
+                                                    if (showPlayerThumbnailShadow) playerThumbnailShadowElevation.dp.toPx() else 0f
+                                                },
+                                                pauseShrinks = true,
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                            )
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentAlignment = if (isHeroLook) Alignment.BottomCenter else Alignment.TopCenter,
+                            ) {
+                                if (showBestPart) {
+                                    val bestPartLines = remember(currentLyrics?.lyrics) {
+                                        val raw = currentLyrics?.lyrics.orEmpty()
+                                        if (!raw.trimStart().startsWith("[")) emptyList() else runCatching {
+                                            com.ozyern.exhale.lyrics.LyricsUtils.parseLyrics(raw)
+                                                .map { com.ozyern.exhale.bestpart.LyricLine(it.time, it.text) }
+                                        }.getOrDefault(emptyList())
+                                    }
+                                    com.ozyern.exhale.ui.player.controls.BestPartPill(
+                                        videoId = mediaMetadata?.id,
+                                        durationMs = duration,
+                                        lines = bestPartLines,
+                                        positionMs = { position },
+                                        mixing = false,
+                                        onSeek = { target ->
+                                            if (!isListenTogetherGuest) {
+                                                playerConnection.player.seekTo(target)
+                                                position = target
+                                            }
+                                        },
+                                        modifier = (if (isHeroLook) {
+                                            Modifier
+                                                .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+                                                .padding(bottom = 14.dp)
+                                        } else {
+                                            Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
+                                        }).graphicsLayer {
+                                            val v = PageMorph.playerChrome(pageProgress.value)
+                                            alpha = v
+                                            scaleX = 0.94f + 0.06f * v
+                                            scaleY = 0.94f + 0.06f * v
+                                        },
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
+                                    .padding(top = if (isHeroLook) 8.dp else 0.dp, bottom = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val chromeModifier = Modifier.graphicsLayer {
+                                    alpha = PageMorph.playerChrome(pageProgress.value)
+                                }
+                                trackMetaRow(
+                                    Modifier,
+                                    Modifier,
+                                    // The player page's menu circle: gone before the header's arrives.
+                                    chromeModifier,
+                                    // The one title and artist: they ride under the travelling art and
+                                    // rise beside the thumbnail once it has landed.
+                                    Modifier
+                                        .onGloballyPositioned { coordinates ->
+                                            anchors.boundsOf(coordinates)?.let {
+                                                anchors.creditsLeft = it.left
+                                                anchors.creditsTop = it.top
+                                            }
+                                        }
+                                        .graphicsLayer {
+                                            val thumb = anchors.thumb
+                                            val p = pageProgress.value
+                                            if (p <= 0f || thumb.isEmpty || anchors.cover.isEmpty) return@graphicsLayer
+                                            val travel = PageMorph.art(p)
+                                            val scale = androidx.compose.ui.util.lerp(1f, PageMorph.HEADER_TITLE_SCALE, travel)
+                                            val headerLeft = thumb.right + 12.dp.toPx()
+                                            val headerTop = thumb.center.y - size.height * PageMorph.HEADER_TITLE_SCALE / 2f
+                                            val (x, y) = PageMorph.titleTopLeft(
+                                                p = p,
+                                                restLeft = anchors.creditsLeft,
+                                                restTop = anchors.creditsTop,
+                                                art = artAt(p),
+                                                restArtBottom = restCover().bottom,
+                                                headerLeft = headerLeft,
+                                                headerTop = headerTop,
+                                                gap = 8.dp.toPx(),
+                                            )
+                                            transformOrigin = TransformOrigin(0f, 0f)
+                                            scaleX = scale
+                                            scaleY = scale
+                                            translationX = x - anchors.creditsLeft
+                                            translationY = y - anchors.creditsTop
+                                            alpha = androidx.compose.ui.util.lerp(1f, pageHeaderShown.value, travel)
+                                            // In the header the line stops short of the menu button.
+                                            val room = anchors.headerEnd.takeUnless { it.isNaN() }
+                                                ?.let { ((it - headerLeft - 8.dp.toPx()) / PageMorph.HEADER_TITLE_SCALE).coerceAtLeast(0f) }
+                                                ?: size.width
+                                            val width = androidx.compose.ui.util.lerp(size.width, minOf(size.width, room), travel)
+                                            shape = WindowShape(
+                                                androidx.compose.ui.geometry.Rect(0f, -size.height, width, size.height * 2f),
+                                                0f,
+                                            )
+                                            clip = true
+                                        },
+                                    chromeModifier,
+                                )
+                            }
+                        }
+                    }
+
+                    // The lyrics and queue header, and the slot under it.
+                    Column(Modifier.fillMaxSize()) {
+                        AnimatedVisibility(
+                            visible = pagePanel != PlayerInternalState.LYRICS || controlsShown,
+                            enter = fadeIn(ControlsShowSpec()) +
+                                slideInVertically(ControlsShowSpec()) { -it / 3 } +
+                                androidx.compose.animation.expandVertically(ControlsShowSpec(), expandFrom = Alignment.Top),
+                            exit = fadeOut(ControlsHideSpec()) +
+                                slideOutVertically(ControlsHideSpec()) { -it / 3 } +
+                                androidx.compose.animation.shrinkVertically(ControlsHideSpec(), shrinkTowards = Alignment.Top),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        top = if (isHeroLook) systemBarsTopPadding + 51.dp else 24.dp,
+                                        start = 30.dp,
+                                        end = 30.dp,
+                                        bottom = 8.dp,
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Where the artwork lands; it is drawn by the artwork above.
+                                Box(
+                                    Modifier
+                                        .size(60.dp)
+                                        .onGloballyPositioned { coordinates ->
+                                            anchors.boundsOf(coordinates)?.let { anchors.thumb = it }
+                                        }
+                                        .then(
+                                            if (onPage && !isHeroLook) Modifier.fullArtworkMorphTarget(
+                                                cornerRadiusPx = thumbCornerPx,
+                                                travels = true,
+                                                shadowPx = with(density) {
+                                                    if (showPlayerThumbnailShadow) (playerThumbnailShadowElevation / 2f).dp.toPx() else 0f
+                                                },
+                                                videoPoster = true,
+                                                fadeEndpoints = !heroSelected,
+                                            ) else Modifier
+                                        ),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Box(
+                                    Modifier
+                                        .onGloballyPositioned { coordinates ->
+                                            anchors.boundsOf(coordinates)?.let { anchors.headerEnd = it.left }
+                                        }
+                                        .graphicsLayer { alpha = PageMorph.pageChrome(pageProgress.value) }
+                                        .flamingoChrome(additiveChrome)
+                                        .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha },
+                                ) {
+                                    // Composed only on a page, so the player page has nothing to tap here.
+                                    if (onPage) {
+                                        pageOptionsButton(pagePanel == PlayerInternalState.QUEUE)
+                                    } else {
+                                        Spacer(Modifier.size(40.dp))
+                                    }
+                                }
+                            }
+                        }
+                        val queueComposed by remember {
+                            derivedStateOf { pagePanel == PlayerInternalState.QUEUE && pageProgress.value > 0f }
+                        }
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .onGloballyPositioned { coordinates ->
+                                    anchors.boundsOf(coordinates)?.let { anchors.slotTop = it.top }
+                                }
+                                .then(if (pagePanel == PlayerInternalState.QUEUE) Modifier.nestedScroll(queueControlsScroll) else Modifier),
+                        ) {
+                            if (queueComposed) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val shown = PageMorph.panel(pageProgress.value, pageOpening) * queueSwap.value
+                                            alpha = shown
+                                            translationY = (1f - shown) * 24.dp.toPx()
+                                        },
+                                ) {
+                                    queuePanel()
+                                }
+                            }
+                        }
+                    }
+
+                    // The lyrics: composed and following the song all the while the player is open, so
+                    // opening them has nothing to load or lay out; drawn only as the change reveals them.
+                    if (!state.isCollapsed) {
+                        val reveal = remember {
+                            com.ozyern.exhale.ui.lyricsflow.LyricsReveal { slot ->
+                                PageMorph.lyricLine(pageProgress.value, pageOpening, slot) * (1f - queueSwap.value)
+                            }
+                        }
+                        // Out of reach of touches until the reveal is under way.
+                        val lyricsInReach by remember {
+                            derivedStateOf { pagePanel == PlayerInternalState.LYRICS && pageProgress.value > 0.3f }
+                        }
+                        val estimatedSlotTop = if (isHeroLook) systemBarsTopPadding + 51.dp + 68.dp else 92.dp
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .layout { measurable, constraints ->
+                                    val top = anchors.slotTop.takeIf { it >= 0f }?.roundToInt()
+                                        ?: estimatedSlotTop.roundToPx()
+                                    val height = (constraints.maxHeight - top).coerceAtLeast(0)
+                                    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, top) }
+                                }
+                                .offset { if (lyricsInReach) IntOffset.Zero else IntOffset(100_000, 0) }
+                                .graphicsLayer {
+                                    // The panel as a whole leads the lines a little, so a page with no
+                                    // lines to stagger (no lyrics, still loading) comes in the same way.
+                                    val panel = PageMorph.panel(pageProgress.value, pageOpening)
+                                    alpha = (panel * 2f).coerceAtMost(1f) * (1f - queueSwap.value)
+                                },
+                        ) {
+                            CompositionLocalProvider(com.ozyern.exhale.ui.lyricsflow.LocalLyricsReveal provides reveal) {
+                                Lyrics(
+                                    sliderPositionProvider = { sliderPosition ?: position },
+                                    showLyrics = true,
+                                    introKey = lyricsIntroKey,
+                                    controlsOpen = controlsVisible,
+                                    onRevealControls = { if (playerState == PlayerInternalState.LYRICS) controlsVisible = true },
+                                    onHideControls = { if (playerState == PlayerInternalState.LYRICS) controlsVisible = false },
+                                    flowGutter = 30.dp,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            if (hasLyricsAiKey) {
+                                val translationsOn by com.ozyern.exhale.lyrics.LyricsTranslationHelper.hasActiveTranslations.collectAsStateWithLifecycle()
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 32.dp, bottom = 12.dp)
+                                        .size(34.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color.White.copy(alpha = if (translationsOn) 0.6f else 0.32f))
+                                        .clickable {
+                                            if (translationsOn) {
+                                                com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerClearTranslations()
+                                            } else {
+                                                com.ozyern.exhale.lyrics.LyricsTranslationHelper.triggerManualTranslation()
+                                            }
+                                        },
+                                ) {
+                                    SymbolIcon(symbol = sf("character.bubble"), contentDescription = stringResource(R.string.ai_lyrics_translation), size = 18.dp, tint = Color(0xFFF5F5F5))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else run {
             androidx.compose.animation.SharedTransitionLayout(
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -1412,6 +2173,8 @@ private fun PlayerV2Content(
                                         pageTextMorph("title", this@AnimatedContent),
                                         pageTextMorph("artist", this@AnimatedContent),
                                         pageTextMorph("actionButtons", this@AnimatedContent, alignment = Alignment.CenterEnd),
+                                        Modifier,
+                                        Modifier,
                                     )
                                     }
                                 }
@@ -1551,72 +2314,7 @@ private fun PlayerV2Content(
                                             .flamingoChrome(additiveChrome)
                                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                                     ) {
-                                        IconButton(
-                                            modifier = Modifier.size(40.dp),
-                                            onClick = {
-                                                if (targetState == PlayerInternalState.QUEUE) {
-                                                    showV2Options = true
-                                                } else {
-                                                    mediaMetadata?.let { currentMetadata ->
-                                                        menuState.show {
-                                                            LyricsMenu(
-                                                                lyricsProvider = { currentLyrics },
-                                                                songProvider = { currentSong?.song },
-                                                                mediaMetadataProvider = { currentMetadata },
-                                                                onDismiss = menuState::dismiss,
-                                                                onShowOffsetDialog = {
-                                                                    bottomSheetPageState.show {
-                                                                        ShowOffsetDialog(
-                                                                            songProvider = { currentSong?.song }
-                                                                        )
-                                                                    }
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        ) {
-                                            PlayerGlyph(
-                                                slot = PlayerIconSlot.V2_MORE,
-                                                fallback = R.drawable.flamingo_more,
-                                                tint = adaptivePrimary,
-                                                modifier = Modifier.size(28.dp),
-                                                contentDescription = "Options",
-                                            )
-                                            if (targetState == PlayerInternalState.QUEUE) mediaMetadata?.let {
-                                                V2OptionsMenuHost(
-                                                    expanded = showV2Options,
-                                                    onDismiss = { showV2Options = false },
-                                                    mediaMetadata = it,
-                                                    isLiked = shownLike?.second == true,
-                                                    playerConnection = playerConnection,
-                                                    navController = navController,
-                                                    playerBottomSheetState = state,
-                                                    onViewCredits = {
-                                                        bottomSheetPageState.showFloating { ShowMediaInfo(it.id) }
-                                                    },
-                                                    onShareLyrics = { playerState = PlayerInternalState.LYRICS },
-                        sleepTimerLabel = { sleepTimer.menuLabel },
-                        onOpenSleepTimer = { sleepTimer.showDialog.value = true },
-                        onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
-                                                    onMore = {
-                                                        com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
-                                                        menuState.show {
-                                                            PlayerMenu(
-                                                                mediaMetadata = mediaMetadata,
-                                                                navController = navController,
-                                                                playerBottomSheetState = state,
-                                                                onShowDetailsDialog = {
-                                                                    mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
-                                                                },
-                                                                onDismiss = menuState::dismiss
-                                                            )
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        }
+                                        pageOptionsButton(targetState == PlayerInternalState.QUEUE)
                                     }
                                 }
                                 }
@@ -1653,50 +2351,7 @@ private fun PlayerV2Content(
                                     // The lyrics page's own slot stays empty: the words are drawn by the
                                     // lyrics layer over the pages (see the end of the pane).
                                     if (targetState == PlayerInternalState.QUEUE) {
-                                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                                        val queueSheetState = rememberBottomSheetState(
-                                            dismissedBound = 0.dp,
-                                            expandedBound = maxHeight,
-                                            initialAnchor = expandedAnchor,
-                                            animateOnMount = false,
-                                        )
-                                        // Ignore a restored dismissed state until the queue has opened once.
-                                        var queueOpened by remember { mutableStateOf(false) }
-                                        LaunchedEffect(queueSheetState.isExpanded) {
-                                            if (queueSheetState.isExpanded) queueOpened = true
-                                        }
-                                        LaunchedEffect(queueSheetState.isDismissed) {
-                                            if (queueOpened && queueSheetState.isDismissed) {
-                                                playerState = PlayerInternalState.COVER
-                                            }
-                                        }
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            Queue(
-                                                state = queueSheetState,
-                                                playerBottomSheetState = state,
-                                                navController = navController,
-                                                background = Color.Transparent,
-                                                onBackgroundColor = adaptivePrimary,
-                                                TextBackgroundColor = adaptivePrimary,
-                                                textButtonColor = adaptivePrimary,
-                                                iconButtonColor = adaptivePrimary,
-                                                pureBlack = false,
-                                                showInlineLyrics = false,
-                                                playerBackground = playerBackground,
-                                                showHeaderRow = false,
-                                                // Shuffle, repeat and the rest live in the bottom bar's pill.
-                                                showTogglePills = false,
-                                                // Not draggable: v2's queue is reached and left through
-                                                // the header thumbnail / queue toggle only, never a
-                                                // drag gesture nested inside the already-gestural
-                                                // player sheet.
-                                                sheetDraggable = false,
-                                                handleBack = false,
-                                                applyTopSystemInset = false,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                        }
+                                        queuePanel()
                                     }
                                 }
                             }
@@ -1708,7 +2363,7 @@ private fun PlayerV2Content(
             // is needed, and drawn only after the cover has finished collapsing into the header;
             // fading words in under a cover still in flight showed the same movement twice at once.
             val lyricsPanelVisible = lyricsLanded && !wideLyrics
-            if (lyricsPanelVisible || (lyricsPrewarmed && !state.isCollapsed && !isWidePlayerLayout)) {
+            if (!usePageMorph && (lyricsPanelVisible || (lyricsPrewarmed && !state.isCollapsed && !isWidePlayerLayout))) {
                 // Until the lyrics page has laid out once: its header row's padding, thumbnail and gap.
                 val estimatedSlotTop = if (isHeroLook) systemBarsTopPadding + 51.dp + 68.dp else 92.dp
                 Box(
@@ -1779,7 +2434,7 @@ private fun PlayerV2Content(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    trackMetaRow(Modifier, Modifier, Modifier)
+                    trackMetaRow(Modifier, Modifier, Modifier, Modifier, Modifier)
                 }
                 }
             }
@@ -1856,17 +2511,15 @@ private fun PlayerV2Content(
                     // recomposes only the bar and the two time labels, not the whole controls
                     // column (transport, volume, bottom row) on every tick. 120Hz panels.
                     // The reference design's scrubber, with the quality badge between the two times.
-                    com.ozyern.exhale.ui.player.controls.PlayerScrubber(
-                        shown = {
+                    NowPlayingSeekBar(
+                        playerConnection = playerConnection,
+                        fraction = {
                             val d = duration
                             if (d > 0) ((sliderPosition ?: position).toFloat() / d).coerceIn(0f, 1f) else 0f
                         },
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
                         accent = scrubberAccent,
-                        loading = false,
-                        mixing = false,
-                        transitionWindow = null,
                         onScrub = { fraction ->
                             if (!isListenTogetherGuest) sliderPosition = (fraction * duration).toLong()
                         },
@@ -1877,17 +2530,11 @@ private fun PlayerV2Content(
                                 sliderPosition = null
                             }
                         },
-                    ) {
-                        AudioQualityBadge(
-                            playerConnection = playerConnection,
-                            tint = Color.White,
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 8.dp),
-                            onOpenQualitySettings = {
-                                state.collapseSoft()
-                                navController.navigate("settings/player")
-                            },
-                        )
-                    }
+                        onOpenQualitySettings = {
+                            state.collapseSoft()
+                            navController.navigate("settings/player")
+                        },
+                    )
 
                     if (showUpNext) {
                         UpNextSong(

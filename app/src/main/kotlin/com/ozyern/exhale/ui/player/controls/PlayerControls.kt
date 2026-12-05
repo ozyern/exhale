@@ -1242,7 +1242,9 @@ internal fun MarqueeText(
             leading()
             Spacer(Modifier.width(6.dp))
         }
-        BoxWithConstraints(Modifier.weight(1f, fill = false).clipToBounds()) {
+        // The viewport: everything that scrolls is clipped and faded here, to the right of the
+        // fixed leading badge, so the line never passes under it.
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
             val maxWidthPx = constraints.maxWidth
             val layout = remember(text, style, maxWidthPx) {
                 textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
@@ -1276,21 +1278,26 @@ internal fun MarqueeText(
                 }
             }
 
-            Row(
-                // Measured unbounded so the copies actually lay out at their
-                // full width, wider than the clipped box around them — bounded,
-                // the text is truncated during its own measurement and sliding
-                // it sideways just moves an already-cut string.
-                modifier = Modifier
+            Box(
+                Modifier
                     .marqueeFade(overflowing, travelPx) { offsetX.value }
-                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) },
-                verticalAlignment = Alignment.CenterVertically,
+                    .clipToBounds(),
             ) {
-                MarqueeLine(text = text, style = style, color = color)
-                if (crawls) {
-                    Spacer(Modifier.width(MARQUEE_GAP))
+                Row(
+                    // Measured unbounded so the copies actually lay out at their
+                    // full width, wider than the clipped box around them — bounded,
+                    // the text is truncated during its own measurement and sliding
+                    // it sideways just moves an already-cut string.
+                    modifier = Modifier
+                        .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                        .graphicsLayer { translationX = offsetX.value },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     MarqueeLine(text = text, style = style, color = color)
+                    if (crawls) {
+                        Spacer(Modifier.width(MARQUEE_GAP))
+                        MarqueeLine(text = text, style = style, color = color)
+                    }
                 }
             }
         }

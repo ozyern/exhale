@@ -278,10 +278,25 @@
 
         <!-- App-icon variants. Exactly one is enabled; see utils/AppIcon.kt. Alias names are
              what launchers pin shortcuts to, so .LauncherWhite keeps its name for the gold icon. -->
-        <!-- Default: the GTA VI celebration icon. -->
+        <!-- Default: the Fruitcake icon. -->
+        <activity-alias
+            android:name=".LauncherFruitcake"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_fruitcake"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_fruitcake"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The GTA VI celebration icon, the default before Fruitcake. -->
         <activity-alias
             android:name=".LauncherGtavi"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"

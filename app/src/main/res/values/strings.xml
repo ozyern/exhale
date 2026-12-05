@@ -662,6 +662,7 @@
     <string name="app_icon">App icon</string>
     <string name="app_icon_desc">Pick the icon Exhale shows on your home screen</string>
     <string name="app_icon_change_warning">The icon may take a few seconds to update, and some launchers drop the shortcut from your home screen until you re-add it.</string>
+    <string name="app_icon_fruitcake">Fruitcake</string>
     <string name="app_icon_gtavi">GTA VI</string>
     <string name="app_icon_white">Gold</string>
     <string name="app_icon_yellow">Yellow</string>
