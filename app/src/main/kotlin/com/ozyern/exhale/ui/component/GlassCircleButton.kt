@@ -155,7 +155,7 @@ fun GlassCircleButton(
     )
 
     val backgroundModifier = if (useGlass) {
-        Modifier.pageChromeGlass(GlassCircleShape)
+        Modifier.pageChromeGlass(GlassCircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
     } else if (!forceFlat && hazeState != null) {
         Modifier
             .clip(GlassCircleShape)

@@ -220,7 +220,7 @@ internal fun ClassicLiquidTabBar(
     val appBackdrop = LocalAppBackdrop.current
     val tabsBackdrop = rememberLayerBackdrop()
     val capsuleBackdrop = rememberCombinedBackdrop(appBackdrop, tabsBackdrop)
-    val restWash = if (isDark) Color(0xFF1C1B1C) else Color(0xFFF2F2F2)
+    val restSelection = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
     val selectedInk = MaterialTheme.colorScheme.primary
     val restInk = clearGlassContentColor().copy(alpha = 0.6f)
 
@@ -340,6 +340,20 @@ internal fun ClassicLiquidTabBar(
                     translationX = (if (isLtr) travel else -travel) + panelOffset()
                 }
             if (glassy) {
+                // At rest the selection is a clean pill: a light fill and nothing sampled. The glass
+                // capsule below used to rest frosted over a blurred copy of the tabs, and that copy
+                // showed round the crisp icon on top as a smudge. Now it only appears while held.
+                Box(
+                    capsuleModifier
+                        .graphicsLayer {
+                            scaleX = drag.scaleX
+                            scaleY = drag.scaleY
+                            alpha = 1f - drag.pressProgress
+                        }
+                        .background(restSelection, shape)
+                        .height(capsuleHeight)
+                        .width(tabWidth),
+                )
                 Box(
                     capsuleModifier
                         .drawBackdrop(
@@ -362,6 +376,7 @@ internal fun ClassicLiquidTabBar(
                                 InnerShadow(radius = 6f.dp * progress, alpha = 0.35f * progress)
                             },
                             layerBlock = {
+                                alpha = drag.pressProgress.fastCoerceIn(0f, 1f)
                                 scaleX = drag.scaleX
                                 scaleY = drag.scaleY
                                 // Longer and flatter the faster it travels, round again as it slows.
@@ -371,8 +386,7 @@ internal fun ClassicLiquidTabBar(
                             },
                             onDrawSurface = {
                                 val progress = drag.pressProgress
-                                // Frosted at rest; held, the wash gives way to a faint white sheen.
-                                drawRect(restWash.copy(alpha = 0.8f * (1f - progress)))
+                                // Held: clear glass with a faint white sheen.
                                 drawRect(Color.White.copy(alpha = 0.10f * progress))
                             },
                         )

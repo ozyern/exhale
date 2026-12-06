@@ -80,6 +80,12 @@ fun ArtistHeroImage(
     scrollBlur: () -> Float = { 0f },
     /** Draw-phase value used to refresh the blur when a TextureView presents a frame. */
     videoFrame: () -> Int = { 0 },
+    /**
+     * No blurred, mirrored tail under the photo: the photo's lower part melts into [pageColor]
+     * through a plain gradient instead. The tail's progressive blur turns bright photos into
+     * white smears right where the artist's name sits.
+     */
+    cleanTail: Boolean = false,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -99,7 +105,7 @@ fun ArtistHeroImage(
                     Modifier
                         .matchParentSize()
                         // Blur the artwork and mirrored tail together using one per-row radius curve.
-                        .heroLiveBlur(enabled = !loading, progress = scrollBlur, pageColor = pageColor, videoFrame = videoFrame),
+                        .heroLiveBlur(enabled = !loading && !cleanTail, progress = scrollBlur, pageColor = pageColor, videoFrame = videoFrame),
                 ) {
                 Box(
                     Modifier
@@ -157,7 +163,15 @@ fun ArtistHeroImage(
             // On older devices the same colour ramp still closes the join. On API 33+
             // the live blur composites this ramp itself, in the same colour space as
             // its image/video input, and reaches the exact page colour before its edge.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || loading) {
+            if (cleanTail) {
+                // Transparent over the top of the photo, the exact page colour by its foot.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(side * ArtistArtworkExtent)
+                        .background(Brush.verticalGradient(colorStops = cleanTailStops(pageColor))),
+                )
+            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || loading) {
                 Box(
                     Modifier
                         .matchParentSize()
@@ -261,6 +275,20 @@ internal fun artistWashStops(pageColor: Color): Array<Pair<Float, Color>> {
         position to pageColor.copy(alpha = artistWash(position * ArtistHeroExtent))
     }
 }
+
+/**
+ * The clean tail's ramp over the photo's height: nothing until [CleanTailStart], then eased (32
+ * stops, so it never bands) to the page colour at the foot.
+ */
+internal fun cleanTailStops(pageColor: Color): Array<Pair<Float, Color>> {
+    val steps = 32
+    return Array(steps + 1) { i ->
+        val position = i / steps.toFloat()
+        position to pageColor.copy(alpha = smoothstep(CleanTailStart, 1f, position))
+    }
+}
+
+private const val CleanTailStart = 0.55f
 
 internal fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
     val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)

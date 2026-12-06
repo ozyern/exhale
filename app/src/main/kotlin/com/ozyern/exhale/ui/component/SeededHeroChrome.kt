@@ -146,9 +146,8 @@ fun SeededShimmerHero(
 fun pillGlassBackground(shape: androidx.compose.foundation.shape.CornerBasedShape): Modifier {
     // Like GlassCircleButton: the page's own colour, through dark glass. Only old devices fall back.
     if (isGlassAllowed()) {
-        return Modifier
-            .chromeShadow(shape)
-            .pageChromeGlass(shape)
+        // The shared material draws its own shadow.
+        return Modifier.pageChromeGlass(shape, com.ozyern.exhale.designsystem.glass.GlassRole.Pill)
     }
     val isDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     return Modifier

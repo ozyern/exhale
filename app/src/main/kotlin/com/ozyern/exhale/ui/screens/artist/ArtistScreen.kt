@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.artist
 
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
@@ -709,6 +710,7 @@ fun ArtistScreen(
                             loading = appleLoading && fallbackArtworkUrl.isNullOrBlank(),
                             scrollBlur = { 0f },
                             videoFrame = { heroVideoFrame.intValue },
+                            cleanTail = true,
                             modifier = Modifier.width(heroSide).offset { IntOffset(x = 0, y = headerOffset) },
                             overlay = {
                                 if (motionPlayer != null) {
@@ -1470,7 +1472,7 @@ private fun ArtistActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        ArtistControlCircle(size = 50.dp, fill = controlFill, onClick = onInfo) {
+        ArtistControlCircle(size = 50.dp, fill = controlFill, glass = true, onClick = onInfo) {
             SymbolIcon(symbol = sf("SFInfo"), contentDescription = stringResource(R.string.about), size = 22.dp, tint = accent)
         }
         ArtistControlCircle(size = 73.dp, fill = accent, onClick = onPlay) {
@@ -1480,7 +1482,7 @@ private fun ArtistActionRow(
                 size = 36.dp,
             )
         }
-        ArtistControlCircle(size = 50.dp, fill = controlFill, onClick = onSubscribe) {
+        ArtistControlCircle(size = 50.dp, fill = controlFill, glass = true, onClick = onSubscribe) {
             SymbolIcon(symbol = if (isSubscribed) sf("SFStarFill") else sf("SFStar"), contentDescription = stringResource(R.string.favorite), size = 24.dp, tint = accent)
         }
     }
@@ -1490,6 +1492,8 @@ private fun ArtistActionRow(
 private fun ArtistControlCircle(
     size: Dp,
     fill: Color,
+    /** The side buttons are glass; play stays a solid fill. */
+    glass: Boolean = false,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -1497,8 +1501,14 @@ private fun ArtistControlCircle(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
+            .then(
+                if (glass) Modifier.exhaleGlass(
+                    shape = CircleShape,
+                    role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
+                    backdrop = com.ozyern.exhale.ui.component.LocalAppBackdrop.current,
+                ) else Modifier.clip(CircleShape).background(fill)
+            )
             .clip(CircleShape)
-            .background(fill)
             .bounceClick(onClick = onClick),
     ) {
         content()
