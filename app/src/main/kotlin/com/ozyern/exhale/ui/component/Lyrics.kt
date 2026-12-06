@@ -694,6 +694,7 @@ fun Lyrics(
     var showProgressDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var shareDialogData by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var shareCard by remember { mutableStateOf<com.ozyern.exhale.ui.component.share.LyricsShareCardRequest?>(null) }
     // The picked lines with their timings, for the video share; empty when the lyrics are unsynced.
     var shareVideoLines by remember { mutableStateOf<List<ShareLine>>(emptyList()) }
     var exportingVideo by remember { mutableStateOf(false) }
@@ -740,6 +741,14 @@ fun Lyrics(
     }
 
     val maxSelectionLimit = 5
+
+    // A line can join the pick while there are fewer than five and the card's character budget
+    // still holds it, so a verse is never set too small to read.
+    fun pickedLineText(index: Int): String? =
+        if (usesDefaultRenderer) defaultPanelLines.getOrNull(index)?.text else lines.getOrNull(index)?.text
+    fun canPick(index: Int): Boolean =
+        selectedIndices.size < maxSelectionLimit &&
+            com.ozyern.exhale.ui.component.share.fitsOnCard(selectedIndices.sumOf { pickedLineText(it)?.length ?: 0 }, pickedLineText(index))
 
     LaunchedEffect(showMaxSelectionToast) {
         if (showMaxSelectionToast) {
@@ -904,14 +913,14 @@ fun Lyrics(
                 onPickLine = { index ->
                     isSelectionModeActive = true
                     if (index !in selectedIndices) {
-                        if (selectedIndices.size < maxSelectionLimit) selectedIndices.add(index) else showMaxSelectionToast = true
+                        if (canPick(index)) selectedIndices.add(index) else showMaxSelectionToast = true
                     }
                 },
                 onTogglePick = { index ->
                     if (index in selectedIndices) {
                         selectedIndices.remove(index)
                         if (selectedIndices.isEmpty()) isSelectionModeActive = false
-                    } else if (selectedIndices.size < maxSelectionLimit) {
+                    } else if (canPick(index)) {
                         selectedIndices.add(index)
                     } else {
                         showMaxSelectionToast = true
@@ -1119,7 +1128,7 @@ fun Lyrics(
                                         selectedIndices.remove(index)
                                         if (selectedIndices.isEmpty()) isSelectionModeActive = false
                                     } else {
-                                        if (selectedIndices.size < maxSelectionLimit) selectedIndices.add(index)
+                                        if (canPick(index)) selectedIndices.add(index)
                                         else showMaxSelectionToast = true
                                     }
                                 } else if (isSynced && changeLyrics && !isGuest) {
@@ -1135,7 +1144,7 @@ fun Lyrics(
                                 if (!isSelectionModeActive) {
                                     isSelectionModeActive = true
                                     selectedIndices.add(index)
-                                } else if (!isSelected && selectedIndices.size < maxSelectionLimit) {
+                                } else if (!isSelected && canPick(index)) {
                                     selectedIndices.add(index)
                                 } else if (!isSelected) {
                                     showMaxSelectionToast = true
@@ -1186,7 +1195,7 @@ fun Lyrics(
                                         selectedIndices.remove(index)
                                         if (selectedIndices.isEmpty()) isSelectionModeActive = false
                                     } else {
-                                        if (selectedIndices.size < maxSelectionLimit) selectedIndices.add(index)
+                                        if (canPick(index)) selectedIndices.add(index)
                                         else showMaxSelectionToast = true
                                     }
                                 } else if (isSynced && changeLyrics && !isGuest) {
@@ -1202,7 +1211,7 @@ fun Lyrics(
                                 if (!isSelectionModeActive) {
                                     isSelectionModeActive = true
                                     selectedIndices.add(index)
-                                } else if (!isSelected && selectedIndices.size < maxSelectionLimit) {
+                                } else if (!isSelected && canPick(index)) {
                                     selectedIndices.add(index)
                                 } else if (!isSelected) {
                                     showMaxSelectionToast = true
@@ -1225,7 +1234,7 @@ fun Lyrics(
                                                 false // Exit mode if last item deselected
                                         }
                                     } else {
-                                        if (selectedIndices.size < maxSelectionLimit) {
+                                        if (canPick(index)) {
                                             selectedIndices.add(index)
                                         } else {
                                             showMaxSelectionToast = true
@@ -1244,7 +1253,7 @@ fun Lyrics(
                                 if (!isSelectionModeActive) {
                                     isSelectionModeActive = true
                                     selectedIndices.add(index)
-                                } else if (!isSelected && selectedIndices.size < maxSelectionLimit) {
+                                } else if (!isSelected && canPick(index)) {
                                     selectedIndices.add(index)
                                 } else if (!isSelected) {
                                     showMaxSelectionToast = true
@@ -2001,6 +2010,10 @@ fun Lyrics(
         }
     }
 
+    shareCard?.let { card ->
+        com.ozyern.exhale.ui.component.share.LyricsShareSheet(request = card, onDismiss = { shareCard = null })
+    }
+
     shareDialogData?.takeIf { showShareDialog }?.let { (lyricsText, songTitle, artists) ->
         ShareLyricsDialog(
             onDismiss = { showShareDialog = false },
@@ -2017,8 +2030,13 @@ fun Lyrics(
                 showShareDialog = false
             },
             onShareImage = {
-                shareDialogData = Triple(lyricsText, songTitle, artists)
-                showColorPickerDialog = true
+                // The drawn card: fitted to the verse, as a 9:16 story or a card, with the sleeve.
+                shareCard = com.ozyern.exhale.ui.component.share.LyricsShareCardRequest(
+                    title = songTitle,
+                    artist = artists,
+                    artworkUrl = mediaMetadata?.thumbnailUrl,
+                    lines = lyricsText.lines().filter { it.isNotBlank() },
+                )
                 showShareDialog = false
             },
             onShareVideo = shareVideoLines.takeIf { it.isNotEmpty() }?.let { videoLines ->

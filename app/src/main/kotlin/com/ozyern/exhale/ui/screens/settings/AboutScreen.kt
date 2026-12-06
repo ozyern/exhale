@@ -216,6 +216,16 @@ fun AboutScreen(
                     description = { AboutRowSubtitle(stringResource(R.string.exhale_about_license_desc)) },
                     onClick = { uriHandler.safeOpenUri(context, "https://github.com/ozyern/exhale/blob/master/LICENSE") },
                 ),
+                IosSettingsItem(
+                    title = { AboutRowTitle("BitChord") },
+                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_credit_bitchord)) },
+                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/kushagrasinghx/BitChord") },
+                ),
+                IosSettingsItem(
+                    title = { AboutRowTitle("liquid_glass_easy") },
+                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_credit_liquid_glass_easy)) },
+                    onClick = { uriHandler.safeOpenUri(context, "https://pub.dev/packages/liquid_glass_easy") },
+                ),
             ),
         )
         Spacer(Modifier.height(32.dp))

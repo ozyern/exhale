@@ -790,4 +790,9 @@
     <string name="jam_retry_audio">Retry audio</string>
     <string name="debug_slow_animations">Slow animations (5×)</string>
     <string name="debug_slow_animations_desc">Debug builds: the Now Playing page change and the dock lens run five times slower</string>
+    <string name="lyrics_share_story">Story</string>
+    <string name="lyrics_share_card">Card</string>
+    <string name="lyrics_share_show_logo">Show Exhale mark</string>
+    <string name="lyrics_share_saved">Saved!</string>
+    <string name="lyrics_share_failed">Couldn\'t draw the picture.</string>
 </resources>

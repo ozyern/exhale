@@ -12,83 +12,99 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
 import kotlin.math.PI
-import kotlin.math.hypot
+import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
- * The cold-start intro, drawn over the already-composed app.
+ * The cold-start intro, drawn over the already-composed app. The system splash before it is
+ * invisible (no icon, the same black), so this is the first thing anyone sees.
  *
- * On black, the neon Exhale mark springs in on its own glow and turns into place. It
- * beats twice — a breath in, a breath out — with a ripple of gold and a haptic tick on each, then
- * the camera rushes through it: the mark outgrows the disc so its strokes sweep past, and a hole
- * opens from the centre onto the live app underneath.
+ * 1.5 s on one clock:
+ * - **Particles** (0–550 ms): gold motes drift in from a wide ring and gather at the centre.
+ * - **Logo** (300–750 ms): the mark forms where they meet, springing to size, with a glossy top
+ *   light on it.
+ * - **Shine** (700–1050 ms): one bright band sweeps across the mark, with a haptic tick.
+ * - **Shrink** (1050–1500 ms): the mark shrinks away as the black lifts, while home underneath
+ *   settles from 1.04x to 1x ([onReveal], 0..1).
  *
- * One clock drives every layer. It advances per frame and at most [MAX_STEP_MS] at a time: the
- * intro runs while the app is still starting, and a wall-clock animation would skip straight past
- * a startup stall, where this one pauses for it. Skipped when the system animator scale is 0.
- *
- * The mark is one decoded bitmap drawn at whatever size the frame needs: it grows about
- * seventeen-fold in the zoom, and a painter re-rendering at every size is what stutters.
+ * The clock advances per frame, at most [MAX_STEP_MS] at a time, so a startup stall pauses it
+ * rather than skipping it. With the system's animations off it is a 200 ms fade, nothing else.
  */
 @Composable
 fun BootSplash(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onReveal: (Float) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val reducedMotion = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val total = if (reducedMotion) REDUCED_MS else TOTAL_MS
+    val reveal by rememberUpdatedState(onReveal)
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
-        if (!reducedMotion) {
-            var last = withFrameNanos { it }
-            while (clock.floatValue < TOTAL_MS) {
-                val now = withFrameNanos { it }
-                val before = clock.floatValue
-                val after = (before + ((now - last) / 1e6f).coerceAtMost(MAX_STEP_MS)).coerceAtMost(TOTAL_MS)
-                last = now
-                clock.floatValue = after
-                if (BEATS_MS.any { it in before..after && it != before }) {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                }
+        var last = withFrameNanos { it }
+        while (clock.floatValue < total) {
+            val now = withFrameNanos { it }
+            val before = clock.floatValue
+            val after = (before + ((now - last) / 1e6f).coerceAtMost(MAX_STEP_MS)).coerceAtMost(total)
+            last = now
+            clock.floatValue = after
+            if (!reducedMotion && SHINE_START in before..after && SHINE_START != before) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
+            reveal(if (reducedMotion) after / total else outCubic(phase(after, SHRINK_START, TOTAL_MS)))
         }
         onFinished()
     }
-    if (reducedMotion) return
 
-    // The neon "E))" on a transparent ground (splash_logo_gold, cut from assets/icon_dark.png).
-    // Decoded once; the canvas scales the one bitmap, so nothing is re-rendered as it grows.
     val mark = remember {
         runCatching {
             android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.splash_logo_gold)
                 ?.asImageBitmap()
         }.getOrNull()
     }
-    val hole = remember { Path() }
+    val motes = remember {
+        val random = Random(7)
+        List(MOTES) {
+            SplashMote(
+                angle = random.nextFloat() * 2f * PI.toFloat(),
+                distance = 1.6f + random.nextFloat() * 2.4f,
+                size = 1.2f + random.nextFloat() * 2.2f,
+                delay = random.nextFloat() * 160f,
+                swirl = (random.nextFloat() - 0.5f) * 1.4f,
+            )
+        }
+    }
+    val layerPaint = remember { Paint() }
+
     Canvas(
         modifier
             .fillMaxSize()
@@ -96,100 +112,123 @@ fun BootSplash(
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
     ) {
         val t = clock.floatValue
-        val c = center
-        val r0 = 52.dp.toPx()
-        val cover = hypot(size.width, size.height) / 2f * 1.05f
-
-        // The reveal is a hole clipped out of everything below, so the app shows through it
-        // without a full-screen offscreen layer.
-        val holeR = cover * outCubic(phase(t, REVEAL_START, TOTAL_MS))
-        hole.reset()
-        if (holeR > 0f) hole.addOval(Rect(c, holeR))
-        clipPath(hole, ClipOp.Difference) {
-            drawRect(Color.Black)
-
-            // The ripples, under the disc.
-            BEATS_MS.forEach { beat ->
-                val x = (t - beat) / RIPPLE_MS
-                if (x in 0f..1f) {
-                    drawCircle(
-                        color = RingGold.copy(alpha = 0.55f * (1f - x)),
-                        radius = r0 * (1f + 2.4f * outCubic(x)),
-                        center = c,
-                        style = Stroke(width = 2.dp.toPx() * (1f - 0.6f * x)),
-                    )
-                }
-            }
-
-            val beat = BEATS_MS.sumOf { pulse(t - it).toDouble() }.toFloat()
-            val zoom = inCubic(phase(t, ZOOM_START, ZOOM_END))
-            val discIn = outBack(phase(t, 0f, 450f))
-            val discR = (r0 * discIn * (1f + 0.09f * beat) + (cover - r0) * zoom).coerceAtLeast(0f)
-            // The neon mark carries its own light, so the gold disc is now its glow: a soft halo that
-            // swells with each beat and spreads through the screen in the rush.
-            if (discR > 0f) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(GoldLight.copy(alpha = 0.30f + 0.20f * beat), GoldDeep.copy(alpha = 0.10f), Color.Transparent),
-                        center = c,
-                        radius = discR * 1.8f,
-                    ),
-                    radius = discR * 1.8f,
-                    center = c,
-                )
-            }
-
-            val markIn = phase(t, 100f, 550f)
-            // Outgrows the disc in the zoom, so the black strokes sweep past the camera.
-            val markSize = r0 * 2f * 0.95f * outBack(markIn) * (1f + 0.09f * beat) *
-                (1f + 16f * zoom.pow(1.6f))
-            val spin = -140f * (1f - outCubic(markIn)) + 35f * zoom
-            if (markSize > 0f && mark != null) {
-                // The glyph fills most but not all of its image, so the image is drawn that much larger.
-                val layer = (markSize / MARK_FILL).toInt().coerceAtLeast(1)
-                rotate(spin, pivot = c) {
-                    drawImage(
-                        image = mark,
-                        dstOffset = androidx.compose.ui.unit.IntOffset(
-                            (c.x - layer / 2f).toInt(),
-                            (c.y - layer / 2f).toInt(),
-                        ),
-                        dstSize = androidx.compose.ui.unit.IntSize(layer, layer),
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    )
-                }
-            }
+        if (reducedMotion) {
+            drawRect(Color.Black.copy(alpha = 1f - t / REDUCED_MS))
+            return@Canvas
         }
+        val c = center
+        val r0 = 56.dp.toPx()
+
+        // The black lifts over the shrink, so home shows through as it settles.
+        drawRect(Color.Black.copy(alpha = 1f - inOutCubic(phase(t, SHRINK_START + 80f, TOTAL_MS))))
+
+        // Particles: in from a wide ring on a slight swirl, gathering into the mark as it forms.
+        motes.forEach { m ->
+            val p = phase(t, m.delay, PARTICLES_END)
+            if (p <= 0f || p >= 1f) return@forEach
+            val e = inOutCubic(p)
+            val d = r0 * m.distance * (1f - e)
+            val a = m.angle + m.swirl * (1f - e)
+            val alpha = (sin(PI.toFloat() * p)).coerceIn(0f, 1f) * 0.9f
+            val pos = Offset(c.x + cos(a) * d, c.y + sin(a) * d)
+            drawCircle(Gold.copy(alpha = alpha * 0.35f), radius = m.size.dp.toPx() * 2.6f, center = pos)
+            drawCircle(GoldLight.copy(alpha = alpha), radius = m.size.dp.toPx(), center = pos)
+        }
+
+        // The mark: springs in, holds, shines, then shrinks to nothing.
+        val grow = outBack(phase(t, LOGO_START, LOGO_END))
+        val shrink = inCubic(phase(t, SHRINK_START, TOTAL_MS - 60f))
+        val scale = grow * (1f - shrink)
+        if (scale <= 0.001f || mark == null) return@Canvas
+
+        // A soft glow behind it, brightest under the shine.
+        val shineP = phase(t, SHINE_START, SHINE_END)
+        val glow = 0.22f + 0.18f * sin(PI.toFloat() * shineP)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Gold.copy(alpha = glow * (1f - shrink)), Color.Transparent),
+                center = c,
+                radius = r0 * 2.2f * scale.coerceAtLeast(0.3f),
+            ),
+            radius = r0 * 2.2f * scale.coerceAtLeast(0.3f),
+            center = c,
+        )
+
+        val side = (r0 * 2f / MARK_FILL * scale).toInt().coerceAtLeast(1)
+        val topLeft = IntOffset((c.x - side / 2f).toInt(), (c.y - side / 2f).toInt())
+        val bounds = Rect(topLeft.x.toFloat(), topLeft.y.toFloat(), topLeft.x + side.toFloat(), topLeft.y + side.toFloat())
+        // The mark, then gloss and shine drawn onto its own pixels only (SrcAtop in a layer).
+        drawIntoCanvas { it.saveLayer(bounds, layerPaint) }
+        drawImage(
+            image = mark,
+            dstOffset = topLeft,
+            dstSize = IntSize(side, side),
+            alpha = phase(t, LOGO_START, LOGO_START + 160f),
+            filterQuality = FilterQuality.High,
+        )
+        // Gloss: a top light fading out by the middle.
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.38f),
+                0.48f to Color.White.copy(alpha = 0.06f),
+                0.5f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.12f),
+                startY = bounds.top,
+                endY = bounds.bottom,
+            ),
+            topLeft = bounds.topLeft,
+            size = bounds.size,
+            blendMode = BlendMode.SrcAtop,
+        )
+        // Shine: a diagonal band crossing from left to right.
+        if (shineP in 0.0001f..0.9999f) {
+            val band = side * 0.35f
+            val x = bounds.left - band + (side + band * 2f) * inOutCubic(shineP)
+            drawRect(
+                brush = Brush.linearGradient(
+                    0f to Color.Transparent,
+                    0.5f to Color.White.copy(alpha = 0.75f),
+                    1f to Color.Transparent,
+                    start = Offset(x - band, bounds.top),
+                    end = Offset(x + band, bounds.top + band * 0.6f),
+                ),
+                topLeft = bounds.topLeft,
+                size = bounds.size,
+                blendMode = BlendMode.SrcAtop,
+            )
+        }
+        drawIntoCanvas { it.restore() }
     }
 }
+
+private class SplashMote(val angle: Float, val distance: Float, val size: Float, val delay: Float, val swirl: Float)
 
 /** How much of its image the glyph itself fills. */
 private const val MARK_FILL = 0.70f
 
+private val Gold = Color(0xFFDEB41A)
 private val GoldLight = Color(0xFFFFE07A)
-private val GoldDeep = Color(0xFFDEB41A)
-private val RingGold = Color(0xFFFFE07A)
 
-private const val TOTAL_MS = 1700f
-private const val ZOOM_START = 1000f
-private const val ZOOM_END = 1480f
-private const val REVEAL_START = 1400f
-private const val RIPPLE_MS = 600f
-private const val PULSE_MS = 220f
+private const val MOTES = 42
+private const val PARTICLES_END = 550f
+private const val LOGO_START = 300f
+private const val LOGO_END = 750f
+private const val SHINE_START = 700f
+private const val SHINE_END = 1050f
+private const val SHRINK_START = 1050f
+private const val TOTAL_MS = 1500f
+private const val REDUCED_MS = 200f
 
 /** The most the clock advances in one frame (about two at 60 Hz): a stall pauses, never skips. */
 private const val MAX_STEP_MS = 34f
 
-/** The two beats: a breath in and a breath out. */
-private val BEATS_MS = listOf(600f, 850f)
-
 private fun phase(t: Float, start: Float, end: Float) = ((t - start) / (end - start)).coerceIn(0f, 1f)
-
-private fun pulse(dt: Float) = if (dt in 0f..PULSE_MS) sin(PI.toFloat() * dt / PULSE_MS) else 0f
 
 private fun outCubic(x: Float) = 1f - (1f - x).pow(3)
 
 private fun inCubic(x: Float) = x * x * x
+
+private fun inOutCubic(x: Float) = if (x < 0.5f) 4f * x * x * x else 1f - (-2f * x + 2f).pow(3) / 2f
 
 private fun outBack(x: Float): Float {
     val c1 = 1.70158f

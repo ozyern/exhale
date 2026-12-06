@@ -565,7 +565,13 @@ private fun ArtistBubble(
                 modifier = Modifier
                     .fillMaxSize()
                     // The picture steps in from the ring as it closes, so the two never touch.
-                    .padding(5.dp * pick.coerceIn(0f, 1f))
+                    // A draw-phase scale, not padding: padding read the spring in composition,
+                    // re-laying out every picked tile on every frame of its animation.
+                    .graphicsLayer {
+                        val inset = 1f - (10.dp.toPx() / size.width.coerceAtLeast(1f)) * pick.coerceIn(0f, 1f)
+                        scaleX = inset
+                        scaleY = inset
+                    }
                     .clip(CircleShape)
                     .background(colors.tertiarySystemFill),
                 contentAlignment = Alignment.Center,
@@ -581,6 +587,8 @@ private fun ArtistBubble(
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(imageUrl)
+                            // A bubble is under 130dp: decode for that, not the source's full size.
+                            .size(384)
                             .crossfade(true)
                             .diskCachePolicy(CachePolicy.ENABLED)
                             .build(),

@@ -10,12 +10,19 @@
         <item name="android:enforceNavigationBarContrast" tools:ignore="NewApi">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- No preview window of its own: what was on screen (the black system splash) stays
+             until the first frame, so the intro takes over with no white or black flash. -->
+        <item name="android:windowDisablePreview">true</item>
+        <!-- A direct cold start (a deep link) gets the same invisible splash, not the app icon. -->
+        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">#000000</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:ignore="NewApi">@drawable/splash_blank</item>
     </style>
 
-    <!-- Launch theme: a plain black system splash that ExhaleIntro picks up from seamlessly. -->
+    <!-- Launch theme: an invisible system splash (no icon, the intro's own black) that the intro
+         picks up from seamlessly. -->
     <style name="Theme.Exhale.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#000000</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_exhale</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="postSplashScreenTheme">@style/Theme.Exhale</item>
     </style>
 

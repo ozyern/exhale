@@ -2877,14 +2877,23 @@ private fun PlayingFromLabel(playerConnection: PlayerConnection, color: Color, m
             title?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.playing_from, it) }
         null -> null
     } ?: return
+    // A soft dark shadow under the letters keeps it legible over a bright cover, where the
+    // half-alpha text alone washed out; no box, so it still reads as part of the page.
     Text(
         text = text,
-        color = color.copy(alpha = 0.5f),
+        color = color.copy(alpha = 0.72f),
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        style = androidx.compose.ui.text.TextStyle(
+            shadow = androidx.compose.ui.graphics.Shadow(
+                color = Color.Black.copy(alpha = 0.45f),
+                offset = androidx.compose.ui.geometry.Offset(0f, 1f),
+                blurRadius = 8f,
+            ),
+        ),
         modifier = modifier,
     )
 }

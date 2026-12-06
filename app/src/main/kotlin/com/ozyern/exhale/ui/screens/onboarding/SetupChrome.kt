@@ -40,6 +40,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -90,16 +92,27 @@ fun SetupBackdrop(modifier: Modifier = Modifier) {
         modifier
             .fillMaxSize()
             .background(base)
-            .drawBehind {
-                val t = clock.floatValue
+            .drawWithCache {
+                // One gradient per glow, built once per size and centred on the origin; each frame
+                // only moves it. Building three full-screen shaders every frame, forever, was a
+                // steady cost under every page and its transitions.
                 val r = size.maxDimension * 0.62f
-                val centres = listOf(
-                    Offset(size.width * (0.18f + 0.06f * sin(t * 0.21f)), size.height * (0.16f + 0.04f * cos(t * 0.17f))),
-                    Offset(size.width * (0.86f + 0.05f * cos(t * 0.19f)), size.height * (0.42f + 0.05f * sin(t * 0.23f))),
-                    Offset(size.width * (0.40f + 0.07f * sin(t * 0.13f)), size.height * (0.94f + 0.03f * cos(t * 0.29f))),
-                )
-                centres.forEachIndexed { i, c ->
-                    drawCircle(Brush.radialGradient(listOf(glows[i], Color.Transparent), center = c, radius = r), radius = r, center = c)
+                val brushes = glows.map { Brush.radialGradient(listOf(it, Color.Transparent), center = Offset.Zero, radius = r) }
+                onDrawBehind {
+                    val t = clock.floatValue
+                    val cx = floatArrayOf(
+                        size.width * (0.18f + 0.06f * sin(t * 0.21f)),
+                        size.width * (0.86f + 0.05f * cos(t * 0.19f)),
+                        size.width * (0.40f + 0.07f * sin(t * 0.13f)),
+                    )
+                    val cy = floatArrayOf(
+                        size.height * (0.16f + 0.04f * cos(t * 0.17f)),
+                        size.height * (0.42f + 0.05f * sin(t * 0.23f)),
+                        size.height * (0.94f + 0.03f * cos(t * 0.29f)),
+                    )
+                    for (i in brushes.indices) {
+                        translate(cx[i], cy[i]) { drawCircle(brushes[i], radius = r, center = Offset.Zero) }
+                    }
                 }
             },
     )

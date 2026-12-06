@@ -153,14 +153,13 @@ internal fun ClassicLiquidTabBar(
     val tapSlopPx = with(density) { 12.dp.toPx() }
 
     val drag = remember(scope, tabs.size, isLtr) {
-        DampedDragAnimation(
+        LiquidPillMotion(
             animationScope = scope,
             initialValue = capsuleIndex.toFloat(),
             valueRange = 0f..lastIndex.toFloat(),
-            visibilityThreshold = 0.001f,
-            initialScale = 1f,
-            // 78dp of swell on a 56dp capsule: it bulges past the bar while held, a drop of liquid.
-            pressedScale = 78f / 56f,
+            cellWidthDp = { tabWidthPx / density.density },
+            // liquid_glass_easy's lift: the capsule stands 12dp taller than it rests, same aspect.
+            liftedScale = (capsuleHeight.value + 12f) / capsuleHeight.value,
             onDragStarted = { position ->
                 moved.floatValue = 0f
                 tugRelease[0]?.cancel()
@@ -207,7 +206,6 @@ internal fun ClassicLiquidTabBar(
                     tug.floatValue += dragAmount.x
                 }
             },
-            velocityDampingRatio = 1f,
         )
     }
 
@@ -377,12 +375,9 @@ internal fun ClassicLiquidTabBar(
                             },
                             layerBlock = {
                                 alpha = drag.pressProgress.fastCoerceIn(0f, 1f)
+                                // Lift and acceleration squash, both from the motion model.
                                 scaleX = drag.scaleX
                                 scaleY = drag.scaleY
-                                // Longer and flatter the faster it travels, round again as it slows.
-                                val velocity = drag.velocity / 10f
-                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                             },
                             onDrawSurface = {
                                 val progress = drag.pressProgress

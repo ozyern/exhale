@@ -149,7 +149,8 @@ data class OnboardingPageInfo(
 
 class WelcomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // Removed at once rather than faded: it is plain black, and so is the intro's first frame.
+        installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
 
         val isFirstRun = dataStore.get(IsFirstRunKey, true)

@@ -23,6 +23,8 @@
     <string name="exhale_about_built_on_desc">By CosmicTaser and the Convx contributors</string>
     <string name="exhale_about_license">License</string>
     <string name="exhale_about_license_desc">GPL-3.0 · free and open source</string>
+    <string name="exhale_about_credit_bitchord">Lyrics share card · GPL-3.0 · kushagrasinghx</string>
+    <string name="exhale_about_credit_liquid_glass_easy">Tab bar motion · MIT · © 2025 Ahmed Gamil</string>
 
     <string name="exhale_update_title">Software update</string>
     <string name="exhale_update_up_to_date">Version up to date</string>

@@ -129,6 +129,11 @@ work — without it, this project wouldn't exist. Check out the OG repo:
 
 This branch is built on **[Convx](https://github.com/cosmictaserdev-creator/Convx)** by CosmicTaser and its contributors.
 
+Also adapted from:
+
+- **[BitChord](https://github.com/kushagrasinghx/BitChord)** by kushagrasinghx (GPL-3.0): the lyrics share card and its sheet.
+- **[liquid_glass_easy](https://pub.dev/packages/liquid_glass_easy)** by Ahmed Gamil (MIT, © 2025): the tab bar capsule's motion.
+
 ## Contributing
 
 Pull requests are always welcome — a bug fix, a UI tweak, even a typo. Check out the

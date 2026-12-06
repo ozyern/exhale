@@ -93,6 +93,9 @@ val SpeedDialColumnsOverrideKey = intPreferencesKey("speedDialColumnsOverride")
 val PureBlackHeroBackgroundKey = booleanPreferencesKey("pureBlackHeroBackground")
 /** Replace live blur (Haze progressive/merge bands) with flat colour for low-power devices. */
 val ReduceDynamicBlurKey = booleanPreferencesKey("reduceDynamicBlur")
+
+/** The Exhale mark on a shared lyrics card. */
+val LyricsCardLogoKey = booleanPreferencesKey("lyricsCardLogo")
 enum class TopBarBlurStyle {
     SINGLE_PASS,
     HAZE_PROGRESSIVE,
