@@ -237,6 +237,16 @@ internal fun AppRootContent(
 ) {
     AppStartupEffects(activity, playerConnection)
 
+    // Debug builds: Settings > Advanced > Slow animations. Read by the page change and the dock lens.
+    if (BuildConfig.DEBUG) {
+        val slowAnimations by com.ozyern.exhale.utils.rememberPreference(
+            com.ozyern.exhale.constants.DebugSlowAnimationsKey, defaultValue = false,
+        )
+        androidx.compose.runtime.SideEffect {
+            com.ozyern.exhale.ui.player.MotionDebug.slowFactor = if (slowAnimations) 5f else 1f
+        }
+    }
+
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
     val playerBackgroundStyle by rememberEnumPreference(
         PlayerBackgroundStyleKey,

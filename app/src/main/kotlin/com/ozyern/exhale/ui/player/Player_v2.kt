@@ -806,7 +806,7 @@ private fun PlayerV2Content(
         pageOpening = open
         pageProgress.animateTo(
             if (open) 1f else 0f,
-            tween(PageMorph.DURATION_MS, easing = FastOutSlowInEasing),
+            tween(PageMorph.durationMs, easing = FastOutSlowInEasing),
         )
     }
     // Flips once per change, so the few things that cannot be drawn half-way recompose once.
@@ -1096,7 +1096,9 @@ private fun PlayerV2Content(
             // Exhale master's strip over the cover: the grab handle stays put in the middle, and the
             // Song / Video pill sits at the right of the same strip when the track has a video.
             val videoSwitchEnabled by rememberPreference(com.ozyern.exhale.constants.ShowVideoSwitchKey, true)
-            val showVideoSwitch = canWatchVideo && videoSwitchEnabled && playerState == PlayerInternalState.COVER
+            // Kept through the page change (fading on its progress) rather than cut on the tap.
+            val showVideoSwitch = canWatchVideo && videoSwitchEnabled &&
+                (playerState == PlayerInternalState.COVER || !onPage)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1106,7 +1108,8 @@ private fun PlayerV2Content(
                     VideoModePill(
                         watchingVideo = watchVideo,
                         loading = watchVideo && videoLookup is com.ozyern.exhale.playback.VideoStreamLookup.Loading,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+                            .graphicsLayer { alpha = PageMorph.playerChrome(pageProgress.value) },
                     ) {
                         val selected = !watchVideo
                         if (selected && videoLookup is com.ozyern.exhale.playback.VideoStreamLookup.Unavailable) {
@@ -1127,17 +1130,13 @@ private fun PlayerV2Content(
                         .background(adaptivePrimary.copy(alpha = 0.3f))
                         .clickable { state.collapseSoft() }
                 )
-                val playingFromAlpha by animateFloatAsState(
-                    targetValue = if (playerState == PlayerInternalState.COVER) 1f else 0f,
-                    label = "playingFromAlpha",
-                )
                 PlayingFromLabel(
                     playerConnection = playerConnection,
                     color = adaptivePrimary,
                     modifier = Modifier
                         .padding(top = 8.dp)
                         .widthIn(max = 240.dp)
-                        .graphicsLayer { alpha = playingFromAlpha },
+                        .graphicsLayer { alpha = PageMorph.playerChrome(pageProgress.value) },
                 )
                 val partyViewModel: com.ozyern.exhale.viewmodels.JamViewModel = koinViewModel()
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
@@ -1584,10 +1583,9 @@ private fun PlayerV2Content(
                                                 restLeft = anchors.creditsLeft,
                                                 restTop = anchors.creditsTop,
                                                 art = artAt(p),
-                                                restArtBottom = restCover().bottom,
-                                                headerLeft = headerLeft,
                                                 headerTop = headerTop,
                                                 gap = 8.dp.toPx(),
+                                                sideGap = headerLeft - thumb.right,
                                             )
                                             transformOrigin = TransformOrigin(0f, 0f)
                                             scaleX = scale
@@ -1728,6 +1726,9 @@ private fun PlayerV2Content(
                                     // lines to stagger (no lyrics, still loading) comes in the same way.
                                     val panel = PageMorph.panel(pageProgress.value, pageOpening)
                                     alpha = (panel * 2f).coerceAtMost(1f) * (1f - queueSwap.value)
+                                    // Closing, the lyrics sink as they fade (1 -> LYRICS_OUT_END) while
+                                    // the art grows back: the opening run in reverse, not a cut.
+                                    translationY = if (pageOpening) 0f else (1f - panel) * 32.dp.toPx()
                                 },
                         ) {
                             CompositionLocalProvider(com.ozyern.exhale.ui.lyricsflow.LocalLyricsReveal provides reveal) {
@@ -2362,7 +2363,13 @@ private fun PlayerV2Content(
             // The lyrics layer. Kept composed offscreen once prewarmed so its layout is done before it
             // is needed, and drawn only after the cover has finished collapsing into the header;
             // fading words in under a cover still in flight showed the same movement twice at once.
-            val lyricsPanelVisible = lyricsLanded && !wideLyrics
+            // Closing, the layer stays up and leaves on the page change's own progress (1 down to
+            // LYRICS_OUT_END) while the cover grows back. It used to follow lyricsLanded, which
+            // turns false on the first frame of a close, so the lyrics vanished before the art moved.
+            val lyricsClosing by remember {
+                derivedStateOf { !pageOpening && pagePanel == PlayerInternalState.LYRICS && pageProgress.value > PageMorph.LYRICS_OUT_END }
+            }
+            val lyricsPanelVisible = (lyricsLanded || lyricsClosing) && !wideLyrics
             if (!usePageMorph && (lyricsPanelVisible || (lyricsPrewarmed && !state.isCollapsed && !isWidePlayerLayout))) {
                 // Until the lyrics page has laid out once: its header row's padding, thumbnail and gap.
                 val estimatedSlotTop = if (isHeroLook) systemBarsTopPadding + 51.dp + 68.dp else 92.dp
@@ -2378,7 +2385,18 @@ private fun PlayerV2Content(
                         }
                         // Measured but out of reach of touches and drawing until it is shown.
                         .offset { if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0) }
-                        .graphicsLayer { alpha = if (lyricsPanelVisible) lyricsPanelFade.value else 0f },
+                        .graphicsLayer {
+                            if (!lyricsPanelVisible) {
+                                alpha = 0f
+                            } else if (pageOpening) {
+                                alpha = lyricsPanelFade.value
+                                translationY = 0f
+                            } else {
+                                val panel = PageMorph.panel(pageProgress.value, opening = false)
+                                alpha = panel
+                                translationY = (1f - panel) * 32.dp.toPx()
+                            }
+                        },
                 ) {
                     Lyrics(
                         sliderPositionProvider = { sliderPosition ?: position },

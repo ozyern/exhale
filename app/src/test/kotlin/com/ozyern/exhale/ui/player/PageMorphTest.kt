@@ -13,6 +13,32 @@ class PageMorphTest {
     private val titleRest = 32f to 499f
     private val titleSize = 280f to 48f
 
+    // The squared card: 329 wide at 32,120, the title 16 under it.
+    private val card = Rect(32f, 120f, 361f, 449f)
+    private val cardTitleRest = 32f to 465f
+
+    @Test
+    fun theSquaredCardsTitleNeverCrossesTheArtworkAtAnyPoint() {
+        for (step in 1..1000) {
+            val p = step / 1000f
+            val art = PageMorph.artRect(p, card, thumb)
+            val scale = 1f + (PageMorph.HEADER_TITLE_SCALE - 1f) * PageMorph.art(p)
+            val (x, y) = title(p, art, cardTitleRest)
+            val box = Rect(x, y, x + titleSize.first * scale, y + titleSize.second * scale)
+            assertFalse("title over the artwork at p=$p", box.overlaps(art))
+        }
+    }
+
+    @Test
+    fun theArtworkTravelsForTheWholeChange() {
+        // On the eased progress itself: no second ease, no early landing.
+        for (step in 0..100) {
+            val p = step / 100f
+            assertEquals(p, PageMorph.art(p), 1e-6f)
+        }
+        assertTrue(PageMorph.artRect(0.9f, cover, thumb) != thumb)
+    }
+
     @Test
     fun theTitleNeverCrossesTheArtworkOnceItsFootHasGone() {
         for (step in 0..1000) {
@@ -50,6 +76,14 @@ class PageMorphTest {
         assertTrue(PageMorph.lyricLine(mid, true, 0) > PageMorph.lyricLine(mid, true, 3))
         // Closing, everything is gone by LYRICS_OUT_END.
         assertEquals(0f, PageMorph.lyricLine(PageMorph.LYRICS_OUT_END, opening = false, slot = 0))
+        // ...and every line is still fully up when the close starts, leaving together.
+        for (slot in 0..PageMorph.STAGGERED_LINES) {
+            assertEquals(1f, PageMorph.lyricLine(1f, opening = false, slot = slot))
+            assertEquals(
+                PageMorph.lyricLine(0.8f, opening = false, slot = 0),
+                PageMorph.lyricLine(0.8f, opening = false, slot = slot),
+            )
+        }
         for (step in 0..100) {
             val p = step / 100f
             val shown = PageMorph.lyricLine(p, true, 2)
@@ -57,14 +91,13 @@ class PageMorphTest {
         }
     }
 
-    private fun title(p: Float, art: Rect): Pair<Float, Float> = PageMorph.titleTopLeft(
+    private fun title(p: Float, art: Rect, rest: Pair<Float, Float> = titleRest): Pair<Float, Float> = PageMorph.titleTopLeft(
         p = p,
-        restLeft = titleRest.first,
-        restTop = titleRest.second,
+        restLeft = rest.first,
+        restTop = rest.second,
         art = art,
-        restArtBottom = cover.bottom,
-        headerLeft = thumb.right + 12f,
         headerTop = thumb.center.y - titleSize.second * PageMorph.HEADER_TITLE_SCALE / 2f,
         gap = 8f,
+        sideGap = 12f,
     )
 }

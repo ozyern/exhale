@@ -19,16 +19,25 @@ internal object PageMorph {
     /** Duration of the whole change, on FastOutSlowIn. */
     const val DURATION_MS = 420
 
-    /** Where the artwork lands in the header; the title then rises beside it. */
-    const val ART_END = 0.8f
+    /** [DURATION_MS] with the debug slow-motion factor applied (Settings > Debug > Slow animations). */
+    val durationMs: Int get() = (DURATION_MS * MotionDebug.slowFactor).toInt()
 
     /** By here the hero's dissolving foot has gone and the artwork is a clean card. */
     const val MASK_END = 0.4f
 
+    /** By here the title has left its resting place and sits clear under the moving artwork. */
+    const val TITLE_CLEAR_END = 0.25f
+
+    /** From here the title slides out under the artwork towards its right edge... */
+    const val TITLE_SLIDE_START = 0.15f
+
+    /** ...and from here rises beside it, riding that right edge into the header. */
+    const val TITLE_RISE_START = 0.6f
+
     /** The lyrics come in over the second half of an opening... */
     const val LYRICS_IN_START = 0.45f
 
-    /** ...and leave over the first part of a closing, gone before the art is halfway back. */
+    /** ...and leave over the first part of a closing (1 down to here) while the art grows back. */
     const val LYRICS_OUT_END = 0.55f
 
     /** Each visible lyric line starts this much later than the one above it (about 30 ms). */
@@ -43,17 +52,19 @@ internal object PageMorph {
     /** Title size in the header over its size on the player (17 / 20 sp). */
     const val HEADER_TITLE_SCALE = 17f / 20f
 
-    /** Artwork travel, landing at [ART_END] with no speed left so it settles rather than stops. */
-    fun art(p: Float): Float {
-        val t = (p / ART_END).coerceIn(0f, 1f)
-        return 1f - (1f - t) * (1f - t)
-    }
+    /**
+     * Artwork travel. The progress value is already eased (FastOutSlowIn over [DURATION_MS]), so
+     * the artwork follows it as is: it travels for the whole change. Easing it a second time and
+     * landing it early (it used to land at p = 0.8 on a further ease-out) packed nearly all of
+     * the shrink into the first ~200 ms.
+     */
+    fun art(p: Float): Float = p.coerceIn(0f, 1f)
 
     /** How much of the hero's dissolving foot is left: all of it at rest, none past [MASK_END]. */
     fun mask(p: Float): Float = 1f - (p / MASK_END).coerceIn(0f, 1f)
 
-    /** The title's rise from under the landed artwork to beside it. */
-    fun titleRise(p: Float): Float = smoothstep((p - ART_END) / (1f - ART_END))
+    /** The title's rise into the header, beside the artwork. */
+    fun titleRise(p: Float): Float = smoothstep((p - TITLE_RISE_START) / (1f - TITLE_RISE_START))
 
     /** Chrome that belongs to the player page (its buttons, the Best Part pill): gone by [MASK_END]. */
     fun playerChrome(p: Float): Float = 1f - smoothstep(p / MASK_END)
@@ -63,12 +74,14 @@ internal object PageMorph {
 
     /**
      * A lyric line's reveal, 0 hidden to 1 shown. [slot] is its place among the visible lines
-     * from the top. Opening runs from [LYRICS_IN_START], closing is gone by [LYRICS_OUT_END];
-     * lower lines start later and so leave first.
+     * from the top. Opening, lines come in from [LYRICS_IN_START], lower lines a little later.
+     * Closing is the opening run back: every line leaves together over 1 down to
+     * [LYRICS_OUT_END], while the artwork is already growing back. (Staggered on the way out,
+     * the lower lines were gone within the first few frames of a close.)
      */
     fun lyricLine(p: Float, opening: Boolean, slot: Int): Float {
-        val start = (if (opening) LYRICS_IN_START else LYRICS_OUT_END) +
-            LINE_STAGGER * slot.coerceIn(0, STAGGERED_LINES)
+        if (!opening) return smoothstep((p - LYRICS_OUT_END) / (1f - LYRICS_OUT_END))
+        val start = LYRICS_IN_START + LINE_STAGGER * slot.coerceIn(0, STAGGERED_LINES)
         return smoothstep((p - start) / (1f - start))
     }
 
@@ -87,23 +100,27 @@ internal object PageMorph {
     }
 
     /**
-     * The title block's top-left at [p]. It rides under the moving artwork ([belowStart] under
-     * its foot at rest, easing to [gap] clear of it as the foot fades) while the artwork travels,
-     * and rises beside the thumbnail only once that has landed, so the two never cross.
+     * The title block's top-left at [p], for the one title that travels (there is no second copy
+     * in the header). It never crosses the moving artwork [art]:
+     *  - by [TITLE_CLEAR_END] it has left its resting place for [gap] under the artwork's foot;
+     *  - from [TITLE_SLIDE_START] to [TITLE_RISE_START] it slides, still under the art, out to
+     *    [sideGap] past the art's right edge;
+     *  - from [TITLE_RISE_START] it rises to [headerTop] riding that right edge, so it is always
+     *    beside the art, and lands at the art's right + [sideGap]: [headerLeft] when the art is
+     *    the thumbnail.
      */
     fun titleTopLeft(
         p: Float,
         restLeft: Float,
         restTop: Float,
         art: Rect,
-        restArtBottom: Float,
-        headerLeft: Float,
         headerTop: Float,
         gap: Float,
+        sideGap: Float,
     ): Pair<Float, Float> {
-        val belowStart = restTop - restArtBottom
-        val below = art.bottom + lerp(belowStart, gap, 1f - mask(p))
-        val x = lerp(restLeft, headerLeft, art(p))
+        val below = lerp(restTop, art.bottom + gap, smoothstep(p / TITLE_CLEAR_END))
+        val slide = smoothstep((p - TITLE_SLIDE_START) / (TITLE_RISE_START - TITLE_SLIDE_START))
+        val x = lerp(restLeft, art.right + sideGap, slide)
         val y = lerp(below, headerTop, titleRise(p))
         return x to y
     }
@@ -112,6 +129,15 @@ internal object PageMorph {
         val t = x.coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
     }
+}
+
+/**
+ * Debug-only slow motion for checking transitions frame by frame without a screen recorder:
+ * the page change and the dock lens run [slowFactor] times slower. Set from Settings > Debug.
+ */
+internal object MotionDebug {
+    @Volatile
+    var slowFactor: Float = 1f
 }
 
 /**

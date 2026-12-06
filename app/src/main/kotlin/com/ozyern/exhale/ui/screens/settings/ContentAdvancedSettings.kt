@@ -123,6 +123,9 @@ fun ContentAdvancedSettings(
     val context = LocalContext.current
 
     val (showArtistBackgroundVideo, onShowArtistBackgroundVideoChange) = rememberPreference(key = ShowArtistBackgroundVideoKey, defaultValue = true)
+    val (slowAnimations, onSlowAnimationsChange) = rememberPreference(
+        key = com.ozyern.exhale.constants.DebugSlowAnimationsKey, defaultValue = false,
+    )
 
     val (proxyEnabled, onProxyEnabledChange) = rememberPreference(key = ProxyEnabledKey, defaultValue = false)
     val (proxyType, onProxyTypeChange) = rememberEnumPreference(key = ProxyTypeKey, defaultValue = Proxy.Type.HTTP)
@@ -658,8 +661,18 @@ fun ContentAdvancedSettings(
                         clientProbeOutput = null
                         showClientProbeDialog = true
                     }
-                )
-            )
+                ),
+            ) + if (com.ozyern.exhale.BuildConfig.DEBUG) listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.slow_motion_video),
+                    title = { Text(stringResource(R.string.debug_slow_animations)) },
+                    description = { Text(stringResource(R.string.debug_slow_animations_desc)) },
+                    trailingContent = {
+                        Switch(checked = slowAnimations, onCheckedChange = onSlowAnimationsChange)
+                    },
+                    onClick = { onSlowAnimationsChange(!slowAnimations) },
+                ),
+            ) else emptyList()
         )
         Spacer(modifier = Modifier.height(16.dp))
     

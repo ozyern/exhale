@@ -1207,3 +1207,6 @@ val IntroStyleKey = stringPreferencesKey("introStyle")
 
 
 enum class IntroStyle { NEON, LENS, OFF }
+
+/** Debug builds only: run the page change and the dock lens 5x slower to check them frame by frame. */
+val DebugSlowAnimationsKey = booleanPreferencesKey("debugSlowAnimations")

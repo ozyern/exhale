@@ -788,4 +788,6 @@
     <string name="jam_audio_unavailable">Audio unavailable on this device. The party continues.</string>
     <string name="jam_locally_paused">Paused on this device</string>
     <string name="jam_retry_audio">Retry audio</string>
+    <string name="debug_slow_animations">Slow animations (5×)</string>
+    <string name="debug_slow_animations_desc">Debug builds: the Now Playing page change and the dock lens run five times slower</string>
 </resources>
