@@ -16,16 +16,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Generate debug.keystore
         run: |
@@ -67,7 +67,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleUniversalGmsRelease :wear:assembleRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Exhale-${{ github.sha }}
           path: app/build/outputs/apk/universalGms/release/*.apk
@@ -75,7 +75,7 @@ jobs:
 
       # Exhale for Wear OS, signed with the same key: the watch and phone apps only find each other
       # over the Data Layer when both carry the same application id and signature.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Exhale-Wear-${{ github.sha }}
           path: wear/build/outputs/apk/release/*.apk
@@ -83,7 +83,7 @@ jobs:
 
       # R8's mapping for this exact build: a crash report's obfuscated trace (r8-map-id) is only
       # readable with the mapping from the build that produced it.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Exhale-mapping-${{ github.sha }}
           path: app/build/outputs/mapping/universalGmsRelease/mapping.txt
