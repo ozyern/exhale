@@ -294,7 +294,7 @@ fun ContentAdvancedSettings(
         val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
         val providerPreferences by context.dataStore.data.collectAsStateWithLifecycle(initialValue = emptyPreferences())
         val providerScope = androidx.compose.runtime.rememberCoroutineScope()
-        val enabledStates = defaultOrder.associateWith { providerPreferences[LyricsProviderSettings.enabledKey(it)] ?: true }
+        val enabledStates = defaultOrder.associateWith { providerPreferences[LyricsProviderSettings.enabledKey(it)] ?: com.ozyern.exhale.lyrics.LyricsProviderRegistry.enabledByDefault(it) }
 
         val savedOrder = LyricsProviderRegistry.deserializeProviderOrder(lyricsProviderOrder)
         val normalizedOrder = savedOrder + defaultOrder.filter { it !in savedOrder }
@@ -393,7 +393,7 @@ fun ContentAdvancedSettings(
                                 providerScope.launch {
                                     context.dataStore.edit { prefs ->
                                         val key = LyricsProviderSettings.enabledKey(id)
-                                        prefs[key] = !(prefs[key] ?: true)
+                                        prefs[key] = !(prefs[key] ?: com.ozyern.exhale.lyrics.LyricsProviderRegistry.enabledByDefault(id))
                                     }
                                 }
                             },

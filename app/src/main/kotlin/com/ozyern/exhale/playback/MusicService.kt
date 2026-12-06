@@ -893,7 +893,7 @@ class MusicService :
             dataStore.data.map { prefs ->
                 val policy = prefs[LyricsProviderOrderKey].orEmpty() + "|" +
                     LyricsProviderRegistry.providerIds.joinToString(",") { id ->
-                        "$id:${prefs[LyricsProviderSettings.enabledKey(id)] ?: true}"
+                        "$id:${prefs[LyricsProviderSettings.enabledKey(id)] ?: LyricsProviderRegistry.enabledByDefault(id)}"
                     }
                 (prefs[DataSaverEnabledKey] != true) to policy
             }.distinctUntilChanged(),
@@ -925,8 +925,21 @@ class MusicService :
                 }
             }
             val initial = existing?.let { LyricsWithProvider(it.lyrics, it.provider) }
-            val found = lyricsHelper.getLyrics(metadata, initial, ::persistUpgrade)
+            // The player's own length when the metadata has none: half the sources match on it.
+            val playerSeconds = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000)?.toInt() ?: 0
+            val found = lyricsHelper.getLyrics(
+                mediaMetadata = metadata,
+                initialLyrics = initial,
+                onUpgrade = ::persistUpgrade,
+                durationFallbackSec = playerSeconds,
+                // Three seconds and nothing: say so now rather than leave the lyrics loading.
+                onNotFound = { if (lastWritten == null) persistUpgrade(LyricsWithProvider(LyricsEntity.LYRICS_NOT_FOUND, "Unknown")) },
+            )
             if (found.lyrics != LyricsEntity.LYRICS_NOT_FOUND || lastWritten == null || changed) persistUpgrade(found)
+            // The next song in the queue starts with its lyrics already cached.
+            val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }
+                ?.let { runCatching { player.getMediaItemAt(it).metadata }.getOrNull() }
+            if (next != null && database.lyrics(next.id).first() == null) lyricsHelper.prefetch(next)
 
         }
     }

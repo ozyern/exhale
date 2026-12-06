@@ -194,7 +194,7 @@ fun VideoControlsOverlay(bounds: State<Rectangle?>, state: PlayerState, player: 
         // The same lookup the lyrics page makes, and the same cache answers it — so this costs a hit
         // rather than a second search.
         val lyrics by produceState<Lyrics?>(null, song.id, state.durationSeconds > 0) {
-            value = LyricsRepository.lyricsFor(song, state.durationSeconds.toInt())
+            LyricsRepository.updates(song, state.durationSeconds.toInt()).collect { value = it }
         }
 
         // The pointer goes with the chrome. A cursor sitting on a picture nobody is touching is the

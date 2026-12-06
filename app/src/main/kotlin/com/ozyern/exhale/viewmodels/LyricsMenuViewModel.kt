@@ -88,11 +88,18 @@ class LyricsMenuViewModel(
         lyricsEntity: LyricsEntity?,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-            database.query {
-                lyricsEntity?.let(::delete)
-                upsert(LyricsEntity(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
+            // Refetch means ask again, not the cache; each better answer replaces the last as it arrives.
+            database.query { lyricsEntity?.let(::delete) }
+            fun store(found: com.ozyern.exhale.lyrics.LyricsWithProvider) = database.query {
+                upsert(LyricsEntity(mediaMetadata.id, found.lyrics, found.provider))
             }
+            val lyricsWithProvider = lyricsHelper.getLyrics(
+                mediaMetadata,
+                onUpgrade = { store(it) },
+                onNotFound = { store(com.ozyern.exhale.lyrics.LyricsWithProvider(LyricsEntity.LYRICS_NOT_FOUND, "Unknown")) },
+                useCache = false,
+            )
+            store(lyricsWithProvider)
         }
     }
 }

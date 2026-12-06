@@ -39,7 +39,6 @@ kotlin {
         commonMain.dependencies {
             api(project(":lyrics-core"))
             api(libs.kotlinx.coroutines.core)
-            implementation(project(":innertube"))
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.atomicfu)
@@ -47,6 +46,10 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        // The timing probe asks YouTube Music too, through the Android app's client.
+        getByName("desktopTest").dependencies {
+            implementation(project(":innertube"))
         }
     }
 }

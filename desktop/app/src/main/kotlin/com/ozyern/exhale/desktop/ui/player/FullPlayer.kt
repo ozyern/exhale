@@ -256,9 +256,10 @@ fun FullPlayer(
     // Home or a radio — and the sources that match on runtime have nothing to match against until
     // then, so the first answer is the poor one and this is where the good one arrives.
     val durationKnown = state.durationSeconds > 0
+    // The first good lyrics show the moment they're in, better ones replace them as they arrive.
     val lyrics by produceState<Lyrics?>(initialValue = null, song.id, durationKnown) {
         if (!durationKnown) value = null
-        value = LyricsRepository.lyricsFor(song, state.durationSeconds.toInt())
+        LyricsRepository.updates(song, state.durationSeconds.toInt()).collect { value = it }
     }
 
     fun toggle(target: PlayerPanel) {

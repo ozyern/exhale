@@ -3509,11 +3509,25 @@ fun InlineLyricsView(
             coroutineScope.launch(Dispatchers.IO) {
                 try {
                     val lyricsHelper = org.koin.core.context.GlobalContext.get().get<com.ozyern.exhale.lyrics.LyricsHelper>()
-                    val fetchedLyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-                    database.withTransaction {
-                        if (this.lyrics(mediaMetadata.id).first() == null)
-                            upsert(LyricsEntity(mediaMetadata.id, fetchedLyricsWithProvider.lyrics, fetchedLyricsWithProvider.provider))
+                    // Each better answer is stored the moment it arrives (the first good lyrics show
+                    // straight away), but never over lyrics someone else wrote meanwhile.
+                    var written: LyricsEntity? = null
+                    suspend fun store(found: com.ozyern.exhale.lyrics.LyricsWithProvider) {
+                        database.withTransaction {
+                            val current = this.lyrics(mediaMetadata.id).first()
+                            if (current == null || current == written) {
+                                val next = LyricsEntity(mediaMetadata.id, found.lyrics, found.provider)
+                                if (current != next) upsert(next)
+                                written = next
+                            }
+                        }
                     }
+                    val fetchedLyricsWithProvider = lyricsHelper.getLyrics(
+                        mediaMetadata,
+                        onUpgrade = ::store,
+                        onNotFound = { store(com.ozyern.exhale.lyrics.LyricsWithProvider(LyricsEntity.LYRICS_NOT_FOUND, "Unknown")) },
+                    )
+                    store(fetchedLyricsWithProvider)
                 } catch (_: Exception) {
                     // Lyrics are optional; a provider failure should not interrupt playback.
                 }

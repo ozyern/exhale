@@ -43,14 +43,20 @@ object LyricsProviderRegistry {
         "YouLyPlus",
         "Unison",
         "SimpMusic",
-        "YouTubeSubtitle",
         "YouTubeMusic",
         "Megalobiz",
         "Kugou",
         "LrcLib",
         "Musixmatch",
         "Genius",
+        // Off by default (see YouTubeSubtitleLyricsProvider); last when switched on.
+        "YouTubeSubtitle",
     )
+
+    /** Whether a source is on before the listener has said either way. */
+    fun enabledByDefault(id: String): Boolean = id !in OffByDefault
+
+    private val OffByDefault = setOf("YouTubeSubtitle")
 
     fun getOrderedProviders(orderString: String): List<LyricsProvider> =
         completeProviderOrder(orderString).mapNotNull(::getProvider)

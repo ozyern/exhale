@@ -1680,8 +1680,27 @@ private fun Modifier.lyricParticles(
  * lyrics for this track", so every track was declared to have none for as long
  * as it took to find out that it did.
  */
+/**
+ * The lyrics area with no lines: a shimmering skeleton while the lookup is out, and "no lyrics"
+ * once it has come back with nothing (within about three seconds), never a blank area.
+ */
 @Composable
-private fun LyricsSkeleton(modifier: Modifier = Modifier) {
+internal fun LyricsLoadingOrNone(looking: Boolean, modifier: Modifier = Modifier) {
+    if (looking) {
+        LyricsSkeleton(modifier)
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(Res.string.no_lyrics_for_track),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LyricsSkeleton(modifier: Modifier = Modifier) {
     val sweep = rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -2052,17 +2071,7 @@ internal fun LyricsPanel(
         val empty = modifier.revealLyricsControlsOnTap(!controlsOpen, onBottomHalfTap)
         // "None" is a finding, and it is only worth reporting once the lookup
         // has actually come back with it.
-        if (looking) {
-            LyricsSkeleton(empty)
-        } else {
-            Box(empty, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                )
-            }
-        }
+        LyricsLoadingOrNone(looking, empty)
         return
     }
 

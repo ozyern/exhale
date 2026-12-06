@@ -28,23 +28,30 @@ object LrcLib {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Synced lyrics for a track, or null when nothing usable is published. */
-    suspend fun lyrics(title: String, artist: String, durationMs: Long): List<LyricLine>? =
+    /**
+     * Synced lyrics for a track, or null when nothing usable is published. With an [album] the
+     * exact lookup names it first (LRCLIB keeps a single and its album cut apart), then asks
+     * without it, as Exhale for Windows did.
+     */
+    suspend fun lyrics(title: String, artist: String, durationMs: Long, album: String? = null): List<LyricLine>? =
         withContext(Dispatchers.IO) {
             val cleanTitle = title.clean()
             val cleanArtist = artist.clean()
             val seconds = (durationMs / 1000).toInt()
 
-            val exact = runCatching { exactMatch(cleanTitle, cleanArtist, seconds) }.getOrNull()
+            val exact = album?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { exactMatch(cleanTitle, cleanArtist, seconds, it.clean()) }.getOrNull() }
+                ?: runCatching { exactMatch(cleanTitle, cleanArtist, seconds) }.getOrNull()
             val synced = exact ?: runCatching { bestSearchHit(cleanTitle, cleanArtist, seconds) }
                 .getOrNull()
             synced?.let(::parseLrc)?.takeIf { it.isNotEmpty() }
         }
 
-    private suspend fun exactMatch(title: String, artist: String, seconds: Int): String? {
+    private suspend fun exactMatch(title: String, artist: String, seconds: Int, album: String? = null): String? {
         val url = "$BASE/get".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", title)
             .addQueryParameter("artist_name", artist)
+            .addQueryParameter("album_name", album)
             .addQueryParameter("duration", seconds.toString())
             .build()
         val body = get(url.toString()) ?: return null

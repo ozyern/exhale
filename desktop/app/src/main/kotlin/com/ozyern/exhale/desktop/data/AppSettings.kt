@@ -333,8 +333,13 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         lyricsSide = s("lyrics_side", d.lyricsSide),
         lyricsView = s("lyrics_view", d.lyricsView),
         lyricsOffsetMs = i("lyrics_offset_ms", d.lyricsOffsetMs).coerceIn(-3_000, 3_000),
-        lyricsProviderOrder = withNewSources(csv("lyrics_provider_order").orEmpty(), d.lyricsProviderOrder),
-        lyricsDisabled = csv("lyrics_disabled")?.toSet() ?: d.lyricsDisabled,
+        // Saved before Windows shared the Android app's lyrics engine: old source names become its ids.
+        lyricsProviderOrder = withNewSources(
+            csv("lyrics_provider_order").orEmpty().map(com.ozyern.exhale.desktop.lyrics.LyricsRepository::idFor)
+                .filter { it in d.lyricsProviderOrder },
+            d.lyricsProviderOrder,
+        ),
+        lyricsDisabled = csv("lyrics_disabled")?.map(com.ozyern.exhale.desktop.lyrics.LyricsRepository::idFor)?.toSet() ?: d.lyricsDisabled,
         preloadLyrics = b("preload_lyrics", d.preloadLyrics),
         audioQuality = s("audio_quality", d.audioQuality),
         videoQuality = s("video_quality", d.videoQuality),

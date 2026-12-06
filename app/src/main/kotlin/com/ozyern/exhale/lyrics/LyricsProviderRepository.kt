@@ -36,8 +36,12 @@ class LyricsProviderRepository(private val context: Context) {
 
     private val lock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    /** Room for every source at once (there are seventeen), as Exhale for Windows asks them. */
-    private val gate = Semaphore(17)
+    /**
+     * At most six requests on the network at once, taken in the order they are asked (the
+     * engine asks in priority order): a phone on mobile data opening seventeen connections at
+     * once gets every answer later, not sooner.
+     */
+    private val gate = Semaphore(6)
     private val attempts = LinkedHashMap<Key, Attempt>(40, 0.75f, true)
     private val revision = MutableStateFlow(0L)
 
@@ -49,7 +53,7 @@ class LyricsProviderRepository(private val context: Context) {
             val provider = LyricsProviderRegistry.getProvider(id)
             when {
                 identity.id.startsWith("content://") && provider?.requiresVideoId == true -> LyricsProviderStatus.UNSUPPORTED
-                provider == null || preferences[LyricsProviderSettings.enabledKey(id)] == false -> LyricsProviderStatus.DISABLED
+                provider == null || (preferences[LyricsProviderSettings.enabledKey(id)] ?: LyricsProviderRegistry.enabledByDefault(id)) == false -> LyricsProviderStatus.DISABLED
                 else -> synchronized(lock) {
                     attempts[Key(identity, provider.id)]?.status ?: LyricsProviderStatus.NOT_FETCHED
                 }
@@ -79,12 +83,13 @@ class LyricsProviderRepository(private val context: Context) {
         }
     }
 
-    suspend fun fetch(provider: LyricsProvider, song: MediaMetadata): Result<String> = fetch(
-        provider, song.id, song.title, song.artists.joinToString { it.name }, song.duration, song.album?.title,
+    suspend fun fetch(provider: LyricsProvider, song: MediaMetadata, timeoutMs: Long = DEFAULT_TIMEOUT_MS): Result<String> = fetch(
+        provider, song.id, song.title, song.artists.joinToString { it.name }, song.duration, song.album?.title, timeoutMs,
     )
 
     suspend fun fetch(
         provider: LyricsProvider, id: String, title: String, artist: String, duration: Int, album: String?,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): Result<String> {
         if (!LyricsProviderSettings.isEnabled(context, provider) ||
             (id.startsWith("content://") && provider.requiresVideoId)
@@ -108,7 +113,7 @@ class LyricsProviderRepository(private val context: Context) {
                             if (!LyricsProviderSettings.isEnabled(context, provider)) {
                                 return@withPermit Result.failure<String>(IllegalStateException("Lyrics provider is disabled"))
                             }
-                            withTimeout(12_000L) {
+                            withTimeout(timeoutMs) {
                                 LyricsProviderSettings.initialize(context, provider)
                                 provider.getLyrics(id, title, artist, duration, album).also { result ->
                                     status = if (result.isSuccess) {
@@ -159,4 +164,9 @@ class LyricsProviderRepository(private val context: Context) {
     }
 
     private fun now() = System.nanoTime() / 1_000_000
+
+    private companion object {
+        /** The lyrics page's picker waits longer for one source than the automatic lookup does. */
+        const val DEFAULT_TIMEOUT_MS = 12_000L
+    }
 }

@@ -100,7 +100,10 @@ fun ExhaleMelodyLyrics(
     val lines = remember(lyrics) {
         if (lyrics == null || lyrics == LYRICS_NOT_FOUND) emptyList() else toFlowLines(lyrics).filter { !it.isGap }
     }
-    if (lines.isEmpty()) return
+    if (lines.isEmpty()) {
+        LyricsLoadingOrNone(looking = currentLyrics == null, modifier = modifier.fillMaxSize())
+        return
+    }
 
     val position = rememberFlowPosition(player, sliderPositionProvider)
     val clock = rememberLyricClock(trackKey, rememberLyricPlayhead(position), isPlaying)

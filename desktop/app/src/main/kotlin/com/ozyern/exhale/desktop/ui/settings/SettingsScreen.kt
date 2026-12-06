@@ -1941,14 +1941,14 @@ private fun ProviderOrderEditor(s: Settings) {
         s.lyricsProviderOrder.forEachIndexed { index, name ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${index + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
-                Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(LyricsRepository.displayName(name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 fun move(to: Int) {
                     update { current ->
                         val order = current.lyricsProviderOrder.toMutableList()
                         order.add(to, order.removeAt(index))
                         current.copy(lyricsProviderOrder = order)
                     }
-                    LyricsRepository.clearCache()
+                    // No cache to clear: which sources are asked, in which order, is part of its key.
                 }
                 TextButton(onClick = { move(index - 1) }, enabled = index > 0) {
                     Icon(TransportIcons.Collapse, contentDescription = "Move up", modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
@@ -1961,7 +1961,6 @@ private fun ProviderOrderEditor(s: Settings) {
                     checked = name !in s.lyricsDisabled,
                     onCheckedChange = { on ->
                         update { it.copy(lyricsDisabled = if (on) it.lyricsDisabled - name else it.lyricsDisabled + name) }
-                        LyricsRepository.clearCache()
                     },
                 )
             }
@@ -1982,7 +1981,7 @@ private fun StorageRows() {
             }) { Text("Clear") }
         }
         RowDivider(66.dp)
-        RowShell("Lyrics cache", "Recent lyrics kept in memory.", TransportIcons.Lyrics) {
+        RowShell("Lyrics cache", "Lyrics already found (and songs with none), kept for a week.", TransportIcons.Lyrics) {
             OutlinedButton(onClick = { LyricsRepository.clearCache() }) { Text("Clear") }
         }
         RowDivider(66.dp)

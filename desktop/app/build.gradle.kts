@@ -15,6 +15,13 @@ kotlin {
     // Only that folder: the rest of :design-system is an Android/iOS multiplatform module.
     sourceSets.named("main") {
         kotlin.srcDir("../../core/design-system/src/commonMain/kotlin/com/ozyern/exhale/designsystem/glass")
+        // The lyrics engine, likewise: the Android app's shared lyrics modules (sources, matching,
+        // scoring, the engine and its disk cache), compiled in so both apps run one engine. Their
+        // one expect/actual pair (Unicode decomposition) is replaced by DesktopTextNormalization.kt.
+        kotlin.srcDir("../../feature/lyrics/domain/src/commonMain/kotlin")
+        kotlin.srcDir("../../feature/lyrics/data/src/commonMain/kotlin")
+        kotlin.srcDir("../../feature/lyrics/data/src/jvmMain/kotlin")
+        kotlin.exclude("**/providers/TextNormalization.kt", "**/providers/TextNormalization.jvm.kt")
     }
 }
 
@@ -38,6 +45,10 @@ dependencies {
     // The online lyrics sources shared with the Android app: JSON replies and Genius's pages.
     implementation(libs.ktor.serialization.json)
     implementation(libs.jsoup)
+    // What the shared lyrics engine needs beyond the above.
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation("com.fleeksoft.ksoup:ksoup:0.2.6")
     // The Android app's Material 3 colour generator (pure Java), for accents and artwork theming.
     implementation("com.github.Kyant0:m3color:2026.1")
 

@@ -5,9 +5,27 @@
 
 package com.ozyern.exhale.lyrics
 
-import com.music.innertube.YouTube
-import com.music.innertube.models.WatchEndpoint
 import kotlinx.coroutines.CancellationException
+
+/**
+ * YouTube Music's own lyrics tab and a video's captions, through whichever YouTube client the app
+ * has (Android's and Windows' innertube modules differ). Set once at startup with [install].
+ */
+interface YouTubeLyricsBackend {
+    /** The lyrics tab's text for [videoId], or null when the song has none. */
+    suspend fun lyrics(videoId: String): String?
+
+    /** The video's captions as timed lines, or null. */
+    suspend fun captions(videoId: String): String? = null
+
+    companion object {
+        internal var current: YouTubeLyricsBackend? = null
+
+        fun install(backend: YouTubeLyricsBackend) {
+            current = backend
+        }
+    }
+}
 
 object YouTubeLyricsProvider : LyricsProvider {
     override val id = "YouTubeMusic"
@@ -21,12 +39,8 @@ object YouTubeLyricsProvider : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> = try {
-        val nextResult = YouTube.next(WatchEndpoint(videoId = id)).getOrThrow()
-        Result.success(
-            YouTube.lyrics(
-                endpoint = nextResult.lyricsEndpoint ?: throw IllegalStateException("Lyrics endpoint not found"),
-            ).getOrThrow() ?: throw IllegalStateException("Lyrics unavailable"),
-        )
+        val backend = YouTubeLyricsBackend.current ?: throw IllegalStateException("No YouTube client")
+        Result.success(backend.lyrics(id)?.takeIf { it.isNotBlank() } ?: throw NoSuchElementException("No lyrics"))
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {

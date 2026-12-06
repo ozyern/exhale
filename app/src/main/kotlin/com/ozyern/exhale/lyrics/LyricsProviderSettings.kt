@@ -39,7 +39,10 @@ object LyricsProviderSettings {
     }
 
     fun isEnabled(context: Context, provider: LyricsProvider): Boolean =
-        context.dataStore[enabledKey(provider.id)] ?: true
+        context.dataStore[enabledKey(provider.id)] ?: LyricsProviderRegistry.enabledByDefault(provider.id)
+
+    fun isEnabled(context: Context, providerId: String): Boolean =
+        context.dataStore[enabledKey(providerId)] ?: LyricsProviderRegistry.enabledByDefault(providerId)
 
     fun initialize(context: Context, provider: LyricsProvider) {
         if (provider !is SyncedLyricsProvider) return

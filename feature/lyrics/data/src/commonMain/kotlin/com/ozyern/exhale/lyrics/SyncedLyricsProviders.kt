@@ -5,8 +5,11 @@ import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** How long a source may keep rephrasing before its answer would arrive too late to be used. */
-private val PhrasingBudget = 9.seconds
+/**
+ * How long a source may keep rephrasing: the engine gives each source three seconds, so a new
+ * phrasing started after this could not answer in time.
+ */
+private val PhrasingBudget = 2.seconds
 
 /** One question to a source: the song, how it is phrased, and the recording when it is known. */
 class LyricsAsk(
@@ -48,12 +51,13 @@ class SyncedLyricsProvider(
                     ?.takeIf { lengthFree && durationMs > 0 }
                     ?.let { (song, singer) -> LyricsAsk(id, song, singer, 0L, null, isrc) },
             )
-        var timedForAnother = false
+        // Right words, wrong timing (a radio edit, a live take, a video's intro): kept as plain
+        // lyrics in case no phrasing or source has this recording's timing, as Windows did.
+        var timedForAnother: List<LyricLine>? = null
         var found: List<LyricLine>? = null
         // A source that looks songs up by video id has nothing to rephrase.
         val started = TimeSource.Monotonic.markNow()
         for (ask in if (requiresVideoId) asks.take(1) else asks) {
-            // The repository gives a source twelve seconds in all; no new phrasing after nine.
             if (started.elapsedNow() > PhrasingBudget) break
             val raw = lookup(ask)
             if (raw.isNullOrEmpty()) continue
@@ -64,7 +68,7 @@ class SyncedLyricsProvider(
             val lines = LyricsSearch.judge(raw, title, loose) ?: continue
             // Timed for another cut of the song: try the next phrasing, then let the next source answer.
             if (!LyricsSearch.fits(lines, durationMs, title)) {
-                timedForAnother = true
+                if (timedForAnother == null) timedForAnother = lines
                 continue
             }
             found = lines
@@ -72,7 +76,9 @@ class SyncedLyricsProvider(
         }
         when {
             found != null -> Result.success(found.toExhaleLyrics())
-            timedForAnother -> Result.failure(NoSuchElementException("Lyrics are timed for another version"))
+            timedForAnother != null -> Result.success(
+                timedForAnother.filter { it.text.isNotBlank() }.joinToString(separator = "\n") { it.text },
+            )
             else -> Result.failure(NoSuchElementException("No lyrics found"))
         }
     } catch (cancelled: CancellationException) {
@@ -120,7 +126,7 @@ object SyncedLyricsProviders {
         SyncedLyricsProvider("Unison", "Unison") { Unison.lyrics(it.title, it.artist, it.durationMs, it.album) },
         SyncedLyricsProvider("Megalobiz", "Megalobiz") { Megalobiz.lyrics(it.title, it.artist) },
         SyncedLyricsProvider("Kugou", "KuGou", lengthFree = true) { KuGou.lyrics(it.title, it.artist, it.durationMs, it.album) },
-        SyncedLyricsProvider("LrcLib", "LRCLIB") { LrcLib.lyrics(it.title, it.artist, it.durationMs) },
+        SyncedLyricsProvider("LrcLib", "LRCLIB") { LrcLib.lyrics(it.title, it.artist, it.durationMs, it.album) },
         SyncedLyricsProvider("Musixmatch", "Musixmatch") { Musixmatch.lyrics(it.title, it.artist, it.durationMs) },
         SyncedLyricsProvider("Genius", "Genius") { Genius.lyrics(it.title, it.artist) },
     )

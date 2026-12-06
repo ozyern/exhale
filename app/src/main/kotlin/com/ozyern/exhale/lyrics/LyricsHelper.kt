@@ -16,7 +16,6 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.utils.NetworkConnectivityObserver
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.reportException
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,12 +62,25 @@ class LyricsHelper(
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
+    /**
+     * Lyrics for [mediaMetadata], from the shared engine ([LyricsEngine], the same one Exhale for
+     * Windows uses): every enabled source in the listener's order, six at a time, three seconds
+     * each, the first good lyrics passed to [onUpgrade] the moment they are in and better ones as
+     * they arrive. Repeat plays come from the engine's cache, offline too.
+     *
+     * [durationFallbackSec] is the player's own length for the song, used when its metadata has
+     * none (half the sources match on length). [onNotFound] fires after three seconds with nothing,
+     * so the screen can say "no lyrics" while a late source may still answer. [useCache] false asks
+     * again (the listener chose Refetch).
+     */
     suspend fun getLyrics(
         mediaMetadata: MediaMetadata,
         initialLyrics: LyricsWithProvider? = null,
         onUpgrade: suspend (LyricsWithProvider) -> Unit = {},
+        durationFallbackSec: Int = 0,
+        onNotFound: suspend () -> Unit = {},
+        useCache: Boolean = true,
     ): LyricsWithProvider {
-        currentLyricsJob?.cancel()
 
         // A file on the phone may carry its own lyrics. Timed ones end the lookup there; plain
         // ones are kept for when no source has anything better, and still work offline.
@@ -81,71 +93,66 @@ class LyricsHelper(
             return LyricsWithProvider(embedded, EMBEDDED_PROVIDER)
         }
 
+        val song = mediaMetadata.takeIf { it.duration > 0 || durationFallbackSec <= 0 }
+            ?: mediaMetadata.copy(duration = durationFallbackSec)
+        val providers = resolveLyricsProviders().usableFor(isLocalSong(song.id))
+            .filter { LyricsProviderSettings.isEnabled(context, it) }
+        val request = LyricsRequest(
+            id = song.id,
+            title = song.title,
+            artist = song.artists.joinToString { it.name },
+            durationSec = song.duration.coerceAtLeast(0),
+            album = song.album?.title,
+        )
+        val notFound = LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+        val fallback = embedded?.let { LyricsWithProvider(it, EMBEDDED_PROVIDER) } ?: notFound
+
+        // Offline: whatever the cache holds is still good.
         if (!hasNetworkConnection()) {
-            return embedded?.let { LyricsWithProvider(it, EMBEDDED_PROVIDER) }
-                ?: LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            val cached = if (useCache) engine.cached(request, providers) else null
+            return cached?.pick?.let { LyricsWithProvider(it.lyrics, it.provider) } ?: fallback
         }
 
-        val providers = resolveLyricsProviders().usableFor(isLocalSong(mediaMetadata.id))
-            .filter { LyricsProviderSettings.isEnabled(context, it) }
-        return coroutineScope {
-            // Judged against each other and the song's name, as Exhale for Windows judges them.
-            val policy = LyricsUpgradePolicy(
-                title = LyricsSearch.query(mediaMetadata.title, mediaMetadata.artists.joinToString { it.name }).first,
-            )
-            initialLyrics?.takeIf { initial -> providers.any { it.id == initial.provider } }?.let {
-                policy.consider(it.provider, providers.indexOfFirst { p -> p.id == it.provider }, it.lyrics)
-            }
-            val remaining = providers.indices.toMutableList()
-            // Every source is asked at once, as Exhale for Windows asks them: each now tries several
-            // phrasings, and three at a time left the later sources unasked before the deadline.
-            // LRCLIB still goes out early as the fast line-timed fallback.
-            val fallback = providers.indexOfFirst { it.id == "LrcLib" }
-            if (fallback > 2) { remaining.remove(fallback); remaining.add(2, fallback) }
-            val answers = Channel<Pair<Int, Result<String>>>(Channel.UNLIMITED)
-            val jobs = mutableListOf<Job>()
-            val completed = hashSetOf<Int>()
-            var inFlight = 0
-            fun fillWindow() {
-                while (remaining.isNotEmpty()) {
-                    val bestWord = policy.best?.takeIf { it.sync == LyricsSyncLevel.WORD }
-                    val next = if (bestWord == null) 0 else remaining.indexOfFirst { it < bestWord.priority }
-                    if (next < 0) break
-                    val index = remaining.removeAt(next)
-                    inFlight++
-                    jobs += launch(Dispatchers.IO) {
-                        val result = providerRepository.fetch(providers[index], mediaMetadata)
-                        answers.send(index to result)
-                    }
+        var verdictSent = false
+        val pick = engine.lookup(
+            request = request,
+            providers = providers,
+            fetch = { provider, timeoutMs -> providerRepository.fetch(provider, song, timeoutMs) },
+            initial = initialLyrics
+                ?.takeIf { it.lyrics.isNotBlank() && it.lyrics != LYRICS_NOT_FOUND }
+                ?.let { it.provider to it.lyrics },
+            useCache = useCache,
+        ) { progress ->
+            val found = progress.pick
+            when {
+                found != null -> if (LyricsProviderSettings.isEnabled(context, found.provider)) {
+                    onUpgrade(LyricsWithProvider(found.lyrics, found.provider))
                 }
-            }
-            val deadline = System.nanoTime() / 1_000_000 + 20_000L
-            try {
-                fillWindow()
-                while (inFlight > 0) {
-                    val timeout = deadline - System.nanoTime() / 1_000_000
-                    if (timeout <= 0) break
-                    val answer = withTimeoutOrNull(timeout) { answers.receive() } ?: break
-                    val (index, result) = answer
-                    inFlight--
-                    completed += index
-                    val provider = providers[index]
-                    result.getOrNull()?.takeIf { it.isNotBlank() && it != LYRICS_NOT_FOUND && LyricsProviderSettings.isEnabled(context, provider) }
-                        ?.let { policy.consider(provider.id, index, it) }
-                        ?.let { onUpgrade(LyricsWithProvider(it.lyrics, it.provider)) }
-                    val best = policy.best
-                    if (best?.sync == LyricsSyncLevel.WORD && (0 until best.priority).all { it in completed }) break
-                    fillWindow()
+                progress.settled && !progress.done && !verdictSent && embedded == null -> {
+                    verdictSent = true
+                    onNotFound()
                 }
-                policy.best?.let { LyricsWithProvider(it.lyrics, it.provider) }
-                    ?: embedded?.let { LyricsWithProvider(it, EMBEDDED_PROVIDER) }
-                    ?: LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
-            } finally {
-                jobs.forEach { it.cancel() }
-                answers.cancel()
             }
         }
+        return pick?.let { LyricsWithProvider(it.lyrics, it.provider) } ?: fallback
     }
+
+    /**
+     * Looks the song up ahead of time (the next one in the queue) so it starts with its lyrics
+     * already in the cache. Nothing is shown or stored; a lookup already running is joined.
+     */
+    suspend fun prefetch(mediaMetadata: MediaMetadata) {
+        if (isLocalSong(mediaMetadata.id) || mediaMetadata.duration <= 0 || !hasNetworkConnection()) return
+        try {
+            getLyrics(mediaMetadata)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Forgets cached lookups (sources switched on or off, or reordered, are already part of the key). */
+    suspend fun clearCache() = engine.clearCache()
 
     suspend fun getAllLyrics(
         mediaId: String,
@@ -214,8 +221,20 @@ class LyricsHelper(
     private fun List<LyricsProvider>.usableFor(isLocalSong: Boolean): List<LyricsProvider> =
         if (!isLocalSong) this else filterNot(LyricsProvider::requiresVideoId)
 
+    /** One engine for the whole app, its finished lookups kept on disk between runs. */
+    private val engine: LyricsEngine
+        get() = sharedEngine ?: synchronized(LyricsHelper) {
+            sharedEngine ?: LyricsEngine(
+                store = FileLyricsCache(java.io.File(context.cacheDir, "lyrics")),
+                now = ::systemNow,
+            ).also { sharedEngine = it }
+        }
+
     companion object {
         private const val MAX_CACHE_SIZE = 3
+
+        @Volatile
+        private var sharedEngine: LyricsEngine? = null
 
         /** Shown as the lyrics' source when they came out of the file itself. */
         const val EMBEDDED_PROVIDER = "Embedded"

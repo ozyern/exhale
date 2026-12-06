@@ -78,6 +78,14 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = BuildConfig.JAMENDO_CLIENT_ID
         com.ozyern.exhale.openflac.OpenFlac.itemMemory = com.ozyern.exhale.utils.FlacItemMemory(this)
+        // The shared lyrics engine asks YouTube Music through this app's innertube client.
+        com.ozyern.exhale.lyrics.YouTubeLyricsBackend.install(object : com.ozyern.exhale.lyrics.YouTubeLyricsBackend {
+            override suspend fun lyrics(videoId: String): String? =
+                YouTube.next(com.music.innertube.models.WatchEndpoint(videoId = videoId)).getOrNull()
+                    ?.lyricsEndpoint?.let { YouTube.lyrics(it).getOrNull() }
+
+            override suspend fun captions(videoId: String): String? = YouTube.transcript(videoId).getOrNull()
+        })
         startKoin {
             androidContext(this@App)
             modules(appModules)
