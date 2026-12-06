@@ -6,6 +6,7 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.component.glass.glassPlate
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.lifecycle.repeatOnLifecycle
 
@@ -203,28 +204,35 @@ fun PlayerV2(
         val referenceHeight = if (wide) 393f else 852f
         val scale = minOf(maxWidth.value / referenceWidth, maxHeight.value / referenceHeight).coerceAtLeast(0.1f)
         // One uniform viewport scale keeps glyphs, type and spacing in the same proportions.
-        // Menus and the quality card float over this backdrop, which records the whole
-        // player (artwork too) -- see V2Overlay.kt.
+        // The layer rule (see GlassPlates): glass samples everything that is NOT glass -- the
+        // background (Player.kt records it as the page backdrop) plus this recording of the
+        // player's content (artwork, title and artist, lyric line, seek bar, timestamps) -- and
+        // is drawn above both, never into them, so glass never blurs other glass. The content
+        // stays recorded all the while the player is open, so a menu's first frame is not empty.
         val overlayBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop()
         val overlaySlot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+        val glassPlates = remember { com.ozyern.exhale.ui.component.glass.GlassPlates() }
+        val pageBackdrop = com.ozyern.exhale.ui.ios.foundation.currentIosBackdrop()
+        val glassBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberCombinedBackdrop(
+            pageBackdrop, overlayBackdrop,
+        )
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides
                 androidx.compose.ui.unit.Density(deviceDensity.density * scale, deviceDensity.fontScale),
             LocalV2Overlay provides overlaySlot,
+            com.ozyern.exhale.ui.component.glass.LocalGlassPlates provides glassPlates,
         ) {
             Box(Modifier.fillMaxSize()) {
-                Box(
-                    // Recorded only while a panel is up: no extra layer pass otherwise.
-                    Modifier.fillMaxSize().then(
-                        if (overlaySlot.value != null) {
-                            Modifier.layerBackdrop(overlayBackdrop)
-                        } else Modifier
-                    )
-                ) {
+                Box(Modifier.fillMaxSize().layerBackdrop(overlayBackdrop)) {
                     PlayerV2Content(state, navController, Modifier, showDiyStickers, forcedOrientation,
                         isPreviewOnly, diyRootCoordinates, onCoverShowingChange, auxiliaryPageState)
                 }
-                V2OverlayHost(overlaySlot, overlayBackdrop)
+                CompositionLocalProvider(
+                    com.ozyern.exhale.ui.component.glass.LocalGlassPalette provides glassPlates.palette,
+                ) {
+                    com.ozyern.exhale.ui.component.glass.GlassPlatesHost(glassPlates, glassBackdrop)
+                    V2OverlayHost(overlaySlot, glassBackdrop)
+                }
             }
         }
     }
@@ -909,6 +917,10 @@ private fun PlayerV2Content(
             modifier = actionsModifier,
         ) {
             Spacer(Modifier.width(10.dp))
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.ozyern.exhale.ui.component.glass.LocalGlassFade provides
+                    remember { { PageMorph.playerChrome(pageProgress.value) } },
+            ) {
             // The menu circle alone: liking a song lives in its menu (Favourite), not beside the title.
             Box {
                 mediaMetadata?.let {
@@ -949,12 +961,20 @@ private fun PlayerV2Content(
                     onClick = { showV2Options = true },
                 )
             }
+            }
         }
             }
         // The lyrics and queue header's menu button: the lyrics menu, or with the queue up the song's options.
         val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
                                         IconButton(
-                                            modifier = Modifier.size(40.dp),
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .then(
+                                                    Modifier.glassPlate(
+                                                        androidx.compose.foundation.shape.CircleShape,
+                                                        com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
+                                                    )
+                                                ),
                                             onClick = {
                                                 if (isQueue) {
                                                     showV2Options = true
@@ -1069,9 +1089,26 @@ private fun PlayerV2Content(
         }
         // The controls' colour-dodge ink: dodged into the cover behind them, brighter on the bottom
         // row, the bars tinted with the cover. Off over a near-black cover, where a dodge shows nothing.
+        // Glass plates are drawn above the player (GlassPlatesHost), outside the controls' own
+        // AnimatedVisibility, so they follow its fade through this value (same curves).
+        val controlsGlassFade = animateFloatAsState(
+            targetValue = if (controlsShown) 1f else 0f,
+            animationSpec = if (controlsShown) ControlsShowSpec() else ControlsHideSpec(),
+            label = "controlsGlassFade",
+        )
+        // The cover's colours, for the glass tint and its contrast floor.
+        val glassPalette = remember(referenceGradient) {
+            referenceGradient?.let {
+                com.ozyern.exhale.ui.component.glass.GlassPalette.fromGradient(Color(it.top), Color(it.bottom))
+            } ?: com.ozyern.exhale.ui.component.glass.GlassPalette.Neutral
+        }
+        val plates = com.ozyern.exhale.ui.component.glass.LocalGlassPlates.current
+        androidx.compose.runtime.SideEffect { plates?.palette = glassPalette }
         androidx.compose.runtime.CompositionLocalProvider(
             com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides vibrantTimeline,
             com.ozyern.exhale.ui.player.controls.LocalChromeSoftened provides false,
+            com.ozyern.exhale.ui.component.glass.LocalGlassPalette provides glassPalette,
+            com.ozyern.exhale.ui.component.glass.LocalGlassFade provides remember { { controlsGlassFade.value } },
         ) {
         PlayerV2Frame(
             isWide = isWidePlayerLayout,
@@ -1104,7 +1141,10 @@ private fun PlayerV2Content(
                     .fillMaxWidth()
                     .padding(top = if (isHeroLook && !videoActive) systemBarsTopPadding + 16.dp else 16.dp, bottom = 8.dp),
             ) {
-                if (showVideoSwitch) {
+                if (showVideoSwitch) androidx.compose.runtime.CompositionLocalProvider(
+                    com.ozyern.exhale.ui.component.glass.LocalGlassFade provides
+                        remember { { PageMorph.playerChrome(pageProgress.value) } },
+                ) {
                     VideoModePill(
                         watchingVideo = watchVideo,
                         loading = watchVideo && videoLookup is com.ozyern.exhale.playback.VideoStreamLookup.Loading,
@@ -1663,7 +1703,13 @@ private fun PlayerV2Content(
                                 ) {
                                     // Composed only on a page, so the player page has nothing to tap here.
                                     if (onPage) {
-                                        pageOptionsButton(pagePanel == PlayerInternalState.QUEUE)
+                                        androidx.compose.runtime.CompositionLocalProvider(
+                                            com.ozyern.exhale.ui.component.glass.LocalGlassFade provides remember {
+                                                { PageMorph.pageChrome(pageProgress.value) * pageHeaderShown.value }
+                                            },
+                                        ) {
+                                            pageOptionsButton(pagePanel == PlayerInternalState.QUEUE)
+                                        }
                                     } else {
                                         Spacer(Modifier.size(40.dp))
                                     }
@@ -1691,7 +1737,13 @@ private fun PlayerV2Content(
                                             translationY = (1f - shown) * 24.dp.toPx()
                                         },
                                 ) {
-                                    queuePanel()
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        com.ozyern.exhale.ui.component.glass.LocalGlassFade provides remember {
+                                            { PageMorph.panel(pageProgress.value, pageOpening) * queueSwap.value }
+                                        },
+                                    ) {
+                                        queuePanel()
+                                    }
                                 }
                             }
                         }

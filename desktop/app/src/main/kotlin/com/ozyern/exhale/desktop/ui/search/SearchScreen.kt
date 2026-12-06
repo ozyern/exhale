@@ -1179,7 +1179,7 @@ private fun SearchField(
             .height(ToolbarHeight - 4.dp)
             .then(if (ring > 0.01f) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f * ring), shape) else Modifier)
             .padding(if (ring > 0.01f) 2.dp else 0.dp)
-            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop, tintAlpha = 0.3f, blurRadius = 32.dp) else Modifier.glassPlate(shape))
+            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop) else Modifier.glassPlate(shape))
             .border(0.75.dp, ink.copy(alpha = rim), shape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null) { runCatching { focus.requestFocus() } }

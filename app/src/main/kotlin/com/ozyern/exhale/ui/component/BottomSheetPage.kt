@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseIn
@@ -145,12 +146,13 @@ fun BottomSheetPage(
                                 .fillMaxHeight(0.88f)
                                 .then(
                                     if (isGlassAllowed()) {
-                                        val config = LocalGlassEffectConfig.current
-                                        Modifier.liquidGlass(
-                                            config = config,
+                                        // The shared material: palette tint, rim, contrast floor, tiers.
+                                        val dark = isDark
+                                        Modifier.exhaleGlass(
                                             shape = ContinuousRoundedRectangle(28.dp),
-                                            blurRadiusDp = if (liquidGlassPlayerMode) 12f else config.blurRadius,
-                                            highlightAlpha = 0.16f,
+                                            role = com.ozyern.exhale.designsystem.glass.GlassRole.Sheet,
+                                            backdrop = LocalAppBackdrop.current,
+                                            label = if (dark) Color.White else com.ozyern.exhale.designsystem.glass.GlassMaterial.DarkLabel,
                                         )
                                     } else {
                                         Modifier.background(resolvedContainerColor, ContinuousRoundedRectangle(28.dp))

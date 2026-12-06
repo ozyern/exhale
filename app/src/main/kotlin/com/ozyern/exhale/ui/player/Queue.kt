@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.component.glass.glassPlate
 import com.ozyern.exhale.ui.utils.vibrantChrome
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -504,8 +505,8 @@ fun Queue(
                     Box(
                         modifier = Modifier
                             .size(buttonSize)
+                            .glassPlate(CircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
                             .clip(CircleShape)
-                            .background(chromePillActive)
                             .clickable {
                                 menuState.show {
                                     PlayerMenu(
@@ -1626,9 +1627,16 @@ private fun FlowRowScope.QueuePill(
         modifier = Modifier
             .weight(1f)
             .height(34.dp)
+            // Off, the pill is glass; on, a solid white pill with the glyph knocked out of it.
+            .then(
+                if (!checked) Modifier.glassPlate(
+                    ContinuousRoundedRectangle(percent = 50),
+                    com.ozyern.exhale.designsystem.glass.GlassRole.Pill,
+                ) else Modifier
+            )
             .clip(ContinuousRoundedRectangle(percent = 50))
             .graphicsLayer { if (checked) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .background(if (checked) QueuePillActiveFill else QueuePillFill)
+            .then(if (checked) Modifier.background(QueuePillActiveFill) else Modifier)
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -1650,5 +1658,4 @@ private fun FlowRowScope.QueuePill(
 
 /** Secondary color for additive labels such as "Clear" and "From". */
 private val QueueVibrantSecondary = Color(0x4DEBEBF5)
-private val QueuePillFill = Color(0x3D787880)
 private val QueuePillActiveFill = Color(0xF2FFFFFF)

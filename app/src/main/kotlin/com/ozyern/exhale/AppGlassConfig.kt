@@ -50,7 +50,12 @@ import com.ozyern.exhale.utils.rememberPreference
 
 /** App-wide glass settings resolved from preferences, plus the raw flag the side bar needs. */
 @Stable
-class GlassConfigState(val config: GlassEffectConfig, val puckColorIsDefault: Boolean)
+class GlassConfigState(
+    val config: GlassEffectConfig,
+    val puckColorIsDefault: Boolean,
+    /** Glass switched off, or the Transparent style: the shared material's flat tier everywhere. */
+    val reduceTransparency: Boolean = false,
+)
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -184,8 +189,9 @@ fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
             sidePanelTextColor = if (liquidGlassSidePanelTextColorInt == 0) adaptiveSidePanelTextColor else Color(liquidGlassSidePanelTextColorInt),
         )
     }
-    return remember(glassEffectConfig, liquidGlassPuckColorInt) {
-        GlassConfigState(glassEffectConfig, liquidGlassPuckColorInt == 0)
+    val reduceTransparency = !liquidGlassGlobalEnabled || liquidGlassStyle == GlassStyle.TRANSPARENT
+    return remember(glassEffectConfig, liquidGlassPuckColorInt, reduceTransparency) {
+        GlassConfigState(glassEffectConfig, liquidGlassPuckColorInt == 0, reduceTransparency)
     }
 }
 

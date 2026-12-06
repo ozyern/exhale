@@ -99,7 +99,8 @@ fun Modifier.drawPlainBackdrop(
                 onDrawFront = onDrawFront,
                 backdropScale = backdropScale.coerceIn(0.05f, 1f),
                 frozen = frozen,
-                loopBucket = null
+                loopBucket = null,
+                held = NeverFrozen
             )
         )
 }
@@ -122,7 +123,11 @@ fun Modifier.drawBackdrop(
     // Reuse the last capture while the surface moves during a transition.
     frozen: () -> Boolean = NeverFrozen,
     // Cache one processed layer per bucket for looping backdrops; null uses one layer.
-    loopBucket: (() -> Int)? = null
+    loopBucket: (() -> Int)? = null,
+    // Exhale addition: while true, reuse the existing capture even when the surface moves or
+    // scales (a menu captured once at its final size, held while it springs open). Unlike
+    // [frozen], geometry changes do not force a re-capture.
+    held: () -> Boolean = NeverFrozen
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
     return this
@@ -176,7 +181,8 @@ fun Modifier.drawBackdrop(
                 onDrawFront = onDrawFront,
                 backdropScale = backdropScale.coerceIn(0.05f, 1f),
                 frozen = frozen,
-                loopBucket = loopBucket
+                loopBucket = loopBucket,
+                held = held
             )
         )
 }
@@ -193,7 +199,8 @@ private class DrawBackdropElement(
     val onDrawFront: (DrawScope.() -> Unit)?,
     val backdropScale: Float,
     val frozen: () -> Boolean,
-    val loopBucket: (() -> Int)?
+    val loopBucket: (() -> Int)?,
+    val held: () -> Boolean
 ) : ModifierNodeElement<DrawBackdropNode>() {
 
     override fun create(): DrawBackdropNode {
@@ -209,7 +216,8 @@ private class DrawBackdropElement(
             onDrawFront = onDrawFront,
             backdropScale = backdropScale,
             frozen = frozen,
-            loopBucket = loopBucket
+            loopBucket = loopBucket,
+            held = held
         )
     }
 
@@ -237,6 +245,7 @@ private class DrawBackdropElement(
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
         node.frozen = frozen
+        node.held = held
         if (node.loopBucket !== loopBucket) {
             // Bucket changes invalidate the pool and the current surface capture.
             node.loopBucket = loopBucket
@@ -308,7 +317,8 @@ private class DrawBackdropNode(
     var onDrawFront: (DrawScope.() -> Unit)?,
     var backdropScale: Float,
     var frozen: () -> Boolean,
-    var loopBucket: (() -> Int)?
+    var loopBucket: (() -> Int)?,
+    var held: () -> Boolean
 ) : LayoutModifierNode, DrawModifierNode, GlobalPositionAwareModifierNode, ObserverModifierNode, Modifier.Node() {
 
     private val effectScope =
@@ -486,7 +496,9 @@ private class DrawBackdropNode(
             // Reuse when this capture is fully inside a static region, so the version bump came from elsewhere.
             val versionChangeIsElsewhere = versionChanged && !geometryChanged &&
                 offset != null && isFullyStatic(Rect(offset, recordSize.toSize()))
-            val needsRecord = if (frozen() && hasRecording) {
+            val needsRecord = if (held() && hasRecording) {
+                false
+            } else if (frozen() && hasRecording) {
                 // The freeze only holds back source-content changes. A surface that moved or
                 // resized must re-capture now, or it shows the region it used to sit over.
                 if (geometryChanged) {

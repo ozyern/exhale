@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.isSpecified
 import com.ozyern.exhale.ui.theme.isHueless
 import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 
 /**
  * Colors for the iOS-style menu panel. Burn and dodge blends flatten to solid colors
@@ -168,9 +169,6 @@ object IosMenuMaterial {
     }
 }
 
-/** Opacity of the glass rim on every menu. */
-private const val MenuRimAlpha = 0.34f
-
 /** How far a menu leans toward the finger, relative to a glass button's lean. */
 private const val MenuStretch = 2.6f
 
@@ -206,111 +204,24 @@ fun Modifier.iosMenuSurface(
     frosted: Boolean = true,
 ): Modifier {
     val fill = IosMenuMaterial.colors.fill
-    val frostBase = if (IosTheme.colors.isDark) Color(0xFF2C2C2E) else Color(0xFFEDEDED)
     // A menu is ~5x a button's size: the button-tuned lean would barely move it.
     val withStretch = if (stretch != null) graphicsLayer(elasticStretchLayerBlock(stretch, magnitude = MenuStretch)) else this
     val surface = if (!frosted) {
         withStretch.shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
             .clip(shape)
             .background(fill)
-    } else if (!isRenderEffectSupported()) {
-        // No RenderEffect: the fill alone, opaque enough to read over anything.
-        val opaque = if (IosTheme.colors.isDark) IosMenuMaterial.DarkPanelFill else Color(0xFFF2F2F2)
-        withStretch.clip(shape).background(opaque)
-    } else if (LocalMenuLiquid.current && LocalMenuLongPress.current) {
-        // Freeze the backdrop while open; the transition scales the recorded layer.
-        val density = LocalDensity.current
-        val dark = IosTheme.colors.isDark
-        // Keep a restrained highlight around the menu edge.
-        val rimColor = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckColor(dark, Color.Unspecified)
-        val rimAlpha = MenuRimAlpha
-        // User-set backdrop resolution (settings slider): pixel-sized params are pre-multiplied
-        // by it so the look is the same at any scale.
-        val resolution by com.ozyern.exhale.utils.rememberPreference(
-            com.ozyern.exhale.constants.MenuBackdropResolutionKey, defaultValue = 1f,
-        )
-        val scale = resolution.coerceIn(0.3f, 1f)
-        val blurPx = with(density) { IosMenuMaterial.LongPressBlurRadius.toPx() } * scale
-        val lensHeightPx = with(density) { IosMenuMaterial.LongPressLensHeight.toPx() } * scale
-        val lensAmountPx = with(density) { IosMenuMaterial.LongPressLensAmount.toPx() } * scale
-        withStretch.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = IosMenuMaterial.Saturation)
-                blur(blurPx)
-                lens(refractionHeight = lensHeightPx, refractionAmount = lensAmountPx)
-            },
-            backdropScale = scale,
-            frozen = { true },
-            highlight = {
-                Highlight(
-                    width = com.ozyern.exhale.ui.component.EdgeHighlightWidth,
-                    style = HighlightStyle.Default(
-                        color = rimColor.copy(alpha = rimAlpha),
-                        angle = com.ozyern.exhale.ui.component.HighlightAngleFrozen,
-                    ),
-                )
-            },
-            shadow = { IosMenuMaterial.PanelShadow },
-            onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), frostBase) },
-            onDrawSurface = { drawRect(fill) },
-        )
-    } else if (LocalMenuLiquid.current) {
-        // Very low-res sample (blur ~3px there): the blur hides it, and the lens only has
-        // to bend a blurred image. The panel's own clip keeps the silhouette crisp.
-        val density = LocalDensity.current
-        val blurFullPx = with(density) { IosMenuMaterial.LiquidBlurRadius.toPx() }
-        val scale = (3f / blurFullPx).coerceIn(0.05f, 0.25f)
-        withStretch.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = IosMenuMaterial.Saturation)
-                blur(blurFullPx * scale)
-                lens(
-                    refractionHeight = IosMenuMaterial.LiquidLensHeight.toPx() * scale,
-                    refractionAmount = IosMenuMaterial.LiquidLensAmount.toPx() * scale,
-                )
-            },
-            backdropScale = scale,
-            highlight = null,
-            shadow = { IosMenuMaterial.PanelShadow },
-            onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), frostBase) },
-            onDrawSurface = { drawRect(fill) },
-        )
     } else {
-        // Sampled at the scale where the blur radius is <= 6px: Skia then blurs directly
-        // instead of running its downsample cascade over a full-res, near screen-tall panel
-        // every frame of the open animation (measured 15-25ms RenderThread frames). The
-        // 24dp frost hides the upscale, as in TopFadeBlur.
-        val blurFullPx = with(LocalDensity.current) { IosMenuMaterial.BlurRadius.toPx() }
-        val scale = (6f / blurFullPx).coerceIn(0.05f, 0.25f)
-        withStretch.drawBackdrop(
+        // Every glass menu is the one material (exhaleGlass): palette-tinted clear glass with
+        // refraction at the rim, its own specular rim, glow and shadow. The tier (full, blur
+        // only, flat plate) follows the device, battery saver and reduce transparency. No opaque
+        // underlay: where the sample is empty the glass is clear tint, not a grey slab.
+        withStretch.exhaleGlass(
+            shape = shape,
+            role = com.ozyern.exhale.designsystem.glass.GlassRole.Menu,
             backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = IosMenuMaterial.Saturation)
-                blur(blurFullPx * scale)
-            },
-            backdropScale = scale,
-            highlight = null,
-            shadow = { IosMenuMaterial.PanelShadow },
-        // Draw the frost while the backdrop snapshot initializes to prevent a transparent first frame.
-            onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), frostBase) },
-            onDrawSurface = { drawRect(fill) },
+            label = IosMenuMaterial.colors.label,
         )
     }
-    val dark = IosTheme.colors.isDark
-    val rimWidth = with(LocalDensity.current) { 1.dp.toPx() }
-    val navRim = LocalMenuLiquid.current && LocalMenuLongPress.current
-    val rimmed = if (navRim) surface else surface.drawWithContent {
-        drawContent()
-        drawOutline(
-            outline = shape.createOutline(size, layoutDirection, this),
-            brush = IosMenuMaterial.rimBrush(size, dark),
-            style = Stroke(width = rimWidth),
-        )
-    }
+    val rimmed = surface
     return if (stretch != null) rimmed.then(stretch.modifier).then(stretch.gestureModifier) else rimmed
 }

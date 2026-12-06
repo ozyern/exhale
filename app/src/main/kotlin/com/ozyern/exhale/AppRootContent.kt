@@ -802,6 +802,8 @@ internal fun AppRootContent(
                 // Disable Listen Together until ready; current entry points handle a missing manager.
                 LocalListenTogetherManager provides null,
                 LocalGlassEffectConfig provides glassEffectConfig,
+                // Glass off, or the Transparent style: every exhaleGlass surface draws its flat tier.
+                com.ozyern.exhale.ui.component.glass.LocalReduceTransparency provides glassConfigState.reduceTransparency,
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
                 LocalAppleMusicUi provides appleMusicUi,
                 LocalTabView provides showRail,

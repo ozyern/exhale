@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.ui.ios.component
 
+import androidx.compose.ui.graphics.luminance
+
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -251,8 +253,9 @@ private fun IosMenuQuickAction(
             style = IosTheme.typography.caption.copy(
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.sp,
+                shadow = menuTextShadow(color),
             ),
         )
     }
@@ -300,13 +303,19 @@ private fun IosMenuRow(
                     fontSize = 17.sp,
                     lineHeight = 20.sp,
                     letterSpacing = (-0.43).sp,
+                    // Medium over clear glass: regular weight thinned out over busy artwork.
+                    fontWeight = FontWeight.Medium,
+                    shadow = menuTextShadow(contentColor),
                 ),
             )
             if (item.description != null) {
                 IosText(
                     text = item.description,
                     color = menuColors.secondaryLabel,
-                    style = IosTheme.typography.footnote,
+                    style = IosTheme.typography.footnote.copy(
+                        fontWeight = FontWeight.Medium,
+                        shadow = menuTextShadow(menuColors.secondaryLabel),
+                    ),
                 )
             }
         }
@@ -363,3 +372,16 @@ fun IosCheckmark(modifier: Modifier = Modifier, color: Color = Color.Unspecified
         )
     }
 }
+
+/**
+ * A very soft shadow under light menu text on clear glass: it holds the glyph edges over bright
+ * patches of artwork without reading as a drop shadow. Dark (light-theme) labels get none.
+ */
+private fun menuTextShadow(label: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Shadow? =
+    if (label.luminance() > 0.5f) {
+        androidx.compose.ui.graphics.Shadow(
+            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f),
+            offset = androidx.compose.ui.geometry.Offset(0f, 1f),
+            blurRadius = 6f,
+        )
+    } else null

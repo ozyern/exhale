@@ -25,6 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.ozyern.exhale.designsystem.glass.GlassMaterial
+import com.ozyern.exhale.designsystem.glass.GlassRole
+import com.ozyern.exhale.designsystem.glass.GlassSpec
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
@@ -63,74 +70,111 @@ fun Modifier.recordBackdrop(backdrop: LayerBackdrop): Modifier = if (glassOff())
 val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * The Android app's liquid glass (`rememberChromeGlassModifier`), same recipe and numbers:
- * saturate, soften, then bend the rim with a lens. Dark only — the desktop app has no light theme yet.
+ * The shared liquid-glass material ([GlassMaterial], the Android app's `exhaleGlass` recipe and
+ * numbers): what's behind saturated x1.3 and blurred, a light palette tint (15-30%, raised only
+ * when white text would fall under 4.5:1), the rim bent by a lens with a touch of colour split, a
+ * top-lit specular rim, a soft inner glow and a soft shadow. Windows draws the full material;
+ * Lite graphics or Liquid glass off get a translucent palette plate and the rim.
+ *
+ * [palette] is the artwork colour the glass takes on ([Color.Unspecified]: neutral); [behind]
+ * the brightest colour it may sit over, the worst case for its white labels.
  */
 fun Modifier.liquidGlass(
     shape: Shape,
     backdrop: Backdrop,
-    tintAlpha: Float = 0.32f,
-    blurRadius: Dp = 48.dp,
+    role: GlassRole = GlassRole.Pill,
+    palette: Color = Color.Unspecified,
+    behind: Color = Color(0xFF808080),
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
-    // Appearance → Liquid glass off: a frosted plate with enough body to read over anything.
-    if (glassOff()) return glassPlate(shape, base = Color(0xE6141014))
-    val tint = Color.Black.copy(alpha = tintAlpha)
-    val shadowColor = Color.Black.copy(alpha = 0.45f)
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(blurRadius.toPx() * 0.25f)
-            lens(14f.dp.toPx(), 28f.dp.toPx(), true)
-        },
-        highlight = { Highlight.Default },
-        shadow = { Shadow(radius = 14f.dp, color = shadowColor) },
-        layerBlock = layerBlock,
-        onDrawSurface = { drawRect(tint) },
-    )
-}
-
-/**
- * The Android app's menu material (`iosMenuSurface`, liquid branch), with its numbers: the page behind
- * saturated ×1.8, blurred 8 dp and bent at the rim by a 12 dp lens, a faint white rim lit at 45°, the
- * charcoal fill at 82 % over it, and a soft shadow under the panel. Popups compose in the window, so
- * the page recording ([LocalAppBackdrop]) reaches them as it does the chrome.
- *
- * Without a recording, or with glass off (setting, Lite graphics), the opaque charcoal panel instead.
- */
-fun Modifier.menuGlass(shape: Shape, backdrop: Backdrop?): Modifier {
-    if (backdrop == null || glassOff()) {
-        return shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape)
-            .background(MenuPanelFill.copy(alpha = 0.96f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
+    val spec = GlassMaterial.spec(role)
+    val tint = desktopGlassTint(palette, behind, spec)
+    if (glassOff()) {
+        return clip(shape)
+            .background(tint.copy(alpha = maxOf(tint.alpha, GlassMaterial.FlatTintAlpha)).compositeOverDark())
+            .drawWithContent {
+                drawContent()
+                drawDesktopRim(shape, spec.rimAlpha)
+            }
     }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1.8f)
-            blur(8.dp.toPx())
-            lens(12.dp.toPx(), 12.dp.toPx())
+            colorControls(saturation = spec.saturation)
+            if (spec.blurDp > 0f) blur(spec.blurDp.dp.toPx())
+            lens(spec.refractionHeightDp.dp.toPx(), spec.refractionAmountDp.dp.toPx(), spec.magnification > 1f, spec.chromaticAberration > 0f)
         },
-        highlight = {
-            Highlight(
-                width = 0.8.dp,
-                style = com.kyant.backdrop.highlight.HighlightStyle.Default(color = Color.White.copy(alpha = 0.20f), angle = 45f),
+        highlight = null,
+        shadow = {
+            Shadow(
+                radius = spec.shadowRadiusDp.dp,
+                offset = androidx.compose.ui.unit.DpOffset(0.dp, spec.shadowOffsetDp.dp),
+                // The desktop app is always dark: the shadow needs more weight to read.
+                color = Color.Black.copy(alpha = (spec.shadowAlpha * 2f).coerceAtMost(0.45f)),
             )
         },
-        // Android's is 12 % black over a light-leaning page; the desktop app is always dark, so deeper.
-        shadow = { Shadow(radius = 40.dp, offset = androidx.compose.ui.unit.DpOffset(0.dp, 8.dp), color = Color.Black.copy(alpha = 0.45f)) },
-        onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), MenuFrostBase) },
-        onDrawSurface = { drawRect(MenuPanelFill.copy(alpha = 0.82f)) },
+        layerBlock = layerBlock,
+        onDrawSurface = {
+            drawRect(tint)
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = spec.innerGlowAlpha),
+                    0.45f to Color.White.copy(alpha = spec.innerGlowAlpha * 0.25f),
+                    1f to Color.Transparent,
+                ),
+            )
+        },
+        onDrawFront = { drawDesktopRim(shape, spec.rimAlpha) },
     )
 }
 
-/** The Android menu's charcoal (IosMenuMaterial.DarkPanelFill) and the frost laid under the glass. */
-private val MenuPanelFill = Color(0xFF1C1C1E)
-private val MenuFrostBase = Color(0xFF2C2C2E)
+/**
+ * The menu material: [liquidGlass] in its menu role. No opaque underlay and no 82% charcoal any
+ * more: the page shows through, tinted, and the labels keep 4.5:1 through the contrast floor.
+ * Without a recording, the flat plate.
+ */
+fun Modifier.menuGlass(shape: Shape, backdrop: Backdrop?, palette: Color = Color.Unspecified): Modifier {
+    if (backdrop == null) {
+        val spec = GlassMaterial.spec(GlassRole.Menu)
+        val tint = desktopGlassTint(palette, Color(0xFF808080), spec)
+        return shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(tint.copy(alpha = maxOf(tint.alpha, GlassMaterial.FlatTintAlpha)).compositeOverDark())
+            .drawWithContent {
+                drawContent()
+                drawDesktopRim(shape, spec.rimAlpha)
+            }
+    }
+    return liquidGlass(shape, backdrop, role = GlassRole.Menu, palette = palette)
+}
+
+private fun desktopGlassTint(palette: Color, behind: Color, spec: GlassSpec): Color {
+    val resting = GlassMaterial.adaptiveTint(palette, behind.luminance())
+    val scaled = resting.copy(alpha = resting.alpha * spec.tintAlphaScale)
+    return GlassMaterial.glassContrast(behind, scaled, Color.White).tint
+}
+
+/** The flat plate sits on the dark window, never on nothing. */
+private fun Color.compositeOverDark(): Color = compositeOver(Color(0xFF141014))
+
+/** The specular rim: brightest along the top edge, fading round the sides. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDesktopRim(shape: Shape, alpha: Float) {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+    clipPath(path) {
+        drawOutline(
+            outline,
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = alpha),
+                0.18f to Color.White.copy(alpha = alpha * 0.55f),
+                0.55f to Color.White.copy(alpha = alpha * 0.18f),
+                1f to Color.White.copy(alpha = alpha * 0.32f),
+            ),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()),
+        )
+    }
+}
 
 /**
  * A flat frosted pane, as macOS draws a sidebar: what's behind is saturated and blurred, then tinted

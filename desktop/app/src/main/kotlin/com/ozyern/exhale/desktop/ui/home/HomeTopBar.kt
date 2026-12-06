@@ -105,7 +105,7 @@ fun GlassIconButton(
                 scaleY = scale
             }
             .then(
-                if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, tintAlpha = 0.42f, blurRadius = 56.dp)
+                if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
                 else Modifier.glassPlate(CircleShape, base = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)),
             )
             .clip(CircleShape)

@@ -10,6 +10,12 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+    // The liquid-glass material (tokens, palette tint, contrast maths) is the Android app's own
+    // :design-system source, compiled in here rather than copied, so both apps draw one material.
+    // Only that folder: the rest of :design-system is an Android/iOS multiplatform module.
+    sourceSets.named("main") {
+        kotlin.srcDir("../../core/design-system/src/commonMain/kotlin/com/ozyern/exhale/designsystem/glass")
+    }
 }
 
 dependencies {

@@ -1,5 +1,6 @@
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.component.glass.glassPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -82,10 +83,13 @@ internal fun VideoModePill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(30.dp)
-            .clip(CircleShape)
             // Lit is a brighter pane of the same glass, as on master.
-            .background(Color.White.copy(alpha = if (watchingVideo) 0.24f else 0.14f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            .glassPlate(
+                shape = CircleShape,
+                role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
+                lit = { if (watchingVideo) 0.12f else 0f },
+            )
+            .clip(CircleShape)
             .clickable {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 onToggle()

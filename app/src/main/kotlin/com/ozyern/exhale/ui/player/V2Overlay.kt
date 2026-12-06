@@ -142,9 +142,15 @@ private fun FloatingLayer(
     val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
     val measured = panelSize != IntSize.Zero && hostSize != IntSize.Zero
+    // False for the panel's first drawn frame: it is drawn once, invisible, at its full size, so
+    // its glass captures the page at its final geometry. The spring-open then reuses that capture
+    // (LocalGlassCaptureHeld) instead of re-recording a misregistered sample on every frame.
+    var armed by remember { mutableStateOf(false) }
     // Opens once the panel has a size, so it grows from the right point.
     androidx.compose.runtime.LaunchedEffect(measured) {
         if (!measured) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        armed = true
         launch { alpha.animateTo(1f, androidx.compose.animation.core.tween(90)) }
         launch { scaleX.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 700f)) }
         scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f))
@@ -182,14 +188,18 @@ private fun FloatingLayer(
                             ((touch.y - at.y) / panelSize.height).coerceIn(0f, 1f),
                         )
                     } else androidx.compose.ui.graphics.TransformOrigin.Center
-                    this.scaleX = scaleX.value
-                    this.scaleY = scaleY.value
-                    this.alpha = if (measured) alpha.value else 0f
+                    this.scaleX = if (armed) scaleX.value else 1f
+                    this.scaleY = if (armed) scaleY.value else 1f
+                    this.alpha = if (measured && armed) alpha.value else 0f
                 }
                 // Taps on the panel's empty areas must not reach the dismiss layer.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            CompositionLocalProvider(LocalV2FloatingClose provides close) { content() }
+            val held = remember { { armed } }
+            CompositionLocalProvider(
+                LocalV2FloatingClose provides close,
+                com.ozyern.exhale.ui.component.glass.LocalGlassCaptureHeld provides held,
+            ) { content() }
         }
     }
 }

@@ -111,7 +111,7 @@ fun PlayerBar(
             .volumeWheel(player)
             // Frosted as the Music app's capsule is: covers passing under it smear to their colours. At 56 dp
             // (14 of real blur) they showed through nearly sharp.
-            .liquidGlass(shape, backdrop, tintAlpha = 0.34f, blurRadius = 128.dp)
+            .liquidGlass(shape, backdrop, role = com.ozyern.exhale.designsystem.glass.GlassRole.Sheet)
             // The same hairline rim as the sidebar's glass, so the two read as one material.
             .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))), shape)
             .padding(horizontal = 12.dp),

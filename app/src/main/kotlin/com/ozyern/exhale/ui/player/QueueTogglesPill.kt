@@ -6,6 +6,7 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.component.glass.glassPlate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,8 +65,8 @@ internal fun QueueTogglesPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(41.dp)
+            .glassPlate(CircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Pill)
             .clip(CircleShape)
-            .background(tint.copy(alpha = if (lightInk) 0.14f else 0.10f))
             .padding(horizontal = 3.dp),
     ) {
         QueueToggle(

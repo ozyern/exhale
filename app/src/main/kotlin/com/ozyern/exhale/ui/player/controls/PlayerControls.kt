@@ -5,6 +5,7 @@
  */
 package com.ozyern.exhale.ui.player.controls
 
+import com.ozyern.exhale.ui.component.glass.glassPlate
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Shape
@@ -599,9 +600,6 @@ internal fun PlayerActionRow(
     }
 }
 
-/** How much more of the ink [CircleGlyph]'s disc takes than its plain white — 0.45 at rest, 0.85 lit. */
-private const val CIRCLE_DISC_DODGE_GAIN = 2.5f
-
 /** The star and ⋯ discs' fill at rest. */
 private const val CIRCLE_DISC_ALPHA = 0.18f
 
@@ -703,10 +701,16 @@ internal fun CircleGlyph(
         targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
         label = "glyphDisc",
     )
-    val chrome = LocalPlayerChrome.current
     Box(
         modifier = modifier
             .size(34.dp)
+            // Liquid glass (the one material): clear, palette-tinted, refracting at the rim.
+            // Held (active) it lights up a little.
+            .glassPlate(
+                shape = CircleShape,
+                role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
+                lit = { (discAlpha - CIRCLE_DISC_ALPHA).coerceAtLeast(0f) },
+            )
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -717,17 +721,6 @@ internal fun CircleGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // The disc carries the blend, dodged as the bottom row's glyphs are, and
-        // the glyph sits on it in plain white. The ink is mixed in at a few times
-        // the plain disc's strength: a dodge laid on this thinly is next to nothing.
-        Box(
-            Modifier
-                .matchParentSize()
-                .vibrantChrome(chrome)
-                .background(discFill(chrome, discAlpha)),
-        )
-        // Outside the blend: the rim is light catching the edge, not ink.
-        Box(Modifier.matchParentSize().glassRim(CircleShape))
         Crossfade(
             targetState = icon,
             animationSpec = tween(durationMillis = 180),
@@ -742,17 +735,6 @@ internal fun CircleGlyph(
         }
     }
 }
-
-/**
- * The star and ⋯ discs' fill at [alpha]: under the blend, the ink at a few
- * times that strength, since a dodge laid on this thinly is next to nothing.
- */
-private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
-    if (chrome) {
-        VibrantChromeInk.copy(alpha = (alpha * CIRCLE_DISC_DODGE_GAIN).coerceAtMost(1f))
-    } else {
-        Color.White.copy(alpha = alpha)
-    }
 
 /**
  * Glass's edge: a hairline rim, brighter along the top where the light would
@@ -923,8 +905,11 @@ private fun Pill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
+            .then(
+                if (filled) Modifier.glassPlate(CircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Pill)
+                else Modifier
+            )
             .clip(CircleShape)
-            .background(if (filled) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
