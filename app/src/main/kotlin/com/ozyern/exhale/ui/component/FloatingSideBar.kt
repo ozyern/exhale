@@ -348,7 +348,7 @@ private fun SideNavTabs(
 ) {
     // The tab group uses the phone nav bar's glass settings; only the panel uses side-panel tuning.
     val glassConfig = LocalGlassEffectConfig.current
-    val appleMusicUi = LocalAppleMusicUi.current
+    val studioUi = LocalStudioUi.current
 
     val sideThemeDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     val sideAmbient = Color.Unspecified // plain: no artwork-driven tinting
@@ -360,7 +360,7 @@ private fun SideNavTabs(
     // Open, the selection is a soft rounded rectangle; as an icon rail it stays round.
     val rowShape = if (collapsed) SideRowShape else SideRowSelectedShape
 
-    val puckWash = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
+    val puckWash = if (studioUi && sideThemeDark && puckColorIsDefault) {
         Color(0xFF333333)
     } else if (glassConfig.puckColor.isSpecified) {
         glassConfig.puckColor
@@ -370,7 +370,7 @@ private fun SideNavTabs(
         com.ozyern.exhale.ui.theme.GlassTintTokens.neutralTintColor(sideThemeDark)
     }
     val isHeroContext = sideAmbient.isSpecified && !sideAmbient.isHueless()
-    val puckRestAlpha = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
+    val puckRestAlpha = if (studioUi && sideThemeDark && puckColorIsDefault) {
         0.80f
     } else if (!glassConfig.puckColor.isSpecified) {
         if (sideThemeDark) {
@@ -457,7 +457,7 @@ private fun SideNavTabs(
             tabs.forEach { tab ->
                 SideTabRow(
                     tab = tab,
-                    appleMusicUi = appleMusicUi,
+                    studioUi = studioUi,
                     contentColor = if (tab.selected) selectedContentColor else inactiveContentColor,
                     alpha = 1f,
                     collapsed = collapsed,
@@ -567,7 +567,7 @@ fun SideBarAccountRow(
 @Composable
 private fun SideTabRow(
     tab: SideTab,
-    appleMusicUi: Boolean,
+    studioUi: Boolean,
     contentColor: Color,
     alpha: Float,
     modifier: Modifier = Modifier,
@@ -598,7 +598,7 @@ private fun SideTabRow(
                     selected = tab.selected,
                 )
             } else {
-                Icon(painter = painterResource(tab.screen.icon(appleMusicUi)), contentDescription = stringResource(tab.screen.titleId), modifier = Modifier.size(SideRowIconSize), tint = LocalAccentColor.current)
+                Icon(painter = painterResource(tab.screen.icon(studioUi)), contentDescription = stringResource(tab.screen.titleId), modifier = Modifier.size(SideRowIconSize), tint = LocalAccentColor.current)
             }
         }
         if (!collapsed) {

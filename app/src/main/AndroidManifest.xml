@@ -440,7 +440,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Now Playing Widget (Apple Music styled, row + square + wide) -->
+        <!-- Now Playing Widget (Studio styled, row + square + wide) -->
         <receiver
             android:name=".widget.NowPlayingWidgetReceiver"
             android:exported="true"

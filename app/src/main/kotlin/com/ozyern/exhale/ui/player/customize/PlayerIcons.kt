@@ -58,17 +58,17 @@ enum class PlayerIconSlot(
     @StringRes val labelRes: Int,
     val isV2: Boolean = false,
 ) {
-    PLAY(R.drawable.play_applemusic, R.string.player_icon_play),
-    PAUSE(R.drawable.pause_applemusic, R.string.player_icon_pause),
+    PLAY(R.drawable.play_studio, R.string.player_icon_play),
+    PAUSE(R.drawable.pause_studio, R.string.player_icon_pause),
     PREVIOUS(R.drawable.skip_previous_legacy, R.string.player_icon_previous),
     NEXT(R.drawable.fast_forward, R.string.player_icon_next),
     REPLAY(R.drawable.replay, R.string.player_icon_replay),
     LIKE(R.drawable.favorite_border, R.string.player_icon_like),
     LIKED(R.drawable.favorite, R.string.player_icon_liked),
     MORE(R.drawable.more_horiz, R.string.player_icon_more),
-    SEEK_THUMB(R.drawable.play_applemusic, R.string.player_icon_seek_thumb),
+    SEEK_THUMB(R.drawable.play_studio, R.string.player_icon_seek_thumb),
 
-    // V2 Apple Music Player slots
+    // V2 Studio player slots
     V2_PLAY(R.drawable.flamingo_play, R.string.v2_player_icon_play, isV2 = true),
     V2_PAUSE(R.drawable.flamingo_pause, R.string.v2_player_icon_pause, isV2 = true),
     V2_PREVIOUS(R.drawable.flamingo_rewind, R.string.v2_player_icon_previous, isV2 = true),
@@ -348,7 +348,7 @@ fun AnimatedPlayerGlyph(
     AnimatedContent(
         targetState = isPlaying,
         transitionSpec = {
-            // Apple Music (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
+            // Reference (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
             // already shrunk under the finger and just goes; the incoming one springs up from
             // ~0.2x with a slight settle while the press disc fades behind it.
             (scaleIn(spring(dampingRatio = 0.75f, stiffness = 500f), initialScale = 0.2f) + fadeIn(tween(120)))
@@ -392,7 +392,7 @@ fun AnimatedPlayerGlyph(
     AnimatedContent(
         targetState = isPlaying,
         transitionSpec = {
-            // Apple Music (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
+            // Reference (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
             // already shrunk under the finger and just goes; the incoming one springs up from
             // ~0.2x with a slight settle while the press disc fades behind it.
             (scaleIn(spring(dampingRatio = 0.75f, stiffness = 500f), initialScale = 0.2f) + fadeIn(tween(120)))

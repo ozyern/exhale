@@ -78,7 +78,7 @@ object FoldingDockMotion {
     /**
      * How far the dock's row has dropped below the tab bar's height, for the player sheet's pill
      * resting above it: the search row is shorter, and the pill has to come down with it or a
-     * hole opens between the two (Convx keeps them ~10dp apart on every page).
+     * hole opens between the two (kept ~10dp apart on every page).
      */
     var rowDrop by mutableStateOf(0.dp)
 }

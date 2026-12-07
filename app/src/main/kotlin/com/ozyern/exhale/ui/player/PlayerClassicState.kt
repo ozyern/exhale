@@ -117,7 +117,7 @@ fun rememberClassicCanvasState(
     mediaMetadata: MediaMetadata?,
     playerBackground: PlayerBackgroundStyle,
     canvasSource: CanvasSource,
-    useAppleMusicPlayer: Boolean,
+    useStudioPlayer: Boolean,
     enableCanvas: Boolean,
 ): ClassicCanvasState {
     val context = LocalContext.current
@@ -128,11 +128,11 @@ fun rememberClassicCanvasState(
     var canvasFetchInFlight by remember(mediaMetadata?.id) { mutableStateOf(false) }
     val canvasArtwork = canvasCandidates.getOrNull(canvasCandidateIndex)
 
-    // useAppleMusicPlayer: this result is only drawn by classic's own APPLE_MUSIC background
+    // useStudioPlayer: this result is only drawn by classic's own APPLE_MUSIC background
     // branch below -- V2 fetches its own canvas candidates independently (PlayerV2Canvas.kt),
     // so fetching here too when V2 is the active skin is wasted network/CPU, never shown.
-    LaunchedEffect(mediaMetadata?.id, playerBackground, canvasSource, useAppleMusicPlayer) {
-        if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || !enableCanvas || useAppleMusicPlayer) {
+    LaunchedEffect(mediaMetadata?.id, playerBackground, canvasSource, useStudioPlayer) {
+        if (playerBackground != PlayerBackgroundStyle.STUDIO || !enableCanvas || useStudioPlayer) {
             canvasCandidates = emptyList()
             return@LaunchedEffect
         }

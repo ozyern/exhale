@@ -15,6 +15,7 @@ import com.ozyern.exhale.connect.PlayEntry
 import com.ozyern.exhale.connect.positionAt
 import com.ozyern.exhale.connect.receivedNow
 import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.ListeningLog
 import com.ozyern.exhale.connect.PairStore
 import com.ozyern.exhale.connect.PairedDevice
 import com.ozyern.exhale.desktop.player.DesktopPlayer
@@ -65,8 +66,6 @@ object DesktopConnect {
 
     private var host: ConnectHost? = null
     private var library: LibrarySync? = null
-    /** The history's newest song as last seen, so a change at the top reads as a new play. */
-    @Volatile private var historyHead: String? = null
     private var player: DesktopPlayer? = null
     private var scope: CoroutineScope? = null
 
@@ -141,15 +140,14 @@ object DesktopConnect {
                 if (changes.isNotEmpty()) host?.broadcast(ConnectMessage.Library(likes = changes))
             }
         }
-        // Plays: a new song at the top of history is a play here.
+        // Plays: each one this PC's listening log records, with how long it was heard, so the
+        // phone's listening time counts it too. And once, the history from before plays were shared
+        // in full (it goes out with every snapshot from then on).
         scope.launch(Dispatchers.IO) {
-            DesktopPrefs.history.collect { history ->
-                val head = history.firstOrNull() ?: return@collect
-                if (head.id == historyHead) return@collect
-                val first = historyHead == null
-                historyHead = head.id
-                if (first) return@collect // What was there at launch is not a new play.
-                val plays = sync.localPlays(listOf(PlayEntry(head.toTrack(), System.currentTimeMillis())))
+            val seeded = sync.seedPlays { ListeningLog.all().map { PlayEntry(it.song.toTrack(), it.at, it.listenedMs) } }
+            if (seeded.isNotEmpty()) host?.broadcast(ConnectMessage.Library(plays = seeded))
+            ListeningLog.recorded.collect { event ->
+                val plays = sync.localPlays(listOf(PlayEntry(event.song.toTrack(), event.at, event.listenedMs)))
                 if (plays.isNotEmpty()) host?.broadcast(ConnectMessage.Library(plays = plays))
             }
         }
@@ -345,6 +343,13 @@ object DesktopConnect {
         merge.like.forEach { track -> if (!DesktopPrefs.isFavorite(track.id)) DesktopPrefs.toggleFavorite(track.toSongItem()) }
         merge.unlike.forEach { id -> DesktopPrefs.favorites.value.firstOrNull { it.id == id }?.let(DesktopPrefs::toggleFavorite) }
         if (merge.plays.isNotEmpty()) {
+            // The phone's plays count toward this PC's listening time, for as long as it heard them
+            // (an older phone build sends no time: the song's length stands in).
+            ListeningLog.recordFromPeer(
+                merge.plays.map { play ->
+                    ListeningLog.Event(play.atMs, play.listenedMs.takeIf { it > 0 } ?: play.track.durationMs, play.track.toSongItem())
+                },
+            )
             // History in play order across both devices; what was here before pairing follows it.
             // This PC's own record of a song where it has one (it carries artist and album ids).
             val own = DesktopPrefs.history.value.associateBy { it.id }
@@ -358,8 +363,6 @@ object DesktopConnect {
             val rebuilt = (timed + DesktopPrefs.history.value.filterNot { it.id in timedIds })
                 // History entries that lost their artists earlier are mended from the ledger.
                 .map { song -> if (song.artists.isEmpty()) sync.bestTrack(song.id)?.let(song::withArtistsFrom) ?: song else song }
-            // The new top of history came from the phone: not a play to report back.
-            historyHead = rebuilt.firstOrNull()?.id
             DesktopPrefs.replaceHistory(rebuilt)
         }
     }

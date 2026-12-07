@@ -76,7 +76,7 @@ import com.ozyern.exhale.constants.ShowUpNextKey
 import com.ozyern.exhale.constants.HideVolumeBarKey
 import com.ozyern.exhale.constants.SliderStyle
 import com.ozyern.exhale.constants.SliderStyleKey
-import com.ozyern.exhale.constants.UseAppleMusicPlayerKey
+import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.MenuState
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
@@ -114,15 +114,15 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
     val (staticColor) = rememberPreference(PlayerStaticColorKey, 0xFF1A1A1A.toInt())
     val (gradientRaw) = rememberPreference(PlayerGradientStopsKey, "")
     val (gradientAngle) = rememberPreference(PlayerGradientAngleKey, 90f)
-    val (useV2, setUseV2) = rememberPreference(UseAppleMusicPlayerKey, true)
+    val (useV2, setUseV2) = rememberPreference(UseStudioPlayerKey, true)
     val (look, setLook) = rememberEnumPreference(PlayerLookKey, com.ozyern.exhale.constants.DefaultPlayerLook)
     val (shadow, setShadow) = rememberPreference(ShowPlayerThumbnailShadowKey, false)
     val (showUpNext, setShowUpNext) = rememberPreference(ShowUpNextKey, false)
     val (hideVolumeBar, setHideVolumeBar) = rememberPreference(HideVolumeBarKey, false)
 
     val design = when {
-        useV2 -> PlayerDesign.APPLE_MUSIC_V2
-        background == PlayerBackgroundStyle.APPLE_MUSIC -> PlayerDesign.APPLE_MUSIC
+        useV2 -> PlayerDesign.STUDIO_V2
+        background == PlayerBackgroundStyle.STUDIO -> PlayerDesign.STUDIO
         artworkStyle == PlayerArtworkStyle.VINYL -> PlayerDesign.VINYL
         artworkStyle == PlayerArtworkStyle.CLOVER -> PlayerDesign.CLOVER
         else -> PlayerDesign.CARD
@@ -130,7 +130,7 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
     val gradientStops = remember(gradientRaw) { decodeGradientStops(gradientRaw) }
     fun specFor(d: PlayerDesign, lookOverride: PlayerLook = look, backgroundOverride: PlayerBackgroundStyle = background) = PlayerLookSpec(
         design = d,
-        background = if (d != PlayerDesign.APPLE_MUSIC && backgroundOverride == PlayerBackgroundStyle.APPLE_MUSIC && d != PlayerDesign.APPLE_MUSIC_V2) {
+        background = if (d != PlayerDesign.STUDIO && backgroundOverride == PlayerBackgroundStyle.STUDIO && d != PlayerDesign.STUDIO_V2) {
             PlayerBackgroundStyle.GRADIENT
         } else backgroundOverride,
         sliderStyle = sliderStyle,
@@ -144,7 +144,7 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
     )
 
     fun apply(d: PlayerDesign) {
-        val leaveAppleBackground = background == PlayerBackgroundStyle.APPLE_MUSIC
+        val leaveAppleBackground = background == PlayerBackgroundStyle.STUDIO
         when (d) {
             PlayerDesign.CARD, PlayerDesign.VINYL, PlayerDesign.CLOVER -> {
                 setUseV2(false)
@@ -157,11 +157,11 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                 )
                 if (leaveAppleBackground) setBackground(PlayerBackgroundStyle.GRADIENT)
             }
-            PlayerDesign.APPLE_MUSIC -> {
+            PlayerDesign.STUDIO -> {
                 setUseV2(false)
-                setBackground(PlayerBackgroundStyle.APPLE_MUSIC)
+                setBackground(PlayerBackgroundStyle.STUDIO)
             }
-            PlayerDesign.APPLE_MUSIC_V2 -> {
+            PlayerDesign.STUDIO_V2 -> {
                 setUseV2(true)
                 if (leaveAppleBackground) setBackground(PlayerBackgroundStyle.LIVE_MESH)
             }
@@ -214,7 +214,7 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
             label = "designOptions",
         ) { shown ->
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                if (shown == PlayerDesign.APPLE_MUSIC_V2) {
+                if (shown == PlayerDesign.STUDIO_V2) {
                     OptionSection("Layout") {
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 14.dp),
@@ -240,8 +240,8 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                 }
                 // Espresso (in Vinyl's place) dresses itself: no background or seek bar to pick.
                 val classic = shown == PlayerDesign.CARD || shown == PlayerDesign.CLOVER
-                // Classic designs and V2's square layout take a background; full bleed and Apple Music paint their own.
-                if (classic || (shown == PlayerDesign.APPLE_MUSIC_V2 && look == PlayerLook.SQUARED)) {
+                // Classic designs and V2's square layout take a background; full bleed and Studio paint their own.
+                if (classic || (shown == PlayerDesign.STUDIO_V2 && look == PlayerLook.SQUARED)) {
                     OptionSection("Background") {
                         BackgroundPicker(
                             current = specFor(shown).background,
@@ -259,7 +259,7 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                         }
                     }
                 }
-                // Both Apple Music designs draw Apple's own progress bar, so the styles only apply to the classic ones.
+                // Both Studio designs draw Apple's own progress bar, so the styles only apply to the classic ones.
                 if (classic) OptionSection("Seek bar") {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -283,7 +283,7 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                     }
                 }
                 OptionSection(null) {
-                    val heroLayout = shown == PlayerDesign.APPLE_MUSIC || (shown == PlayerDesign.APPLE_MUSIC_V2 && look == PlayerLook.HERO)
+                    val heroLayout = shown == PlayerDesign.STUDIO || (shown == PlayerDesign.STUDIO_V2 && look == PlayerLook.HERO)
                     if (!heroLayout) {
                         SwitchRow("Artwork shadow", shadow, setShadow)
                         Divider()
@@ -433,7 +433,7 @@ private fun BackgroundPicker(
 ) {
     val styles = PlayerBackgroundStyle.entries
         .filter { (it != PlayerBackgroundStyle.BLUR && it != PlayerBackgroundStyle.GLASS) || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
-        .filter { it != PlayerBackgroundStyle.APPLE_MUSIC || design == PlayerDesign.APPLE_MUSIC_V2 }
+        .filter { it != PlayerBackgroundStyle.STUDIO || design == PlayerDesign.STUDIO_V2 }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = styles.indexOf(current).coerceAtLeast(0))
     LazyRow(
         state = listState,
@@ -556,8 +556,8 @@ private fun designName(d: PlayerDesign) = when (d) {
     PlayerDesign.CARD -> "Card"
     PlayerDesign.VINYL -> "Espresso"
     PlayerDesign.CLOVER -> "Clover"
-    PlayerDesign.APPLE_MUSIC -> "Apple Music"
-    PlayerDesign.APPLE_MUSIC_V2 -> "Apple Music v2"
+    PlayerDesign.STUDIO -> "Studio"
+    PlayerDesign.STUDIO_V2 -> "Studio v2"
 }
 
 private fun backgroundName(style: PlayerBackgroundStyle) = when (style) {
@@ -565,7 +565,7 @@ private fun backgroundName(style: PlayerBackgroundStyle) = when (style) {
     PlayerBackgroundStyle.GRADIENT -> "Gradient"
     PlayerBackgroundStyle.BLUR -> "Blur"
     PlayerBackgroundStyle.GLOW_ANIMATED -> "Glow"
-    PlayerBackgroundStyle.APPLE_MUSIC -> "Apple"
+    PlayerBackgroundStyle.STUDIO -> "Apple"
     PlayerBackgroundStyle.LIVE_MESH -> "Live mesh"
     PlayerBackgroundStyle.FLUID_MESH -> "Colour mesh"
     PlayerBackgroundStyle.STATIC -> "Solid"

@@ -67,7 +67,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /**
- * Apple Music's Search landing (iOS 26 reference, `938cf0…png`): two across, every
+ * The reference design's Search landing (iOS 26 reference, `938cf0…png`): two across, every
  * category a rounded colour tile with a duotone photo in that colour and its name in
  * white at the bottom-left. YouTube Music's moods & genres carry a colour but no picture,
  * so each tile borrows the lead artwork of its own category page, fetched as the tile

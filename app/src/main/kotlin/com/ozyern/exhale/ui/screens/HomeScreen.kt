@@ -603,7 +603,7 @@ fun HomeScreen(
                         )
                     },
                 ) {
-                    // Apple Music's "Transfer music" card, pointed at our one import path:
+                    // The reference design's "Transfer music" card, pointed at our one import path:
                     // signing in to YouTube Music. Gone for good once dismissed or signed in.
                     if (
                         selectedChip == null && !isLoggedIn && !signInCardDismissed

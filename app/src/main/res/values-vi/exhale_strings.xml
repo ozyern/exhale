@@ -398,7 +398,7 @@
     <string name="glow">Phát sáng</string>
     <string name="slide">Trượt</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Cỡ chữ lời bài hát</string>
     <string name="lyrics_line_spacing">Giãn dòng lời bài hát</string>
     <string name="enable_wavy_slider">Bật thanh trượt lượn sóng</string>

@@ -133,6 +133,10 @@
     <string name="share_playlist_desc">Share this playlist with others</string>
     <string name="delete_playlist_desc">Remove this playlist permanently</string>
     <string name="sync_playlist_desc">Sync playlist with YouTube Music</string>
+    <string name="upload_to_youtube_music">Upload to YouTube Music</string>
+    <string name="upload_to_youtube_music_desc">Save this playlist to your account so it syncs everywhere, including Exhale for Windows</string>
+    <string name="playlist_uploading">Uploading to YouTube Music…</string>
+    <string name="playlist_upload_failed">Couldn\'t upload the playlist</string>
     <string name="copy_link">Copy link</string>
     <string name="select">Select all</string>
     <string name="like_all">Like all</string>
@@ -199,9 +203,9 @@
     <string name="general_settings">General settings</string>
 
     <string name="player_background_style">Player background style</string>
-    <string name="apple_music_player_v17">Apple Music Player V17 (Beta)</string>
-    <string name="apple_music_player_v17_description">Alternate full-screen player layout in the Apple Music style. DIY stickers are not shown while this is active.</string>
-    <string name="apple_music_player_v17_options">Apple Music Player V17 options</string>
+    <string name="studio_player_v17">Studio Player V17 (Beta)</string>
+    <string name="studio_player_v17_description">Alternate full-screen player layout in the Studio style. DIY stickers are not shown while this is active.</string>
+    <string name="studio_player_v17_options">Studio Player V17 options</string>
     <string name="player_look">Player look</string>
     <string name="player_look_squared">Squared (Classic)</string>
     <string name="player_look_hero">Hero Blend</string>
@@ -209,7 +213,7 @@
     <string name="show_up_next_desc">Show the upcoming song below the current track info</string>
     <string name="up_next">Up Next</string>
     <string name="v2_player_icons">V2 Player Icons</string>
-    <string name="v2_player_icons_desc">Customize the Apple Music V17 player icons</string>
+    <string name="v2_player_icons_desc">Customize the Studio V17 player icons</string>
     <string name="v2_player_icon_play">V2 Play</string>
     <string name="v2_player_icon_pause">V2 Pause</string>
     <string name="v2_player_icon_previous">V2 Previous</string>
@@ -276,8 +280,8 @@
     <string name="player_theme_tilt_vertical">Vertical</string>
     <string name="player_theme_tilt_horizontal">Horizontal</string>
     <string name="player_theme_tilt_diagonal">Diagonal</string>
-    <string name="player_theme_artwork_locked">Apple Music draws its own artwork, so shapes are unavailable with it.</string>
-    <string name="player_theme_artwork_locked_v17">Apple Music Player V17 uses its own thumbnail layout — Vinyl and Clover are unavailable.</string>
+    <string name="player_theme_artwork_locked">Studio draws its own artwork, so shapes are unavailable with it.</string>
+    <string name="player_theme_artwork_locked_v17">Studio Player V17 uses its own thumbnail layout — Vinyl and Clover are unavailable.</string>
     <string name="slider_style">Seek bar</string>
     <string name="slim_navbar">Slim bottom navigation bar</string>
     <string name="auto_playlists">Auto playlists</string>
@@ -556,12 +560,12 @@
     <string name="glow">Glow</string>
     <string name="slide">Slide</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
-    <string name="apple_music_style_letter">Apple Music V2 (Letter by Letter)</string>
+    <string name="lyrics_style_studio">Studio</string>
+    <string name="lyrics_style_studio_letter">Studio V2 (Letter by Letter)</string>
     <string name="lyrics_animation_standard">Standard</string>
     <string name="exhale_1">Exhale (Fluid)</string>
-    <string name="apple_music_lyrics_blur">Apple Music Lyrics Blur</string>
-    <string name="apple_music_lyrics_blur_desc">Apply blur to inactive lyrics lines for a premium focus effect</string>
+    <string name="studio_lyrics_blur">Studio Lyrics Blur</string>
+    <string name="studio_lyrics_blur_desc">Apply blur to inactive lyrics lines for a premium focus effect</string>
     <string name="lyrics_v2_fluid">Lyrics V2 (Fluid)</string>
     <string name="lyrics_animation_metro">MetroLyrics</string>
     <string name="lyrics_text_size">Lyrics text size</string>

@@ -2,21 +2,29 @@ package com.ozyern.exhale.designsystem.glass
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GlassMaterialTest {
     private val brightCover = Color(0xFFF4E9C8) // pale gold
     private val darkCover = Color(0xFF1B1530) // deep indigo
     private val midCover = Color(0xFF4A6FA5) // mid blue
+    private val nearBlackPage = Color(0xFF121212)
+
+    /** Compose stores sRGB alpha in 8 bits: allow one step of rounding. */
+    private val q = 1f / 255f
+
+    private val covers = listOf(
+        Color.White, Color.Yellow, brightCover, midCover, darkCover, Color.Black, nearBlackPage,
+        Color(0xFFFF4F6E), Color(0xFF2F6BFF), Color(0xFFFF8A2A), Color(0xFF777777), Color(0xFF808080),
+    )
 
     @Test
     fun contrastRatioMatchesWcag() {
         assertEquals(21f, GlassMaterial.contrastRatio(Color.White, Color.Black), 0.01f)
         assertEquals(1f, GlassMaterial.contrastRatio(midCover, midCover), 0.001f)
-        // Symmetric.
         assertEquals(
             GlassMaterial.contrastRatio(Color.White, midCover),
             GlassMaterial.contrastRatio(midCover, Color.White),
@@ -25,64 +33,100 @@ class GlassMaterialTest {
     }
 
     @Test
-    fun restingTintIsLightAndFollowsLuminance() {
-        for (l in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
-            val tint = GlassMaterial.adaptiveTint(midCover, l)
-            // Compose stores sRGB alpha in 8 bits: allow one step of rounding.
-            val q = 1f / 255f
-            assertTrue(tint.alpha in (GlassMaterial.TintAlphaMin - q)..(GlassMaterial.TintAlphaMax + q), "alpha ${tint.alpha} at $l")
-        }
-        // Darker over a bright cover, lighter over a dark one.
-        val overBright = GlassMaterial.adaptiveTint(midCover, 0.95f).copy(alpha = 1f)
-        val overDark = GlassMaterial.adaptiveTint(midCover, 0.05f).copy(alpha = 1f)
-        assertTrue(GlassMaterial.contrastRatio(overBright, Color.Black) < GlassMaterial.contrastRatio(overDark, Color.Black))
-    }
-
-    @Test
-    fun noArtworkFallsBackToTheNeutralTint() {
-        val tint = GlassMaterial.adaptiveTint(Color.Unspecified, 0.5f)
-        assertEquals(GlassMaterial.NeutralTint.red, tint.red, 0.01f)
-    }
-
-    @Test
-    fun darkCoverNeedsNoRaise() {
-        val resting = GlassMaterial.adaptiveTint(darkCover, 0.05f)
-        val result = GlassMaterial.glassContrast(darkCover, resting, Color.White)
-        assertFalse(result.raised)
-        assertEquals(resting.alpha, result.tint.alpha)
-        assertTrue(result.ratio >= GlassMaterial.MinTextContrast)
-    }
-
-    @Test
-    fun brightCoverRaisesTheTintUntilWhiteTextReads() {
-        val resting = GlassMaterial.adaptiveTint(brightCover, 0.85f)
-        val result = GlassMaterial.glassContrast(brightCover, resting, Color.White)
-        assertTrue(result.raised)
-        assertTrue(result.ratio >= GlassMaterial.MinTextContrast, "ratio ${result.ratio}")
-        // Still glass, not a plate: well short of the ceiling.
-        assertTrue(result.tint.alpha < GlassMaterial.TintAlphaCeiling, "alpha ${result.tint.alpha}")
-        // Raised only as far as needed: the step before it would fail.
-        val steps = GlassMaterial.raiseSteps(resting.alpha)
-        val step = (1..steps).first { GlassMaterial.raisedTint(resting, Color.White, it, steps) == result.tint }
-        if (step > 1) {
-            val before = GlassMaterial.raisedTint(resting, Color.White, step - 1, steps)
-            assertTrue(GlassMaterial.contrastRatio(Color.White, before.compositeOver(brightCover)) < GlassMaterial.MinTextContrast)
+    fun tintIsCappedAndNeverDarkerThanThePalette() {
+        for (palette in covers + Color.Unspecified) {
+            for (l in listOf(0f, 0.01f, 0.05f, 0.1f, 0.25f, 0.5f, 0.75f, 1f)) {
+                val tint = GlassMaterial.surfaceTint(palette, l)
+                assertTrue(tint.alpha <= GlassMaterial.TintAlphaMax + q, "alpha ${tint.alpha} for $palette at $l")
+                val reference = if (palette == Color.Unspecified) GlassMaterial.NeutralTint else palette
+                assertTrue(
+                    tint.copy(alpha = 1f).luminance() >= reference.luminance() - 0.002f,
+                    "tint darker than palette $palette at $l",
+                )
+            }
         }
     }
 
     @Test
-    fun everyCoverEndsAtAaOrAtTheCeiling() {
-        val covers = listOf(Color.White, Color.Yellow, brightCover, midCover, darkCover, Color.Black, Color(0xFFFF4F6E))
+    fun nearBlackPagesGetALightWhiteTint() {
+        for (palette in listOf(Color.Unspecified, midCover, darkCover, Color(0xFFFF4F6E))) {
+            val tint = GlassMaterial.surfaceTint(palette, nearBlackPage.luminance())
+            assertTrue(tint.alpha in (GlassMaterial.ClearTintAlphaMin - q)..(GlassMaterial.ClearTintAlphaMax + q), "alpha ${tint.alpha}")
+            // White, with at most a hint of hue.
+            assertTrue(tint.copy(alpha = 1f).luminance() > 0.7f, "tint ${tint.copy(alpha = 1f)} is not light")
+            // Drawn over the page it lightens it: never a dark slab.
+            assertTrue(tint.compositeOver(nearBlackPage).luminance() > nearBlackPage.luminance())
+        }
+    }
+
+    @Test
+    fun colourfulContentGetsAPaletteTintThickerWhenBrighter() {
+        val overDark = GlassMaterial.surfaceTint(midCover, 0.15f)
+        val overBright = GlassMaterial.surfaceTint(midCover, 0.8f)
+        assertTrue(overDark.alpha < overBright.alpha)
+        assertTrue(overBright.alpha >= GlassMaterial.TintAlphaMax - q)
+    }
+
+    @Test
+    fun darkPagesBrightenTheRimAndBendMore() {
+        for (role in GlassRole.entries) {
+            val bright = GlassMaterial.spec(role, 0.6f)
+            val dark = GlassMaterial.spec(role, nearBlackPage.luminance())
+            assertEquals(GlassMaterial.spec(role), bright)
+            assertTrue(dark.rimAlpha > bright.rimAlpha)
+            assertTrue(dark.innerGlowAlpha > bright.innerGlowAlpha)
+            assertTrue(dark.saturation > bright.saturation)
+            assertTrue(dark.refractionAmountDp > bright.refractionAmountDp)
+            assertTrue(dark.magnification >= bright.magnification)
+        }
+    }
+
+    @Test
+    fun glassContrastNeverChangesTheTint() {
         for (cover in covers) {
-            val l = GlassMaterial.contrastRatio(cover, Color.Black).let { (it * 0.05f - 0.05f).coerceIn(0f, 1f) }
-            val resting = GlassMaterial.adaptiveTint(cover, l)
-            val label = GlassMaterial.labelFor(cover, resting)
-            val result = GlassMaterial.glassContrast(cover, resting, label)
-            assertTrue(
-                result.ratio >= GlassMaterial.MinTextContrast || result.tint.alpha >= GlassMaterial.TintAlphaCeiling,
-                "cover $cover: ratio ${result.ratio} at alpha ${result.tint.alpha}",
-            )
+            val tint = GlassMaterial.surfaceTint(cover, cover.luminance())
+            val result = GlassMaterial.glassContrast(cover, tint)
+            assertEquals(tint, result.tint)
         }
+    }
+
+    @Test
+    fun labelsGoDarkOnLightGlassAndWhiteOnDarkGlass() {
+        val onBright = GlassMaterial.glassContrast(brightCover, GlassMaterial.surfaceTint(brightCover, brightCover.luminance()))
+        assertEquals(GlassMaterial.DarkLabel, onBright.label)
+        val onDark = GlassMaterial.glassContrast(darkCover, GlassMaterial.surfaceTint(darkCover, darkCover.luminance()))
+        assertEquals(Color.White, onDark.label)
+        val onPage = GlassMaterial.glassContrast(nearBlackPage, GlassMaterial.surfaceTint(Color.Unspecified, nearBlackPage.luminance()))
+        assertEquals(Color.White, onPage.label)
+        assertEquals(0f, onPage.glowAlpha)
+    }
+
+    @Test
+    fun everyCoverReadsWithTheLabelAloneOrWithItsGlow() {
+        for (cover in covers) {
+            val tint = GlassMaterial.surfaceTint(cover, cover.luminance())
+            val result = GlassMaterial.glassContrast(cover, tint)
+            if (result.ratio >= GlassMaterial.MinTextContrast) {
+                assertEquals(0f, result.glowAlpha, "cover $cover needs no glow")
+            } else {
+                assertTrue(result.glowAlpha > 0f && result.glowAlpha <= GlassMaterial.MaxGlowAlpha + 1e-4f)
+                assertTrue(
+                    result.glowRatio >= GlassMaterial.MinTextContrast || result.glowAlpha >= GlassMaterial.MaxGlowAlpha - 1e-4f,
+                    "cover $cover: ${result.glowRatio} with glow ${result.glowAlpha}",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun aForcedLabelThatFailsGetsTheOppositeGlowNotADarkerPanel() {
+        // White text forced over a bright cover: the old strategy darkened the tint to ~70%.
+        val tint = GlassMaterial.surfaceTint(brightCover, brightCover.luminance())
+        val result = GlassMaterial.glassContrast(brightCover, tint, Color.White)
+        assertEquals(tint, result.tint)
+        assertTrue(result.glowAlpha > 0f)
+        assertEquals(Color.Black, result.glowColor)
+        assertTrue(result.glowRatio > result.ratio)
     }
 
     @Test
@@ -93,6 +137,8 @@ class GlassMaterialTest {
         assertEquals(GlassTier.Flat, GlassMaterial.tier(blur = true, refraction = true, batterySaver = true))
         assertEquals(GlassTier.Flat, GlassMaterial.tier(blur = true, refraction = true, reduceTransparency = true))
         assertEquals(GlassTier.Flat, GlassMaterial.tier(blur = true, refraction = true, lowRam = true))
+        assertEquals("full", GlassMaterial.tierWithReason(blur = true, refraction = true).second)
+        assertEquals("battery-saver", GlassMaterial.tierWithReason(blur = true, refraction = true, batterySaver = true).second)
     }
 
     @Test
@@ -101,5 +147,7 @@ class GlassMaterialTest {
         assertEquals(0f, lens.blurDp)
         assertTrue(lens.magnification in 1.05f..1.15f)
         assertTrue(lens.tintAlphaScale < 1f)
+        // Brighter than the bar it rides on.
+        assertTrue(lens.rimAlpha > GlassMaterial.spec(GlassRole.Dock).rimAlpha)
     }
 }

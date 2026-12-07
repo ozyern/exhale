@@ -14,17 +14,20 @@ import java.net.InetSocketAddress.createUnresolved
 internal val legacyEnumNames = mapOf(
     "VIVIMUSIC_1" to "EXHALE_1",
     "VIVIMUSIC" to "EXHALE",
+    // The Studio styles, persisted under their earlier names.
+    "APPLE_MUSIC" to "STUDIO",
+    "APPLE_V2" to "STUDIO_V2",
+    "APPLE" to "STUDIO",
 )
 
 inline fun <reified T : Enum<T>> String?.toEnum(defaultValue: T): T =
     if (this == null) {
         defaultValue
     } else {
-        try {
-            enumValueOf(legacyEnumNames[this] ?: this)
-        } catch (e: IllegalArgumentException) {
-            defaultValue
-        }
+        // The stored name first: an alias only stands in for a constant this enum no longer has.
+        runCatching { enumValueOf<T>(this) }.getOrNull()
+            ?: legacyEnumNames[this]?.let { runCatching { enumValueOf<T>(it) }.getOrNull() }
+            ?: defaultValue
     }
 
 fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)

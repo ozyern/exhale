@@ -55,7 +55,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * Apple Music's scrubber: a hairline capsule with no thumb knob, which
+ * The reference design's scrubber: a hairline capsule with no thumb knob, which
  * thickens under your finger and settles back when you let go. Material's
  * Slider can't be shaped like this — it always draws a thumb and a tall
  * track — so this is drawn directly.

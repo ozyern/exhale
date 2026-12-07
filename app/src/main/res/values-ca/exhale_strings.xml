@@ -271,7 +271,7 @@
     <string name="glow">Lluir</string>
     <string name="slide">Lliscar</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Mida del text de la lletra</string>
     <string name="lyrics_line_spacing">Espai entre línies de la lletra</string>
     <string name="album_art_for">Portada d\'àlbum de %s</string>

@@ -902,7 +902,7 @@ internal class SongMenuEntries(
     val addToPlaylist: androidx.compose.runtime.MutableState<Boolean>,
 )
 
-/** Apple Music's song menu: Download · Favorite · Share, then queue, playlist and navigation. */
+/** The reference design's song menu: Download · Favorite · Share, then queue, playlist and navigation. */
 @Composable
 internal fun songMenu(song: Song, navController: NavController): SongMenuEntries {
     val context = LocalContext.current

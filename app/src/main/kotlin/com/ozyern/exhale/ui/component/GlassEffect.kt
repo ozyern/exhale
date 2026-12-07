@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import android.app.ActivityManager
 import android.os.Build
 import com.ozyern.exhale.LocalAmbientBackgroundColor
@@ -95,6 +96,12 @@ data class GlassEffectConfig(
     val sidePanelColor: Color = Color.Unspecified,
     val sidePanelSurfaceOpacity: Float = ExhaleDesignTokens.Glass.SidePanelTintOpacity,
     val sidePanelTextColor: Color = Color.Unspecified,
+    /** True when the user picked [surfaceTintColor] (otherwise it is the theme's resolved default). */
+    val customTint: Boolean = false,
+    /** True when the user picked [highlightColor]. */
+    val customHighlight: Boolean = false,
+    /** True when the user picked [puckColor]. */
+    val customPuck: Boolean = false,
 ) {
     /** Copies the side panel's effect settings into the shared fields. */
     fun forSidePanel(isDark: Boolean? = null): GlassEffectConfig = copy(
@@ -121,6 +128,20 @@ data class GlassEffectConfig(
     val anyComponentEnabled: Boolean
         get() = globalEnabled
 }
+
+/**
+ * Settings › Liquid glass at its defaults: the preferences start here, and the shared material reads
+ * every control relative to these values, so at the defaults each surface keeps its own look.
+ */
+val GlassSettingsDefaults = GlassEffectConfig(
+    vibrancy = 2f,
+    blurRadius = 3f,
+    lensHeight = 0.60f,
+    lensAmount = 0.69f,
+    surfaceOpacity = 0.5f,
+    highlightOpacity = 0.33f,
+    puckOpacity = 0.8f,
+)
 
 /**
  * Rendering modes for glass surfaces, from refractive liquid to a translucent fill.
@@ -272,8 +293,8 @@ val LocalAppMotionFrozen = staticCompositionLocalOf<State<Boolean>> {
 /** Optional cache key for reusing glass output over looping video backdrops. */
 val LocalBackdropLoopBucket = staticCompositionLocalOf<(() -> Int)?> { null }
 
-/** Whether the Apple Music style is active, used to select its matching icons. */
-val LocalAppleMusicUi = staticCompositionLocalOf { false }
+/** Whether the Studio style is active, used to select its matching icons. */
+val LocalStudioUi = staticCompositionLocalOf { false }
 
 /**
  * Draws a glass surface from [LocalAppBackdrop], applying configured blur,
@@ -298,7 +319,28 @@ fun Modifier.liquidGlass(
     rimTintColor: Color = Color.Unspecified,
     /** Disable for surfaces that draw their own elevation shadow. */
     outerShadow: Boolean = true,
+    /** The shared material's role for this surface; see [GlassRole]. */
+    role: com.ozyern.exhale.designsystem.glass.GlassRole = com.ozyern.exhale.designsystem.glass.GlassRole.Header,
+    /** Names the surface in the debug glass-tier log. */
+    name: String = "liquidGlass/${role.name}",
 ): Modifier {
+    // Forwarded to the one shared material: the old recipe's dark base (#171717 at 50% in dark
+    // mode) and its per-surface tint maths are gone. Only the full-screen player backdrop blur
+    // (no edge effects) still runs the old chain below; it is not a glass surface.
+    if (applyEdgeEffects) {
+        return this.then(
+            Modifier.exhaleGlass(
+                shape = shape,
+                role = role,
+                backdrop = LocalAppBackdrop.current,
+                // The caller's settings (the side panel passes its own overrides).
+                look = com.ozyern.exhale.ui.component.glass.rememberGlassLook(role, config = config),
+                frozen = frozen,
+                shadow = outerShadow,
+                name = name,
+            ),
+        )
+    }
     if (!isGlassAllowed()) {
         val dark = glassUsesDarkAppearance()
         val base = com.ozyern.exhale.ui.theme.GlassTintTokens.glassBaseColor(dark)

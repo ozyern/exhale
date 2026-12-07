@@ -29,6 +29,8 @@ class LibrarySync(directory: File) {
         val seeded: Boolean = false,
         val likes: Map<String, LikeEntry> = emptyMap(),
         val plays: List<PlayEntry> = emptyList(),
+        /** True once this side's history from before pairing has been added to [plays]. */
+        val playsSeeded: Boolean = false,
     )
 
     /** What to do locally after hearing from the other side. */
@@ -67,10 +69,31 @@ class LibrarySync(directory: File) {
         changes
     }
 
+    /**
+     * Once: this side's listening history from before pairing (or before plays were shared in
+     * full), so both sides' listening time adds up to the same. Returns what to send; nothing after
+     * the first call. [history] is read only on that first call.
+     */
+    /** True until [seedPlays] has run: an app reads its history only while this holds. */
+    val needsPlaySeed: Boolean get() = synchronized(lock) { !ledger.playsSeeded }
+
+    fun seedPlays(history: () -> List<PlayEntry>): List<PlayEntry> = synchronized(lock) {
+        if (ledger.playsSeeded) return@synchronized emptyList()
+        val known = knownPlays()
+        val fresh = history().filterNot { known.has(it) }.map { it.copy(track = filled(it.track)) }
+        ledger = ledger.copy(
+            playsSeeded = true,
+            plays = (ledger.plays + fresh).sortedByDescending { it.atMs }.take(MAX_PLAYS),
+        )
+        save()
+        fresh
+    }
+
     /** Songs played here, newest first or not. Returns the ones not yet told to the other side. */
     fun localPlays(recent: List<PlayEntry>): List<PlayEntry> = synchronized(lock) {
         repairFrom(recent.map { it.track })
-        val fresh = recent.filterNot(::known).map { it.copy(track = filled(it.track)) }
+        val known = knownPlays()
+        val fresh = recent.filterNot { known.has(it) }.map { it.copy(track = filled(it.track)) }
         if (fresh.isNotEmpty()) {
             ledger = ledger.copy(plays = (ledger.plays + fresh).sortedByDescending { it.atMs }.take(MAX_PLAYS))
             save()
@@ -81,9 +104,13 @@ class LibrarySync(directory: File) {
     /** Every play known on either side since pairing, newest first: for an app to order its history by. */
     fun recentPlays(): List<PlayEntry> = synchronized(lock) { ledger.plays }
 
-    /** The whole picture, sent when a link opens: every like and unlike, and the latest plays. */
+    /**
+     * The whole picture, sent every time a link opens: every like and unlike, and every play the
+     * ledger holds, so whatever either side played while they were apart reaches the other (the
+     * other side drops what it already has).
+     */
     fun snapshot(): ConnectMessage.Library = synchronized(lock) {
-        ConnectMessage.Library(likes = ledger.likes.values.toList(), plays = ledger.plays.take(PLAYS_SENT), full = true)
+        ConnectMessage.Library(likes = ledger.likes.values.toList(), plays = ledger.plays, full = true)
     }
 
     /** What the other side sent; returns what to change here so both libraries agree. */
@@ -104,7 +131,8 @@ class LibrarySync(directory: File) {
             if (entry.liked && mine?.liked != true) like += entry.track
             if (!entry.liked && mine?.liked == true) unlike += entry.track.id
         }
-        val plays = remote.plays.filterNot(::known)
+        val known = knownPlays()
+        val plays = remote.plays.filterNot { known.has(it) }.distinctBy { it.track.id to it.atMs / SAME_PLAY_MS }
         ledger = ledger.copy(
             seeded = true,
             likes = likes,
@@ -161,9 +189,17 @@ class LibrarySync(directory: File) {
         }
     }
 
-    /** The same song within a minute of a play already here is that play, told twice. */
-    private fun known(play: PlayEntry): Boolean =
-        ledger.plays.any { it.track.id == play.track.id && abs(it.atMs - play.atMs) < SAME_PLAY_MS }
+    /**
+     * The ledger's plays by song, to tell a play told twice: the same song within a minute of a play
+     * already here is that play. Indexed so a whole history merges in one pass.
+     */
+    private class KnownPlays(plays: List<PlayEntry>) {
+        private val bySong: Map<String, List<Long>> = plays.groupBy({ it.track.id }, { it.atMs })
+        fun has(play: PlayEntry): Boolean =
+            bySong[play.track.id]?.any { abs(it - play.atMs) < SAME_PLAY_MS } == true
+    }
+
+    private fun knownPlays() = KnownPlays(ledger.plays)
 
     private fun save() {
         runCatching {
@@ -178,8 +214,8 @@ class LibrarySync(directory: File) {
     }
 
     private companion object {
-        const val MAX_PLAYS = 500
-        const val PLAYS_SENT = 150
+        /** About a year and a half of heavy listening. */
+        const val MAX_PLAYS = 20_000
         const val SAME_PLAY_MS = 60_000L
     }
 }

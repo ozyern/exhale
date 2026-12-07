@@ -62,7 +62,7 @@ internal fun SharedTransitionScope.InlineBar(
     val hasInlineTab = inlineTab != null
 
     // With an accessory the row spans the full width ([tab][accessory][standalone],
-    // iOS 26 Apple Music style); without one, the cluster is packed and centered.
+    // iOS 26 style); without one, the cluster is packed and centered.
     Row(
         horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
         verticalAlignment = Alignment.CenterVertically,

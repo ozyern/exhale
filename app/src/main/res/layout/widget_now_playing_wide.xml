@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Apple Music style "Now Playing" widget, wide (4x2).
+  Studio style "Now Playing" widget, wide (4x2).
   The rounded tinted background is supplied at runtime as a bitmap on
   widget_np_wide_bg: RemoteViews can't tint a shape drawable below API 31, and
   the tint is the album's dominant colour, so it has to be generated anyway.

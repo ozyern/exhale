@@ -89,7 +89,7 @@ private const val PlayerSheetStiffness = MotionTokens.PlayerSheetStiffness
 
 /**
  * The reference design's dock (PlayerMorph.rise) slides on its own spring: critically damped with about 0.45 s
- * of response, the way Apple Music's player sheet moves. It leaves briskly and spends most of its
+ * of response, the way the reference design's player sheet moves. It leaves briskly and spends most of its
  * time settling, which is where the eye is following the artwork home.
  */
 private fun playerSheetStiffness(): Float =

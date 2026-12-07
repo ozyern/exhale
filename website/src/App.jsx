@@ -449,7 +449,7 @@ function Design() {
           kicker="Home"
           Icon={HomeIcon}
           title="It leads with what you play."
-          body="Top Picks for You, learned from your own listening, then New from Your Artists — at Apple Music’s rhythm."
+          body="Top Picks for You, learned from your own listening, then New from Your Artists."
           shot={SHOT_601.home}
           aura="gold"
         />

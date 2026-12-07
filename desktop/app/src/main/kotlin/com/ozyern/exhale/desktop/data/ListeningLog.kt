@@ -9,7 +9,10 @@ package com.ozyern.exhale.desktop.data
 import com.ozyern.exhale.innertube.models.Album
 import com.ozyern.exhale.innertube.models.Artist
 import com.ozyern.exhale.innertube.models.SongItem
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -59,29 +62,56 @@ object ListeningLog {
     /** Bumps whenever something is recorded, so a Sound Chem page that's open updates. */
     val version: StateFlow<Int> = _version.asStateFlow()
 
-    private class Event(val at: Long, val listenedMs: Long, val song: SongItem)
+    /** One play: when it was recorded, how long it was heard, and the song. */
+    class Event(val at: Long, val listenedMs: Long, val song: SongItem)
+
+    private val _recorded = MutableSharedFlow<Event>(extraBufferCapacity = 64)
+    /** Each play heard on this PC as it is recorded (not the phone's: see [recordFromPeer]). */
+    val recorded: SharedFlow<Event> = _recorded.asSharedFlow()
+
+    /** Every play recorded here, oldest first. */
+    fun all(): List<Event> = events()
 
     fun record(song: SongItem, listenedMs: Long, at: Long = System.currentTimeMillis()) {
         if (listenedMs < MinimumListenMs || AppSettings.current.pauseHistory) return
-        val fields = listOf(
-            at.toString(),
-            listenedMs.toString(),
-            song.id,
-            song.title,
-            song.artists.joinToString(LIST.toString()) { "${it.name}$PAIR${it.id.orEmpty()}" },
-            song.thumbnail,
-            song.duration?.toString().orEmpty(),
-            song.album?.name.orEmpty(),
-            song.album?.id.orEmpty(),
-        ).map { it.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ') }
         synchronized(lock) {
             runCatching {
                 file.parentFile.mkdirs()
-                file.appendText(fields.joinToString("\t") + "\n")
+                file.appendText(line(at, listenedMs, song))
+            }
+        }
+        _version.value = _version.value + 1
+        _recorded.tryEmit(Event(at, listenedMs, song))
+    }
+
+    /**
+     * Plays heard on the paired phone, arrived over Exhale Connect: they count toward this PC's
+     * listening time but are not reported back. Written in one go, as a whole history can arrive at once.
+     */
+    fun recordFromPeer(plays: List<Event>) {
+        if (AppSettings.current.pauseHistory) return
+        val lines = plays.filter { it.listenedMs >= MinimumListenMs }.joinToString("") { line(it.at, it.listenedMs, it.song) }
+        if (lines.isEmpty()) return
+        synchronized(lock) {
+            runCatching {
+                file.parentFile.mkdirs()
+                file.appendText(lines)
             }
         }
         _version.value = _version.value + 1
     }
+
+    private fun line(at: Long, listenedMs: Long, song: SongItem): String = listOf(
+        at.toString(),
+        listenedMs.toString(),
+        song.id,
+        song.title,
+        song.artists.joinToString(LIST.toString()) { "${it.name}$PAIR${it.id.orEmpty()}" },
+        song.thumbnail,
+        song.duration?.toString().orEmpty(),
+        song.album?.name.orEmpty(),
+        song.album?.id.orEmpty(),
+    ).map { it.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ') }.joinToString("\t") + "\n"
 
     fun clear() {
         synchronized(lock) {

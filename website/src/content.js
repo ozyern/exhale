@@ -324,7 +324,7 @@ export const RELEASE_NOTES = [
     date: 'September 26, 2026',
     tag: 'Previous release',
     summary:
-      'The whole app in Apple Music’s shape, music that plays without a network, updates that install themselves, and a long list of things that had been quietly wrong.',
+      'The whole app in a new shape, music that plays without a network, updates that install themselves, and a long list of things that had been quietly wrong.',
     groups: [
       {
         title: 'New',
@@ -367,7 +367,7 @@ export const RELEASE_NOTES = [
         title: 'Improved',
         items: [
           {
-            title: 'The Apple Music pass',
+            title: 'The Studio pass',
             body: 'Home leads with Top Picks for You, then Recently Played. The queue, menus, artist page, charts, account sheet, search and every settings screen are grouped tables on glass plates, with a coloured glyph on every row.',
           },
           {

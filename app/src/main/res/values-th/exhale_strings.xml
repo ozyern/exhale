@@ -303,7 +303,7 @@
     <string name="glow">เรืองแสง</string>
     <string name="slide">เลื่อนเข้า</string>
     <string name="karaoke">คาราโอเกะ</string>
-    <string name="apple_music_style">สไตล์ Apple Music</string>
+    <string name="lyrics_style_studio">สไตล์ Studio</string>
     <string name="lyrics_text_size">ขนาดตัวอักษรเนื้อเพลง</string>
     <string name="lyrics_line_spacing">ระยะห่างบรรทัดเนื้อเพลง</string>
     <string name="album_art_for">ปกอัลบั้มของ %s</string>

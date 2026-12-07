@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 import com.ozyern.exhale.playback.MusicService
 
 /**
- * Apple Music styled "Now Playing" widget (row 4x1 / square 2x2 / wide 4x2).
+ * Studio-styled "Now Playing" widget (row 4x1 / square 2x2 / wide 4x2).
  *
  * Behaviour is identical to [MusicWidgetReceiver] — poke MusicService on update,
  * forward transport clicks — and the manager's transport PendingIntents already

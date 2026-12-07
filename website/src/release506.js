@@ -20,7 +20,7 @@ export const SHOT506 = {
   search: shot('search', 'Search on its category grid, the FLAC tile first, the folded dock below.'),
   winPlayer: shot('win-player', 'Exhale for Windows: the player over the cover’s own blurred wash.'),
   winVideo: shot('win-video', 'The music video in 2160p, with its lyrics laid over the picture.'),
-  winHome: shot('win-home', 'Exhale for Windows: Home beside an Apple Music style sidebar, the player capsule floating below.'),
+  winHome: shot('win-home', 'Exhale for Windows: Home beside a glass sidebar, the player capsule floating below.'),
 }
 
 export const RELEASE_506 = {
@@ -36,7 +36,7 @@ export const RELEASE_506 = {
 
   title: 'Exhale 1.0.506',
   tagline: ['Silky smooth.', 'Hear it all around you.'],
-  dek: 'For the first time, Exhale on Windows — in the shape of Apple Music. And on Android: spatial audio on every phone, lyrics that flow a letter at a time, a dock that folds like glass and a FLAC store.',
+  dek: 'For the first time, Exhale on Windows — in the Studio shape. And on Android: spatial audio on every phone, lyrics that flow a letter at a time, a dock that folds like glass and a FLAC store.',
 
   /** Above the lockup's title: what is new about this release before anything else. */
   eyebrow: 'Now on Windows',
@@ -102,8 +102,8 @@ export const RELEASE_506 = {
   windows: {
     eyebrow: 'Exhale for Windows',
     intro: 'For the first time.',
-    line: 'Apple Music’s shape. On your PC.',
-    lede: 'Exhale’s first Windows release: the same library, lyrics and sound as on your phone, in a desktop app built the way Apple Music is on the Mac — and as quick as it looks.',
+    line: 'The Studio shape. On your PC.',
+    lede: 'Exhale’s first Windows release: the same library, lyrics and sound as on your phone, in a desktop app built to feel native — and as quick as it looks.',
     beats: [
       { k: 'Sidebar', t: 'A pane of glass down the side.', b: 'Search, Home, New and Radio, your Library with Pins, the FLAC Store and your playlists, with you at the foot. Drag it wider, fold its sections, hide it.' },
       { k: 'Player', t: 'A capsule that floats.', b: 'Shuffle and the transport, the song with its progress, then lyrics, queue, output and volume, in one frosted capsule over the page.' },
@@ -161,7 +161,7 @@ export const RELEASE_506 = {
     {
       group: 'Windows — first release',
       items: [
-        'Apple Music style sidebar with Pins, folding sections and resizing',
+        'Glass sidebar with Pins, folding sections and resizing',
         'Floating player capsule',
         'Music video up to 2160p with lyrics, lined up with the song',
         'Music video keeps playing in the dock',

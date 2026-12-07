@@ -53,7 +53,7 @@ import com.ozyern.exhale.ui.utils.sharedTitleTarget
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 /**
- * Apple Music's album page head: the cover edge to edge from the top of the screen, running down
+ * The reference design's album page head: the cover edge to edge from the top of the screen, running down
  * into the page's colour, with the title, the artist and a short line of facts sitting on its foot;
  * shuffle, a wide Play and add-to-library under them; then Apple's notes on the record.
  *

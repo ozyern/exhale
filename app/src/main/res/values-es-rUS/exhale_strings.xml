@@ -295,7 +295,7 @@
     <string name="glow">Brillar</string>
     <string name="slide">Deslizar</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Tamaño del texto de la letra</string>
     <string name="lyrics_line_spacing">Interlineado de la letra</string>
     <string name="album_art_for">Carátula del álbum para %s</string>

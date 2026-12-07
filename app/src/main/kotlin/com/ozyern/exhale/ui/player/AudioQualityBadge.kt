@@ -352,7 +352,7 @@ internal fun com.ozyern.exhale.db.entities.FormatEntity.archiveBitDepth(): Int? 
 }
 
 /**
- * Tap card from the Apple Music reference: centred liquid-glass panel, big tinted waveform,
+ * Tap card from the reference design: centred liquid-glass panel, big tinted waveform,
  * tier + detail, a translucent "Audio Quality Settings" pill and a white "OK" pill.
  * Every size is a fraction of the screen width so it reads the same on any phone or tablet.
  */

@@ -941,7 +941,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
 }
 
 /**
- * The line under the scrubber, as the Apple Music app writes it: a glyph and a word in the scrubber's own
+ * The line under the scrubber, as the reference design writes it: a glyph and a word in the scrubber's own
  * grey, no chip, no outline box. Lossless and Spatial Audio appear side by side when active.
  * Tapping the Lossless badge opens the AudioQualityFlyout showing format details and provenance ("Sabrina's Basement").
  */

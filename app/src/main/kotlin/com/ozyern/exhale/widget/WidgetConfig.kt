@@ -10,7 +10,7 @@ import com.tencent.mmkv.MMKV
 
 /** How a widget instance paints its card behind the content. */
 enum class WidgetBackground {
-    /** Dominant colour of the current artwork (default, Apple Music behaviour). */
+    /** Dominant colour of the current artwork (default, reference behaviour). */
     ALBUM_TINT,
     DARK,
     LIGHT,

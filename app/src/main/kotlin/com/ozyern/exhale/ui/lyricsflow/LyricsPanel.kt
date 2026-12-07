@@ -263,7 +263,7 @@ private fun Modifier.alphaLayerWithOutset(alpha: () -> Float, outset: Dp): Modif
 
 /**
  * How the answering vocal is drawn: smaller than the lead and a shade behind
- * it, the way Apple Music hangs a backing line under the one it answers.
+ * it, the way the reference design hangs a backing line under the one it answers.
  *
  * Small enough to be read as a second voice at a glance and no smaller —
  * these are the words of the song, not a caption.
@@ -300,7 +300,7 @@ private const val BACKING_FADE_LEAD = 1.6f
 
 /**
  * The romanization or translation hung under each line — caption-sized, the
- * way Apple Music prints pronunciation under the lyric, and tucked up into the
+ * way the reference design prints pronunciation under the lyric, and tucked up into the
  * lead's glow inset so the two read as one line rather than two rows.
  */
 private val SUB_LYRIC_FONT_SIZE = 20.sp
@@ -1794,7 +1794,7 @@ internal fun rememberPlayerControlsOnScroll(
 }
 
 /**
- * Apple Music's lyrics view: big tight type, the playing line crisp and
+ * The reference design's lyrics view: big tight type, the playing line crisp and
  * everything else falling out of focus the further it is from it. Blur needs
  * API 31+, so alpha carries the same hierarchy on older devices.
  *
@@ -2420,7 +2420,7 @@ internal fun LyricsPanel(
                         fontWeight = FontWeight.Bold,
                     )
                     // The answering voice is only on screen while it is being sung,
-                    // the way Apple Music keeps it: it opens on its own clock, just
+                    // The way the reference design keeps it: it opens on its own clock, just
                     // ahead of its first word, and folds away once its last one is
                     // done — not with the lead, which it routinely enters halfway
                     // through and outlasts. Left open on every row, a verse of
@@ -2815,7 +2815,7 @@ private fun String.differsFrom(original: String): Boolean =
 
 /**
  * The answering vocal without the parentheses every text-only source wraps it
- * in — see [withBackgroundVocals]. Apple Music draws its own equivalent line
+ * in — see [withBackgroundVocals]. the reference design draws its own equivalent line
  * bare, and the brackets were only ever there to mark the split before there
  * was a row of its own to draw it on.
  *

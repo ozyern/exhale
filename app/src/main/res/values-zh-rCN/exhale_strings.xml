@@ -270,7 +270,7 @@
     <string name="glow">生长</string>
     <string name="slide">滑动</string>
     <string name="karaoke">卡拉OK</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">歌词文字大小</string>
     <string name="lyrics_line_spacing">歌词行间距</string>
     <string name="album_art_for">%s 的专辑封面</string>

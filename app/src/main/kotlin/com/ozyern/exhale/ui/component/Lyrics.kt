@@ -12,6 +12,11 @@ import android.os.Build
 import android.text.Layout
 import android.view.WindowManager
 import android.widget.Toast
+import com.ozyern.exhale.ui.component.share.LyricsShareLine
+import com.ozyern.exhale.ui.component.share.LyricsShareRequest
+import com.ozyern.exhale.ui.component.share.LyricsShareSheet
+import com.ozyern.exhale.ui.component.share.LyricsShareSong
+import com.ozyern.exhale.ui.component.share.pickedShareLines
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -278,61 +283,6 @@ private fun TranslationStatusChip(
                 style = AppTheme.typography.labelMedium,
                 color = contentColor,
             )
-        }
-    }
-}
-
-@Composable
-private fun ShareLyricsDialog(
-    onDismiss: () -> Unit,
-    onShareText: () -> Unit,
-    onShareImage: () -> Unit,
-    /** Null when there is nothing to make a video of. */
-    onShareVideo: (() -> Unit)? = null,
-) {
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = AppTheme.shapes.medium,
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = AppTheme.colorScheme.surface),
-            modifier = Modifier.padding(16.dp).fillMaxWidth(0.85f),
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = stringResource(R.string.share_lyrics),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = AppTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                ShareLyricsOption(
-                    text = stringResource(R.string.share_as_text),
-                    onClick = onShareText,
-                )
-                ShareLyricsOption(
-                    text = stringResource(R.string.share_as_image),
-                    onClick = onShareImage,
-                )
-                if (onShareVideo != null) {
-                    ShareLyricsOption(
-                        text = stringResource(R.string.share_as_video),
-                        onClick = onShareVideo,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        fontSize = 16.sp,
-                        color = AppTheme.colorScheme.error,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable(onClick = onDismiss)
-                            .padding(vertical = 8.dp, horizontal = 12.dp),
-                    )
-                }
-            }
         }
     }
 }
@@ -650,7 +600,7 @@ fun Lyrics(
     // Use one accent color for the lyric text and glow.
     val expressiveAccent = when (playerBackground) {
         PlayerBackgroundStyle.DEFAULT -> AppTheme.colorScheme.primary
-        PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.LIVE_MESH, PlayerBackgroundStyle.FLUID_MESH, PlayerBackgroundStyle.STATIC, PlayerBackgroundStyle.CUSTOM_GRADIENT, PlayerBackgroundStyle.GLASS -> {
+        PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.LIVE_MESH, PlayerBackgroundStyle.FLUID_MESH, PlayerBackgroundStyle.STATIC, PlayerBackgroundStyle.CUSTOM_GRADIENT, PlayerBackgroundStyle.GLASS -> {
             // For animated or processed backgrounds, always use light colors regardless of theme
             Color.White
         }
@@ -694,10 +644,9 @@ fun Lyrics(
     var showProgressDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var shareDialogData by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    var shareCard by remember { mutableStateOf<com.ozyern.exhale.ui.component.share.LyricsShareCardRequest?>(null) }
-    // The picked lines with their timings, for the video share; empty when the lyrics are unsynced.
-    var shareVideoLines by remember { mutableStateOf<List<ShareLine>>(emptyList()) }
-    var exportingVideo by remember { mutableStateOf(false) }
+    var shareCard by remember { mutableStateOf<com.ozyern.exhale.ui.component.share.LyricsShareRequest?>(null) }
+    // The app icon in use: the share card signs with it.
+    val appIcon = com.ozyern.exhale.utils.rememberAppIcon()
     // The lines the default lyrics draw, which their picked indices refer to.
     val defaultPanelLines = remember(lyrics) { com.ozyern.exhale.ui.lyricsflow.panelLines(lyrics) }
 
@@ -970,7 +919,7 @@ fun Lyrics(
             // Archive Tune animates the full list for depth and duet timing. Without word
             // timestamps, the regular list produces the same result with less work.
             val lyricsOffset = currentSong?.song?.lyricsOffset?.toLong() ?: 0L
-            // Apple Music's own lyrics: SF Pro Display Bold, set a touch tight, and no halo of our
+            // The reference design's own lyrics: SF Pro Display Bold, set a touch tight, and no halo of our
             // own around the words. A face picked in settings keeps the old look.
             val appleFace = lyricsFontSelection == "default"
             KaraokeLyrics(
@@ -1611,7 +1560,7 @@ fun Lyrics(
                                 }
                             }
                             Text(text = styledText, fontSize = lyricsTextSize.sp, textAlign = alignment, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
-                        } else if (hasWordTimings && lyricsAnimationStyle == LyricsAnimationStyle.APPLE) {
+                        } else if (hasWordTimings && lyricsAnimationStyle == LyricsAnimationStyle.STUDIO) {
                             val styledText = buildAnnotatedString {
                                 itemWords.forEachIndexed { wordIndex, word ->
                                     val wordStartMs = (word.startTime * 1000).toLong()
@@ -1664,7 +1613,7 @@ fun Lyrics(
                                 }
                             }
                             Text(text = styledText, fontSize = lyricsTextSize.sp, textAlign = alignment, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
-                        } else if (lyricsAnimationStyle == LyricsAnimationStyle.APPLE_V2) {
+                        } else if (lyricsAnimationStyle == LyricsAnimationStyle.STUDIO_V2) {
                             val nextEntryTime = lines.getOrNull(index + 1)?.time
                             val duration = remember(item.time, nextEntryTime) {
                                 if (nextEntryTime != null) nextEntryTime - item.time else 4000L
@@ -1916,7 +1865,7 @@ fun Lyrics(
                         // These animation styles render translations themselves.
                         if (hasActiveTranslations && 
                             lyricsAnimationStyle != LyricsAnimationStyle.LYRICS_V2 && 
-                            lyricsAnimationStyle != LyricsAnimationStyle.APPLE_V2) {
+                            lyricsAnimationStyle != LyricsAnimationStyle.STUDIO_V2) {
                             val translatedText by item.translatedTextFlow.collectAsStateWithLifecycle()
                             translatedText?.let { translated ->
                                         Text(
@@ -1958,33 +1907,41 @@ fun Lyrics(
         },
         onShareSelection = {
             if (selectedIndices.isNotEmpty()) {
-                val picked = selectedIndices.sorted()
-                // The default lyrics pick from their own lines; the other styles from the stored ones.
-                shareVideoLines = if (usesDefaultRenderer) {
-                    picked.mapNotNull { defaultPanelLines.getOrNull(it) }.map { line ->
-                        ShareLine(line.text, line.timeMs.takeIf { isSynced }, line.endMs.takeIf { isSynced && it > line.timeMs })
-                    }
-                } else {
-                    picked.mapNotNull { index ->
+                // The default lyrics pick from their own lines, which carry the word timings the
+                // card sweeps by; the other styles from the stored ones, timed by line.
+                val picked = pickedShareLines(selectedIndices.toList()) { index ->
+                    if (usesDefaultRenderer) {
+                        defaultPanelLines.getOrNull(index)?.let { line ->
+                            LyricsShareLine(
+                                text = line.text,
+                                startMs = line.timeMs.takeIf { isSynced },
+                                endMs = line.endMs.takeIf { isSynced && it > line.timeMs },
+                                timing = line.takeIf { isSynced },
+                            )
+                        }
+                    } else {
                         lines.getOrNull(index)?.let { entry ->
                             val next = lines.getOrNull(index + 1)?.time
-                            ShareLine(entry.text, entry.time.takeIf { isSynced }, next?.takeIf { isSynced })
+                            LyricsShareLine(
+                                text = entry.text,
+                                startMs = entry.time.takeIf { isSynced },
+                                endMs = next?.takeIf { isSynced },
+                            )
                         }
                     }
                 }
-                val selectedLyricsText = if (usesDefaultRenderer) {
-                    picked.mapNotNull { defaultPanelLines.getOrNull(it)?.text }.joinToString("\n")
-                } else {
-                    picked.mapNotNull { lines.getOrNull(it)?.text }.joinToString("\n")
-                }
-
-                if (selectedLyricsText.isNotBlank()) {
-                    shareDialogData = Triple(
-                        selectedLyricsText,
-                        mediaMetadata?.title ?: "",
-                        mediaMetadata?.artists?.joinToString { it.name } ?: "",
+                if (picked.isNotEmpty()) {
+                    shareCard = LyricsShareRequest(
+                        song = LyricsShareSong(
+                            id = mediaMetadata?.id.orEmpty(),
+                            title = mediaMetadata?.title.orEmpty(),
+                            artist = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
+                            album = mediaMetadata?.album?.title,
+                        ),
+                        artworkUrl = mediaMetadata?.thumbnailUrl,
+                        lines = picked,
+                        markRes = appIcon.previewRes,
                     )
-                    showShareDialog = true
                 }
                 isSelectionModeActive = false
                 selectedIndices.clear()
@@ -2011,93 +1968,7 @@ fun Lyrics(
     }
 
     shareCard?.let { card ->
-        com.ozyern.exhale.ui.component.share.LyricsShareSheet(request = card, onDismiss = { shareCard = null })
-    }
-
-    shareDialogData?.takeIf { showShareDialog }?.let { (lyricsText, songTitle, artists) ->
-        ShareLyricsDialog(
-            onDismiss = { showShareDialog = false },
-            onShareText = {
-                val shareIntent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    type = "text/plain"
-                    val songLink = com.ozyern.exhale.utils.ShareUtils.songUrl(mediaMetadata?.id ?: "")
-                    putExtra(Intent.EXTRA_TEXT, "\"$lyricsText\"\n\n$songTitle - $artists\n$songLink")
-                }
-                context.startActivity(
-                    Intent.createChooser(shareIntent, context.getString(R.string.share_lyrics))
-                )
-                showShareDialog = false
-            },
-            onShareImage = {
-                // The drawn card: fitted to the verse, as a 9:16 story or a card, with the sleeve.
-                shareCard = com.ozyern.exhale.ui.component.share.LyricsShareCardRequest(
-                    title = songTitle,
-                    artist = artists,
-                    artworkUrl = mediaMetadata?.thumbnailUrl,
-                    lines = lyricsText.lines().filter { it.isNotBlank() },
-                )
-                showShareDialog = false
-            },
-            onShareVideo = shareVideoLines.takeIf { it.isNotEmpty() }?.let { videoLines ->
-                {
-                    showShareDialog = false
-                    exportingVideo = true
-                    scope.launch {
-                        try {
-                            val id = mediaMetadata?.id
-                            // The song's own audio, cut to the picked lines; silent when it can't be had.
-                            val audio = id?.takeIf { videoLines.any { it.startMs != null } && !it.startsWith("content://") }?.let { videoId ->
-                                withContext(Dispatchers.IO) {
-                                    com.ozyern.exhale.utils.YTPlayerUtils.playerResponseForPlayback(
-                                        videoId = videoId,
-                                        audioQuality = com.ozyern.exhale.constants.AudioQuality.AUTO,
-                                        connectivityManager = context.getSystemService(android.net.ConnectivityManager::class.java)!!,
-                                        context = context,
-                                        allowLossless = false,
-                                        requireYouTube = true,
-                                        preferAac = true,
-                                    ).getOrNull()?.streamUrl
-                                }
-                            } ?: id?.takeIf { it.startsWith("content://") }
-                            val video = exportLyricsVideo(
-                                context = context,
-                                lines = videoLines,
-                                title = songTitle,
-                                artist = artists,
-                                coverUrl = mediaMetadata?.thumbnailUrl,
-                                audioUrl = audio,
-                            )
-                            val intent = video?.let { shareVideoIntent(context, it) }
-                            if (intent != null) {
-                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_lyrics)))
-                            } else {
-                                Toast.makeText(context, context.getString(R.string.lyrics_video_failed), Toast.LENGTH_SHORT).show()
-                            }
-                        } finally {
-                            exportingVideo = false
-                        }
-                    }
-                }
-            },
-        )
-    }
-
-    if (exportingVideo) {
-        BasicAlertDialog(onDismissRequest = { }) {
-            Card(
-                shape = AppTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = AppTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-            ) {
-                Box(modifier = Modifier.padding(32.dp)) {
-                    Text(
-                        text = stringResource(R.string.making_lyrics_video) + "\n" + stringResource(R.string.please_wait),
-                        color = AppTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
+        LyricsShareSheet(request = card, onDismiss = { shareCard = null })
     }
 
     val colorPickerData = shareDialogData

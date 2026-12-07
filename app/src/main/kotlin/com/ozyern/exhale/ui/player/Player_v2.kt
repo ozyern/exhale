@@ -564,7 +564,7 @@ private fun PlayerV2Content(
         PlayerMorph.stayInPlace = false
         // Full bleed docks as the reference design's player does: the sheet slides up out of the dock fading in,
         // and the mini player's cover flies into the hero (see PlayerMorph.rise). Square artwork
-        // keeps Convx's card. Keyed on the choice, not on what is on screen: left on lyrics or the
+        // keeps the classic card. Keyed on the choice, not on what is on screen: left on lyrics or the
         // queue, the player still rises out of the dock with the cover flying into the page's
         // header, instead of falling back to the card and opening as a bare fade.
         PlayerMorph.rise = heroSelected
@@ -684,7 +684,7 @@ private fun PlayerV2Content(
             PlayerBackgroundStyle.BLUR,
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.GLOW_ANIMATED,
-            PlayerBackgroundStyle.APPLE_MUSIC,
+            PlayerBackgroundStyle.STUDIO,
             PlayerBackgroundStyle.LIVE_MESH,
             PlayerBackgroundStyle.FLUID_MESH,
             PlayerBackgroundStyle.GLASS -> Color.White
@@ -694,7 +694,7 @@ private fun PlayerV2Content(
         label = "adaptivePrimary"
     )
     val additiveChrome = adaptivePrimary.luminance() > 0.5f
-    val referenceBackground = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+    val referenceBackground = playerBackground == PlayerBackgroundStyle.STUDIO ||
         playerBackground == PlayerBackgroundStyle.GRADIENT
     val referenceGradient by rememberNowPlayingGradient(
         artworkMetadata?.thumbnailUrl?.takeIf { referenceBackground }, isHeroLook,
@@ -712,7 +712,7 @@ private fun PlayerV2Content(
             PlayerBackgroundStyle.BLUR -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
             PlayerBackgroundStyle.GRADIENT -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
             PlayerBackgroundStyle.GLOW_ANIMATED -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
-            PlayerBackgroundStyle.APPLE_MUSIC -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
+            PlayerBackgroundStyle.STUDIO -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
             PlayerBackgroundStyle.LIVE_MESH -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
             PlayerBackgroundStyle.FLUID_MESH -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
             PlayerBackgroundStyle.GLASS -> Color.White.copy(alpha = FlamingoSecondaryAlpha)
@@ -740,7 +740,7 @@ private fun PlayerV2Content(
     }
     // The seek bar's fill runs from white into the cover's colour, as the background is tinted.
     val scrubberAccent = remember(referenceGradient) { referenceGradient?.let { nowPlayingAccent(it.top) } }
-    // The hero's title and artist, larger (the reference design's size); the square keeps Apple Music's 17.
+    // The hero's title and artist, larger (the reference design's size); the square keeps the reference design's 17.
     val trackMetaStyle = AppTheme.typography.bodyLarge.copy(
         fontSize = if (isHeroLook) 22.sp else 17.sp,
         lineHeight = if (isHeroLook) 27.sp else 22.sp,
@@ -752,7 +752,7 @@ private fun PlayerV2Content(
             PlayerBackgroundStyle.BLUR,
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.GLOW_ANIMATED,
-            PlayerBackgroundStyle.APPLE_MUSIC,
+            PlayerBackgroundStyle.STUDIO,
             PlayerBackgroundStyle.LIVE_MESH,
             PlayerBackgroundStyle.FLUID_MESH,
             PlayerBackgroundStyle.GLASS -> Color.White.copy(alpha = 0.2f)
@@ -1350,7 +1350,7 @@ private fun PlayerV2Content(
                             .then(
                                 rememberSwipeCardModifier(
                                     enabled = playerState == PlayerInternalState.COVER && !onPage && !isHeroLook &&
-                                        playerBackground != PlayerBackgroundStyle.APPLE_MUSIC &&
+                                        playerBackground != PlayerBackgroundStyle.STUDIO &&
                                         !isListenTogetherGuest && committedFromId == null,
                                     playerConnection = playerConnection,
                                     offsetXAnimatable = heroDragOffset,
@@ -2018,7 +2018,7 @@ private fun PlayerV2Content(
                                             // Keep this as a stable morph anchor; the animated child draws and scales the card.
                                             .then(
                                                 rememberSwipeCardModifier(
-                                                    enabled = (playerState == PlayerInternalState.COVER && !isHeroLook && playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && !isListenTogetherGuest && committedFromId == null),
+                                                    enabled = (playerState == PlayerInternalState.COVER && !isHeroLook && playerBackground != PlayerBackgroundStyle.STUDIO && !isListenTogetherGuest && committedFromId == null),
                                                     playerConnection = playerConnection,
                                                     offsetXAnimatable = heroDragOffset,
                                                     onCommit = { forward ->
@@ -2577,7 +2577,7 @@ private fun PlayerV2Content(
                             }
                         }
                     }
-                        // Apple Music Timeline Slider -- its own composable so the 20Hz position ticker
+                        // Studio timeline slider -- its own composable so the 20Hz position ticker
                     // recomposes only the bar and the two time labels, not the whole controls
                     // column (transport, volume, bottom row) on every tick. 120Hz panels.
                     // The reference design's scrubber, with the quality badge between the two times.
@@ -3335,7 +3335,7 @@ private fun Modifier.skipGlyphPress(interactionSource: MutableInteractionSource,
 }
 
 /**
- * Apple Music's favourite pop, keyframed off 60fps.design apple-music-animated-favourite-icon
+ * The reference design's favourite pop, keyframed off a 60fps.design reference
  * (60fps, glyph bbox per frame, outline star = 25px):
  *  - 0..100ms: glyph crossfades outline -> filled, nearly invisible at ~60ms, 0.88x -> 1.08x
  *  - 100..283ms: swells to 1.56x, ease-out (27,31,32,34,35,36,36,38,38,39px)

@@ -81,7 +81,7 @@ import kotlin.math.sin
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 /**
- * Apple Music Replay 2025, as a story (60fps.design apple-music-replay-2025-*):
+ * The year in review, as a story (60fps.design reference):
  * segmented progress on top, "Replay'yy" and a close button, a speaker and a share button at the
  * foot, a slowly flowing two-colour gradient that morphs between pages, and big left-aligned
  * white type that rises in. Tap the right two thirds to advance, the left third to go back, hold

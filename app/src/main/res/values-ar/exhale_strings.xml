@@ -280,7 +280,7 @@
     <string name="glow">الاشعاع</string>
     <string name="slide">انزلاق</string>
     <string name="karaoke">كاريوكي</string>
-    <string name="apple_music_style">أبل ميوزك</string>
+    <string name="lyrics_style_studio">أبل ميوزك</string>
     <string name="lyrics_text_size">حجم نص كلمات الأغنية</string>
     <string name="lyrics_line_spacing">تباعد أسطر الكلمات</string>
     <string name="shuffle_playlist_first">قم بتشغيل قائمة التشغيل/الألبوم عشوائياً أولاً</string>

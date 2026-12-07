@@ -121,7 +121,7 @@ fun KaraokeLyrics(
     }
 }
 
-/** Apple Music's lyrics face, bundled with the app. */
+/** The reference design's lyrics face, bundled with the app. */
 internal val AppleLyricsFontFamily = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(com.ozyern.exhale.R.font.sfprodisplaybold, FontWeight.Bold),
 )
@@ -259,7 +259,7 @@ private fun List<WordTimestamp>.toSyllables(): List<KaraokeSyllable> =
 
 /**
  * Word timings for a line that came with none: its words spread across the line by length, as a
- * singer's would be, so a line-synced song still lights up word by word the way Apple Music's does
+ * singer's would be, so a line-synced song still lights up word by word the way the reference design's does
  * rather than switching on whole. The sweep finishes a little before the line ends, so the line
  * reads as sung before the next one takes over.
  */

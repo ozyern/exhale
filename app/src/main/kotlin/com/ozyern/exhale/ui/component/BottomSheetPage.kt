@@ -146,13 +146,12 @@ fun BottomSheetPage(
                                 .fillMaxHeight(0.88f)
                                 .then(
                                     if (isGlassAllowed()) {
-                                        // The shared material: palette tint, rim, contrast floor, tiers.
-                                        val dark = isDark
+                                        // The shared material: light tint, rim, adaptive labels, tiers.
                                         Modifier.exhaleGlass(
                                             shape = ContinuousRoundedRectangle(28.dp),
                                             role = com.ozyern.exhale.designsystem.glass.GlassRole.Sheet,
                                             backdrop = LocalAppBackdrop.current,
-                                            label = if (dark) Color.White else com.ozyern.exhale.designsystem.glass.GlassMaterial.DarkLabel,
+                                            name = "bottom-sheet-page",
                                         )
                                     } else {
                                         Modifier.background(resolvedContainerColor, ContinuousRoundedRectangle(28.dp))

@@ -194,3 +194,6 @@ apk-out/
 
 # Each version's release notes ship inside the app.
 !app/src/main/assets/changelogs/*.md
+
+# Christmas icon renders and Blender scene (local only).
+/assets/christmas/

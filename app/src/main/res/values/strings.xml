@@ -410,8 +410,8 @@
     <string name="appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="theme_desc">Customize your app theme</string>
-    <string name="apple_music_ui">Apple Music UI</string>
-    <string name="apple_music_ui_desc">Clear Chem style: floating glass nav bar and tab icons</string>
+    <string name="studio_ui">Studio UI</string>
+    <string name="studio_ui_desc">Clear Chem style: floating glass nav bar and tab icons</string>
     <string name="theme_colors">Theme &amp; Colors</string>
     <string name="theme_mode">Theme Mode</string>
     <string name="color_palette">Color Palette</string>
@@ -432,7 +432,7 @@
     <string name="right">Right</string>
     <string name="player_slider_style">Player slider style</string>
     <string name="default_">Default</string>
-    <string name="apple_music">Apple Music</string>
+    <string name="player_background_studio">Studio</string>
     <string name="squiggly">Squiggly</string>
     <string name="misc">Misc</string>
     <string name="default_open_tab">Default open tab</string>
@@ -790,9 +790,21 @@
     <string name="jam_retry_audio">Retry audio</string>
     <string name="debug_slow_animations">Slow animations (5×)</string>
     <string name="debug_slow_animations_desc">Debug builds: the Now Playing page change and the dock lens run five times slower</string>
-    <string name="lyrics_share_story">Story</string>
-    <string name="lyrics_share_card">Card</string>
-    <string name="lyrics_share_show_logo">Show Exhale mark</string>
+    <string name="lyrics_share_title">Share lyrics</string>
+    <string name="lyrics_share_description">The lines you picked, laid out on a card with the cover.</string>
+    <string name="lyrics_share_story">Convert to story</string>
+    <string name="lyrics_share_story_revert">Convert to card</string>
+    <string name="lyrics_share_video">Video</string>
+    <string name="lyrics_share_image">Image</string>
+    <string name="lyrics_share_gradient">Gradient</string>
+    <string name="lyrics_share_apple_canvas" translatable="false">Apple</string>
+    <string name="lyrics_share_spotify_canvas" translatable="false">Spotify</string>
+    <string name="lyrics_share_canvas">Canvas</string>
+    <string name="lyrics_share_saving">Saving…</string>
+    <string name="lyrics_share_preview">Your lyrics card</string>
+    <string name="lyrics_share_show_logo">Show Exhale logo</string>
     <string name="lyrics_share_saved">Saved!</string>
-    <string name="lyrics_share_failed">Couldn\'t draw the picture.</string>
+    <string name="lyrics_share_failed">Couldn\'t create the picture</string>
+    <string name="haptic_feedback">Haptic feedback</string>
+    <string name="haptic_feedback_desc">Vibrations for taps, the dock, playback and switches. Follows the system Touch feedback setting too.</string>
 </resources>

@@ -106,7 +106,7 @@ import com.ozyern.exhale.constants.PlayerArtworkStyle
 import com.ozyern.exhale.constants.PlayerArtworkStyleKey
 import com.ozyern.exhale.constants.PlayerBackgroundStyle
 import com.ozyern.exhale.constants.PlayerBackgroundStyleKey
-import com.ozyern.exhale.constants.UseAppleMusicPlayerKey
+import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.constants.PlayerLook
 import com.ozyern.exhale.constants.PlayerLookKey
 import com.ozyern.exhale.constants.ShowPlayerThumbnailShadowKey
@@ -145,7 +145,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val PresetCardWidth = 148.dp
 
-private enum class PlayerDesignPreset { CARD, VINYL, APPLE_MUSIC, APPLE_MUSIC_V2 }
+private enum class PlayerDesignPreset { CARD, VINYL, STUDIO, STUDIO_V2 }
 
 
 /**
@@ -177,8 +177,8 @@ fun PlayerThemeScreen(
     val (gradientAngle, onGradientAngleChange) = rememberPreference(
         PlayerGradientAngleKey, defaultValue = 90f
     )
-    val (useAppleMusicPlayer, onUseAppleMusicPlayerChange) = rememberPreference(
-        UseAppleMusicPlayerKey, defaultValue = true
+    val (useStudioPlayer, onUseStudioPlayerChange) = rememberPreference(
+        UseStudioPlayerKey, defaultValue = true
     )
     val (playerLook, onPlayerLookChange) = rememberEnumPreference(
         PlayerLookKey, defaultValue = com.ozyern.exhale.constants.DefaultPlayerLook
@@ -197,14 +197,14 @@ fun PlayerThemeScreen(
     // Opening Player design goes straight to the visual chooser. The page underneath
     // remains available for advanced color and gradient tuning when it is dismissed.
 
-    // Apple Music draws its own square artwork treatment, so the shape presets
+    // Studio draws its own square artwork treatment, so the shape presets
     // have nothing to act on while it is selected.
-    val artworkLocked = background == PlayerBackgroundStyle.APPLE_MUSIC
+    val artworkLocked = background == PlayerBackgroundStyle.STUDIO
     // V17 uses its own thumbnail layout — VINYL and CLOVER don't apply.
-    val v17Active = useAppleMusicPlayer
+    val v17Active = useStudioPlayer
     val selectedDesign = when {
-        v17Active -> PlayerDesignPreset.APPLE_MUSIC_V2
-        background == PlayerBackgroundStyle.APPLE_MUSIC -> PlayerDesignPreset.APPLE_MUSIC
+        v17Active -> PlayerDesignPreset.STUDIO_V2
+        background == PlayerBackgroundStyle.STUDIO -> PlayerDesignPreset.STUDIO
         artworkStyle == PlayerArtworkStyle.VINYL -> PlayerDesignPreset.VINYL
         else -> PlayerDesignPreset.CARD
     }
@@ -244,8 +244,8 @@ fun PlayerThemeScreen(
             title = when (selectedDesign) {
                 PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
                 PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-                PlayerDesignPreset.APPLE_MUSIC -> "Apple Music"
-                PlayerDesignPreset.APPLE_MUSIC_V2 -> stringResource(R.string.apple_music_player_v17)
+                PlayerDesignPreset.STUDIO -> "Studio"
+                PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
             },
             onClick = { SettingsSheets.open = SettingsAction.PlayerDesign },
         ) {
@@ -256,7 +256,7 @@ fun PlayerThemeScreen(
             }
         }
         if (v17Active) {
-            LockedNote(stringResource(R.string.apple_music_player_v17_description))
+            LockedNote(stringResource(R.string.studio_player_v17_description))
         }
 
         PlayerSettingReveal(visible = !v17Active && !artworkLocked) {
@@ -295,7 +295,7 @@ fun PlayerThemeScreen(
                     PlayerBackgroundStyle.entries.filter {
                         (it != PlayerBackgroundStyle.BLUR && it != PlayerBackgroundStyle.GLASS) || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     }.forEach { style ->
-                        val disabledByV17 = v17Active && style == PlayerBackgroundStyle.APPLE_MUSIC
+                        val disabledByV17 = v17Active && style == PlayerBackgroundStyle.STUDIO
                         PresetCard(
                             label = backgroundLabel(style),
                             selected = background == style,
@@ -317,7 +317,7 @@ fun PlayerThemeScreen(
             }
         }
 
-        PlayerSettingReveal(visible = useAppleMusicPlayer) {
+        PlayerSettingReveal(visible = useStudioPlayer) {
             Column {
                 SectionTitle(stringResource(R.string.player_look))
                 PresetRow {
@@ -477,8 +477,8 @@ fun PlayerThemeScreen(
 private fun PlayerDesignPreset.displayName(): String = when (this) {
     PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
     PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-    PlayerDesignPreset.APPLE_MUSIC -> "Apple Music"
-    PlayerDesignPreset.APPLE_MUSIC_V2 -> stringResource(R.string.apple_music_player_v17)
+    PlayerDesignPreset.STUDIO -> "Studio"
+    PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
 }
 
 /**
@@ -627,7 +627,7 @@ private fun backgroundLabel(style: PlayerBackgroundStyle) = when (style) {
     PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
     PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
     PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-    PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
+    PlayerBackgroundStyle.STUDIO -> stringResource(R.string.player_background_studio)
     PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
     PlayerBackgroundStyle.FLUID_MESH -> stringResource(R.string.player_theme_colour_mesh)
     PlayerBackgroundStyle.STATIC -> stringResource(R.string.player_theme_static)
@@ -930,7 +930,7 @@ private fun PlayerPreview(
         Spacer(Modifier.height(8.dp))
         // Real player: APPLE_MUSIC draws full-bleed unclipped artwork in portrait, ignoring the
         // artwork-style shape entirely — a VINYL/CLOVER style must not preview as a circle here.
-        val previewShape = if (background == PlayerBackgroundStyle.APPLE_MUSIC) {
+        val previewShape = if (background == PlayerBackgroundStyle.STUDIO) {
             RoundedCornerShape(0.dp)
         } else when (artworkStyle) {
             PlayerArtworkStyle.CARD -> ContinuousRoundedRectangle(10.dp)

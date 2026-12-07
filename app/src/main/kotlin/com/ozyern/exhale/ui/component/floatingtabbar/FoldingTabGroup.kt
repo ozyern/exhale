@@ -8,6 +8,12 @@
 
 package com.ozyern.exhale.ui.component.floatingtabbar
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.ozyern.exhale.ui.component.glass.glassLabelGlow
+import com.ozyern.exhale.ui.component.glass.exhaleLens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
@@ -106,6 +112,10 @@ internal fun FoldingTabGroup(
     content: @Composable RowScope.() -> Unit,
 ) {
     val isLightTheme = !com.ozyern.exhale.ui.component.glassUsesDarkAppearance()
+    // Labels on the dock glass: a soft glow behind the glyphs where the glass alone falls short.
+    val labelGlow = Modifier.glassLabelGlow(
+        com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Dock).contrast,
+    )
     val tabsBackdrop = rememberLayerBackdrop()
     val widthPx = remember { mutableFloatStateOf(0f) }
     val onSelected by rememberUpdatedState(onTabSelected)
@@ -130,51 +140,42 @@ internal fun FoldingTabGroup(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
+        val haptics = com.ozyern.exhale.ui.theme.LocalOHaptics.current
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
         var settleFromDrag by remember { mutableStateOf(false) }
-        val dampedDragAnimation = remember(animationScope, tabsCount) {
-            DampedDragAnimation(
+        // When the last tab tap landed: a selection change right after it is the user's, and its
+        // arrival plays SELECT. A change from elsewhere (back, a deep link) travels silently.
+        var lastTapUptime by remember { mutableStateOf(0L) }
+        val restHeightDp = (height - 8.dp).value
+        // liquid_glass_easy's LiquidGlassAnimatedNavBar + LiquidGlassLensMotion, shared with the
+        // classic dock (see LiquidPillMotion for the constants and the two deliberate departures).
+        val dampedDragAnimation = remember(animationScope, tabsCount, isLtr) {
+            com.ozyern.exhale.ui.component.classicdock.LiquidPillMotion(
                 animationScope = animationScope,
                 initialValue = selectedTabIndex().toFloat(),
                 valueRange = 0f..(tabsCount - 1).coerceAtLeast(0).toFloat(),
-                visibilityThreshold = 0.001f,
-                initialScale = 1f,
-                // As Apple Music's: held, the slot becomes a wide, low capsule that rises just past
-                // the bar's edges, not a near-round bubble towering over it (it was 78/56 both ways).
-                // A gentle swell, not a bubble: held, the slot grows a little wider than its tab and
-                // only just taller, so it stays inside the bar instead of spilling over its edges.
-                // The lens: held, the slot becomes a round glass about the bar's own height,
-                // standing just past its edges (the width is made round in slotGrowth below).
-                pressedScale = 1f,
-                pressedScaleY = 1.16f,
-                // The dock moves slowly and lands softly: the slot glides to its tab with a
-                // hint of overshoot. The lens, though, goes down at once on release, as the
-                // reference's does (within a frame or two); on slow springs it sat swollen over the
-                // new tab for most of a second after the finger had left.
-                valueStiffness = DockSettleStiffness,
-                valueDampingRatio = DockSettleDamping,
-                pressStiffness = LensPressStiffness,
-                scaleStiffness = LensShapeStiffness,
-                dragFollowStiffness = DockFollowStiffness,
+                cellWidthDp = { tabWidth() / density.density },
+                // The package's pillGrowHeight: the lifted lens stands 12 taller, same aspect.
+                liftedScale = (restHeightDp + LensLiftDp) / restHeightDp,
                 onDragStarted = {},
                 onDragStopped = {
-                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    // The nearest tab, or for a flick the tab it is heading for; the lens keeps the
+                    // finger's velocity on its way there.
+                    val targetIndex = landingIndex()
+                    updateValue(targetIndex.toFloat())
                     // Releasing on the current tab still navigates: it is how a detail screen returns to its tab root.
                     if (targetIndex == currentIndex) onSelected(targetIndex)
-                    // The drag's own release deflates the lens; the glide onto the tab must not
-                    // press it again (that swelled it back up over the new tab).
                     settleFromDrag = targetIndex != currentIndex
                     currentIndex = targetIndex
-                    animateToValue(targetIndex.toFloat(), pressed = false)
                     animationScope.launch { offsetAnimation.animateTo(0f, spring(0.8f, 90f, 0.5f)) }
                 },
                 onDrag = { _, dragAmount ->
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidth() * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
-                    )
+                    val step = tabWidth()
+                    if (step > 0f) dragBy(dragAmount.x / step * if (isLtr) 1f else -1f)
                     animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
                 },
+                onTabCrossed = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Tick) },
+                onLanded = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Select) },
             )
         }
         LaunchedEffect(Unit) {
@@ -186,7 +187,12 @@ internal fun FoldingTabGroup(
                 .collectLatest { index ->
                     val fromDrag = settleFromDrag
                     settleFromDrag = false
-                    dampedDragAnimation.animateToValue(index.toFloat(), pressed = !fromDrag)
+                    // A release is already travelling (with its velocity); a tap or a change from
+                    // elsewhere lifts, travels and lands like the package's _animateTo.
+                    if (!fromDrag) {
+                        val tapped = android.os.SystemClock.uptimeMillis() - lastTapUptime < TapToSelectionMs
+                        dampedDragAnimation.animateToValue(index.toFloat(), user = tapped)
+                    }
                     if (index != selectedTabIndex()) onSelected(index)
                 }
         }
@@ -213,7 +219,15 @@ internal fun FoldingTabGroup(
                 Modifier
                     .graphicsLayer { translationX = panelOffset }
                     .clip(ContinuousCapsule)
+                    .pointerInput(Unit) {
+                        // Observe taps on the tabs (never consumed): see lastTapUptime.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            lastTapUptime = android.os.SystemClock.uptimeMillis()
+                        }
+                    }
                     .then(interactiveHighlight.modifier)
+                    .then(labelGlow)
                     .height(height)
                     .fillMaxWidth()
                     .padding(4.dp),
@@ -227,7 +241,8 @@ internal fun FoldingTabGroup(
         // magnified, so the tab under the lens reads through the glass instead of vanishing.
         val lensGlyphColor = if (isLightTheme) Color.Black else Color.White
         CompositionLocalProvider(
-            LocalLiquidBottomTabScale provides { lerp(1f, 1.12f, dampedDragAnimation.pressProgress) },
+            // The lens magnifies the tab under it by the material's lens magnification (~1.1x).
+            LocalLiquidBottomTabScale provides { lerp(1f, LensMagnification, dampedDragAnimation.pressProgress.fastCoerceIn(0f, 1f)) },
         ) {
             Row(
                 Modifier
@@ -263,16 +278,12 @@ internal fun FoldingTabGroup(
                     else size.width - (dampedDragAnimation.value + 1f) * tabWidth() + panelOffset
             }
         val slotGrowth = Modifier.layout { measurable, constraints ->
-            val velocity = dampedDragAnimation.velocity / 10f
-            // A hint of stretch with speed; more read as the slot wobbling like jelly.
-            val scaleX = dampedDragAnimation.scaleX / (1f - (velocity * 0.35f).fastCoerceIn(-0.1f, 0.1f))
-            val scaleY = dampedDragAnimation.scaleY * (1f - (velocity * 0.12f).fastCoerceIn(-0.06f, 0.06f))
+            // The package's pill: the lift envelope (two per-axis springs) times the acceleration
+            // squash, same aspect as at rest. No circle morph.
             val width = constraints.maxWidth
             val slotHeight = constraints.maxHeight
-            val grownHeight = (slotHeight * scaleY).roundToInt().coerceAtLeast(1)
-            // Capsule at rest, a circle while held: the lens dragged across the tabs.
-            val press = dampedDragAnimation.pressProgress.fastCoerceIn(0f, 1f)
-            val grownWidth = lerp(width * scaleX, grownHeight.toFloat(), press).roundToInt().coerceAtLeast(1)
+            val grownHeight = (slotHeight * dampedDragAnimation.scaleY).roundToInt().coerceAtLeast(1)
+            val grownWidth = (width * dampedDragAnimation.scaleX).roundToInt().coerceAtLeast(1)
             val child = measurable.measure(Constraints.fixed(grownWidth, grownHeight))
             layout(width, slotHeight) {
                 child.placeRelative((width - grownWidth) / 2, (slotHeight - grownHeight) / 2)
@@ -321,33 +332,13 @@ internal fun FoldingTabGroup(
                 .height(height - 8.dp)
                 .fillMaxWidth(1f / tabsCount)
                 .then(slotGrowth)
-                .drawBackdrop(
+                // The shared material's lens: clear, brighter than the bar, ~1.1x magnification, no
+                // dark fill or inner shadow. At rest, the package's faint light selection fill.
+                .exhaleLens(
+                    shape = ContinuousCapsule,
                     backdrop = pressedBackdrop,
-                    shape = { ContinuousCapsule },
-                    effects = {
-                        vibrancy()
-                        blur(8.dp.toPx() * (1f - dampedDragAnimation.pressProgress.coerceIn(0f, 1f)))
-                        slotLens()
-                    },
-                    highlight = { Highlight.Default.copy(alpha = dampedDragAnimation.pressProgress) },
-                    shadow = { Shadow(alpha = dampedDragAnimation.pressProgress) },
-                    innerShadow = {
-                        val progress = dampedDragAnimation.pressProgress
-                        InnerShadow(radius = 6.dp * progress, alpha = 0.45f * progress)
-                    },
-                    onDrawSurface = {
-                        val progress = dampedDragAnimation.pressProgress
-                        drawRect(containerColor, alpha = 1f - progress)
-                        drawRect(
-                            if (isLightTheme) Color.Black.copy(0.1f) else Color.White.copy(0.1f),
-                            alpha = 1f - progress,
-                        )
-                        // A faint clear sheen, the glass itself: lighter than the bar, never opaque.
-                        drawRect(
-                            if (isLightTheme) Color.White.copy(alpha = 0.22f * progress)
-                            else Color.White.copy(alpha = 0.08f * progress),
-                        )
-                    },
+                    progress = { dampedDragAnimation.pressProgress },
+                    restFill = if (isLightTheme) Color.Black.copy(alpha = 0.07f) else Color.White.copy(alpha = RestPillAlpha),
                 )
         )
         Box(
@@ -368,16 +359,19 @@ internal fun FoldingTabGroup(
     }
 }
 
-/** The slot's glide to a tab: about two thirds of a second, landing with a slight overshoot. */
-private const val DockSettleStiffness = 85f
-/** How fast the lens swells on a press and goes down on release (the reference's is 1000). */
-private const val LensPressStiffness = 600f
-/** How fast the lens changes shape (the reference's is 250). */
-private const val LensShapeStiffness = 250f
-private const val DockSettleDamping = 0.8f
+/** liquid_glass_easy's pillGrowHeight (logical px there, dp here). */
+private const val LensLiftDp = 12f
 
-/** While dragged the slot trails the finger by a beat rather than sticking to it. */
-private const val DockFollowStiffness = 140f
+/** The lens magnification, GlassRole.Lens's (~1.1x). */
+private val LensMagnification = com.ozyern.exhale.designsystem.glass.GlassMaterial.spec(
+    com.ozyern.exhale.designsystem.glass.GlassRole.Lens,
+).magnification
+
+/** liquid_glass_easy's rest pill, white at 0x26 (15%). */
+private const val RestPillAlpha = 0x26 / 255f
+
+/** A selection change this soon after a tap on the tabs is that tap's. */
+private const val TapToSelectionMs = 600L
 
 /**
  * How strongly the selected tab shows its accent, 0..1: it fades while the glass slot is held, so

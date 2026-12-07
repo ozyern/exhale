@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.LocalPlayerConnection
-import com.ozyern.exhale.constants.AppleMusicLyricsBlurKey
+import com.ozyern.exhale.constants.StudioLyricsBlurKey
 import com.ozyern.exhale.constants.LyricsRomanizeAsMainKey
 import com.ozyern.exhale.lyrics.LyricsEntry
 import com.ozyern.exhale.lyrics.wordsWithSpacing
@@ -133,7 +133,7 @@ fun MetroLyricsLine(
     expressiveAccent: Color,
     modifier: Modifier = Modifier
 ) {
-    val (appleMusicLyricsBlur) = rememberPreference(AppleMusicLyricsBlurKey, true)
+    val (studioLyricsBlur) = rememberPreference(StudioLyricsBlurKey, true)
     val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, true)
     
     val romanizedTextState by entry.romanizedTextFlow.collectAsStateWithLifecycle()
@@ -145,7 +145,7 @@ fun MetroLyricsLine(
     val mainText = if (entry.isBackground) mainTextRaw?.removePrefix("(")?.removeSuffix(")") ?: "" else mainTextRaw ?: ""
     val subText = if (entry.isBackground) subTextRaw?.removePrefix("(")?.removeSuffix(")") else subTextRaw
     
-    val targetBlur = if (!appleMusicLyricsBlur || !isAutoScrollActive || isActive || !isSynced || isSelectionModeActive) {
+    val targetBlur = if (!studioLyricsBlur || !isAutoScrollActive || isActive || !isSynced || isSelectionModeActive) {
         0f
     } else {
         when (distanceFromCurrent) {

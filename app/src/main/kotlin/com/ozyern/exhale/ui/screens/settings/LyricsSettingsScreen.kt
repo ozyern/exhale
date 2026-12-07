@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ozyern.exhale.R
-import com.ozyern.exhale.constants.AppleMusicLyricsBlurKey
+import com.ozyern.exhale.constants.StudioLyricsBlurKey
 import com.ozyern.exhale.constants.LyricsGlowEffectKey
 import com.ozyern.exhale.constants.FlamingoBrightSingingWordsKey
 import com.ozyern.exhale.constants.FlamingoWordSwellKey
@@ -69,7 +69,7 @@ fun LyricsSettingsScreen(navController: NavController) {
     val (glowColorInt, onGlowColorChange) = rememberPreference(FlamingoGlowColorKey, defaultValue = Color.White.toArgb())
     val glowColor = Color(glowColorInt)
     var showGlowColorPicker by rememberSaveable { mutableStateOf(false) }
-    val (appleBlur, onAppleBlurChange) = rememberPreference(AppleMusicLyricsBlurKey, defaultValue = true)
+    val (appleBlur, onAppleBlurChange) = rememberPreference(StudioLyricsBlurKey, defaultValue = true)
     val (standardBlur, onStandardBlurChange) = rememberPreference(LyricsStandardBlurKey, defaultValue = false)
 
     if (showGlowColorPicker) {
@@ -206,15 +206,15 @@ fun LyricsSettingsScreen(navController: NavController) {
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.apple_music_lyrics_blur)) },
-                    description = { Text(stringResource(R.string.apple_music_lyrics_blur_desc)) },
+                    title = { Text(stringResource(R.string.studio_lyrics_blur)) },
+                    description = { Text(stringResource(R.string.studio_lyrics_blur_desc)) },
                     trailingContent = { Switch(checked = appleBlur, onCheckedChange = onAppleBlurChange) },
                     onClick = { onAppleBlurChange(!appleBlur) },
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.standard_lyrics_blur)) },
-                    description = { Text(stringResource(R.string.apple_music_lyrics_blur_desc)) },
+                    description = { Text(stringResource(R.string.studio_lyrics_blur_desc)) },
                     trailingContent = { Switch(checked = standardBlur, onCheckedChange = onStandardBlurChange) },
                     onClick = { onStandardBlurChange(!standardBlur) },
                 ),

@@ -109,7 +109,7 @@ import com.ozyern.exhale.ui.component.ColorPickerDialog
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.GlassEffectConfig
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
-import com.ozyern.exhale.ui.component.LocalAppleMusicUi
+import com.ozyern.exhale.ui.component.LocalStudioUi
 import com.ozyern.exhale.ui.screens.Screens
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
@@ -1051,7 +1051,7 @@ private fun GlassLivePreview(
 ) {
     val previewBackdrop = rememberLayerBackdrop()
     val pillShape = ContinuousRoundedRectangle(percent = 50)
-    val appleMusicUi = LocalAppleMusicUi.current
+    val studioUi = LocalStudioUi.current
 
     // Same source PlayerThemeScreen previews from: whatever is actually playing.
     val playerConnection = LocalPlayerConnection.current
@@ -1156,7 +1156,7 @@ private fun GlassLivePreview(
                             // the preview reports the bar's true proportions.
                             Icon(
                                 painter = painterResource(
-                                    screen.icon(appleMusicUi)
+                                    screen.icon(studioUi)
                                 ),
                                 contentDescription = null,
                                 tint = if (selected) config.textColor else Color.White,
@@ -1184,7 +1184,7 @@ private fun GlassLivePreview(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(Screens.Search.icon(appleMusicUi)),
+                        painter = painterResource(Screens.Search.icon(studioUi)),
                         contentDescription = null,
                         tint = config.textColor,
                         modifier = Modifier.size(26.dp),

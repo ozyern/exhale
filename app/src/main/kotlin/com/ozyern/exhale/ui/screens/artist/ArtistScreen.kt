@@ -218,7 +218,7 @@ import com.ozyern.exhale.ui.component.floatingtabbar.gooey
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
-/** Apple Music artist page type: white, with the secondary tiers as plain alpha steps. */
+/** Studio artist page type: white, with the secondary tiers as plain alpha steps. */
 private val ArtistTextTiers = listOf(
     Color.White,
     Color.White.copy(alpha = 0.6f),
@@ -402,7 +402,7 @@ fun ArtistScreen(
     ) {
     val contentWidth = maxWidth
     val wideArtistHeader = maxWidth > maxHeight && maxWidth >= 600.dp
-    // Tab view: a full-bleed photo that takes most of the first screen, like Apple Music on iPad.
+    // Tab view: a full-bleed photo that takes most of the first screen, like the reference design on iPad.
     val fullBleedHeroHeight = (maxHeight * 0.72f).coerceIn(380.dp, 820.dp)
     // Only Apple supplies wide art; a YouTube-only artist gets the square hero instead of a cropped wide one.
     val wideHero = inTabView && (appleLoading || appleArtist?.hero != null)
@@ -1592,7 +1592,7 @@ private const val MaxEssentialAlbums = 3
 
 /**
  * One of Apple's Essential Albums: a large cover, the title, Apple's short note on it in two lines,
- * and a chevron — a row, not a card, as Apple Music draws it.
+ * and a chevron — a row, not a card, as the reference design draws it.
  */
 @Composable
 private fun EssentialAlbumRow(

@@ -65,7 +65,7 @@ import androidx.navigation.NavController
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.PlayerIconsKey
-import com.ozyern.exhale.constants.UseAppleMusicPlayerKey
+import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.constants.V2PlayerIconsKey
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.player.customize.DiyOrientation
@@ -107,7 +107,7 @@ fun PlayerIconsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val iconWriteMutex = remember { Mutex() }
-    val (useAppleMusicPlayer, _) = rememberPreference(UseAppleMusicPlayerKey, defaultValue = true)
+    val (useStudioPlayer, _) = rememberPreference(UseStudioPlayerKey, defaultValue = true)
     val (json) = rememberPreference(PlayerIconsKey, defaultValue = "{}")
     val v1Set = remember(json) { PlayerIconSet.fromJson(json) }
     val (v2Json) = rememberPreference(V2PlayerIconsKey, defaultValue = "{}")
@@ -291,7 +291,7 @@ fun PlayerIconsScreen(
                 )
             }
 
-            if (useAppleMusicPlayer) {
+            if (useStudioPlayer) {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.v2_player_icons),

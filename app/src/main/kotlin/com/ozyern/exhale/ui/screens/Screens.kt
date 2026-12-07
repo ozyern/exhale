@@ -26,13 +26,13 @@ sealed class Screens(
     @StringRes val titleId: Int,
     val route: String,
     @DrawableRes val icon: Int,
-    // SF Symbols-style lookalike used when the Apple Music UI style is active.
+    // SF Symbols-style lookalike used when the Studio UI style is active.
     // Defaults to the classic icon, so a destination only names this when it
     // actually has a distinct iOS drawing.
     @DrawableRes val iosIcon: Int = icon,
 ) {
     /** The icon to draw for the current UI style. */
-    fun icon(appleMusicUi: Boolean): Int = if (appleMusicUi) iosIcon else icon
+    fun icon(studioUi: Boolean): Int = if (studioUi) iosIcon else icon
 
     object Home : Screens(
         titleId = R.string.home,

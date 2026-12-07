@@ -38,7 +38,7 @@ export const RELEASE_304 = {
 
   title: 'Exhale 1.0.304',
 
-  dek: 'The whole app rebuilt in Apple Music’s shape, music that plays with no network at all, updates that install themselves, and a long list of things that had been quietly wrong.',
+  dek: 'The whole app rebuilt in a new shape, music that plays with no network at all, updates that install themselves, and a long list of things that had been quietly wrong.',
 
   /** Read off `app/build.gradle.kts` and the signed universal APK. */
   facts: [
@@ -65,7 +65,7 @@ export const RELEASE_304 = {
       id: 'home',
       kicker: 'Home',
       title: 'It leads with what you play.',
-      body: 'Top Picks for You is built from your own listening and says why each one is there. Underneath it, Recently Played — at Apple Music’s type sizes and shelf rhythm, because a shelf that is nearly the right size reads as a copy of one.',
+      body: 'Top Picks for You is built from your own listening and says why each one is there. Underneath it, Recently Played, set at one type size and shelf rhythm across the app.',
       shot: SHOT304.home,
       caption: 'Home on the 1.0.304 build. Every recommendation names the artist it came from.',
     },
@@ -146,7 +146,7 @@ export const RELEASE_304 = {
     {
       group: 'Improved',
       items: [
-        'Home, the queue, menus, settings, the artist page and the charts, in Apple Music’s shape.',
+        'Home, the queue, menus, settings, the artist page and the charts, in the new shape.',
         'Album and Downloads open on their cover, edge to edge.',
         'The equalizer, tempo, sleep timer and details panels use the app’s own controls.',
         'Outputs names devices the way their makers do, not by model number.',

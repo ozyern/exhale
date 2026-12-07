@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.isSpecified
  * A screen's large title, rendered as the first item of its list or grid.
  *
  * Pairs with [CollapsedTitleBar]: the large title scrolls away with the
- * content while the compact bar fades in over it, which is the iOS/Apple Music
+ * content while the compact bar fades in over it, which is the iOS
  * large-title behaviour. It is built this way rather than on `LargeTopAppBar`
  * because these screens put a [HeroBackground] behind the list — the artwork
  * has to scroll *with* the content, which a top-bar slot cannot do.

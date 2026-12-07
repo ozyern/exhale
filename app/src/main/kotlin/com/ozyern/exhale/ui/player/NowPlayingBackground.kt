@@ -155,7 +155,7 @@ fun NowPlayingBackground(
     videoLook: CanvasVideoLook? = null,
     /**
      * Whether Exhale's bled artwork may show. The player passes "fully open and not morphing", so
-     * the open and close animations play over Convx's own ground, untouched, and the bleed fades
+     * The open and close animations play over the app's own ground, untouched, and the bleed fades
      * in only once the player has settled.
      */
     bleedVisible: () -> Boolean = { true },

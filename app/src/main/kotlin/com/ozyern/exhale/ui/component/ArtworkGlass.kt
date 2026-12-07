@@ -61,20 +61,24 @@ fun UpdateArtwork(backdrop: LayerBackdrop, modifier: Modifier = Modifier, dim: F
 }
 
 /**
- * Frosted glass over [backdrop]: what is behind the pane blurred to colour, its saturation
- * lifted, a film of [tint] over it and a bright hairline round the rim.
+ * Glass over [backdrop], on the shared material's numbers ([GlassMaterial], header role): what is
+ * behind blurred and saturated, the material's light tint (white over the near-black pages these
+ * cards sit on, never a dark film), its bright rim and inner top highlight. Kept on the backdrop
+ * library these screens record their own page with; the old [tint], [blur] and [rim] arguments are
+ * ignored.
  *
- * Where the phone cannot run the shader the glass is made with, the film alone, heavier: the
- * card as it was before it was glass.
+ * Where the phone cannot run the shader, the same tint at the material's flat-tier body.
  */
 @Composable
 fun Modifier.frostedGlass(
     backdrop: LayerBackdrop?,
     shape: Shape,
-    tint: Color = Color(0xFF17131D).copy(alpha = 0.46f),
-    blur: Dp = 30.dp,
-    rim: Float = 0.16f,
+    @Suppress("UNUSED_PARAMETER") tint: Color = Color.Unspecified,
+    @Suppress("UNUSED_PARAMETER") blur: Dp = 0.dp,
+    @Suppress("UNUSED_PARAMETER") rim: Float = 0f,
 ): Modifier {
+    val look = com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Header)
+    val spec = look.spec
     val live = backdrop != null && remember { com.kyant.backdrop.isRuntimeShaderSupported() }
     val pane = if (live) {
         drawBackdrop(
@@ -82,14 +86,23 @@ fun Modifier.frostedGlass(
             shape = { shape },
             effects = {
                 vibrancy()
-                blur(blur.toPx())
+                blur(spec.blurDp.dp.toPx())
             },
-            highlight = { Highlight.Default.copy(alpha = 0.45f) },
-            shadow = { Shadow(alpha = 0.28f) },
-            onDrawSurface = { drawRect(tint) },
+            highlight = { Highlight.Default.copy(alpha = spec.rimAlpha) },
+            shadow = { Shadow(alpha = spec.shadowAlpha) },
+            onDrawSurface = {
+                drawRect(look.tint)
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = spec.innerGlowAlpha),
+                        0.45f to Color.White.copy(alpha = spec.innerGlowAlpha * 0.25f),
+                        1f to Color.Transparent,
+                    ),
+                )
+            },
         )
     } else {
-        clip(shape).background(tint.copy(alpha = (tint.alpha + 0.34f).coerceAtMost(0.92f)))
+        clip(shape).background(look.tint.copy(alpha = maxOf(look.tint.alpha, com.ozyern.exhale.designsystem.glass.GlassMaterial.FlatTintAlpha)))
     }
-    return pane.border(0.8.dp, Color.White.copy(alpha = rim), shape)
+    return pane.border(0.8.dp, Color.White.copy(alpha = spec.rimAlpha * 0.5f), shape)
 }

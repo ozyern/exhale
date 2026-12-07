@@ -430,7 +430,7 @@ internal sealed interface HomePop {
 }
 
 /**
- * Apple Music's hold-to-pop on a Home tile ([AppleContextMenu]): the tile sinks, lifts
+ * The reference design's hold-to-pop on a Home tile ([AppleContextMenu]): the tile sinks, lifts
  * into a preview card, and the menu grows under it. Tapping still opens the item.
  */
 @Composable

@@ -471,7 +471,7 @@ internal fun EspressoPlayerScreen(
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
-                // What is decoding now, read as the Apple Music player's badge reads it: the live
+                // What is decoding now, read as the Studio player's badge reads it: the live
                 // format, with the stored row only where it agrees with it. The row alone went
                 // stale -- a download or another source rewrites it -- and this said AAC 320 kbps
                 // while the other player, rightly, said Lossless.

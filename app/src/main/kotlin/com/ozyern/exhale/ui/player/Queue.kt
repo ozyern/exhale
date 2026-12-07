@@ -590,7 +590,7 @@ fun Queue(
                         ) {
                             Icon(
                                 painter = painterResource(
-                                    if (isBluetoothConnected) R.drawable.headset_applemusic else R.drawable.speaker_apple
+                                    if (isBluetoothConnected) R.drawable.headset_studio else R.drawable.speaker_apple
                                 ),
                                 contentDescription = null,
                                 modifier = Modifier

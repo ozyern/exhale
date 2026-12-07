@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Apple Music style "Now Playing" widget, square (2x2). See the wide variant
+<!-- Studio style "Now Playing" widget, square (2x2). See the wide variant
      for why the background is a runtime bitmap rather than a tinted drawable,
      and why it carries a static src for the widget picker. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"

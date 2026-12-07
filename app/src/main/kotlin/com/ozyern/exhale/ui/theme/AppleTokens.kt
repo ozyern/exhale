@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Apple Music design tokens — single source of truth for colors, shapes, motion, and contrast helpers.
+ * Studio design tokens — single source of truth for colors, shapes, motion, and contrast helpers.
  */
 object AppleTokens {
     val AccentRed = ExhaleDesignTokens.Colors.AccentRed

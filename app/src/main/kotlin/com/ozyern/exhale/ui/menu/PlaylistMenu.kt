@@ -74,6 +74,7 @@ import com.ozyern.exhale.library.ObservePlaylists
 import com.ozyern.exhale.library.LocalPlaylistSongDataSource
 import com.ozyern.exhale.library.LocalPlaylistSong
 import com.ozyern.exhale.library.PlaylistCommands
+import com.ozyern.exhale.library.uploadPlaylistToYouTube
 import com.ozyern.exhale.library.PendingPlaylistDeletionRepository
 import com.ozyern.exhale.library.PlaylistDetail
 import com.ozyern.exhale.library.PlaylistOrder
@@ -692,21 +693,13 @@ fun PlaylistMenu(
                                     isSyncComplete = false
                                     coroutineScope.launch(Dispatchers.IO) {
                                         try {
-                                            val browseId = createPlaylistWithRetry(currentPlaylist.name)
-                                            playlistCommands.linkPlaylistToRemote(playlist.id, browseId)
-                                            var successCount = 0
-                                            songs.forEachIndexed { index, song ->
-                                                val result = YouTube.addToPlaylist(browseId, song.id)
-                                                if (result.isSuccess) {
-                                                    successCount++
-                                                } else {
-                                                    result.exceptionOrNull()?.let(::reportException)
-                                                }
-                                                withContext(Dispatchers.Main) {
-                                                    syncedCount = index + 1
-                                                }
-                                                kotlinx.coroutines.delay(200)
-                                            }
+                                            val successCount = uploadPlaylistToYouTube(
+                                                playlistId = playlist.id,
+                                                name = currentPlaylist.name,
+                                                songIds = songs.map { it.id },
+                                                playlistCommands = playlistCommands,
+                                                onProgress = { done -> withContext(Dispatchers.Main) { syncedCount = done } },
+                                            )
                                             kotlinx.coroutines.withContext(Dispatchers.Main) {
                                                 if (successCount == songs.size) {
                                                     Toast.makeText(
@@ -827,19 +820,6 @@ fun PlaylistMenu(
                     )
                 }
             }
-        }
-    }
-}
-
-private suspend fun createPlaylistWithRetry(name: String): String {
-    var attempts = 0
-    while (true) {
-        try {
-            return YouTube.createPlaylist(name)
-        } catch (e: Exception) {
-            attempts++
-            if (attempts >= 3) throw e
-            kotlinx.coroutines.delay(1000)
         }
     }
 }

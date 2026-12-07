@@ -38,13 +38,16 @@ val V2PlayerIconsKey = stringPreferencesKey("v2PlayerIcons")
 /** JSON sticker arrangement drawn over the player. See ui/player/customize/DiyLayout.kt. */
 val DiyLayoutKey = stringPreferencesKey("diyLayout")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
+
+/** The app's Haptic feedback switch (OHaptics); the system's Touch feedback setting also applies. */
+val HapticsEnabledKey = booleanPreferencesKey("hapticsEnabled")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
 val PureBlackMiniPlayerKey = booleanPreferencesKey("pureBlackMiniPlayer")
 val MiniPlayerOutlineKey = booleanPreferencesKey("miniPlayerOutline")
-val UseAppleMusicPlayerKey = booleanPreferencesKey("useAppleMusicPlayer")
+val UseStudioPlayerKey = booleanPreferencesKey("useAppleMusicPlayer")
 
 val ShowPlayerThumbnailShadowKey = booleanPreferencesKey("showPlayerThumbnailShadow")
 val PlayerThumbnailShadowElevationKey = floatPreferencesKey("playerThumbnailShadowElevation")
@@ -115,7 +118,7 @@ enum class PlayerLook {
 }
 
 val PlayerLookKey = stringPreferencesKey("playerLook")
-/** Apple Music v2 opens full bleed until someone picks square artwork. */
+/** Studio v2 opens full bleed until someone picks square artwork. */
 val DefaultPlayerLook = PlayerLook.HERO
 val ShowUpNextKey = booleanPreferencesKey("showUpNext")
 /** Tab view only: caps the expanded player to a phone-like width instead of stretching
@@ -613,7 +616,7 @@ enum class PlayerBackgroundStyle {
     GRADIENT,
     BLUR,
     GLOW_ANIMATED,
-    APPLE_MUSIC,
+    STUDIO,
     LIVE_MESH,
     /**
      * the reference app's Now Playing backdrop: four colour blobs sampled off the sleeve, blurred
@@ -684,7 +687,7 @@ val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
 val FlamingoBrightSingingWordsKey = booleanPreferencesKey("flamingoBrightSingingWords")
 val FlamingoWordSwellKey = booleanPreferencesKey("flamingoWordSwell")
 val FlamingoGlowColorKey = intPreferencesKey("flamingoGlowColor")
-val AppleMusicLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
+val StudioLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
 val LyricsStandardBlurKey = booleanPreferencesKey("lyricsStandardBlur")
 
 val LiquidGlassGlobalEnabledKey = booleanPreferencesKey("liquidGlassGlobalEnabled")
@@ -745,7 +748,7 @@ val OneTapFullscreenLyricsKey = booleanPreferencesKey("oneTapFullscreenLyrics")
 /** Controls collapse toward the top by default; false collapses them toward the bottom. */
 val FullscreenLyricsCollapseTopKey = booleanPreferencesKey("fullscreenLyricsCollapseTop")
 val HideVolumeBarKey = booleanPreferencesKey("hideVolumeBar")
-val AppleMusicUiKey = booleanPreferencesKey("appleMusicUi")
+val StudioUiKey = booleanPreferencesKey("appleMusicUi")
 /** Shows a multi-icon tab row instead of the simple mini bar. Off by default. */
 val MiniBarTabStyleKey = booleanPreferencesKey("miniBarTabStyle")
 
@@ -802,7 +805,7 @@ val HomeBackgroundEnabledKey = booleanPreferencesKey("homeBackgroundEnabled")
 /** Exhale master's live background behind Home: the playing song's artwork, moving slowly. */
 val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
 
-/** The same live background under the Apple Music v2 and Espresso players. */
+/** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
 val HomeBackgroundPathKey = stringPreferencesKey("homeBackgroundPath")
 
@@ -855,15 +858,15 @@ enum class LyricsAnimationStyle {
     GLOW,
     SLIDE,
     KARAOKE,
-    APPLE,
-    APPLE_V2,
+    STUDIO,
+    STUDIO_V2,
     STANDARD,
     EXHALE_1,
     LYRICS_V2,
     METRO_LYRICS,
 
     /**
-     * the reference app's treatment: Apple Music's karaoke view, rendered by
+     * The reference app's treatment: the reference design's karaoke view, rendered by
      * `com.mocharealm.accompanist:lyrics-ui`. The only style that animates the whole
      * column rather than one line at a time, which is what the smooth catch-up scroll,
      * the depth-of-field falloff and duet (left/right) alignment all need.

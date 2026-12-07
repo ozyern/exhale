@@ -199,9 +199,9 @@
     <string name="general_settings">Paramètres généraux</string>
 
 	<string name="player_background_style">Style d\'arrière-plan du lecteur</string>
-    <string name="apple_music_player_v17">Lecteur Apple Music V17 (Bêta)</string>
-    <string name="apple_music_player_v17_description">Disposition alternative du lecteur en plein écran dans le style Apple Music. Les autocollants personnalisés ne sont pas affichés lorsque cette option est active.</string>
-    <string name="apple_music_player_v17_options">Options du lecteur Apple Music V17</string>
+    <string name="studio_player_v17">Lecteur Studio V17 (Bêta)</string>
+    <string name="studio_player_v17_description">Disposition alternative du lecteur en plein écran dans le style Studio. Les autocollants personnalisés ne sont pas affichés lorsque cette option est active.</string>
+    <string name="studio_player_v17_options">Options du lecteur Studio V17</string>
     <string name="player_look">Apparence du lecteur</string>
     <string name="player_look_squared">Carré (Classique)</string>
     <string name="player_look_hero">Hero Blend</string>
@@ -209,7 +209,7 @@
     <string name="show_up_next_desc">Afficher la chanson suivante sous les informations du titre actuel</string>
     <string name="up_next">À suivre</string>
     <string name="v2_player_icons">Icônes du lecteur V2</string>
-    <string name="v2_player_icons_desc">Personnaliser les icônes du lecteur Apple Music V17</string>
+    <string name="v2_player_icons_desc">Personnaliser les icônes du lecteur Studio V17</string>
     <string name="v2_player_icon_play">V2 Lecture</string>
     <string name="v2_player_icon_pause">V2 Pause</string>
     <string name="v2_player_icon_previous">V2 Précédent</string>
@@ -276,8 +276,8 @@
     <string name="player_theme_tilt_vertical">Verticale</string>
     <string name="player_theme_tilt_horizontal">Horizontale</string>
     <string name="player_theme_tilt_diagonal">Diagonale</string>
-    <string name="player_theme_artwork_locked">Apple Music génère ses propres visuels, les formes ne sont donc pas disponibles avec ce mode.</string>
-    <string name="player_theme_artwork_locked_v17">Le lecteur Apple Music V17 utilise sa propre disposition de vignette — Vinyle et Trèfle ne sont pas disponibles.</string>
+    <string name="player_theme_artwork_locked">Studio génère ses propres visuels, les formes ne sont donc pas disponibles avec ce mode.</string>
+    <string name="player_theme_artwork_locked_v17">Le lecteur Studio V17 utilise sa propre disposition de vignette — Vinyle et Trèfle ne sont pas disponibles.</string>
     <string name="slider_style">Barre de recherche</string>
     <string name="slim_navbar">Barre de navigation inférieure compacte</string>
     <string name="auto_playlists">Playlists automatiques</string>
@@ -556,12 +556,12 @@
     <string name="glow">Lueur</string>
     <string name="slide">Glissement</string>
     <string name="karaoke">Karaoké</string>
-    <string name="apple_music_style">Apple Music</string>
-    <string name="apple_music_style_letter">Apple Music V2 (Lettre par lettre)</string>
+    <string name="lyrics_style_studio">Studio</string>
+    <string name="lyrics_style_studio_letter">Studio V2 (Lettre par lettre)</string>
     <string name="lyrics_animation_standard">Standard</string>
     <string name="exhale_1">Exhale (Fluide)</string>
-    <string name="apple_music_lyrics_blur">Flou des paroles Apple Music</string>
-    <string name="apple_music_lyrics_blur_desc">Appliquer un flou sur les lignes de paroles inactives pour un effet de mise au point de qualité</string>
+    <string name="studio_lyrics_blur">Flou des paroles Studio</string>
+    <string name="studio_lyrics_blur_desc">Appliquer un flou sur les lignes de paroles inactives pour un effet de mise au point de qualité</string>
     <string name="lyrics_v2_fluid">Paroles V2 (Fluide)</string>
     <string name="lyrics_animation_metro">MetroLyrics</string>
     <string name="lyrics_text_size">Taille du texte des paroles</string>

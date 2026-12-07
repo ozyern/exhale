@@ -189,7 +189,7 @@ fun SongGridItem(
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
     showIconOnly: Boolean = false,
-    // Apple Music shelves (Home) show the artist alone under a tile.
+    // Studio shelves (Home) show the artist alone under a tile.
     showDuration: Boolean = true,
 ) = GridItem(
     title = {

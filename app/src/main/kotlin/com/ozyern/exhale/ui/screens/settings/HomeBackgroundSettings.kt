@@ -288,7 +288,7 @@ fun HomeBackgroundControls() {
                 IosSettingsItem(
                     icon = painterResource(R.drawable.image),
                     title = { Text("Moving album art in the player") },
-                    description = { Text("The same drifting artwork under the Apple Music v2 and Espresso players.") },
+                    description = { Text("The same drifting artwork under the Studio v2 and Espresso players.") },
                     trailingContent = {
                         Switch(
                             checked = playerLiveArtwork,

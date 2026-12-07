@@ -319,6 +319,9 @@ private const val STATS_WRITE_INTERVAL_MS = 20_000L
 /** How far ahead in play order the queue must run dry before the next page is fetched. */
 private const val LOAD_MORE_LOOKAHEAD = 5
 
+/** An 11-character YouTube video id: what a radio can be seeded from. */
+private val YouTubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class MusicService :
@@ -2866,12 +2869,18 @@ class MusicService :
     }
 
     private fun loadMoreQueueIfNeeded(reason: Int) {
-        val shouldLoadMore = cachedAutoLoadMore &&
+        val nearEnd = cachedAutoLoadMore &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
             remainingInPlayOrder(LOAD_MORE_LOOKAHEAD) <= LOAD_MORE_LOOKAHEAD &&
-            currentQueue.hasNextPage() &&
             !(cachedDisableLoadMoreWhenRepeatAll && player.repeatMode == REPEAT_MODE_ALL)
-        if (!shouldLoadMore) return
+        if (!nearEnd) return
+        if (!currentQueue.hasNextPage()) {
+            // A fixed list (a search result, a Home shelf, an album) has no further page. Keep
+            // playing the way a Top result's radio does: carry on with a radio from the list's
+            // last song. A repeating list loops instead.
+            if (player.repeatMode == Player.REPEAT_MODE_OFF) continueWithRadioFromLast()
+            return
+        }
 
         scope.launch(SilentHandler) {
             val mediaItems = withContext(Dispatchers.IO) {
@@ -2884,6 +2893,53 @@ class MusicService :
                 player.addMediaItems(mediaItems)
             }
         }
+    }
+
+    @Volatile private var continuingWithRadio = false
+
+    /**
+     * Keep playing past the end of a list with no further page: the radio of the last song in play
+     * order becomes the queue's source, its songs (minus any already queued) are appended, and its
+     * own pages carry on from there through [loadMoreQueueIfNeeded].
+     */
+    private fun continueWithRadioFromLast() {
+        if (continuingWithRadio || player.mediaItemCount == 0) return
+        val lastIndex = lastInPlayOrder() ?: return
+        val seedId = player.getMediaItemAt(lastIndex).mediaId
+        // Radio needs a YouTube video id; local files and other sources have none.
+        if (!YouTubeVideoId.matches(seedId)) return
+        val requestVersion = queueRequestVersion
+        continuingWithRadio = true
+        scope.launch(SilentHandler) {
+            try {
+                val radioQueue = YouTubeQueue(endpoint = WatchEndpoint(videoId = seedId))
+                val status = withContext(Dispatchers.IO) {
+                    radioQueue.getInitialStatus()
+                        .filterExplicit(dataStore.get(HideExplicitKey, false))
+                        .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(DataSaverEnabledKey, false))
+                }
+                // A new queue was started meanwhile: it owns what comes next.
+                if (requestVersion != queueRequestVersion || player.playbackState == STATE_IDLE) return@launch
+                val queued = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+                val fresh = status.items.filter { it.mediaId !in queued }
+                if (fresh.isEmpty()) return@launch
+                currentQueue = radioQueue
+                queueSource = PlaybackSource.RADIO
+                // Appending preserves ExoPlayer's shuffle order (see loadMoreQueueIfNeeded).
+                player.addMediaItems(fresh)
+            } catch (_: Exception) {
+                // Recommendations are optional; the list simply ends.
+            } finally {
+                continuingWithRadio = false
+            }
+        }
+    }
+
+    /** The index of the item that plays last, honouring shuffle. */
+    private fun lastInPlayOrder(): Int? {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return null
+        return timeline.getLastWindowIndex(player.shuffleModeEnabled).takeIf { it != androidx.media3.common.C.INDEX_UNSET }
     }
 
     override fun onPlaybackStateChanged(

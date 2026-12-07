@@ -118,7 +118,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 /**
- * A Search category (Apple Music's "Spatial Audio"-style page): the plain page with a
+ * A Search category (the reference design's "Spatial Audio"-style page): the plain page with a
  * glass "‹ Search" back pill and the category's large title collapsing into the bar;
  * the first shelf as large editorial cards (eyebrow, title, line, wide artwork), then
  * every other shelf as its own titled row of 154dp covers. Every card pops Apple's menu

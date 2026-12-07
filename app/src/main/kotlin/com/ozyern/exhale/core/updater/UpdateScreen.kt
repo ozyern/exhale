@@ -187,7 +187,7 @@ fun UpdateScreen(navController: NavHostController, viewModel: UpdateViewModel = 
     }
 }
 
-/** The two buttons on the update card, as Convx draws its large buttons: a light one and a glass one. */
+/** The two buttons on the update card, drawn as the app's large buttons: a light one and a glass one. */
 @Composable
 private fun UpdateCardButton(text: String, primary: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     CupertinoButton(

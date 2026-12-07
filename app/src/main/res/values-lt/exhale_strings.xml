@@ -198,7 +198,7 @@
     <string name="start_radio_desc">Sukurti stotį remiantis šiuo elementu</string>
     <string name="play_next_desc">Pridėti į eilės priekį</string>
     <string name="add_to_queue_desc">Pridėtį į eilės galą</string>
-    <string name="apple_music_style">„Apple Music”</string>
+    <string name="lyrics_style_studio">„Studio”</string>
     <string name="add_to_library_desc">Išsaugoti į biblioteką</string>
     <string name="download_desc">Padaryti pasiekiamą atkūrimui neprisijungus</string>
     <string name="add_to_playlist_desc">Pridėtį į grojaraštį</string>

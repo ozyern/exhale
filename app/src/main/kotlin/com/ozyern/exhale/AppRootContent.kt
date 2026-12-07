@@ -95,7 +95,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ozyern.exhale.constants.AppBackgroundColorKey
 import com.ozyern.exhale.constants.AppBarHeight
-import com.ozyern.exhale.constants.AppleMusicUiKey
+import com.ozyern.exhale.constants.StudioUiKey
 import com.ozyern.exhale.constants.DarkModeKey
 import com.ozyern.exhale.constants.DefaultOpenTabKey
 import com.ozyern.exhale.constants.DockedAccessoryHeight
@@ -133,7 +133,7 @@ import com.ozyern.exhale.ui.component.ListenTogetherOverlay
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import com.ozyern.exhale.ui.component.LocalAppBackdropFrozen
 import com.ozyern.exhale.ui.component.LocalAppMotionFrozen
-import com.ozyern.exhale.ui.component.LocalAppleMusicUi
+import com.ozyern.exhale.ui.component.LocalStudioUi
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalDownloads
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
@@ -215,7 +215,10 @@ import timber.log.Timber
 import java.net.URLDecoder
 
 private const val DIAG_DISABLE_BACKDROP = false
-private const val USE_SHARED_GLASS_POOL = true
+// Off: every glass surface now draws through the shared material (exhaleGlass), which blurs its
+// own sample at its role's radius, so nothing reads the pool any more. Left on, it would keep a
+// full-screen blur pass running every frame for no surface. Removed with the old recipes (stage c).
+private const val USE_SHARED_GLASS_POOL = false
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(
@@ -312,7 +315,7 @@ internal fun AppRootContent(
             val localOnlyMode = navItems.localOnlyMode
             val navigationItems = navItems.navigationItems
             val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
-            val (appleMusicUi) = rememberPreference(AppleMusicUiKey, defaultValue = true)
+            val (studioUi) = rememberPreference(StudioUiKey, defaultValue = true)
             val floatingNavigationItems = navItems.floatingNavigationItems
             // As on master: fold after a real scroll down, open again after a short scroll up
             // anywhere on the page (or on reaching the top), not only back at the top.
@@ -805,7 +808,7 @@ internal fun AppRootContent(
                 // Glass off, or the Transparent style: every exhaleGlass surface draws its flat tier.
                 com.ozyern.exhale.ui.component.glass.LocalReduceTransparency provides glassConfigState.reduceTransparency,
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
-                LocalAppleMusicUi provides appleMusicUi,
+                LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
                 LocalAppBackdrop provides appBackdrop,
                 LocalIosBackdrop provides appBackdrop,
@@ -1183,8 +1186,8 @@ internal fun AppRootContent(
                 ) {
                     if (!showRail && !showSettingDialoge && currentRoute?.startsWith("settings/") != true && AppRoutePolicy.showsPlayer(currentRoute)) {
                         Box(Modifier.fillMaxSize()) {
-                            // Apple Music-style progressive scrim
-                            if (appleMusicUi && isGlassAllowed()) {
+                            // Studio-style progressive scrim
+                            if (studioUi && isGlassAllowed()) {
                                 val chromeBackground = if (LocalAmbientDarkChrome.current.value) {
                                     LocalAmbientBackgroundColor.current.value
                                 } else baseBg

@@ -1,4 +1,4 @@
-// The classic dock, kept as it was before the Convx 2.0.4 port so it stays selectable in
+// The classic dock, kept as it was before the 2.0.4 dock port so it stays selectable in
 // Settings > Appearance > Dock style. Only the package moved.
 /*
  * Exhale Project Original (2026)

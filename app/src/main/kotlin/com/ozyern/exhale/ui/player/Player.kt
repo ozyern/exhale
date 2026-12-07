@@ -217,7 +217,7 @@ import com.ozyern.exhale.constants.SliderStyleKey
 import com.ozyern.exhale.constants.SwipeLyricsKey
 import com.ozyern.exhale.constants.ThumbnailCornerRadius
 import com.ozyern.exhale.constants.ThumbnailRoundedShape
-import com.ozyern.exhale.constants.UseAppleMusicPlayerKey
+import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.constants.UseNewPlayerDesignKey
 import com.ozyern.exhale.constants.ShowAudioQualityBadgeKey
 import com.ozyern.exhale.db.entities.LyricsEntity
@@ -361,14 +361,14 @@ fun BottomSheetPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
 
     // Both player styles use the same sheet and drag gestures.
-    val (useAppleMusicPlayer) = rememberPreference(UseAppleMusicPlayerKey, defaultValue = true)
+    val (useStudioPlayer) = rememberPreference(UseStudioPlayerKey, defaultValue = true)
     // Espresso is a player style of its own, in the Vinyl design's place: picked as the Vinyl
     // artwork style on the classic player.
     val (espressoArtworkStyle) = com.ozyern.exhale.utils.rememberEnumPreference(
         com.ozyern.exhale.constants.PlayerArtworkStyleKey,
         defaultValue = com.ozyern.exhale.constants.PlayerArtworkStyle.CARD,
     )
-    val espressoPlayer = !useAppleMusicPlayer && espressoArtworkStyle == com.ozyern.exhale.constants.PlayerArtworkStyle.VINYL
+    val espressoPlayer = !useStudioPlayer && espressoArtworkStyle == com.ozyern.exhale.constants.PlayerArtworkStyle.VINYL
     val v2Look by rememberEnumPreference(com.ozyern.exhale.constants.PlayerLookKey, com.ozyern.exhale.constants.DefaultPlayerLook)
 
     // Shared between the background slot (BackgroundVideoView polls into it) and the
@@ -633,7 +633,7 @@ fun BottomSheetPlayer(
             PlayerBackgroundStyle.BLUR -> Color.White
             PlayerBackgroundStyle.GRADIENT -> Color.White
             PlayerBackgroundStyle.GLOW_ANIMATED -> Color.White
-            PlayerBackgroundStyle.APPLE_MUSIC -> Color.White
+            PlayerBackgroundStyle.STUDIO -> Color.White
             PlayerBackgroundStyle.LIVE_MESH -> Color.White
             PlayerBackgroundStyle.FLUID_MESH -> Color.White
             PlayerBackgroundStyle.GLASS -> Color.White
@@ -648,7 +648,7 @@ fun BottomSheetPlayer(
             PlayerBackgroundStyle.BLUR -> Color.Black
             PlayerBackgroundStyle.GRADIENT -> Color.Black
             PlayerBackgroundStyle.GLOW_ANIMATED -> Color.Black
-            PlayerBackgroundStyle.APPLE_MUSIC -> Color.Black
+            PlayerBackgroundStyle.STUDIO -> Color.Black
             PlayerBackgroundStyle.LIVE_MESH -> Color.Black
             PlayerBackgroundStyle.FLUID_MESH -> Color.Black
             PlayerBackgroundStyle.GLASS -> Color.Black
@@ -658,7 +658,7 @@ fun BottomSheetPlayer(
     )
 
     // Keep all valid candidates so playback can try the next one after a video error.
-    val classicCanvas = rememberClassicCanvasState(mediaMetadata, playerBackground, canvasSource, useAppleMusicPlayer, enableCanvas)
+    val classicCanvas = rememberClassicCanvasState(mediaMetadata, playerBackground, canvasSource, useStudioPlayer, enableCanvas)
     var canvasCandidates by classicCanvas.candidates
     var canvasCandidateIndex by classicCanvas.index
     val canvasArtwork = canvasCandidates.getOrNull(canvasCandidateIndex)
@@ -667,7 +667,7 @@ fun BottomSheetPlayer(
         playerBackground == PlayerBackgroundStyle.BLUR ||
         playerBackground == PlayerBackgroundStyle.GRADIENT ||
         playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED ||
-        playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+        playerBackground == PlayerBackgroundStyle.STUDIO ||
         playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
         playerBackground == PlayerBackgroundStyle.FLUID_MESH ||
         playerBackground == PlayerBackgroundStyle.GLASS -> {
@@ -823,8 +823,8 @@ fun BottomSheetPlayer(
     }
 
     // Mini-player actions arrive through PlayerConnection; previews have their own player instance.
-    LaunchedEffect(useAppleMusicPlayer, isPreviewOnly) {
-        if (useAppleMusicPlayer || isPreviewOnly) return@LaunchedEffect
+    LaunchedEffect(useStudioPlayer, isPreviewOnly) {
+        if (useStudioPlayer || isPreviewOnly) return@LaunchedEffect
         playerConnection.requestShowLyrics.collect { requested ->
             if (requested) {
                 if (!state.isExpanded) {
@@ -837,8 +837,8 @@ fun BottomSheetPlayer(
             }
         }
     }
-    LaunchedEffect(useAppleMusicPlayer, isPreviewOnly) {
-        if (useAppleMusicPlayer || isPreviewOnly) return@LaunchedEffect
+    LaunchedEffect(useStudioPlayer, isPreviewOnly) {
+        if (useStudioPlayer || isPreviewOnly) return@LaunchedEffect
         playerConnection.requestShowQueue.collect { requested ->
             if (requested) {
                 if (!state.isExpanded) {
@@ -853,7 +853,7 @@ fun BottomSheetPlayer(
     }
 
     val bottomSheetBackgroundColor = when (playerBackground) {
-        PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.GLASS ->
+        PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.GLASS ->
             AppTheme.colorScheme.surfaceContainer
         PlayerBackgroundStyle.LIVE_MESH, PlayerBackgroundStyle.FLUID_MESH ->
             Color.Black
@@ -895,7 +895,7 @@ fun BottomSheetPlayer(
 
     // Lyrics and the queue leave and return as one page card (see PlayerMorph.pageCard). The page
     // itself is kept across a close, so the player reopens where it was left.
-    val showingPage = if (useAppleMusicPlayer) !v17ShowingCover else classicPages.showing
+    val showingPage = if (useStudioPlayer) !v17ShowingCover else classicPages.showing
     DisposableEffect(showingPage, isPreviewOnly) {
         if (!isPreviewOnly) PlayerMorph.pageCard = showingPage
         onDispose { if (!isPreviewOnly) PlayerMorph.pageCard = false }
@@ -933,7 +933,7 @@ fun BottomSheetPlayer(
 
             // This band draws over artwork and controls. It fades out in Lyrics and
             // Queue views because it sits outside each skin's AnimatedContent.
-            val stickersHidden = if (useAppleMusicPlayer) !v17ShowingCover else classicPages.showing
+            val stickersHidden = if (useStudioPlayer) !v17ShowingCover else classicPages.showing
             AnimatedVisibility(
                 visible = showDiyStickers && !stickersHidden && !state.isCollapsed,
                 enter = fadeIn(Motion.appear()),
@@ -963,8 +963,8 @@ fun BottomSheetPlayer(
             val glassConfig = LocalGlassEffectConfig.current
             // Only GLASS uses the full-screen capture and blur chain.
             // The V2 player uses a dark artwork tint to keep its bright controls legible.
-            val v2HeroBackground = useAppleMusicPlayer && playerBackground in listOf(
-                PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.GRADIENT,
+            val v2HeroBackground = useStudioPlayer && playerBackground in listOf(
+                PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.GRADIENT,
             )
             val glassActive = !v2HeroBackground && playerBackground == PlayerBackgroundStyle.GLASS && isGlassAllowed()
             
@@ -1243,14 +1243,14 @@ fun BottomSheetPlayer(
                             }
                         }
                     }
-                    PlayerBackgroundStyle.APPLE_MUSIC -> {
+                    PlayerBackgroundStyle.STUDIO -> {
                         AnimatedContent(
                             targetState = ambientMetadata?.thumbnailUrl,
                             transitionSpec = {
                                 fadeIn(tween(bgFadeMs, easing = SeamlessEasing))
                                     .togetherWith(fadeOut(tween(bgFadeMs, easing = SeamlessEasing)))
                             },
-                            label = "appleMusicBackground"
+                            label = "studioBackground"
                         ) { thumbnailUrl ->
                             if (thumbnailUrl != null) {
                                 Box(
@@ -1261,10 +1261,10 @@ fun BottomSheetPlayer(
                                 ) {
                                     // Squared retains its selected frost. The classic hero shares
                                     // Hero Bleed's artwork/video colour-matched gradient.
-                                    if (useAppleMusicPlayer) androidx.compose.animation.Crossfade(
+                                    if (useStudioPlayer) androidx.compose.animation.Crossfade(
                                         targetState = videoLook?.representative ?: thumbnailUrl,
                                         animationSpec = tween(bgFadeMs, easing = SeamlessEasing),
-                                        label = "appleMusicFrost",
+                                        label = "studioFrost",
                                     ) { frostModel ->
                                         BlurredBackdropImage(
                                             model = frostModel,
@@ -1297,7 +1297,7 @@ fun BottomSheetPlayer(
                                     // this rebuilt it every frame the hero redraws (drag, fades).
                                     val heroFadeBrush = remember { com.ozyern.exhale.ui.component.heroFadeOutBrush() }
                                     val heroVideoFrame = remember { mutableIntStateOf(0) }
-                                    if (!useAppleMusicPlayer) Box(
+                                    if (!useStudioPlayer) Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .fillMaxHeight(0.65f) // Occupies top 65%
@@ -1536,7 +1536,7 @@ fun BottomSheetPlayer(
                 }
 
                 // Show the app mark when the selected background needs artwork but none is available.
-                if (ambientMetadata?.thumbnailUrl == null && !useAppleMusicPlayer &&
+                if (ambientMetadata?.thumbnailUrl == null && !useStudioPlayer &&
                     playerBackground !in setOf(
                         PlayerBackgroundStyle.STATIC,
                         PlayerBackgroundStyle.CUSTOM_GRADIENT,
@@ -1595,7 +1595,7 @@ fun BottomSheetPlayer(
             playerConnection.player.clearMediaItems()
         },
         collapsedContent = {
-            if (useAppleMusicPlayer) {
+            if (useStudioPlayer) {
                 AppleMiniPlayer(
                     progressState = remember(positionState, durationState) {
                         ProgressState(positionState, durationState)
@@ -1638,7 +1638,7 @@ fun BottomSheetPlayer(
             )
             return@BottomSheet
         }
-        if (useAppleMusicPlayer) {
+        if (useStudioPlayer) {
             // Menus/popovers inside the player sample the player's own backdrop, not the
             // app root under the sheet (that showed the Home screen through the glass).
             androidx.compose.runtime.CompositionLocalProvider(
@@ -1886,7 +1886,7 @@ fun BottomSheetPlayer(
                                                 slot = if (playbackState == Player.STATE_ENDED)
                                                     PlayerIconSlot.REPLAY else PlayerIconSlot.PLAY,
                                                 fallback = if (playbackState == Player.STATE_ENDED)
-                                                    R.drawable.replay else R.drawable.play_applemusic,
+                                                    R.drawable.replay else R.drawable.play_studio,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -2874,8 +2874,8 @@ fun BottomSheetPlayer(
                                             isPlaying = effectiveIsPlaying,
                                             playSlot = PlayerIconSlot.PLAY,
                                             pauseSlot = PlayerIconSlot.PAUSE,
-                                            playFallback = R.drawable.play_applemusic,
-                                            pauseFallback = R.drawable.pause_applemusic,
+                                            playFallback = R.drawable.play_studio,
+                                            pauseFallback = R.drawable.pause_studio,
                                             tint = LocalContentColor.current,
                                             playDescription = stringResource(R.string.play),
                                             pauseDescription = stringResource(R.string.pause),
@@ -2995,8 +2995,8 @@ fun BottomSheetPlayer(
                                         isPlaying = effectiveIsPlaying,
                                         playSlot = PlayerIconSlot.PLAY,
                                         pauseSlot = PlayerIconSlot.PAUSE,
-                                        playFallback = R.drawable.play_applemusic,
-                                        pauseFallback = R.drawable.pause_applemusic,
+                                        playFallback = R.drawable.play_studio,
+                                        pauseFallback = R.drawable.pause_studio,
                                         tint = TextBackgroundColor,
                                         playDescription = stringResource(R.string.play),
                                         pauseDescription = stringResource(R.string.pause),
@@ -3289,7 +3289,7 @@ fun BottomSheetPlayer(
                         val isExpandedProvider = remember(state) { { state.isExpanded } }
                         ClassicPageRegion(
                             pages = classicPages,
-                            fadeOnly = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC,
+                            fadeOnly = playerBackground == PlayerBackgroundStyle.STUDIO,
                             cover = {
                                 AnimatedContent(
                                 targetState = showInlineLyrics,
@@ -3415,7 +3415,7 @@ fun BottomSheetPlayer(
                         val isExpandedProvider = remember(state) { { state.isExpanded } }
                         ClassicPageRegion(
                             pages = classicPages,
-                            fadeOnly = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC,
+                            fadeOnly = playerBackground == PlayerBackgroundStyle.STUDIO,
                             cover = {
                                 AnimatedContent(
                                 targetState = showInlineLyrics,

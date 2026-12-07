@@ -243,7 +243,7 @@ data class LyricLine(
     /**
      * How far the word covering [positionMs] has lifted, 0..1.
      *
-     * Apple Music's words don't only light up, they rise as they land and
+     * The reference design's words don't only light up, they rise as they land and
      * settle back once they are past — the lift travelling along the line is
      * most of what separates singing from a bar sliding across the text.
      *

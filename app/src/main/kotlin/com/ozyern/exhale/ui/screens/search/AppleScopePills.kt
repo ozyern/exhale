@@ -29,7 +29,7 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.screens.library.apple.SfStyle
 
 /**
- * Apple Music's search scope pills (Top Results · Songs · Albums · …): one row, the same
+ * The reference design's search scope pills (Top Results · Songs · Albums · …): one row, the same
  * on the catalogue and the library results. 32dp capsules, 14dp in; unselected a grey
  * fill with the label colour, selected the accent with white. No checkmark — the fill
  * alone says which one is on.

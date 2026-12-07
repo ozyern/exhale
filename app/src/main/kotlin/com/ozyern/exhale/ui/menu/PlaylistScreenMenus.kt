@@ -41,7 +41,9 @@ fun LocalPlaylistMenu(
     onDownload: () -> Unit,
     onModifyWithAi: () -> Unit,
     onQueue: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Uploads a local-only playlist to YouTube Music; null hides the action (signed out, or already synced). */
+    onUpload: (() -> Unit)? = null,
 ) {
     val listenTogetherManager = LocalListenTogetherManager.current
     val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
@@ -113,6 +115,22 @@ fun LocalPlaylistMenu(
                     },
                     onClick = {
                         onSync()
+                        onDismiss()
+                    }
+                )
+            )
+        }
+
+        if (!isYouTubePlaylist && onUpload != null && !isGuest) {
+            add(
+                IosMenuItemData(
+                    title = { Text(stringResource(R.string.upload_to_youtube_music)) },
+                    description = { Text(stringResource(R.string.upload_to_youtube_music_desc)) },
+                    icon = {
+                        SymbolIcon(symbol = sf("icloud.and.arrow.up"), contentDescription = null)
+                    },
+                    onClick = {
+                        onUpload()
                         onDismiss()
                     }
                 )

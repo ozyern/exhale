@@ -860,7 +860,7 @@ private val BOTTOM_ACTION_SIZE = 44.dp
 private val BOTTOM_ICON_SIZE = 26.dp
 
 /**
- * The lit lyrics/queue tile, measured off Apple Music's: the glyph fills about
+ * The lit lyrics/queue tile, measured off the reference design's: the glyph fills about
  * three quarters of it, its corners about a fifth, and it is the tint at a
  * little over half strength so the artwork still colours it.
  */

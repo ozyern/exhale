@@ -70,7 +70,7 @@ fun IosContextMenu(
     /** Kept off the screen edges by this much, as iOS clamps its menus. */
     screenMargin: Dp = 12.dp,
     onClick: (() -> Unit)? = null,
-    /** Apple Music's Add / Favourite / Share row across the top of the panel. */
+    /** The reference design's Add / Favourite / Share row across the top of the panel. */
     quickActions: List<IosMenuItem> = emptyList(),
     content: @Composable () -> Unit,
 ) {

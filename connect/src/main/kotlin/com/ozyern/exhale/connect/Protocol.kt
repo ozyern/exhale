@@ -37,9 +37,12 @@ data class ConnectTrack(
 @Serializable
 data class LikeEntry(val track: ConnectTrack, val liked: Boolean, val atMs: Long)
 
-/** A song played at [atMs] (wall clock, ms). */
+/**
+ * A song played at [atMs] (wall clock, ms), heard for [listenedMs]. 0 means not known (a build
+ * from before it was sent): the other side counts the song's length instead.
+ */
 @Serializable
-data class PlayEntry(val track: ConnectTrack, val atMs: Long)
+data class PlayEntry(val track: ConnectTrack, val atMs: Long, val listenedMs: Long = 0)
 
 /** What a remote can ask a player to do. */
 @Serializable

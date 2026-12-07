@@ -167,6 +167,10 @@ fun AppearanceSettings(
         EnableHighRefreshRateKey,
         defaultValue = true
     )
+    val (hapticsEnabled, onHapticsEnabledChange) = rememberPreference(
+        com.ozyern.exhale.constants.HapticsEnabledKey,
+        defaultValue = true
+    )
     val (cropAlbumArt, onCropAlbumArtChange) = rememberPreference(
         CropAlbumArtKey,
         defaultValue = false
@@ -507,6 +511,20 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onEnableHighRefreshRateChange(!enableHighRefreshRate) }
+                    )
+                )
+                add(
+                    IosSettingsItem(
+                        icon = painterResource(R.drawable.tune),
+                        title = { Text(stringResource(R.string.haptic_feedback)) },
+                        description = { Text(stringResource(R.string.haptic_feedback_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = hapticsEnabled,
+                                onCheckedChange = onHapticsEnabledChange
+                            )
+                        },
+                        onClick = { onHapticsEnabledChange(!hapticsEnabled) }
                     )
                 )
             }
@@ -894,7 +912,7 @@ fun ColumnScope.LyricsAnimationSheetContent() {
         LyricsPosition.RIGHT -> androidx.compose.ui.text.style.TextAlign.End
     }
     val fill = selected == LyricsAnimationStyle.FLAMINGO || selected == LyricsAnimationStyle.KARAOKE || selected == LyricsAnimationStyle.ARCHIVE_TUNE ||
-        selected == LyricsAnimationStyle.APPLE || selected == LyricsAnimationStyle.APPLE_V2 ||
+        selected == LyricsAnimationStyle.STUDIO || selected == LyricsAnimationStyle.STUDIO_V2 ||
         selected == LyricsAnimationStyle.STANDARD
 
     run {

@@ -278,7 +278,7 @@
     <string name="glow">Žiara</string>
     <string name="slide">Posunúť</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Veľkosť textu lyriky</string>
     <string name="lyrics_line_spacing">Rozostupy lyriky</string>
     <string name="album_art_for">Obal albumu pre %s</string>

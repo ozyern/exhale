@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  * (section headers, chip rows) read this instead of [AppleTokens.Gutter] directly, so a
  * screen that follows a different reference can retune them without forking them.
  *
- * [chevronHeaders]: a tappable section header shows Apple Music's inline chevron after
+ * [chevronHeaders]: a tappable section header shows the reference design's inline chevron after
  * its title instead of a "See All" link.
  */
 @Immutable

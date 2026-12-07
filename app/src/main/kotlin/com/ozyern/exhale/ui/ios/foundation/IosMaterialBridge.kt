@@ -86,7 +86,7 @@ fun iosColorScheme(colors: IosColors): ColorScheme {
 
 /**
  * Material typography adapted to the app's iOS palette. Display titles use the
- * heavier weights and tighter tracking used by Apple Music; other iOS typography
+ * heavier weights and tighter tracking used by the reference design; other iOS typography
  * remains unchanged.
  */
 @Stable

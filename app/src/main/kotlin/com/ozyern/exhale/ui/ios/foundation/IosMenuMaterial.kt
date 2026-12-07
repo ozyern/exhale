@@ -148,9 +148,29 @@ object IosMenuMaterial {
             val dark = IosTheme.colors.isDark
             return if (LocalMenuLiquid.current) {
                 val base = if (dark) LiquidDark else LiquidLight
-                if (LocalMenuLongPress.current) {
+                val withFill = if (LocalMenuLongPress.current) {
                     base.copy(fill = base.fill.copy(alpha = if (dark) LongPressFillAlphaDark else LongPressFillAlphaLight))
                 } else base
+                // The glass no longer darkens for contrast: its labels follow it (dark on light
+                // glass, white on dark), the way the material picks them.
+                val label = com.ozyern.exhale.ui.component.glass.rememberGlassLook(
+                    com.ozyern.exhale.designsystem.glass.GlassRole.Menu,
+                ).label
+                if (label == withFill.label) withFill else if (label == Color.White) {
+                    withFill.copy(
+                        label = Color.White,
+                        secondaryLabel = Color.White.copy(alpha = 0.70f),
+                        separator = Color.White.copy(alpha = 0.12f),
+                        highlight = Color.White.copy(alpha = 0.13f),
+                    )
+                } else {
+                    withFill.copy(
+                        label = label,
+                        secondaryLabel = label.copy(alpha = 0.55f),
+                        separator = Color.Black.copy(alpha = 0.10f),
+                        highlight = Color.Black.copy(alpha = 0.07f),
+                    )
+                }
             } else {
                 if (dark) Dark else Light
             }
@@ -219,7 +239,7 @@ fun Modifier.iosMenuSurface(
             shape = shape,
             role = com.ozyern.exhale.designsystem.glass.GlassRole.Menu,
             backdrop = backdrop,
-            label = IosMenuMaterial.colors.label,
+            name = "menu",
         )
     }
     val rimmed = surface

@@ -284,7 +284,7 @@
     <string name="cache_size_warning_message">Έχετε επιλέξει ένα όριο μεγέθους προσωρινής μνήμης μικρότερο από αυτό που χρησιμοποιεί επί του παρόντος η εφαρμογή (%1$s). Εάν συνεχίσετε, η εφαρμογή ενδέχεται να καταργήσει ορισμένα %2$s για να ταιριάξει με το νέο όριο. Θέλετε να συνεχίσετε;</string>
     <string name="cache_size_warning_confirm">Συνέχεια</string>
     <string name="karaoke">Καραόκε</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Μέγεθος κειμένου στίχων</string>
     <string name="wrapped_total_albums_title">Έχετε ακούσει</string>
     <string name="wrapped_total_albums_subtitle">μοναδικά άλμπουμ</string>

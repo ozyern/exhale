@@ -42,7 +42,7 @@ fun iosTypography(fontFamily: FontFamily = FontFamily.Default): IosTypography {
     )
 
     // Use stronger weights, tighter large-title tracking, and explicit line height
-    // to keep Apple Music-style titles distinct and readable.
+    // to keep Studio-style titles distinct and readable.
     fun display(size: Int, weight: FontWeight, tracking: Float) = TextStyle(
         fontFamily = fontFamily,
         fontSize = size.sp,

@@ -684,11 +684,12 @@ private fun WelcomeIntroPage() {
                 .setupGlass(RoundedCornerShape(30.dp), strong = true),
             contentAlignment = Alignment.Center,
         ) {
+            // The Christmas icon render: a full-bleed picture, so it fills the tile, clipped to its corners.
             androidx.compose.foundation.Image(
-                painter = painterResource(com.ozyern.exhale.R.drawable.ic_launcher_foreground),
+                painter = painterResource(com.ozyern.exhale.R.drawable.welcome_icon_christmas),
                 contentDescription = null,
-                // The adaptive foreground carries a safe-zone margin: scaled so the mark fills the tile.
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)),
             )
         }
         Spacer(modifier = Modifier.height(32.dp))

@@ -29,7 +29,7 @@ fun LibraryScreen(navController: NavController) {
 
     val back = { filterType = LibraryFilter.LIBRARY }
     Box(modifier = Modifier.fillMaxSize()) {
-        // Apple Music's Library and its lists: new screens on the plain system background.
+        // The reference design's Library and its lists: new screens on the plain system background.
         when (filterType) {
             LibraryFilter.LIBRARY -> AppleLibraryScreen(
                 navController = navController,

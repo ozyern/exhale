@@ -91,4 +91,32 @@ class LibrarySyncTest {
         val unnamed = PlayEntry(ConnectTrack("z", "Song z", ""), atMs = 100_000)
         assertEquals(listOf(""), pc.localPlays(listOf(unnamed)).map { it.track.artists })
     }
+
+    @Test fun historyFromBeforePairingIsSharedOnceWithItsListeningTime() {
+        val phone = sync("phone8"); val pc = sync("pc8")
+        val history = (0 until 300).map { PlayEntry(track("s$it"), atMs = it * 120_000L, listenedMs = 95_000) }
+        assertEquals(300, phone.seedPlays { history }.size)
+        assertTrue("seeded only once", phone.seedPlays { history }.isEmpty())
+        // Every play reaches the PC on the next link, with how long it was heard.
+        val merge = pc.merge(phone.snapshot())
+        assertEquals(300, merge.plays.size)
+        assertTrue(merge.plays.all { it.listenedMs == 95_000L })
+        // And nothing comes back round.
+        assertTrue(phone.merge(pc.snapshot()).plays.isEmpty())
+    }
+
+    @Test fun playsMadeWhileApartArriveOnTheNextLink() {
+        val phone = sync("phone9"); val pc = sync("pc9")
+        pc.merge(phone.snapshot())
+        // 200 plays on the phone with the PC away: more than one link used to carry.
+        val apart = (0 until 200).map { PlayEntry(track("p$it"), atMs = 1_000_000L + it * 120_000L, listenedMs = 30_000) }
+        phone.localPlays(apart)
+        assertEquals(200, pc.merge(phone.snapshot()).plays.size)
+    }
+
+    @Test fun anOlderBuildsPlayWithoutTimeStillMerges() {
+        val pc = sync("pc10")
+        val merge = pc.merge(ConnectMessage.Library(plays = listOf(PlayEntry(track("a"), atMs = 5_000))))
+        assertEquals(0L, merge.plays.single().listenedMs)
+    }
 }

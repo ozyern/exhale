@@ -105,7 +105,8 @@ fun CreatePlaylistDialog(
 
     var title by remember { mutableStateOf(initialTextFieldValue.orEmpty()) }
     var cover by remember { mutableStateOf<Uri?>(null) }
-    var syncedPlaylist by remember { mutableStateOf(false) }
+    // Signed in, a new playlist syncs to YouTube Music by default, so it reaches Exhale for Windows too.
+    var syncedPlaylist by remember(isSignedIn) { mutableStateOf(isSignedIn) }
     var saving by remember { mutableStateOf(false) }
     val canSave = title.isNotBlank() && !saving
 

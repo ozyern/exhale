@@ -207,7 +207,7 @@ internal fun LazyListScope.figmaRail(
 }
 
 /**
- * Apple Music Home's "Transfer music" card: 16dp from the edges, 20dp continuous
+ * The reference Home's "Transfer music" card: 16dp from the edges, 20dp continuous
  * corners on secondarySystemBackground, red glyph + 15sp body, a 24dp grey close
  * disc top-right and a full-width tinted "Get Started" capsule underneath.
  */

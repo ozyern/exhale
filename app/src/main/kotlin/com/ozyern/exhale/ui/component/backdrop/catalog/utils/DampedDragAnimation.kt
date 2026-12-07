@@ -2,7 +2,7 @@
  * Copyright 2026, compose-miuix-ui contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * Ported one-to-one from the reference app's DampedDragAnimation. The only Convx extension is
+ * Ported one-to-one from the reference app's DampedDragAnimation. The only extension here is
  * snapValue(), used when an external pager already owns the position animation;
  * it is not used by pointer drag/press/release behavior.
  */
@@ -37,7 +37,7 @@ class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
-    /** The pressed height, when it differs from the width's: Apple Music's lens swells wide and flat. */
+    /** The pressed height, when it differs from the width's: the reference design's lens swells wide and flat. */
     val pressedScaleY: Float = pressedScale,
     /** How fast the slot settles on a tab; lower is slower. The reference app's is 1000. */
     valueStiffness: Float = 1000f,

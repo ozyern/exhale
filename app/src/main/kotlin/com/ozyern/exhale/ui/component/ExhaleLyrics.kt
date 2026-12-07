@@ -43,7 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ozyern.exhale.constants.AppleMusicLyricsBlurKey
+import com.ozyern.exhale.constants.StudioLyricsBlurKey
 import com.ozyern.exhale.lyrics.LyricsEntry
 import com.ozyern.exhale.lyrics.wordsWithSpacing
 import com.ozyern.exhale.ui.screens.settings.LyricsPosition
@@ -83,9 +83,9 @@ fun ExhaleLyricsLine(
     expressiveAccent: Color,
     modifier: Modifier = Modifier
 ) {
-    val (appleMusicLyricsBlur) = rememberPreference(AppleMusicLyricsBlurKey, true)
+    val (studioLyricsBlur) = rememberPreference(StudioLyricsBlurKey, true)
 
-    val targetBlur = if (!appleMusicLyricsBlur || !isAutoScrollActive || isActive || !isSynced || isSelectionModeActive) {
+    val targetBlur = if (!studioLyricsBlur || !isAutoScrollActive || isActive || !isSynced || isSelectionModeActive) {
         0f
     } else {
         // Blur increases with distance from the active line.

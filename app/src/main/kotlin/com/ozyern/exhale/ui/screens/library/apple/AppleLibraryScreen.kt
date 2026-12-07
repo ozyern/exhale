@@ -140,7 +140,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Apple Music's Library destinations, plus the app's Local, Liked, Cached, Most Played,
+ * The reference design's Library destinations, plus the app's Local, Liked, Cached, Most Played,
  * Uploaded, and History lists, which can be added to the same list via Edit.
  */
 enum class AppleLibraryDestination { Playlists, Artists, Albums, Songs, Local, Downloaded, Liked, Podcasts, Cached, Top, Uploaded, History, Flac }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Apple Music style "Now Playing", row form (4x1). Smallest variant in the
+<!-- Studio style "Now Playing", row form (4x1). Smallest variant in the
      responsive set: art, title/artist, transport. No label, no pill text.
      See the wide variant for the background bitmap and its picker src. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"

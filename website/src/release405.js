@@ -288,7 +288,7 @@ export const RELEASE_405 = {
         'Real liquid glass in pages, not only the dock.',
         'Library redesigned: Liked hero card, glass tiles, one destination list.',
         'The cover flies from the dock into the player and back.',
-        'The player sheet moves like Apple Music’s.',
+        'The player sheet moves like a native sheet.',
         'Long-press and pop-up menus grow from where you touched.',
         'Settings icons drawn the way ColorOS draws them.',
         'Mini player: play and pause in a ring that is the song’s progress.',

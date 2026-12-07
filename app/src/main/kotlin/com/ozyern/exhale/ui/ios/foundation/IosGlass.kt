@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.ios.foundation
 
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.draw.drawBehind
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -92,51 +95,27 @@ fun Modifier.iosGlass(
     backdrop: Backdrop = currentIosBackdrop(),
     wash: Color = Color.Transparent,
 ): Modifier {
+    // Forwarded to the one shared material (exhaleGlass): no dark base, a light tint, the label
+    // adapts instead. The spec only picks the role now.
     val colors = IosTheme.colors
-    val isDark = colors.isDark
-    val baseSurfaceColor = com.ozyern.exhale.ui.theme.GlassTintTokens.glassBaseColor(isDark)
-    val baseOpacity = if (isDark) {
-        com.ozyern.exhale.ui.theme.GlassTintTokens.BaseSurfaceOpacityDark
-    } else {
-        com.ozyern.exhale.ui.theme.GlassTintTokens.BaseSurfaceOpacityLight
+    val role = when (spec) {
+        IosGlassSpec.Sheet -> com.ozyern.exhale.designsystem.glass.GlassRole.Sheet
+        IosGlassSpec.Control -> com.ozyern.exhale.designsystem.glass.GlassRole.Pill
+        else -> com.ozyern.exhale.designsystem.glass.GlassRole.Header
     }
-
-    val isHeroContext = tint.isSpecified && !tint.isHueless()
-    val activeTint = if (isHeroContext) tint else com.ozyern.exhale.ui.theme.GlassTintTokens.neutralTintColor(isDark)
-    val tintOpacity = if (isHeroContext) com.ozyern.exhale.ui.theme.GlassTintTokens.heroTintOpacity(isDark) else 1f
-    // Neutral tint carries its own spec alpha; copy(alpha=1) would go opaque.
-    val effectiveTintAlpha = (activeTint.alpha * tintOpacity).coerceIn(0f, 1f)
-
-    if (!isRenderEffectSupported()) {
-        if (style == IosGlassStyle.Prominent) {
-            val prominent = if (tint.isSpecified) tint else colors.accent
-            return clip(shape).background(prominent.copy(alpha = 0.82f)).background(wash)
-        }
-        return clip(shape)
-            .background((baseSurfaceColor.copy(alpha = baseOpacity)))
-            .background(activeTint.copy(alpha = effectiveTintAlpha))
-            .background(wash)
-    }
-
+    val palette = if (tint.isSpecified && !tint.isHueless()) {
+        com.ozyern.exhale.ui.component.glass.GlassPalette(tint = tint, brightest = tint, darkest = tint)
+    } else com.ozyern.exhale.ui.component.glass.LocalGlassPalette.current
     val scope = rememberCoroutineScope()
     val highlight = remember(scope) { InteractiveHighlight(animationScope = scope) }
-
+    val prominent = if (style == IosGlassStyle.Prominent) (if (tint.isSpecified) tint else colors.accent) else Color.Unspecified
     return this
-        .drawBackdrop(
+        .exhaleGlass(
+            shape = shape,
+            role = role,
             backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = spec.saturation)
-                blur(spec.blurRadius.toPx())
-                lens(
-                    refractionHeight = spec.refractionHeight.toPx(),
-                    refractionAmount = spec.refractionAmount.toPx(),
-                    depthEffect = spec.depthEffect,
-                    chromaticAberration = spec.chromaticAberration,
-                )
-            },
-            highlight = { spec.highlight },
-            shadow = { spec.shadow },
+            palette = palette,
+            shadow = spec.shadow != null,
             layerBlock = if (interactive) {
                 {
                     val press = highlight.pressProgress
@@ -144,28 +123,18 @@ fun Modifier.iosGlass(
                     scaleX = lift
                     scaleY = lift
                 }
-            } else {
-                null
-            },
-            onDrawSurface = {
-                when (style) {
-                    IosGlassStyle.Prominent -> {
-                        if (tint.isSpecified) {
-                            drawRect(baseSurfaceColor.copy(alpha = baseOpacity))
-                            drawRect(tint, blendMode = BlendMode.Hue)
-                            drawRect(tint.copy(alpha = 0.82f))
-                        } else {
-                            drawRect(colors.accent.copy(alpha = 0.82f))
-                        }
-                    }
-
-                    IosGlassStyle.Regular -> {
-                        drawRect(baseSurfaceColor.copy(alpha = baseOpacity))
-                        drawRect(activeTint.copy(alpha = effectiveTintAlpha))
-                    }
+            } else null,
+            name = "iosGlass/${role.name}",
+        )
+        .then(
+            if (prominent.isSpecified || wash.alpha > 0f) {
+                Modifier.drawBehind {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    // .glassProminent: the primary action's own colour, over the glass.
+                    if (prominent.isSpecified) drawOutline(outline, prominent.copy(alpha = 0.82f))
+                    if (wash.alpha > 0f) drawOutline(outline, wash)
                 }
-                if (wash.alpha > 0f) drawRect(wash)
-            },
+            } else Modifier,
         )
         .then(if (interactive) highlight.modifier.then(highlight.gestureModifier) else Modifier)
 }

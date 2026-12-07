@@ -19,6 +19,7 @@ import com.ozyern.exhale.models.toMediaMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
@@ -47,9 +48,15 @@ class PhoneLibrarySync(
             }
         }
         scope.launch(Dispatchers.IO) {
+            // Once: the phone's history from before plays were shared in full, so the PC's listening
+            // time includes it. Sent with the next snapshot, and now to a PC already linked.
+            if (sync.needsPlaySeed) {
+                val history = database.recentEvents(SeedPlays).first().map { it.toPlayEntry() }
+                val seeded = sync.seedPlays { history }
+                if (seeded.isNotEmpty()) send(ConnectMessage.Library(plays = seeded))
+            }
             database.latestEvent().filterNotNull().collect { latest ->
-                val at = latest.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                val plays = sync.localPlays(listOf(PlayEntry(latest.song.toMediaMetadata().toTrack(), at)))
+                val plays = sync.localPlays(listOf(latest.toPlayEntry()))
                 if (plays.isNotEmpty()) send(ConnectMessage.Library(plays = plays))
             }
         }
@@ -82,7 +89,8 @@ class PhoneLibrarySync(
                             // The PC's own time of the play, so it lands in its place in history
                             // and the sync recognises it if it comes back round.
                             timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(play.atMs), ZoneId.systemDefault()),
-                            playTime = play.track.durationMs,
+                            // How long the PC heard it; an older PC build only sends the song's length.
+                            playTime = play.listenedMs.takeIf { it > 0 } ?: play.track.durationMs,
                         ),
                     )
                 }
@@ -90,6 +98,16 @@ class PhoneLibrarySync(
         }
     }
 }
+
+/** How much of the phone's history is shared once (the ledger's capacity). */
+private const val SeedPlays = 20_000
+
+/** A play on the phone as the PC is told it: when, and how long it was heard. */
+private fun com.ozyern.exhale.db.entities.EventWithSong.toPlayEntry() = PlayEntry(
+    track = song.toMediaMetadata().toTrack(),
+    atMs = event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    listenedMs = event.playTime.coerceAtLeast(0),
+)
 
 internal fun MediaMetadata.toTrack() = ConnectTrack(
     id = id,

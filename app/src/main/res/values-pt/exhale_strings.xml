@@ -317,7 +317,7 @@
     <string name="glow">Brilho</string>
     <string name="slide">Deslizar</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Tamanho do texto das letras</string>
     <string name="lyrics_line_spacing">Espaçamento entre linhas das letras</string>
     <string name="wrapped_playlist_saved">Listas de reprodução guardadas</string>

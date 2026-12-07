@@ -102,7 +102,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** The five player designs a listener picks between; each maps onto existing preferences. */
-enum class PlayerDesign { CARD, VINYL, CLOVER, APPLE_MUSIC, APPLE_MUSIC_V2 }
+enum class PlayerDesign { CARD, VINYL, CLOVER, STUDIO, STUDIO_V2 }
 
 /** The track a preview shows: the real one playing, or the last one played. */
 data class PreviewTrack(
@@ -217,13 +217,13 @@ private fun PlayerScreen(
         EspressoPreview(track, isPlaying)
         return
     }
-    val v2 = spec.design == PlayerDesign.APPLE_MUSIC_V2
-    val hero = spec.design == PlayerDesign.APPLE_MUSIC || (v2 && spec.look == PlayerLook.HERO)
+    val v2 = spec.design == PlayerDesign.STUDIO_V2
+    val hero = spec.design == PlayerDesign.STUDIO || (v2 && spec.look == PlayerLook.HERO)
     // The V2 player paints its own artwork-edge gradient for these two, exactly as Player.kt does.
     // Full bleed ignores the background choice; the square layout takes it, except the two it paints itself.
-    val v2OwnBackground = v2 && (hero || spec.background in setOf(PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.GRADIENT))
-    val appleChrome = v2 || spec.design == PlayerDesign.APPLE_MUSIC
-    val background = if (spec.design == PlayerDesign.APPLE_MUSIC) PlayerBackgroundStyle.APPLE_MUSIC else spec.background
+    val v2OwnBackground = v2 && (hero || spec.background in setOf(PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.GRADIENT))
+    val appleChrome = v2 || spec.design == PlayerDesign.STUDIO
+    val background = if (spec.design == PlayerDesign.STUDIO) PlayerBackgroundStyle.STUDIO else spec.background
     val content = if (background == PlayerBackgroundStyle.DEFAULT && !v2) AppTheme.colorScheme.onSurface else Color.White
 
     Box(
@@ -306,7 +306,7 @@ private fun Artwork(spec: PlayerLookSpec, track: PreviewTrack?, isPlaying: Boole
     }.coverStyle()
     val rotation by rememberCoverRotation(cover, isPlaying && !v2)
     val shape = cover.shape(if (v2) 10.dp else 16.dp)
-    // V2 squares the cover down while paused, as Apple Music does.
+    // V2 squares the cover down while paused, as the reference design does.
     val pausedScale = if (v2 && !isPlaying) 0.82f else 1f
     Box(
         Modifier
@@ -427,7 +427,7 @@ private fun SeekBar(
     }
 }
 
-/** Apple Music's own thin progress capsule: both Apple designs draw this, not a seek bar style. */
+/** The reference design's own thin progress capsule: both Apple designs draw this, not a seek bar style. */
 @Composable
 private fun AppleSeekBar(track: PreviewTrack?, positionMs: () -> Long, color: Color) {
     val duration = (track?.durationMs ?: 0L).coerceAtLeast(1L)
@@ -576,7 +576,7 @@ fun PlayerBackdropPreview(
                 val colors by rememberArtworkColors(artworkUrl, glow = true)
                 GlowBackground(colors, isPlaying)
             }
-            PlayerBackgroundStyle.APPLE_MUSIC -> if (artworkUrl != null) {
+            PlayerBackgroundStyle.STUDIO -> if (artworkUrl != null) {
                 NowPlayingBackground(artworkUrl, hero = true, modifier = Modifier.fillMaxSize(), live = false)
                 if (heroArtwork) HeroArtwork(artworkUrl)
             }

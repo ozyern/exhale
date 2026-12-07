@@ -70,7 +70,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
- * Press-and-hold menu timing from the Apple Music reference (30 fps): press feedback on
+ * Press-and-hold menu timing from the reference design (30 fps): press feedback on
  * frames 0–8, haptic and page dim on 9, item expansion on 10–14, and menu expansion on 12–15.
  * Drag the preview down or back to dismiss; tap it to open, or tap outside to close.
  * Keep the source item hidden until the preview finishes closing to avoid showing both.

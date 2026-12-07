@@ -270,7 +270,7 @@
     <string name="glow">Leuchten</string>
     <string name="slide">Gleiten</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Textgröße der Liedtexte</string>
     <string name="lyrics_line_spacing">Zeilenabstand im Liedtext</string>
     <string name="album_art_for">Albumcover für %s</string>

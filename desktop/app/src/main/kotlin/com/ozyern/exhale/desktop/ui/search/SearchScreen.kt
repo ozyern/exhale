@@ -463,7 +463,7 @@ private enum class SearchMode { Recent, Suggest, Results, Library }
 
 /**
  * The Search tab, laid out across the whole width: recent searches as pills, suggestions in columns,
- * and results the way Spotify sets them — a big top result beside the best songs, then a shelf for
+ * and results the way the reference design sets them — a big top result beside the best songs, then a shelf for
  * each kind of thing found — with YouTube Music's filters along the top.
  */
 @Composable

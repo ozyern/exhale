@@ -59,7 +59,7 @@ fun SpeedDialGridItem(
                 shape = shape,
                 modifier = Modifier.fillMaxSize(),
                 targetSizePx = thumbnailSizePx,
-                // Always fill the tile edge-to-edge, like Apple Music's browse tiles —
+                // Always fill the tile edge-to-edge, like the reference design's browse tiles —
                 // independent of the user's general CropAlbumArtKey preference, which
                 // otherwise defaults to Fit and left the art visibly inset/letterboxed.
                 forceContentScale = ContentScale.Crop,

@@ -383,11 +383,11 @@
     <string name="glow">Parıltılı</string>
     <string name="slide">Kaydır</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Müzik</string>
-    <string name="apple_music_style_letter">Apple Music V2 (Letter by Letter)</string>
+    <string name="lyrics_style_studio">Apple Müzik</string>
+    <string name="lyrics_style_studio_letter">Studio V2 (Letter by Letter)</string>
     Exhale (Fluid)
-    <string name="apple_music_lyrics_blur">Apple Music Lyrics Blur</string>
-    <string name="apple_music_lyrics_blur_desc">Premium bir odak efekti için pasif şarkı sözü satırlarına bulanıklık uygulayın</string>
+    <string name="studio_lyrics_blur">Studio Lyrics Blur</string>
+    <string name="studio_lyrics_blur_desc">Premium bir odak efekti için pasif şarkı sözü satırlarına bulanıklık uygulayın</string>
     <string name="lyrics_v2_fluid">Şarkı Sözleri V2 (Akıcı)</string>
     <string name="lyrics_text_size">Şarkı sözü metin boyutu</string>
     <string name="lyrics_line_spacing">Şarkı sözü satır aralığı</string>

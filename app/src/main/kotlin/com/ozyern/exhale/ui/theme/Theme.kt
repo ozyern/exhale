@@ -100,10 +100,13 @@ fun ExhaleTheme(
         }
     }
 
+    val oHaptics = rememberOHaptics()
+    val hapticFeedback = remember(oHaptics) { OHapticFeedback(oHaptics) }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalAccentColor provides themeColor,
-        // Vibrator-backed: fires even with the system touch-vibration switch off.
-        androidx.compose.ui.platform.LocalHapticFeedback provides rememberAppHaptics(),
+        // OHaptics: primitives where supported; follows the app switch and system Touch feedback.
+        LocalOHaptics provides oHaptics,
+        androidx.compose.ui.platform.LocalHapticFeedback provides hapticFeedback,
         // The shared top bar sits outside screen themes, so expose the user's text override here.
         LocalAccentTextColor provides (
             if (appTextColorInt != 0) Color(appTextColorInt) else accentTextColor(themeColor, darkTheme)

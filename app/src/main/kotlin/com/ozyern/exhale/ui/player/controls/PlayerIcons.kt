@@ -471,7 +471,7 @@ object PlayerIcons {
         }.build()
 
     /**
-     * Favorite, the way Apple Music draws it: a five-point star whose tips
+     * Favorite, the way the reference design draws it: a five-point star whose tips
      * are softened by the round stroke join rather than cut to a point.
      * Filled when set, for the reason [Heart] gives.
      */
@@ -693,7 +693,7 @@ object PlayerIcons {
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                // Three upright spines + one leaning — Apple Music's library glyph, thickened
+                // Three upright spines + one leaning — the reference design's library glyph, thickened
                 moveTo(4.6f, 4.8f); lineTo(4.6f, 19.2f)
                 moveTo(9.2f, 4.8f); lineTo(9.2f, 19.2f)
                 moveTo(13.8f, 4.8f); lineTo(13.8f, 19.2f)

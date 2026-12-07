@@ -65,20 +65,20 @@ class GlassConfigState(
 @Composable
 fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
     val (liquidGlassGlobalEnabled) = rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
-    val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = 2.0f)
-    val (liquidGlassBlurRadius) = rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 3f)
-    val (liquidGlassLensHeight) = rememberPreference(LiquidGlassLensHeightKey, defaultValue = 0.60f)
-    val (liquidGlassLensAmount) = rememberPreference(LiquidGlassLensAmountKey, defaultValue = 0.69f)
+    val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.vibrancy)
+    val (liquidGlassBlurRadius) = rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.blurRadius)
+    val (liquidGlassLensHeight) = rememberPreference(LiquidGlassLensHeightKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.lensHeight)
+    val (liquidGlassLensAmount) = rememberPreference(LiquidGlassLensAmountKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.lensAmount)
     val (liquidGlassChromaticAberration) = rememberPreference(LiquidGlassChromaticAberrationKey, defaultValue = false)
     val (liquidGlassDepthEffect) = rememberPreference(LiquidGlassDepthEffectKey, defaultValue = false)
     // Zero selects the theme-adaptive tint; the color picker cannot produce it.
     val (liquidGlassSurfaceTintColorInt) = rememberPreference(LiquidGlassSurfaceTintColorKey, defaultValue = 0)
-    val (liquidGlassSurfaceOpacity) = rememberPreference(LiquidGlassSurfaceOpacityKey, defaultValue = 0.5f)
+    val (liquidGlassSurfaceOpacity) = rememberPreference(LiquidGlassSurfaceOpacityKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.surfaceOpacity)
     val liquidGlassStyle by rememberEnumPreference(LiquidGlassStyleKey, defaultValue = GlassStyle.LIQUID)
     val (liquidGlassPuckColorInt) = rememberPreference(LiquidGlassPuckColorKey, defaultValue = 0)
-    val (liquidGlassPuckOpacity) = rememberPreference(LiquidGlassPuckOpacityKey, defaultValue = 0.8f)
+    val (liquidGlassPuckOpacity) = rememberPreference(LiquidGlassPuckOpacityKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.puckOpacity)
     val (liquidGlassHighlightColorInt) = rememberPreference(LiquidGlassHighlightColorKey, defaultValue = 0)
-    val (liquidGlassHighlightOpacity) = rememberPreference(LiquidGlassHighlightOpacityKey, defaultValue = 0.33f)
+    val (liquidGlassHighlightOpacity) = rememberPreference(LiquidGlassHighlightOpacityKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.highlightOpacity)
     // Zero selects theme-adaptive text color.
     val (liquidGlassTextColorInt) = rememberPreference(LiquidGlassTextColorKey, defaultValue = 0)
     val (liquidGlassAdaptiveContrast) = rememberPreference(
@@ -187,6 +187,9 @@ fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
             sidePanelColor = if (liquidGlassSidePanelColorInt == 0) Color.Unspecified else Color(liquidGlassSidePanelColorInt),
             sidePanelSurfaceOpacity = liquidGlassSidePanelSurfaceOpacity,
             sidePanelTextColor = if (liquidGlassSidePanelTextColorInt == 0) adaptiveSidePanelTextColor else Color(liquidGlassSidePanelTextColorInt),
+            customTint = liquidGlassSurfaceTintColorInt != 0,
+            customHighlight = liquidGlassHighlightColorInt != 0,
+            customPuck = liquidGlassPuckColorInt != 0,
         )
     }
     val reduceTransparency = !liquidGlassGlobalEnabled || liquidGlassStyle == GlassStyle.TRANSPARENT

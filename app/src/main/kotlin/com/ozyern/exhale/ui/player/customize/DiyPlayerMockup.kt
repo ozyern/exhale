@@ -361,7 +361,7 @@ private fun MockArtwork(style: MockupStyle, isPortrait: Boolean, modifier: Modif
     // Real player: APPLE_MUSIC draws full-bleed unclipped artwork in portrait, ignoring the
     // artwork-style shape entirely (Thumbnail.kt hides the shaped carousel in that case). Match
     // that here or the mockup shows a circle/clover for a look that never renders one for real.
-    val shape = if (style.background == PlayerBackgroundStyle.APPLE_MUSIC && isPortrait) {
+    val shape = if (style.background == PlayerBackgroundStyle.STUDIO && isPortrait) {
         RoundedCornerShape(0.dp)
     } else when (style.artwork) {
         PlayerArtworkStyle.CARD -> ContinuousRoundedRectangle(style.artworkCorner)

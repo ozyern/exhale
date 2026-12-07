@@ -132,7 +132,7 @@ import com.ozyern.exhale.viewmodels.ExploreViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Explore, as an Apple Music category page (the "Spatial Audio" page pattern): a large
+ * Explore, as a reference-style category page (the "Spatial Audio" page pattern): a large
  * title, a row of large editorial cards (new releases), then titled shelves —
  * Recommended for You, New Releases, Top Songs — and Moods & Genres as Search's duotone
  * category tiles. Every card pops Apple's menu on hold.

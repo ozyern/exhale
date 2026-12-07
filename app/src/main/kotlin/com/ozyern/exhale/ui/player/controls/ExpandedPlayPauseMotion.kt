@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 
 /**
- * Fits to consecutive frames of 60fps.design's Apple Music Play Pause Interaction,
+ * Fits to consecutive frames of 60fps.design's play/pause interaction reference,
  * not published Apple constants. The visible handoff shrinks and blurs the two
  * silhouettes; it does not expose a triangle split into two sharp polygons.
  * Keep the older shared morph unchanged for mini-player/navigation-bar callers.

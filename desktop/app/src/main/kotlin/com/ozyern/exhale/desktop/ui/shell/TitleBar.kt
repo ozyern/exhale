@@ -100,7 +100,7 @@ object WindowChrome {
 }
 
 /**
- * Spotify-style caption row drawn by Exhale: a back button when there's somewhere to go back to,
+ * Caption row drawn by Exhale: a back button when there's somewhere to go back to,
  * an empty stretch that drags the window, and minimise / maximise / close. Transparent, so the
  * page's colour runs to the top of the window.
  */

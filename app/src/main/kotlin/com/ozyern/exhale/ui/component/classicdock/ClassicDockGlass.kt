@@ -6,6 +6,7 @@
 
 package com.ozyern.exhale.ui.component.classicdock
 
+import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -26,18 +27,14 @@ import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
 internal fun Modifier.dockGlass(
     shape: Shape,
     backdrop: Backdrop = LocalAppBackdrop.current,
-    dark: Boolean = isSystemInDarkTheme(),
-): Modifier {
-    val film = if (dark) ClearGlassFilmDark.copy(alpha = ClearGlassFilmDarkAlpha) else Color(0xFFFAFAFA).copy(alpha = ClearGlassFilm)
-    return this.drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = { dockGlassEffects() },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
-        onDrawSurface = { drawRect(film) },
-    )
-}
+    @Suppress("UNUSED_PARAMETER") dark: Boolean = isSystemInDarkTheme(),
+): Modifier = this.exhaleGlass(
+    // Forwarded to the one shared material: the dock role, no grey film.
+    shape = shape,
+    role = com.ozyern.exhale.designsystem.glass.GlassRole.Dock,
+    backdrop = backdrop,
+    name = "classic-dock",
+)
 
 /** Icon colour on the dock's glass: pure white or black, the only tint that holds over any page. */
 @Composable

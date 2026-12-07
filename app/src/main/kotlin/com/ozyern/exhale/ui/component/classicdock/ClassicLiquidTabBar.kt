@@ -113,7 +113,7 @@ internal fun ClassicLiquidTabBar(
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
+    val haptics = com.ozyern.exhale.ui.theme.LocalOHaptics.current
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassy = remember { isRuntimeShaderSupported() }
     val isDark = isSystemInDarkTheme()
@@ -168,7 +168,8 @@ internal fun ClassicLiquidTabBar(
                 if (abs(under - value) >= 0.5f) followTo(under.fastCoerceIn(0f, lastIndex.toFloat()))
             },
             onDragStopped = {
-                val landed = targetValue.fastRoundToInt().fastCoerceIn(0, lastIndex)
+                // The nearest tab, or for a flick the tab it is heading for.
+                val landed = landingIndex()
                 updateValue(landed.toFloat())
                 val tugFrom = tug.floatValue
                 if (tugFrom != 0f) {
@@ -193,16 +194,12 @@ internal fun ClassicLiquidTabBar(
                     }
                 }
             },
+            onTabCrossed = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Tick) },
+            onLanded = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Select) },
             onDrag = { _, dragAmount ->
                 if (tabWidthPx > 0f) {
                     moved.floatValue += abs(dragAmount.x)
-                    val before = targetValue
-                    val after = (before + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                        .fastCoerceIn(0f, lastIndex.toFloat())
-                    if (after.fastRoundToInt() != before.fastRoundToInt()) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    followTo(after)
+                    dragBy(dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
                     tug.floatValue += dragAmount.x
                 }
             },

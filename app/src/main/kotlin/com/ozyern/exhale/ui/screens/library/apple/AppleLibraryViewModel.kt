@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 /**
- * Apple Music's Library main page data: pinned items on top, and "Recently Added" —
+ * The reference design's Library main page data: pinned items on top, and "Recently Added" —
  * device albums and playlists created in this app, newest first.
  */
 class AppleLibraryViewModel(

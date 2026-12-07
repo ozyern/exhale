@@ -289,7 +289,7 @@
     <string name="decryption_library_pipepipe_api">PipePipe API</string>
     <string name="play_pause">再生/停止</string>
     Exhale
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="karaoke">カラオケ</string>
     <string name="none">なし</string>
     <string name="cache_size_warning_confirm">続行</string>

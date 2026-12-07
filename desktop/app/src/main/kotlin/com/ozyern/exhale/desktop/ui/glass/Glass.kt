@@ -91,7 +91,7 @@ fun Modifier.liquidGlass(
     val tint = desktopGlassTint(palette, behind, spec)
     if (glassOff()) {
         return clip(shape)
-            .background(tint.copy(alpha = maxOf(tint.alpha, GlassMaterial.FlatTintAlpha)).compositeOverDark())
+            .background(tint.copy(alpha = maxOf(tint.alpha, LegacyFlatTintAlpha)).compositeOverDark())
             .drawWithContent {
                 drawContent()
                 drawDesktopRim(shape, spec.rimAlpha)
@@ -140,7 +140,7 @@ fun Modifier.menuGlass(shape: Shape, backdrop: Backdrop?, palette: Color = Color
         val tint = desktopGlassTint(palette, Color(0xFF808080), spec)
         return shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
-            .background(tint.copy(alpha = maxOf(tint.alpha, GlassMaterial.FlatTintAlpha)).compositeOverDark())
+            .background(tint.copy(alpha = maxOf(tint.alpha, LegacyFlatTintAlpha)).compositeOverDark())
             .drawWithContent {
                 drawContent()
                 drawDesktopRim(shape, spec.rimAlpha)
@@ -150,10 +150,42 @@ fun Modifier.menuGlass(shape: Shape, backdrop: Backdrop?, palette: Color = Color
 }
 
 private fun desktopGlassTint(palette: Color, behind: Color, spec: GlassSpec): Color {
-    val resting = GlassMaterial.adaptiveTint(palette, behind.luminance())
+    val resting = legacyAdaptiveTint(palette, behind.luminance())
     val scaled = resting.copy(alpha = resting.alpha * spec.tintAlphaScale)
-    return GlassMaterial.glassContrast(behind, scaled, Color.White).tint
+    return legacyContrastTint(behind, scaled, Color.White)
 }
+
+/*
+ * TEMPORARY (glass stage a -> c): Windows keeps the tint it had before the shared material stopped
+ * darkening for contrast, because its labels are still fixed white. Stage (c) moves Windows to
+ * GlassMaterial.surfaceTint with adaptive labels and deletes these two functions.
+ */
+private fun legacyAdaptiveTint(palette: Color, behindLuminance: Float): Color {
+    val base = if (palette == Color.Unspecified) Color(0xFF8E8E96) else palette.copy(alpha = 1f)
+    val l = behindLuminance.coerceIn(0f, 1f)
+    val shaded = if (l > 0.5f) androidx.compose.ui.graphics.lerp(base, Color.Black, (l - 0.5f) * 1.1f)
+        else androidx.compose.ui.graphics.lerp(base, Color.White, (0.5f - l) * 0.5f)
+    return shaded.copy(alpha = 0.15f + 0.15f * l)
+}
+
+private fun legacyContrastTint(behind: Color, tint: Color, label: Color): Color {
+    val ground = behind.copy(alpha = 1f)
+    if (GlassMaterial.contrastRatio(label, tint.compositeOver(ground)) >= GlassMaterial.MinTextContrast) return tint
+    val ceiling = 0.88f
+    val steps = ((ceiling - tint.alpha) / 0.02f).toInt().coerceAtLeast(1)
+    val away = if (label.luminance() > 0.5f) Color.Black else Color.White
+    var raised = tint
+    for (step in 1..steps) {
+        val t = step.toFloat() / steps
+        raised = androidx.compose.ui.graphics.lerp(tint.copy(alpha = 1f), away, 0.85f * t)
+            .copy(alpha = minOf(ceiling, tint.alpha + (ceiling - tint.alpha) * t))
+        if (GlassMaterial.contrastRatio(label, raised.compositeOver(ground)) >= GlassMaterial.MinTextContrast) break
+    }
+    return raised
+}
+
+/** The flat plate's body before stage (c). */
+private const val LegacyFlatTintAlpha = 0.78f
 
 /** The flat plate sits on the dark window, never on nothing. */
 private fun Color.compositeOverDark(): Color = compositeOver(Color(0xFF141014))

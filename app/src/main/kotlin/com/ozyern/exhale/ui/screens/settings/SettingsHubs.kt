@@ -91,7 +91,7 @@ object SettingsHubs {
                 "Player",
                 listOf(
                     SettingsLink("Player design", R.drawable.play, { systemPink }, SettingsAction.PlayerDesign,
-                        "Card, Vinyl, Clover, Apple Music — live previews", "theme layout background seek bar slider up next shadow volume bar"),
+                        "Card, Vinyl, Clover, Studio — live previews", "theme layout background seek bar slider up next shadow volume bar"),
                     SettingsLink("Controls & layout", R.drawable.sliders, { systemIndigo }, route("settings/appearance/advanced"),
                         "Thumbnail, mini player, buttons and badges", "mini player comment button audio quality badge thumbnail"),
                     SettingsLink("Player icons", R.drawable.tune, { systemOrange }, route("settings/appearance/playericons"),
@@ -106,9 +106,9 @@ object SettingsHubs {
                 "Lyrics",
                 listOf(
                     SettingsLink("Lyrics style", R.drawable.lyrics, { systemPink }, SettingsAction.LyricsStyle,
-                        "Animation, position, scrolling and swipe — live preview", "animation karaoke word by word apple music position auto scroll swipe"),
+                        "Animation, position, scrolling and swipe — live preview", "animation karaoke word by word studio position auto scroll swipe"),
                     SettingsLink("Lyrics effects", R.drawable.lyrics, { systemPink }, route("settings/lyrics"),
-                        "Style, fonts, size, glow and blur", "flamingo font size glow blur apple music standard"),
+                        "Style, fonts, size, glow and blur", "flamingo font size glow blur studio standard"),
                     SettingsLink("Text & layout", R.drawable.lyrics, { systemOrange }, route("settings/appearance"),
                         "Text size, spacing and full-screen lyrics", "size spacing fullscreen"),
                     SettingsLink("Sources & priority", R.drawable.lyrics, { systemBlue }, route("settings/content/advanced"),

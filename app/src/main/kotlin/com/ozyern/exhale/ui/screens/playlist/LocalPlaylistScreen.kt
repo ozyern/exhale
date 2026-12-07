@@ -182,6 +182,8 @@ import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.menu.CustomThumbnailMenu
 import com.ozyern.exhale.ui.component.ExpandableText
 import com.ozyern.exhale.ui.menu.LocalPlaylistMenu
+import com.ozyern.exhale.library.uploadPlaylistToYouTube
+import com.ozyern.exhale.utils.reportException
 import com.ozyern.exhale.ui.menu.SelectionSongMenu
 import com.ozyern.exhale.ui.menu.SongMenu
 import com.ozyern.exhale.ui.component.AlbumStyleHeroImage
@@ -998,6 +1000,9 @@ fun LocalPlaylistHeader(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
+    val playlistCommands = org.koin.compose.koinInject<com.ozyern.exhale.library.PlaylistCommands>()
+    val (innerTubeCookie) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.InnerTubeCookieKey, "")
+    val isSignedIn = innerTubeCookie.isNotEmpty()
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadState = remember(songs, downloads) { combinedDownloadState(songs, downloads) { it.song.id } }
@@ -1076,7 +1081,28 @@ fun LocalPlaylistHeader(
                                     )
                                 },
                                 onModifyWithAi = onModifyWithAi,
-                                onDismiss = { menuState.dismiss() }
+                                onDismiss = { menuState.dismiss() },
+                                onUpload = if (isSignedIn && detail.browseId == null) {
+                                    {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.playlist_uploading))
+                                        }
+                                        scope.launch {
+                                            val message = try {
+                                                val ids = songs.map { it.song.id }
+                                                val added = uploadPlaylistToYouTube(detail.id, detail.name, ids, playlistCommands)
+                                                if (added == ids.size) context.getString(R.string.sync_completed_success, added)
+                                                else context.getString(R.string.sync_completed_partial, added, ids.size)
+                                            } catch (e: Exception) {
+                                                reportException(e)
+                                                context.getString(R.string.playlist_upload_failed)
+                                            }
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(message)
+                                            onSyncPlaylist()
+                                        }
+                                    }
+                                } else null,
                             )
                         }
                     },

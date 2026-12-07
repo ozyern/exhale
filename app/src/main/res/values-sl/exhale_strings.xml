@@ -295,7 +295,7 @@
     <string name="glow">Sij</string>
     <string name="slide">Drsenje</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Velikost besedila</string>
     <string name="lyrics_line_spacing">Razmik med vrsticami besedila</string>
     <string name="album_art_for">Naslovnica albuma za %s</string>

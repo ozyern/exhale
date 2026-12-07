@@ -275,7 +275,7 @@
     <string name="glow">Strălucire</string>
     <string name="slide">Glisare</string>
     <string name="karaoke">Karaoke</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_text_size">Mărimea textului versurilor</string>
     <string name="lyrics_line_spacing">Spațierea între versuri</string>
     <string name="album_art_for">Coperta albumului pentru %s</string>
