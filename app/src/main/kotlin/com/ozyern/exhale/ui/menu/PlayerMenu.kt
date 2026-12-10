@@ -252,7 +252,7 @@ fun PlayerMenu(
                     if (!isListenTogetherGuest && !mediaMetadata.isLocalFile) {
                         NewAction(
                             icon = {
-                                SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null, size = 32.dp)
+                                SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null, size = 22.dp)
                             },
                             text = stringResource(R.string.start_an_radio),
                             onClick = {
@@ -264,14 +264,14 @@ fun PlayerMenu(
                     } else null,
                     NewAction(
                         icon = {
-                            SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 32.dp)
+                            SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 22.dp)
                         },
                         text = stringResource(R.string.add_to_an_playlist),
                         onClick = { showChoosePlaylistDialog = true }
                     ),
                     if (mediaMetadata.isLocalFile) null else NewAction(
                         icon = {
-                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 32.dp)
+                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 22.dp)
                         },
                         text = stringResource(R.string.share),
                         onClick = {
@@ -289,7 +289,8 @@ fun PlayerMenu(
                     )
                 ),
                 columns = if (isListenTogetherGuest) 2 else 3,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
+                compact = true,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
 

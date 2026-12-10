@@ -6,6 +6,11 @@
 package com.ozyern.exhale.ui.component.share
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.MediaMetadataRetriever
 import com.ozyern.exhale.applecanvas.AppleMusicCanvasProvider
 import com.ozyern.exhale.canvas.CanvasArtwork
 import com.ozyern.exhale.canvas.TidalCanvasProvider
@@ -78,3 +83,62 @@ internal suspend fun shareAudioFor(context: Context, song: LyricsShareSong): Str
         }.getOrNull()
     }
 }
+
+/**
+ * One frame of [clip], for the still card: the first that a source of it gives up. MP4 renditions
+ * are tried before HLS ones, which the platform's retriever can't open. Null when none can be read.
+ */
+internal suspend fun clipStill(clip: ShareClip): Bitmap? = withContext(Dispatchers.IO) {
+    listOfNotNull(clip.url, clip.fallbackUrl)
+        .distinct()
+        .sortedBy { it.substringBefore('?').endsWith(".m3u8", ignoreCase = true) }
+        .firstNotNullOfOrNull { url ->
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(url, HashMap())
+                retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+}
+
+/**
+ * [card] (drawn transparent) over [frame], cropped to fill it, blurred and dimmed the way the
+ * video draws its clip, so the image and the video of the same look match.
+ */
+internal fun composeOnStill(frame: Bitmap, card: Bitmap): Bitmap {
+    val width = card.width
+    val height = card.height
+    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.drawColor(android.graphics.Color.BLACK)
+    // Crop the frame to the card's shape, then blur by shrinking it and drawing it back up.
+    val cardRatio = width.toFloat() / height
+    val frameRatio = frame.width.toFloat() / frame.height
+    val src = if (frameRatio > cardRatio) {
+        val w = (frame.height * cardRatio).toInt()
+        Rect((frame.width - w) / 2, 0, (frame.width + w) / 2, frame.height)
+    } else {
+        val h = (frame.width / cardRatio).toInt()
+        Rect(0, (frame.height - h) / 2, frame.width, (frame.height + h) / 2)
+    }
+    val small = Bitmap.createBitmap(
+        (width / STILL_BLUR_DIVISOR).coerceAtLeast(1),
+        (height / STILL_BLUR_DIVISOR).coerceAtLeast(1),
+        Bitmap.Config.ARGB_8888,
+    )
+    val filter = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    Canvas(small).drawBitmap(frame, src, Rect(0, 0, small.width, small.height), filter)
+    canvas.drawBitmap(small, null, Rect(0, 0, width, height), filter)
+    small.recycle()
+    // 60% bright, as the video's clip.
+    canvas.drawColor(0x66000000)
+    canvas.drawBitmap(card, 0f, 0f, null)
+    return out
+}
+
+/** The frame shrunk this much and drawn back up: about the blur the video gives its clip. */
+private const val STILL_BLUR_DIVISOR = 16

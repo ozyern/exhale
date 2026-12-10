@@ -64,10 +64,11 @@ internal class AppIntentRouter(
         routeSharedLink(uri, navController)
     }
 
-    private fun routeSharedLink(uri: Uri, navController: NavHostController) {
-        if (openPartyInvite(uri, navController)) return
-        if (joinListenRoom(uri)) return
+    private fun routeSharedLink(link: Uri, navController: NavHostController) {
+        if (openPartyInvite(link, navController)) return
+        if (joinListenRoom(link)) return
 
+        val uri = schemeAsPath(link)
         when (uri.pathSegments.firstOrNull()) {
             "playlist" -> openPlaylist(uri, navController)
             "browse", "album" -> cleanId(uri.lastPathSegment)?.let { browseId ->
@@ -79,6 +80,22 @@ internal class AppIntentRouter(
             "search" -> openSearch(uri, navController)
             else -> openYouTubeLink(uri)
         }
+    }
+
+    /**
+     * `exhale://watch?v=ID` puts the route in the host, where the routes below look for it in the
+     * path: read it as `https://exhale.ozyern.me/watch?v=ID`. `exhale://exhale.ozyern.me/watch?...`
+     * (what the website hands over) already has it in the path.
+     */
+    private fun schemeAsPath(uri: Uri): Uri {
+        val host = uri.host
+        if (!uri.scheme.equals("exhale", ignoreCase = true) || host.isNullOrBlank()) return uri
+        if (host.equals(com.ozyern.exhale.utils.ShareUtils.DOMAIN, ignoreCase = true)) return uri
+        return uri.buildUpon()
+            .scheme("https")
+            .authority(com.ozyern.exhale.utils.ShareUtils.DOMAIN)
+            .path("/$host${uri.path.orEmpty()}")
+            .build()
     }
 
     /** `exhale://party/CODE?server=...` opens the Party screen, which joins the code on arrival. */

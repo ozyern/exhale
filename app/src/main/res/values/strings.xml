@@ -797,7 +797,7 @@
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Image</string>
     <string name="lyrics_share_gradient">Gradient</string>
-    <string name="lyrics_share_apple_canvas" translatable="false">Apple</string>
+    <string name="lyrics_share_apple_canvas" translatable="false">Exhale</string>
     <string name="lyrics_share_spotify_canvas" translatable="false">Spotify</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_saving">Saving…</string>

@@ -65,6 +65,11 @@ fun NewActionGrid(
     actions: List<NewAction>,
     modifier: Modifier = Modifier,
     columns: Int = 3,
+    /**
+     * One short row, like the quick actions atop the Now Playing popup: smaller glyphs and
+     * single-word labels, so every action fits across even a narrow panel.
+     */
+    compact: Boolean = false,
 ) {
     if (actions.isEmpty()) return
     val colors = IosTheme.colors
@@ -74,7 +79,8 @@ fun NewActionGrid(
     val gap = if (inPanel) 12.dp else 0.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val columnCount = menuActionColumnCount(maxWidth, MenuActionMinCellWidth, gap, columns)
+        val minCell = if (compact) MenuActionCompactCellWidth else MenuActionMinCellWidth
+        val columnCount = menuActionColumnCount(maxWidth, minCell, gap, columns)
         Column(verticalArrangement = Arrangement.spacedBy(if (inPanel) 12.dp else 8.dp)) {
             actions.chunked(columnCount).forEach { row ->
                 Row(
@@ -89,7 +95,7 @@ fun NewActionGrid(
                         if (index > 0 && !inPanel) {
                             Box(Modifier.width(IosMetrics.SeparatorThickness).height(36.dp).background(colors.separator))
                         }
-                        ActionSegment(action, Modifier.weight(1f))
+                        ActionSegment(action, Modifier.weight(1f), compact)
                     }
                     repeat(columnCount - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -100,6 +106,9 @@ fun NewActionGrid(
 
 /** Narrowest action cell that still fits a two-line caption such as "Add to playlist". */
 internal val MenuActionMinCellWidth = 120.dp
+
+/** A compact cell: a glyph over a one-word caption such as "Radio". */
+internal val MenuActionCompactCellWidth = 64.dp
 
 /**
  * How many actions fit across [width] without going under [minCell], and never above
@@ -115,7 +124,7 @@ internal fun menuActionColumnCount(width: Dp, minCell: Dp, gap: Dp, requestedCol
 }
 
 @Composable
-private fun ActionSegment(action: NewAction, modifier: Modifier) {
+private fun ActionSegment(action: NewAction, modifier: Modifier, compact: Boolean = false) {
     val colors = IosTheme.colors
     val contentColor = when {
         action.contentColor.isSpecified -> action.contentColor
@@ -135,17 +144,17 @@ private fun ActionSegment(action: NewAction, modifier: Modifier) {
         modifier = modifier
             .clickable(enabled = action.enabled, interactionSource = null, indication = null) { performAction = true }
             .alpha(if (action.enabled) 1f else 0.4f)
-            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .padding(vertical = if (compact) 6.dp else 12.dp, horizontal = if (compact) 4.dp else 8.dp)
             .semantics { role = Role.Button },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp),
     ) {
         CompositionLocalProvider(
             LocalIosContentColor provides contentColor,
             com.ozyern.exhale.ui.ios.compat.LocalContentColor provides contentColor,
         ) {
-            CompositionLocalProvider(LocalSymbolChrome provides MenuItemChrome, LocalSymbolIconSize provides 24.dp) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { action.icon() }
+            CompositionLocalProvider(LocalSymbolChrome provides MenuItemChrome, LocalSymbolIconSize provides if (compact) 22.dp else 24.dp) {
+                Box(Modifier.size(if (compact) 24.dp else 28.dp), contentAlignment = Alignment.Center) { action.icon() }
             }
         }
         IosText(
@@ -153,7 +162,7 @@ private fun ActionSegment(action: NewAction, modifier: Modifier) {
             style = IosTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
             color = contentColor,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

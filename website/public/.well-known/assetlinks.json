@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ozyern.exhale",
+      "sha256_cert_fingerprints": [
+        "99:B4:1D:8A:BD:3B:80:91:41:A4:C7:55:2A:FC:6A:78:61:31:FE:34:1C:5D:16:81:AF:19:EA:2C:8B:EF:BF:CA"
+      ]
+    }
+  }
+]

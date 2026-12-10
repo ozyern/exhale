@@ -5,6 +5,11 @@ import { useRoute } from './router.jsx'
 
 const ReleaseRoute = lazy(() => import('./pages/ReleaseRoute.jsx'))
 const Support = lazy(() => import('./pages/Support.jsx'))
+const OpenInApp = lazy(() => import('./pages/OpenInApp.jsx'))
+
+/** Links shared from the app (ShareUtils.kt): handed to the app, or to YouTube Music without it. */
+const isAppLink = (path) =>
+  path === '/watch' || path === '/playlist' || path.startsWith('/channel/') || path.startsWith('/browse/')
 
 /**
  * Three pages, two string comparisons.
@@ -40,11 +45,19 @@ const HEAD = {
 
 export default function Site() {
   const path = useRoute()
-  const page = isRelease(path) ? 'release' : isSupport(path) ? 'support' : 'home'
+  const page = isAppLink(path) ? 'open' : isRelease(path) ? 'release' : isSupport(path) ? 'support' : 'home'
 
   useEffect(() => {
-    if (page !== 'release') updateHeadMeta(HEAD[page])
+    if (page !== 'release' && page !== 'open') updateHeadMeta(HEAD[page])
   }, [page])
+
+  if (page === 'open') {
+    return (
+      <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
+        <OpenInApp path={path} />
+      </Suspense>
+    )
+  }
 
   if (page === 'release') {
     return (

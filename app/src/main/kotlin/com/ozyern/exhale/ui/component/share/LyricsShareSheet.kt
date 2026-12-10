@@ -136,15 +136,19 @@ fun LyricsShareSheet(
     LaunchedEffect(request) {
         clips = runCatching { shareClipsFor(context, request.song) }.getOrDefault(emptyMap())
     }
-    var background by remember(request) { mutableStateOf(ShareBackground.GRADIENT) }
+    // Exhale's own pick (the Apple motion artwork) is where the sheet opens; a song without one
+    // falls back to the gradient until another source is chosen.
+    var background by remember(request) { mutableStateOf(ShareBackground.APPLE) }
     // Video (the song, the words sweeping with it, on the gradient or a canvas) or Image (the
-    // still card, every line lit white). Image has no background choice; the clip only exists in
-    // motion.
+    // still card, every line lit white, on the gradient or a frame of the canvas).
     var asVideo by remember(request) { mutableStateOf(true) }
-    val clip = background.source?.takeIf { asVideo }?.let(clips::get)?.let { found ->
+    val chosenClip = background.source?.let(clips::get)?.let { found ->
         // A story is 9:16: the portrait rendition crops to it with less thrown away.
         if (story) found.copy(url = found.portraitUrl ?: found.url) else found
     }
+    // The clip plays under a video; an image takes one still frame of it.
+    val clip = chosenClip?.takeIf { asVideo }
+    val stillClip = chosenClip?.takeIf { !asVideo }
     // Synced lines carry where they are sung: the share becomes a video of that stretch of the
     // song, each line lighting up as the vocal reaches it.
     val timeline = remember(request) { shareTimeline(request.lines) }
@@ -157,14 +161,19 @@ fun LyricsShareSheet(
     // The card laid out once and drawable at any moment of the song. [image] is the still card,
     // for the frame's shape and for a PNG.
     var painter by remember(request) { mutableStateOf<LyricsCardPainter?>(null) }
-    LaunchedEffect(request, story, showLogo, background, asVideo) {
+    LaunchedEffect(request, story, showLogo, clip, stillClip) {
         image = null
         painter = null
         failed = false
         saved = false
         runCatching {
-            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null)
-            image = withContext(Dispatchers.Default) { paint.render(null) }
+            // A still of the canvas, when the image has one to sit on; without it, the gradient.
+            val frame = stillClip?.let { clipStill(it) }
+            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null || frame != null)
+            image = withContext(Dispatchers.Default) {
+                val card = paint.render(null)
+                if (frame != null) composeOnStill(frame, card) else card
+            }
             painter = paint
         }.onFailure { failed = true }
     }
@@ -219,8 +228,9 @@ fun LyricsShareSheet(
                 disabled = if (videoPossible) emptySet() else setOf(0),
             )
 
-            if (asVideo && videoPossible) {
-                // Apple and Spotify are always shown, greyed out when the song has none; the other
+            run {
+                // Exhale (Apple's motion artwork) and Spotify are always offered, for the video and
+                // the image alike; one the song has no clip from leaves the gradient. The other
                 // sources' clip only when there is one.
                 val choices = ShareBackground.entries.filter {
                     it != ShareBackground.OTHER || ShareClipSource.OTHER in clips
@@ -232,9 +242,6 @@ fun LyricsShareSheet(
                         tap()
                         background = choices[it]
                     },
-                    disabled = choices.withIndex()
-                        .filter { (_, choice) -> choice.source != null && choice.source !in clips }
-                        .mapTo(HashSet()) { it.index },
                 )
             }
 
