@@ -136,13 +136,15 @@ fun LyricsShareSheet(
     LaunchedEffect(request) {
         clips = runCatching { shareClipsFor(context, request.song) }.getOrDefault(emptyMap())
     }
-    // Exhale's own pick (the Apple motion artwork) is where the sheet opens; a song without one
-    // falls back to the gradient until another source is chosen.
+    // Exhale's own look (Apple Music's lyric card) is where the sheet opens. It is a look of its
+    // own, so it is there for every song and with the mark on; the song's Apple motion artwork
+    // plays behind it when there is one.
     var background by remember(request) { mutableStateOf(ShareBackground.APPLE) }
-    // What is actually drawn: a choice the song has no clip for would only be the gradient again
-    // (so "Exhale" and "Gradient" looked the same), so until its clip turns up it is the gradient,
-    // shown as such, and the choice itself is greyed out below.
-    val shown = background.takeIf { it.source == null || it.source in clips } ?: ShareBackground.GRADIENT
+    // What is actually drawn: a canvas choice the song has no clip for would only be the gradient
+    // again, so until its clip turns up it is the gradient, and the choice is greyed out below.
+    val shown = background.takeIf { it.source == null || it == ShareBackground.APPLE || it.source in clips }
+        ?: ShareBackground.GRADIENT
+    val look = if (shown == ShareBackground.APPLE) ShareLook.EXHALE else ShareLook.GRADIENT
     // Video (the song, the words sweeping with it, on the gradient or a canvas) or Image (the
     // still card, every line lit white, on the gradient or a frame of the canvas).
     var asVideo by remember(request) { mutableStateOf(true) }
@@ -165,7 +167,7 @@ fun LyricsShareSheet(
     // The card laid out once and drawable at any moment of the song. [image] is the still card,
     // for the frame's shape and for a PNG.
     var painter by remember(request) { mutableStateOf<LyricsCardPainter?>(null) }
-    LaunchedEffect(request, story, showLogo, clip, stillClip) {
+    LaunchedEffect(request, story, showLogo, clip, stillClip, look) {
         image = null
         painter = null
         failed = false
@@ -173,7 +175,7 @@ fun LyricsShareSheet(
         runCatching {
             // A still of the canvas, when the image has one to sit on; without it, the gradient.
             val frame = stillClip?.let { clipStill(it) }
-            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null || frame != null)
+            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null || frame != null, look = look)
             image = withContext(Dispatchers.Default) {
                 val card = paint.render(null)
                 if (frame != null) composeOnStill(frame, card) else card
@@ -186,15 +188,19 @@ fun LyricsShareSheet(
     var exporting by remember(request) { mutableStateOf(false) }
     var exported by remember(request) { mutableStateOf<Pair<Any, File>?>(null) }
     suspend fun videoFile(): File? {
-        val look = listOf(clip, story, showLogo)
-        exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
+        val key = listOf(clip, story, showLogo, look)
+        exported?.takeIf { it.first == key && it.second.exists() }?.let { return it.second }
         exporting = true
         return try {
             // The export lays its own background (the clip, or the backdrop) so the card it is
             // handed is always the bare one.
-            val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
+            // The Exhale card brings its own colour, so it is laid clear only over a clip.
+            val overlay = lyricsCardPainter(
+                context, request, story, showLogo,
+                transparent = look == ShareLook.GRADIENT || clip != null, look = look,
+            )
             exportLyricsVideo(context, request, clip, overlay, portrait = story) { shareAudioFor(context, request.song) }
-                ?.also { exported = look to it }
+                ?.also { exported = key to it }
         } finally {
             exporting = false
         }
@@ -233,9 +239,9 @@ fun LyricsShareSheet(
             )
 
             run {
-                // Exhale (Apple's motion artwork) and Spotify are always shown, for the video and
-                // the image alike, and greyed out when the song has no clip from them; the other
-                // sources' clip only when there is one.
+                // Exhale (its own card, over Apple's motion artwork when there is some) and Spotify
+                // are always shown; Spotify is greyed out when the song has no clip from it, and the
+                // other sources' clip is offered only when there is one.
                 val choices = ShareBackground.entries.filter {
                     it != ShareBackground.OTHER || ShareClipSource.OTHER in clips
                 }
@@ -247,7 +253,9 @@ fun LyricsShareSheet(
                         background = choices[it]
                     },
                     disabled = choices.withIndex()
-                        .filter { (_, choice) -> choice.source != null && choice.source !in clips }
+                        .filter { (_, choice) ->
+                            choice != ShareBackground.APPLE && choice.source != null && choice.source !in clips
+                        }
                         .mapTo(HashSet()) { it.index },
                 )
             }

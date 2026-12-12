@@ -1757,9 +1757,10 @@ internal fun LyricsSkeleton(modifier: Modifier = Modifier) {
 }
 
 /**
- * Shared phone-panel gesture: moving forward through content hides the half
- * player, while reversing brings it back. Only direct finger input counts, so
- * the lyrics auto-follow and the queue's current-track jump cannot move chrome.
+ * Phone lyrics gesture: reading on through the lines puts the half player away,
+ * scrolling back up brings it out again (and it also comes back on its own once
+ * the scrolling stops, see [LyricsPanel]). Only direct finger input counts, so
+ * the lyrics auto-follow cannot move chrome.
  */
 @Composable
 internal fun rememberPlayerControlsOnScroll(
@@ -1778,7 +1779,8 @@ internal fun rememberPlayerControlsOnScroll(
                 if (enabled && source == NestedScrollSource.UserInput && available.y != 0f) {
                     if (travel != 0f && (travel > 0f) != (available.y > 0f)) travel = 0f
                     travel += available.y
-                    // Finger travelling up is the list going forward.
+                    // Finger travelling up is the list going forward: reading on puts the controls away,
+                    // scrolling back up brings them out again.
                     if (travel <= -controlsSlopPx) {
                         travel = 0f
                         hideControls()
@@ -1941,6 +1943,14 @@ internal fun LyricsPanel(
         onReveal = { if (!picking) onRevealControls() },
         onHide = onHideControls,
     )
+
+    // The controls come back by themselves a moment after the reader lets go, as Apple Music does.
+    LaunchedEffect(browsingByDrag, listState.isScrollInProgress) {
+        if (browsingByDrag && !listState.isScrollInProgress && !picking) {
+            delay(CONTROLS_RETURN_MS)
+            onRevealControls()
+        }
+    }
 
     val currentLine by rememberUpdatedState(focusLine)
     val activeOnScreen by remember(listState) {
@@ -3116,3 +3126,5 @@ private fun LyricsLoadingLine(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** How long after a hand scroll stops the player's controls slide back in. */
+private const val CONTROLS_RETURN_MS = 1_200L

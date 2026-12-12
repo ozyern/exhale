@@ -73,17 +73,27 @@ internal suspend fun lyricsCardPainter(
     story: Boolean = false,
     showLogo: Boolean = true,
     transparent: Boolean = false,
+    look: ShareLook = ShareLook.GRADIENT,
 ): LyricsCardPainter = withContext(Dispatchers.Default) {
     val type = Fonts(context)
     val cover = card.artworkUrl?.let { loadBitmap(context, it) }
     val mark = if (showLogo) loadMark(context, card.markRes) else null
-    val layout = if (story) {
+    val layout = if (look == ShareLook.EXHALE) {
+        layoutExhale(type, card, cover, mark, transparent, story)
+    } else if (story) {
         layoutStory(type, card, cover, mark, transparent)
     } else {
         layoutCard(type, card, cover, mark, transparent)
     }
     LyricsCardPainter(layout, card.lines)
 }
+
+/**
+ * How the card looks. [GRADIENT]: the song's cover blurred behind the words, with a frosted panel
+ * in a story. [EXHALE]: Apple Music's lyric card: one solid panel in the cover's colour with the
+ * sleeve, title and artist across its top, the words in bold under them and the mark at its foot.
+ */
+internal enum class ShareLook { GRADIENT, EXHALE }
 
 /** A row of the passage, and where it sits on the card. */
 internal class PlacedRow internal constructor(val row: Row, val x: Float, val baseline: Float)
@@ -144,6 +154,98 @@ private fun layoutCard(
     canvas.drawText(ellipsised(card.song.artist, artist, room), textX, thumbY + 132f, artist)
 
     return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, CARD_MARGIN, bodyTop))
+}
+
+/**
+ * The [ShareLook.EXHALE] card. As an image it is the panel itself; as a story the panel floats in
+ * the middle of the frame over the same colour run darker, so the story app's furniture at the top
+ * and bottom never lands on it. Over a clip ([transparent]) the story's frame is left clear, and
+ * the plain card's panel lets the clip through a little.
+ */
+private fun layoutExhale(
+    type: Fonts,
+    card: LyricsShareRequest,
+    cover: Bitmap?,
+    mark: Bitmap?,
+    transparent: Boolean,
+    story: Boolean,
+): CardLayout {
+    val colour = exhaleCardColour(cover, card.song.title)
+    val panelW = if (story) STORY_PANEL_W else CARD_W.toFloat()
+    val pad = if (story) STORY_PAD else CARD_MARGIN
+    val thumb = if (story) STORY_THUMB else EXHALE_THUMB
+    val headGap = if (story) 40f else 56f
+    val footH = if (mark == null) 0f else if (story) 40f + 34f else 56f + LOGO_SIZE
+    val contentW = panelW - pad * 2
+    val frameH = if (story) MAX_CARD_H else null
+    val room = (if (story) STORY_PANEL_MAX_H else MAX_CARD_H) - pad * 2 - thumb - headGap - footH
+    val plan = fittestPlan(type, card.lines, room, contentW, if (story) STORY_LADDER else FIT_LADDER)
+    val panelH = pad + thumb + headGap + plan.content + footH + pad
+    val height = frameH ?: panelH
+
+    val bitmap = Bitmap.createBitmap(CARD_W, height.roundToInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val left = (CARD_W - panelW) / 2f
+    val top = (height - panelH) / 2f
+    val panel = RectF(left, top, left + panelW, top + panelH)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    if (story) {
+        if (!transparent) {
+            fill.shader = LinearGradient(
+                0f, 0f, 0f, height,
+                ColorUtils.blendARGB(colour, Color.BLACK, 0.35f), ColorUtils.blendARGB(colour, Color.BLACK, 0.7f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, CARD_W.toFloat(), height, fill)
+            fill.shader = null
+        }
+        // Lifted off the frame by a soft shadow, as the card sits on Apple's story.
+        fill.color = colour
+        fill.setShadowLayer(48f, 0f, 16f, 0x59000000)
+        canvas.drawRoundRect(panel, STORY_RADIUS, STORY_RADIUS, fill)
+        fill.clearShadowLayer()
+    } else {
+        fill.color = if (transparent) ColorUtils.setAlphaComponent(colour, 0x99) else colour
+        canvas.drawRect(panel, fill)
+    }
+
+    // The song, across the top.
+    val x = left + pad
+    drawArtwork(canvas, cover, card.song.title, x, top + pad, thumb)
+    val textX = x + thumb + (if (story) 28f else 36f)
+    val textRoom = left + panelW - pad - textX
+    val title = type.body(if (story) 38f else 52f, Color.WHITE, bold = true)
+    val artist = type.body(if (story) 34f else 44f, 0xB3FFFFFF.toInt())
+    val mid = top + pad + thumb / 2f
+    canvas.drawText(ellipsised(card.song.title, title, textRoom), textX, mid - (if (story) 6f else 8f), title)
+    canvas.drawText(ellipsised(card.song.artist, artist, textRoom), textX, mid + (if (story) 40f else 54f), artist)
+
+    // The mark at the foot, where Apple's card carries its own.
+    if (mark != null) {
+        val markH = if (story) 34f else LOGO_SIZE
+        val markY = top + panelH - pad - markH
+        drawMark(canvas, mark, x, markY, markH)
+        val brand = type.body(if (story) 30f else 44f, Color.WHITE, bold = true)
+        canvas.drawText(BRAND, x + markH + (if (story) 12f else LOGO_GAP), markY + markH * 0.78f, brand)
+    }
+    return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, x, top + pad + thumb + headGap))
+}
+
+/**
+ * The cover's own colour for the card: its most vivid swatch (else its commonest), held dark
+ * enough for white words and not so saturated it glares.
+ */
+private fun exhaleCardColour(cover: Bitmap?, title: String): Int {
+    val swatch = cover?.let {
+        runCatching {
+            val palette = androidx.palette.graphics.Palette.from(it).maximumColorCount(16).generate()
+            palette.vibrantSwatch ?: palette.darkVibrantSwatch ?: palette.dominantSwatch
+        }.getOrNull()
+    }
+    val hsl = swatch?.hsl?.copyOf() ?: floatArrayOf((title.hashCode().toFloat() % 360f + 360f) % 360f, 0.5f, 0.3f)
+    hsl[1] = hsl[1].coerceIn(0.2f, 0.75f)
+    hsl[2] = hsl[2].coerceIn(0.2f, 0.36f)
+    return ColorUtils.HSLToColor(hsl)
 }
 
 /**
@@ -686,6 +788,8 @@ private const val CARD_ART_PX = 600
 private const val BLUR_PX = 12
 
 private const val BRAND = "Exhale"
+/** The sleeve atop the [ShareLook.EXHALE] card. */
+private const val EXHALE_THUMB = 168f
 private const val LOGO_GAP = 18f
 private const val LOGO_SIZE = 56f
 private const val MARK_PX = 144

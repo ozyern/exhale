@@ -466,12 +466,15 @@ private fun PlayerV2Content(
         com.ozyern.exhale.constants.DefaultLyricsAnimationStyle,
     )
     val lyricsDriveControls = lyricsStyle == com.ozyern.exhale.constants.LyricsAnimationStyle.STANDARD
+    val lyricsDriveControlsNow by androidx.compose.runtime.rememberUpdatedState(lyricsDriveControls)
 
     LaunchedEffect(playerState, lastInteractionTime, showV2Options, menuState.isVisible, bottomSheetPageState.isVisible) {
         if (playerState == PlayerInternalState.LYRICS) {
+            // The default lyrics move the controls themselves; this reran on every touch and put
+            // them straight back while a scroll was putting them away.
+            if (lyricsDriveControls) return@LaunchedEffect
             controlsVisible = true
             if (showV2Options || menuState.isVisible || bottomSheetPageState.isVisible) return@LaunchedEffect
-            if (lyricsDriveControls) return@LaunchedEffect
             delay(3000)
             controlsVisible = false
         } else if (playerState != PlayerInternalState.QUEUE) {
@@ -843,7 +846,11 @@ private fun PlayerV2Content(
                         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                         if (event.changes.any { it.pressed }) {
                             lastInteractionTime = System.currentTimeMillis()
-                            if (playerState != PlayerInternalState.QUEUE) controlsVisible = true
+                            // The default lyrics decide for themselves (a scroll puts the controls away, a
+                            // tap low on the page or a pause brings them back); a touch here would undo that
+                            // on the scroll's first frame.
+                            val lyricsDecide = playerState == PlayerInternalState.LYRICS && lyricsDriveControlsNow
+                            if (playerState != PlayerInternalState.QUEUE && !lyricsDecide) controlsVisible = true
                         }
                     }
                 }
@@ -2438,14 +2445,17 @@ private fun PlayerV2Content(
                         // Measured but out of reach of touches and drawing until it is shown.
                         .offset { if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0) }
                         .graphicsLayer {
+                            // Swiping the player down, the lines are gone by the time the header is halfway to
+                            // the mini player, as Apple Music has it; they don't ride down over the page.
+                            val sheet = ((state.progress - LYRICS_SHEET_FADE_FROM) / (1f - LYRICS_SHEET_FADE_FROM)).coerceIn(0f, 1f)
                             if (!lyricsPanelVisible) {
                                 alpha = 0f
                             } else if (pageOpening) {
-                                alpha = lyricsPanelFade.value
+                                alpha = lyricsPanelFade.value * sheet
                                 translationY = 0f
                             } else {
                                 val panel = PageMorph.panel(pageProgress.value, opening = false)
-                                alpha = panel
+                                alpha = panel * sheet
                                 translationY = (1f - panel) * 32.dp.toPx()
                             }
                         },
@@ -3541,3 +3551,6 @@ private fun androidx.compose.animation.SharedTransitionScope.pageTextMorph(
  * ease, so the artwork and its credits travel as one block and land on the same frame.
  */
 private fun <T> pageMotion(): FiniteAnimationSpec<T> = tween(PAGE_COLLAPSE_MS, easing = FastOutSlowInEasing)
+
+/** How open the player still is (0 to 1) when its lyrics have faded out while swiping it down. */
+private const val LYRICS_SHEET_FADE_FROM = 0.5f
