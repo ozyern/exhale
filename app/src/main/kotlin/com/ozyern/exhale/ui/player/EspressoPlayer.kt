@@ -212,7 +212,7 @@ internal fun EspressoPlayerScreen(
     val liveness by animateFloatAsState(if (isPlaying) 1f else 0f, tween(900), label = "espressoLive")
 
     val openMenu: () -> Unit = {
-        menuState.show {
+        menuState.show(large = true) {
             PlayerMenu(
                 mediaMetadata = mediaMetadata,
                 navController = navController,

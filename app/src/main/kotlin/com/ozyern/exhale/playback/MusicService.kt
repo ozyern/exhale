@@ -416,6 +416,10 @@ class MusicService :
     private var cachedSkipSilence = false
     private var cachedSkipSilenceInstant = false
     private var cachedBitPerfect = false
+    /** 8D as the user set it; it only reaches the processor while Bit Perfect is off. */
+    private var cachedEightD = false
+    /** Whether headphones were the output last time it changed: null until first seen. */
+    private var lastHeadphones: Boolean? = null
     private var cachedOffloadEnabled = false
     private var cachedSpatialAudio = false
     private var cachedVocalSuppression = 0f
@@ -669,6 +673,30 @@ class MusicService :
         roomPlaybackBridge.invalidateJamTiming()
         val key = currentOutputKey()
         scope.launch { eqProfileRepository.switchOutput(key) }
+        // A USB DAC plugged in mid-song gets the bit-perfect mixer straight away.
+        if (cachedBitPerfect) requestBitPerfectMixerForCurrent()
+        autoEightDForHeadphones()
+    }
+
+    private fun requestBitPerfectMixerForCurrent() {
+        val format = player.audioFormat ?: return
+        val granted = BitPerfectAudio.requestBitPerfectMixer(this, format.sampleRate, format.pcmEncoding)
+        Timber.tag(TAG).d("Bit-perfect mixer ${if (granted) "granted" else "not available"} for ${format.sampleRate} Hz, encoding ${format.pcmEncoding}")
+    }
+
+    /**
+     * With "Turn on with headphones" set, 8D follows the output: on when headphones (wired, USB-C,
+     * Bluetooth) become the output, off when they go. Only on a change, so a manual switch while
+     * they stay connected holds.
+     */
+    private fun autoEightDForHeadphones() {
+        val headphones = com.ozyern.exhale.playback.audio.HeadphoneRoute.isHeadphones(audioManager)
+        if (headphones == lastHeadphones) return
+        lastHeadphones = headphones
+        scope.launch {
+            if (!dataStore.get(com.ozyern.exhale.constants.EightDAutoHeadphonesKey, false)) return@launch
+            dataStore.edit { it[com.ozyern.exhale.constants.EightDEnabledKey] = headphones }
+        }
     }
 
     /** Identifies the active output device, preferring external devices to the speaker. */
@@ -980,6 +1008,10 @@ class MusicService :
             .collectLatest(scope) { bitPerfect ->
                 cachedBitPerfect = bitPerfect
                 equalizerService.setBitPerfectBypass(bitPerfect)
+                // 8D and loudness normalisation rewrite every sample too: off with the EQ, and back
+                // as they were when Bit Perfect goes off.
+                EightDAudioProcessor.enabled = cachedEightD && !bitPerfect
+                audioEffects.setupLoudnessEnhancer()
                 // Spatial widening rewrites every sample, so it bypasses under Bit
                 // Perfect for the same reason the EQ does — the toggle's own value is
                 // left alone and restores when Bit Perfect goes back off.
@@ -989,6 +1021,8 @@ class MusicService :
                 if (bitPerfect) {
                     player.skipSilenceEnabled = false
                     sparePlayer?.skipSilenceEnabled = false
+                    // Ask for the bit-perfect mixer now, not only when the next track gets ready.
+                    requestBitPerfectMixerForCurrent()
                 } else {
                     player.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
                     sparePlayer?.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
@@ -1007,7 +1041,8 @@ class MusicService :
             }
             .distinctUntilChanged()
             .collectLatest(scope) { (on, rotation, depth) ->
-                EightDAudioProcessor.enabled = on
+                cachedEightD = on
+                EightDAudioProcessor.enabled = on && !cachedBitPerfect
                 EightDAudioProcessor.rotationHz = rotation
                 EightDAudioProcessor.depth = depth
             }
@@ -2674,7 +2709,8 @@ class MusicService :
                         dataStore.data.map { it[AudioNormalizationKey] ?: true }.first()
                     }
 
-                    if (normalizeAudio && currentMediaId != null) {
+                    // Bit Perfect: no gain change of any kind, normalisation included.
+                    if (normalizeAudio && !cachedBitPerfect && currentMediaId != null) {
                         val format = withContext(Dispatchers.IO) {
                             database.format(currentMediaId).first()
                         }
@@ -2993,11 +3029,7 @@ class MusicService :
 
             // Bit Perfect: re-request the hardware mixer for every track, since a
             // sample-rate change needs a fresh negotiation with AudioFlinger.
-            if (cachedBitPerfect) {
-                player.audioFormat?.let { format ->
-                    BitPerfectAudio.requestBitPerfectMixer(this, format.sampleRate, format.pcmEncoding)
-                }
-            }
+            if (cachedBitPerfect) requestBitPerfectMixerForCurrent()
         }
 
         if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {

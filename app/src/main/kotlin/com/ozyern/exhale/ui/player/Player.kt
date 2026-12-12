@@ -3593,7 +3593,7 @@ fun MoreActionsButton(
             .clip(RoundedCornerShape(24.dp))
             .background(textButtonColor)
             .clickable {
-                menuState.show {
+                menuState.show(large = true) {
                     PlayerMenu(
                         mediaMetadata = mediaMetadata,
                         navController = navController,
@@ -3640,7 +3640,7 @@ private fun PlayerMoreMenuButton(
             .clip(RoundedCornerShape(24.dp))
             .background(textButtonColor)
             .clickable {
-                menuState.show {
+                menuState.show(large = true) {
                     PlayerMenu(
                         mediaMetadata = mediaMetadata,
                         navController = navController,

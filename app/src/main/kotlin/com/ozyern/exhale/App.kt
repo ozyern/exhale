@@ -76,6 +76,19 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Decode the first screen's SF Symbols while the rest of start-up runs (MainActivity waits).
+        com.ozyern.exhale.ui.component.SymbolWarmup.start(this)
+        // Every activity (Welcome, lock-screen lyrics, crash, widget config) waits for it before composing.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) =
+                com.ozyern.exhale.ui.component.SymbolWarmup.await()
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivityStopped(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
         com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = BuildConfig.JAMENDO_CLIENT_ID
         com.ozyern.exhale.openflac.OpenFlac.itemMemory = com.ozyern.exhale.utils.FlacItemMemory(this)
         // The shared lyrics engine asks YouTube Music through this app's innertube client.

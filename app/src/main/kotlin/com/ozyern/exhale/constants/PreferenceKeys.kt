@@ -230,6 +230,10 @@ val SpatialAudioKey = booleanPreferencesKey("spatialAudio")
 val EightDEnabledKey = booleanPreferencesKey("eightDEnabled")
 val EightDRotationHzKey = floatPreferencesKey("eightDRotationHz")
 val EightDDepthKey = floatPreferencesKey("eightDDepth")
+/** Turn 8D on whenever headphones are the output (wired, USB-C or Bluetooth) and off when they go. */
+/** The tallest music-video picture to stream, in lines; 0 is Auto (up to 1080p). */
+val VideoQualityKey = intPreferencesKey("videoQuality")
+val EightDAutoHeadphonesKey = booleanPreferencesKey("eightDAutoHeadphones")
 
 /** Center-channel reduction for a stereo karaoke mix. */
 val VocalSuppressionKey = floatPreferencesKey("vocalSuppression")
@@ -804,6 +808,8 @@ val HomeBackgroundEnabledKey = booleanPreferencesKey("homeBackgroundEnabled")
 
 /** Exhale master's live background behind Home: the playing song's artwork, moving slowly. */
 val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
+/** Home's winter scene (snow, fairy lights) while nothing is playing. */
+val HomeFestiveBackdropKey = booleanPreferencesKey("homeFestiveBackdrop")
 
 /** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")

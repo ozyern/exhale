@@ -207,24 +207,9 @@ fun AboutScreen(
                     onClick = { uriHandler.safeOpenUri(context, "https://github.com/ozyern/exhale") },
                 ),
                 IosSettingsItem(
-                    title = { AboutRowTitle(stringResource(R.string.exhale_about_built_on)) },
-                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_built_on_desc)) },
-                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/cosmictaserdev-creator/Convx") },
-                ),
-                IosSettingsItem(
                     title = { AboutRowTitle(stringResource(R.string.exhale_about_license)) },
-                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_license_desc)) },
+                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_license_desc), maxLines = Int.MAX_VALUE) },
                     onClick = { uriHandler.safeOpenUri(context, "https://github.com/ozyern/exhale/blob/master/LICENSE") },
-                ),
-                IosSettingsItem(
-                    title = { AboutRowTitle("BitChord") },
-                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_credit_bitchord)) },
-                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/kushagrasinghx/BitChord") },
-                ),
-                IosSettingsItem(
-                    title = { AboutRowTitle("liquid_glass_easy") },
-                    description = { AboutRowSubtitle(stringResource(R.string.exhale_about_credit_liquid_glass_easy)) },
-                    onClick = { uriHandler.safeOpenUri(context, "https://pub.dev/packages/liquid_glass_easy") },
                 ),
             ),
         )
@@ -238,8 +223,8 @@ private fun AboutRowTitle(text: String) =
     Text(text, fontFamily = OppoSans, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 @Composable
-private fun AboutRowSubtitle(text: String) =
-    Text(text, fontFamily = OppoSans, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun AboutRowSubtitle(text: String, maxLines: Int = 1) =
+    Text(text, fontFamily = OppoSans, fontSize = 14.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun AboutRowValue(text: String) =

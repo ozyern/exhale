@@ -941,7 +941,7 @@ private fun PlayerV2Content(
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
                         onMore = {
                             com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
-                            menuState.show {
+                            menuState.show(large = true) {
                                 PlayerMenu(
                                     mediaMetadata = mediaMetadata,
                                     navController = navController,
@@ -1024,7 +1024,7 @@ private fun PlayerV2Content(
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
                                                     onMore = {
                                                         com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
-                                                        menuState.show {
+                                                        menuState.show(large = true) {
                                                             PlayerMenu(
                                                                 mediaMetadata = mediaMetadata,
                                                                 navController = navController,

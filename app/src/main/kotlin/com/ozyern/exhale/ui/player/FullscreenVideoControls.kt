@@ -175,6 +175,19 @@ internal fun FullscreenVideoControls(
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, surfaceModifier = Modifier.videoControlSurface(RoundedCornerShape(20.dp))) {
                 DropdownMenuItem(text = { Text(stringResource(if (cropVideo) R.string.video_fit else R.string.video_fill)) }, onClick = { onCropChange(!cropVideo); menuOpen = false })
+                // Quality: a ceiling on the picture; the stream is fetched again at the new one.
+                val (quality, setQuality) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.VideoQualityKey, 0)
+                var qualityOpen by remember { mutableStateOf(false) }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.video_quality) + " · " + qualityLabel(quality)) },
+                    onClick = { qualityOpen = !qualityOpen },
+                )
+                if (qualityOpen) com.ozyern.exhale.utils.YTPlayerUtils.VideoQualities.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text((if (option == quality) "✓  " else "     ") + qualityLabel(option)) },
+                        onClick = { setQuality(option); qualityOpen = false; menuOpen = false },
+                    )
+                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.video_mode_song)) }, onClick = { menuOpen = false; onLeaveVideo() })
             }
         }
@@ -269,3 +282,11 @@ private fun VideoControlSlider(
 
 internal fun Context.videoActivity(): Activity? = generateSequence(this) { (it as? ContextWrapper)?.baseContext }
     .filterIsInstance<Activity>().firstOrNull()
+
+@Composable
+private fun qualityLabel(height: Int): String =
+    if (height <= 0) stringResource(R.string.video_quality_auto) else when (height) {
+        2160 -> "4K"
+        1440 -> "1440p"
+        else -> "${height}p"
+    }

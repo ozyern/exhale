@@ -96,6 +96,8 @@ fun main() {
     if (System.getProperty("skiko.directx.gpu.priority") == null) System.setProperty("skiko.directx.gpu.priority", "discrete")
     // The FLAC page's Creative Commons shelf, from the build's secrets like Last.fm's keys.
     com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = System.getProperty("exhale.jamendo.id").orEmpty()
+    // Archive copies and the uploads they came from, kept across launches as the Android app keeps them.
+    com.ozyern.exhale.desktop.player.ArchiveCopies.init()
 
     // The listener's languages (or Content overrides) decide hl/gl before any request leaves — not
     // the JVM default, which let YouTube localise purely by IP. Half a second of setup that has nothing

@@ -94,8 +94,10 @@ object GlassMaterial {
             shadowRadiusDp = 14f, shadowOffsetDp = 4f, shadowAlpha = 0.16f, backdropScale = 0.6f,
         )
         GlassRole.Chip -> GlassSpec(
-            blurDp = 20f, refractionHeightDp = 10f, refractionAmountDp = 12f,
-            chromaticAberration = 0.25f, rimAlpha = 0.60f, innerGlowAlpha = 0.08f,
+            // A small button: a narrow lens band and a quiet rim, so it reads as a sliver of glass
+            // with light catching two corners rather than a glossy bubble ringed in white.
+            blurDp = 20f, refractionHeightDp = 6f, refractionAmountDp = 10f,
+            chromaticAberration = 0.25f, rimAlpha = 0.40f, innerGlowAlpha = 0.05f,
             shadowRadiusDp = 10f, shadowOffsetDp = 3f, shadowAlpha = 0.14f, backdropScale = 0.6f,
         )
         // The dock's selection lens: clear, ~1.1x magnification, edge refraction only, so the

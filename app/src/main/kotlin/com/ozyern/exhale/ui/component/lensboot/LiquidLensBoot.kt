@@ -60,8 +60,14 @@ import kotlin.math.roundToInt
  * only the formed mark.
  */
 @Composable
-fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed: Float = 1.2f) {
+fun LiquidLensBoot(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    speed: Float = 1.2f,
+    onExit: () -> Unit = {},
+) {
     val finish by rememberUpdatedState(onFinished)
+    val exit by rememberUpdatedState(onExit)
     val context = LocalContext.current
     // Exhale's own reading of "no animations": the system's animator scale at zero.
     val reduce = remember {
@@ -107,11 +113,16 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             // Advanced per frame, at most two frames' worth at a time: a hitch while the app starts
             // underneath pauses the film for a moment instead of skipping part of it.
             var last = withFrameNanos { it }
+            var exited = false
             while (t < LensFilm.DURATION) {
                 val now = withFrameNanos { it }
                 val step = ((now - last) / 1e9f).coerceAtMost(MAX_STEP_S) * speed
                 last = now
                 t = min(LensFilm.DURATION, t + step)
+                if (!exited && t >= EXIT_AT) {
+                    exited = true
+                    exit()
+                }
             }
         }
         // The mark is already falling away at the film's end: dissolve straight onto the app.
@@ -125,6 +136,9 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             .pointerInput(Unit) { detectTapGestures { finish() } },
     ) { kit?.draw(this, t) }
 }
+
+/** Film time at which the app starts to dissolve in: as the lens begins to drain. */
+private const val EXIT_AT = 1.1f
 
 /** The most the film moves on in one frame: two frames at 60 Hz. */
 private const val MAX_STEP_S = 0.034f
@@ -391,24 +405,34 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
 }
 
 /**
- * The lens film as Exhale's cold-start intro: played over the app, already composed beneath it, and
- * dissolved onto it when it ends (or is tapped away) rather than cut.
+ * The lens film as Exhale's cold-start intro: played over the app, already composed beneath it.
+ * The app dissolves in while the lens drains (from [EXIT_AT]), not after the film, so the last
+ * frames of the film and the first of the app overlap with no cut. [onReveal] reports that
+ * dissolve, 0..1, so the app can settle into place with it.
  */
 @Composable
-fun LensBootSplash(onFinished: () -> Unit) {
+fun LensBootSplash(onFinished: () -> Unit, onReveal: (Float) -> Unit = {}) {
     val fade = remember { Animatable(1f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val ended = remember { booleanArrayOf(false) }
-    LiquidLensBoot(
-        onFinished = {
-            if (!ended[0]) {
-                ended[0] = true
-                scope.launch {
-                    fade.animateTo(0f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    onFinished()
+    val started = remember { booleanArrayOf(false) }
+    val reveal by rememberUpdatedState(onReveal)
+    val done by rememberUpdatedState(onFinished)
+    // Called at the exit point, at the film's end, on a tap or when the film is skipped; only the
+    // first call starts the dissolve.
+    val dissolve = {
+        if (!started[0]) {
+            started[0] = true
+            scope.launch {
+                fade.animateTo(0f, tween(DISSOLVE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)) {
+                    reveal(1f - value)
                 }
+                done()
             }
-        },
+        }
+    }
+    LiquidLensBoot(
+        onExit = dissolve,
+        onFinished = dissolve,
         // Alpha applied to the one draw, not an offscreen copy of the whole screen per frame.
         modifier = Modifier.graphicsLayer {
             alpha = fade.value
@@ -416,3 +440,6 @@ fun LensBootSplash(onFinished: () -> Unit) {
         },
     )
 }
+
+/** How long the app takes to dissolve in through the draining lens. */
+private const val DISSOLVE_MS = 560

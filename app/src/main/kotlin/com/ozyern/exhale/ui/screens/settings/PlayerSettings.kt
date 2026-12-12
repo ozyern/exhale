@@ -74,6 +74,7 @@ fun PlayerSettings(
     )
     // 8D, from Exhale master: on/off here and in the queue's toggles, with its speed and width.
     val (eightD, onEightDChange) = rememberPreference(com.ozyern.exhale.constants.EightDEnabledKey, false)
+    val (eightDAuto, onEightDAutoChange) = rememberPreference(com.ozyern.exhale.constants.EightDAutoHeadphonesKey, false)
     val (eightDSpeed, onEightDSpeedChange) = rememberPreference(
         com.ozyern.exhale.constants.EightDRotationHzKey,
         com.ozyern.exhale.playback.EightDAudioProcessor.DEFAULT_ROTATION_HZ,
@@ -243,6 +244,14 @@ fun PlayerSettings(
                                 Switch(checked = eightD, onCheckedChange = onEightDChange)
                             },
                             onClick = { onEightDChange(!eightD) }
+                        ))
+                        add(IosSettingsItem(
+                            title = { Text(stringResource(R.string.eight_d_auto_headphones)) },
+                            description = { Text(stringResource(R.string.eight_d_auto_headphones_desc)) },
+                            trailingContent = {
+                                Switch(checked = eightDAuto, onCheckedChange = onEightDAutoChange)
+                            },
+                            onClick = { onEightDAutoChange(!eightDAuto) }
                         ))
                         if (eightD) {
                             val lap = 1f / eightDSpeed.coerceAtLeast(0.01f)

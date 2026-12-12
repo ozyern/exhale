@@ -402,6 +402,8 @@ fun Modifier.exhaleGlass(
     val tint = look.tint
     val rimAlpha = spec.rimAlpha
     val glow = spec.innerGlowAlpha + lit
+    val light = LocalGlassLight.current
+    val overLight = look.behind.luminance() > 0.5f
 
     if (tier == GlassTier.Flat) {
         val plate = tint.copy(alpha = maxOf(tint.alpha, GlassMaterial.FlatTintAlpha * spec.tintAlphaScale.coerceAtLeast(0.5f)))
@@ -421,6 +423,7 @@ fun Modifier.exhaleGlass(
                 drawGlassGlow(glow)
                 drawContent()
                 drawGlassRim(shape, rimAlpha, look.rimColor)
+                drawGlassBevel(shape, rimAlpha, light(), overLight, litEdge = false)
             }
     }
 
@@ -449,10 +452,10 @@ fun Modifier.exhaleGlass(
         },
         highlight = when {
             dockGlass -> {
-                { dockRim(rimAlpha, rimColor) }
+                { dockRim(rimAlpha, rimColor, light()) }
             }
             shaderRim -> {
-                { specularRim(rimAlpha, rimColor) }
+                { specularRim(rimAlpha, rimColor, light()) }
             }
             else -> null
         },
@@ -481,6 +484,9 @@ fun Modifier.exhaleGlass(
                 shaderRim -> drawGlassEntryBand(shape, rimAlpha, rimColor)
                 else -> drawGlassRim(shape, rimAlpha, rimColor)
             }
+            // Thickness: the inner edge away from the light falls into shade (and, on the dock,
+            // the edge facing it catches light), plus a hairline that keeps the edge over white.
+            drawGlassBevel(shape, rimAlpha, light(), overLight, litEdge = dockGlass)
         },
         backdropScale = scale,
         frozen = frozen,
@@ -505,6 +511,7 @@ fun Modifier.exhaleLens(
 ): Modifier {
     val look = rememberGlassLook(GlassRole.Lens)
     LogGlassTier(name, tierDecision, look)
+    val light = LocalGlassLight.current
     val spec = look.spec
     val refract = tierDecision.first == GlassTier.Full && look.refracts
     val shaderRim = tierDecision.first == GlassTier.Full
@@ -536,7 +543,7 @@ fun Modifier.exhaleLens(
             }
         },
         highlight = if (shaderRim) {
-            { progress().coerceIn(0f, 1f).let { p -> if (p > 0.01f) specularRim(spec.rimAlpha * p, rimColor) else null } }
+            { progress().coerceIn(0f, 1f).let { p -> if (p > 0.01f) specularRim(spec.rimAlpha * p, rimColor, light()) else null } }
         } else null,
         shadow = {
             Shadow(
@@ -672,17 +679,82 @@ internal fun DrawScope.drawGlassRim(shape: Shape, alpha: Float, color: Color = C
  * catching that corner and, fainter, the opposite one, the sides between them nearly dark, as iOS 26
  * glass does. Wider and brighter than a hairline so the edge reads as thick glass.
  */
-private fun specularRim(alpha: Float, color: Color): Highlight = Highlight(
+private fun specularRim(alpha: Float, color: Color, angle: Float = GlassLightRestAngle): Highlight = Highlight(
     width = 1.2.dp,
     blurRadius = 0.8.dp,
     alpha = alpha.coerceIn(0f, 1f),
-    style = HighlightStyle.Default(color = color.copy(alpha = 0.9f), angle = 45f, falloff = 1.6f),
+    style = HighlightStyle.Default(color = color.copy(alpha = 0.9f), angle = angle, falloff = 1.6f),
 )
 
-/** The dock's rim: the backdrop's default highlight (0.5dp, white at 50%), scaled by the highlight slider. */
-private fun dockRim(alpha: Float, color: Color): Highlight =
-    if (color == Color.White) Highlight.Default.copy(alpha = alpha.coerceIn(0f, 1f))
-    else Highlight.Default.copy(alpha = alpha.coerceIn(0f, 1f), style = HighlightStyle.Default(color = color.copy(alpha = 0.5f)))
+/**
+ * The dock's rim: the backdrop's default highlight (white at 50%), scaled by the highlight slider,
+ * a little wider than its 0.5dp so the lit corners read as a polished edge, and lit from [angle].
+ */
+private fun dockRim(alpha: Float, color: Color, angle: Float = GlassLightRestAngle): Highlight =
+    Highlight.Default.copy(
+        width = DockRimWidth,
+        blurRadius = DockRimWidth / 2f,
+        alpha = alpha.coerceIn(0f, 1f),
+        style = HighlightStyle.Default(color = (if (color == Color.White) Color.White else color).copy(alpha = 0.5f), angle = angle),
+    )
+
+private val DockRimWidth = 0.75.dp
+
+/**
+ * Thickness, as iOS 26 glass shows it: the inner edge on the side away from the light ([angle], the
+ * highlight shader's convention) falls into a soft shade, and with [litEdge] the side facing it
+ * catches a soft light. Over a light page ([overLight]) a faint hairline keeps the edge defined,
+ * where a white rim alone vanishes into white. All of it scales with [alpha], the rim's opacity,
+ * so the highlight slider moves it with the rim.
+ */
+internal fun DrawScope.drawGlassBevel(shape: Shape, alpha: Float, angle: Float, overLight: Boolean, litEdge: Boolean) {
+    if (alpha <= 0f) return
+    val a = alpha.coerceIn(0f, 1f)
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+    val radians = Math.toRadians(angle.toDouble())
+    // At rest (45) the light is up and to the left.
+    val toLight = Offset(-kotlin.math.cos(radians).toFloat(), -kotlin.math.sin(radians).toFloat())
+    val reach = kotlin.math.hypot(size.width, size.height) / 2f
+    val lit = center + toLight * reach
+    val shade = center - toLight * reach
+    val width = BevelWidth.toPx()
+    clipPath(path) {
+        drawOutline(
+            outline,
+            Brush.linearGradient(
+                0f to Color.Transparent,
+                0.5f to Color.Transparent,
+                1f to Color.Black.copy(alpha = BevelShadeAlpha * a),
+                start = lit,
+                end = shade,
+            ),
+            style = Stroke(width),
+        )
+        if (litEdge) {
+            drawOutline(
+                outline,
+                Brush.linearGradient(
+                    0f to Color.White.copy(alpha = BevelLightAlpha * a),
+                    0.45f to Color.Transparent,
+                    start = lit,
+                    end = shade,
+                ),
+                style = Stroke(width),
+            )
+        }
+        if (overLight) {
+            // Stroked on the edge and clipped: a half-width hairline inside it.
+            drawOutline(outline, Color.Black.copy(alpha = EdgeLineAlpha * a), style = Stroke(1.dp.toPx()))
+        }
+    }
+}
+
+/** Stroked on the edge and clipped, so half of it shows: a 3dp bevel. */
+private val BevelWidth = 6.dp
+private const val BevelShadeAlpha = 0.10f
+private const val BevelLightAlpha = 0.16f
+private const val EdgeLineAlpha = 0.10f
 
 /** With the shader rim: only the soft band inside the top edge where light enters the glass. */
 internal fun DrawScope.drawGlassEntryBand(shape: Shape, alpha: Float, color: Color = Color.White) {

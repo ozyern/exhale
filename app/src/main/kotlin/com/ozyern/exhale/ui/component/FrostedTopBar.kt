@@ -56,6 +56,7 @@ import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.utils.rememberPreference
+import com.composables.sfsymbols.SfWeight
 
 /**
  * The bar's own height, above whatever inset it is sitting under.
@@ -196,7 +197,8 @@ fun FrostedTopBar(
                         .padding(start = if (sideInset > 0.dp) sideInset + 16.dp else 8.dp),
                     size = 36.dp,
                 ) {
-                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back")
+                    // Apple's proportion: a semibold chevron a little under half the button, not two thirds.
+                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back", size = 17.dp, weight = SfWeight.Semibold)
                 }
             } else {
                 androidx.compose.runtime.CompositionLocalProvider(com.ozyern.exhale.ui.ios.compat.LocalContentColor provides resolvedIconColor) {

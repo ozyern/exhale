@@ -816,9 +816,9 @@ internal fun GlassSelectionPill(
     val splitColours = LocalGlassEffectConfig.current.chromaticAberration
     val rimScale = (LocalGlassEffectConfig.current.highlightOpacity / GlassSettingsDefaults.highlightOpacity)
         .coerceIn(0f, 3f)
-    val rim = remember(look.rimColor) {
-        Highlight.Default.copy(style = HighlightStyle.Default(color = look.rimColor.copy(alpha = 0.5f)))
-    }
+    val rimColor = look.rimColor.copy(alpha = 0.5f)
+    // The pill's rim catches the same moving light as the bar under it.
+    val light = com.ozyern.exhale.ui.component.glass.LocalGlassLight.current
     val backdrop = remember(page, barGlass, tabRow, fillColor, lens) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (!lens) fillColor
@@ -841,7 +841,9 @@ internal fun GlassSelectionPill(
             },
             highlight = {
                 val alpha = (motion.material * rimOf(motion.glassPresence) * rimScale).coerceIn(0f, 1f)
-                if (alpha > 0f) rim.copy(alpha = alpha) else null
+                if (alpha > 0f) {
+                    Highlight.Default.copy(alpha = alpha, style = HighlightStyle.Default(color = rimColor, angle = light()))
+                } else null
             },
             shadow = {
                 val alpha = motion.material * rimOf(motion.glassPresence)

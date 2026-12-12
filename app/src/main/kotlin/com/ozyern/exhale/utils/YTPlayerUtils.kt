@@ -175,12 +175,18 @@ object YTPlayerUtils {
     private const val VIDEO_STREAM_CACHE_MS = 10 * 60 * 1000L
 
     /** Resolve a video track separately; music playback remains owned by MusicService. */
-    suspend fun videoStream(videoId: String): VideoStream? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /** The video qualities offered, tallest first; 0 is Auto. */
+    val VideoQualities = listOf(0, 2160, 1440, 1080, 720, 480, 360)
+
+    suspend fun videoStream(videoId: String, maxHeight: Int = 0): VideoStream? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (!videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) return@withContext null
+        // Auto: up to 1080p, as before. A chosen quality is a ceiling: the tallest at or under it.
+        val cap = if (maxHeight <= 0) 1080 else maxHeight
+        val cacheKey = "$videoId@$cap"
         val now = android.os.SystemClock.elapsedRealtime()
-        resolvedVideoStreams.get(videoId)?.let { (cachedAt, stream) ->
+        resolvedVideoStreams.get(cacheKey)?.let { (cachedAt, stream) ->
             if (now - cachedAt < VIDEO_STREAM_CACHE_MS) return@withContext stream
-            resolvedVideoStreams.remove(videoId)
+            resolvedVideoStreams.remove(cacheKey)
         }
         for (client in listOf(VISIONOS, IOS, ANDROID_VR_1_61_48, ANDROID_VR_1_43_32, MAIN_CLIENT)) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -190,8 +196,10 @@ object YTPlayerUtils {
                 if (response.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_ATV") return@withContext null
                 val candidates = (response.streamingData?.adaptiveFormats.orEmpty() + response.streamingData?.formats.orEmpty())
                     .filter { it.width != null && it.height != null && it.mimeType.startsWith("video/") }
-                    .sortedWith(compareByDescending<PlayerResponse.StreamingData.Format> { it.mimeType.contains("avc1") }
-                        .thenByDescending { (it.height ?: 0) <= 1080 }
+                    // Under the ceiling first; above 1080p only VP9/AV1 exist, so the codec preference
+                    // gives way to the height there.
+                    .sortedWith(compareByDescending<PlayerResponse.StreamingData.Format> { (it.height ?: 0) <= cap }
+                        .thenByDescending { cap <= 1080 && it.mimeType.contains("avc1") }
                         .thenByDescending { (it.fps ?: 30) <= 30 }
                         .thenByDescending { it.height ?: 0 }.thenBy { it.bitrate })
                 for (format in candidates.take(3)) {
@@ -218,7 +226,7 @@ object YTPlayerUtils {
                     Timber.tag("VideoStream").d("Playable video: %s, %sp", client.clientName, format.height)
                     val stream = VideoStream(videoId, url,
                         format.mimeType.substringBefore(';'), format.width!!, format.height!!, length)
-                    resolvedVideoStreams.put(videoId, android.os.SystemClock.elapsedRealtime() to stream)
+                    resolvedVideoStreams.put(cacheKey, android.os.SystemClock.elapsedRealtime() to stream)
                     return@withContext stream
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {

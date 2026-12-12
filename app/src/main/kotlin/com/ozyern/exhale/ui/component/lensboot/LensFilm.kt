@@ -103,7 +103,9 @@ internal object LensFilm {
             from = Profile(0.4597f, 0.7245f, 45f, 0.2f), to = Profile(0.1004f, 0.4008f, 45f, 0.2f),
             radius = Curve(0.05f, 0.1f, 0.12f, 0.29f, 0.21f, 0.415f, 0.42f, 0.478f, 0.75f, 0.526f, 1.17f, 0.54f),
             height = Curve(0.05f, 0f, 0.12f, 0.1f, 0.21f, 0.1507f, 0.45f, 0.1796f, 0.75f, 0.2432f, 1f, 0.245f, 1.15f, 0.22f, 1.3f, 0.022f),
-            morph = Curve(0.28f, 0f, 0.45f, 1f),
+            // Round to squircle as the oil spreads, and back to round as it drains, so the exit
+            // never leaves a square outline standing over the app.
+            morph = Curve(0.28f, 0f, 0.45f, 1f, 1.05f, 1f, 1.4f, 0f),
             settle = Curve(0.21f, 0f, 0.6f, 0.7379f, 1f, 1f),
         ),
         look = Look(dispersion = 100f, dispersionKnee = 0.9f, maxSlope = 1.4f, softbox = 4f, ringWidth = 0.02f, dome = 0.9f),
@@ -111,7 +113,8 @@ internal object LensFilm {
         colour = Curve(0.1f, 0.3f, 0.21f, 1f),
         ring = Curve(0.1f, 0f, 0.2f, 0.012f, 0.3f, 0.008f, 0.42f, 0f, 0.5f, 0f, 0.62f, 0.012f, 0.85f, 0.008f, 1f, 0f),
         ringReach = Curve(0.1f, 0.05f, 0.42f, 0.05f, 0.55f, 0.03f, 0.63f, 0.07f, 0.8f, 0.16f, 1f, 0.26f),
-        recede = Curve(1.2f, 1f, 1.24f, 0.973f, 1.273f, 0.926f, 1.307f, 0.87f, 1.34f, 0.814f, 1.373f, 0.743f, 1.407f, 0.612f, 1.44f, 0.426f, 1.465f, 0.3f),
+        // No recede: shrinking the mark under fixed-size type cells collapsed it into a blocky
+        // square. It stays whole while the lens drains and the app dissolves in over it.
     )
 
     // The wordmark shot that followed the symbol was cut: the intro ends on the mark.

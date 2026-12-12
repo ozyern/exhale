@@ -193,7 +193,8 @@ fun GlassCircleButton(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 role = Role.Button,
-                indication = ripple(bounded = false, radius = size / 2),
+                // No Material ripple: the elastic stretch and its glow are the press feedback.
+                indication = null,
                 interactionSource = interactionSource,
             )
             .then(elasticStretch.modifier)
@@ -246,16 +247,27 @@ fun ContrastCircleButton(
         modifier = modifier
             .graphicsLayer(elasticStretchLayerBlock(elasticStretch))
             .size(size)
-            .chromeShadow(GlassCircleShape)
-            .clip(GlassCircleShape)
-            .background(bg)
-            .then(if (filled) Modifier else Modifier.border(1.dp, onTint.copy(alpha = 0.10f), GlassCircleShape))
+            .then(
+                // Unfilled, the shared liquid glass (lens, tilt-lit rim, bevel) over the page's own
+                // colour; the flat veil only where glass can't render.
+                if (!filled && isGlassAllowed()) {
+                    Modifier.pageChromeGlass(GlassCircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
+                        .clip(GlassCircleShape)
+                } else {
+                    Modifier
+                        .chromeShadow(GlassCircleShape)
+                        .clip(GlassCircleShape)
+                        .background(bg)
+                        .then(if (filled) Modifier else Modifier.border(1.dp, onTint.copy(alpha = 0.10f), GlassCircleShape))
+                }
+            )
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
                 onLongClick = onLongClick,
                 role = Role.Button,
-                indication = ripple(bounded = false, radius = size / 2),
+                // No Material ripple: the elastic stretch and its glow are the press feedback.
+                indication = null,
                 interactionSource = interactionSource,
             )
             .then(elasticStretch.modifier)

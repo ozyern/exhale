@@ -138,6 +138,8 @@ class EightDAudioProcessor : BaseAudioProcessor() {
     private var shadowR = 0f
     private var bassAlpha = 0f
     private var bass = 0f
+    private var bassStage = 0f
+    private var dither = 0x2545F491
     private var farAlpha = 0f
     private var farShade = 0f
     private var room = FloatArray(1)
@@ -176,6 +178,7 @@ class EightDAudioProcessor : BaseAudioProcessor() {
         bassAlpha = 1f - exp(-twoPi * BASS_CENTRE_HZ / sampleRate)
         farAlpha = 1f - exp(-twoPi * HEAD_SHADOW_HZ / sampleRate)
         bass = 0f
+        bassStage = 0f
         farShade = 0f
         roomTapL = (sampleRate * ROOM_LEFT_MS / 1000f).roundToInt().coerceAtLeast(1)
         roomTapR = (sampleRate * ROOM_RIGHT_MS / 1000f).roundToInt().coerceAtLeast(1)
@@ -242,7 +245,11 @@ class EightDAudioProcessor : BaseAudioProcessor() {
             // The bass stays in the middle, as a real 8D mix keeps it. Sent round the head with the
             // rest, the kick and the bass line swung into one ear and out of the other: the low end
             // pumped, and lost its weight whenever the orbit was at the side.
-            bass += bassAlpha * (mid - bass)
+            // Two poles, 12 dB an octave: with one, half the low mids still went round and the
+            // bass line pumped between the ears. The moving part is what is left, so the two
+            // always add back up to the middle exactly.
+            bassStage += bassAlpha * (mid - bassStage)
+            bass += bassAlpha * (bassStage - bass)
             val moving = mid - bass
             ringL[write] = moving
             ringR[write] = side
@@ -318,8 +325,10 @@ class EightDAudioProcessor : BaseAudioProcessor() {
                 out.putFloat(l)
                 out.putFloat(r)
             } else {
-                out.putShort((l * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
-                out.putShort((r * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
+                // Triangular dither back to 16 bits: plain rounding left a grain on fades and
+                // quiet passages that the orbit's level changes made audible.
+                out.putShort((l * 32767f + tpdf()).roundToInt().coerceIn(-32768, 32767).toShort())
+                out.putShort((r * 32767f + tpdf()).roundToInt().coerceIn(-32768, 32767).toShort())
             }
 
             write = (write + 1) % capacity
@@ -333,6 +342,16 @@ class EightDAudioProcessor : BaseAudioProcessor() {
         // Consumed: the reads above are absolute, and the pipeline judges acceptance by what is left.
         inputBuffer.position(inputBuffer.limit())
         out.flip()
+    }
+
+    /** One LSB of triangular dither: two uniform draws from a xorshift, summed. */
+    private fun tpdf(): Float {
+        var x = dither
+        x = x xor (x shl 13); x = x xor (x ushr 17); x = x xor (x shl 5)
+        val a = (x and 0xFFFF) / 65536f
+        val b = ((x ushr 16) and 0xFFFF) / 65536f
+        dither = x
+        return a - b
     }
 
     /** The middle of the mix [delay] samples ago, read between samples. */
@@ -354,6 +373,7 @@ class EightDAudioProcessor : BaseAudioProcessor() {
         shadowL = 0f
         shadowR = 0f
         bass = 0f
+        bassStage = 0f
         farShade = 0f
         room.fill(0f)
         roomDamp = 0f

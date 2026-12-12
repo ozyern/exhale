@@ -135,6 +135,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** The stream playing is lossless at all: a FLAC-page song, a library copy, or YouTube's own FLAC. */
     @Volatile private var playingLossless = false
 
+    /** The song [load] last started, so moving on from it gives its rejected copy another chance. */
+    private var lastStartedSongId: String? = null
+
     /** The address the stream playing was issued under, before any shortcut to its server. */
     @Volatile private var playingOriginalUrl: String? = null
 
@@ -250,6 +253,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 if (song == null || OpenFlacSongs.isFlacId(song.id)) return@collect
                 val answer = runCatching { MusicVideoMatch.videoIdFor(song) != null }.getOrDefault(false)
                 if (_state.value.current?.id == song.id) _videoAvailable.value = answer
+            }
+        }
+        // An archive copy that turned up after the song had started on YouTube's stream: moved onto it
+        // in place, as Android does.
+        scope.launch {
+            LosslessLibrary.copyFound.collect { songId ->
+                val current = _state.value.current ?: return@collect
+                if (current.id != songId || loadedSongId != songId || playingLossless || _videoMode.value || remote != null) return@collect
+                if (!AppSettings.current.preferLossless) return@collect
+                println("Exhale: FLAC copy of ${current.title} found, moving onto it")
+                load(_state.value.index, _position.value.takeIf { it > 1.0 })
             }
         }
         // Whatever lossless music is already on this PC, ready before the first song plays.
@@ -410,6 +424,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         // If a direct server was at fault, the next try asks archive.org where the file is.
         OpenFlac.forgetServerFor(song.id.removePrefix("flac:"))
         playingOriginalUrl?.let(OpenFlac::forgetServerFor)
+        if (playingFromLibrary && LosslessLibrary.retryArchiveCopy(song.id, playingOriginalUrl)) {
+            // First failure of an archive copy: once more through archive.org, which knows where the
+            // file is now, before the song is given up to YouTube's stream.
+            println("Exhale: archive copy of ${song.id} failed, retrying through archive.org — $reason")
+            load(_state.value.index, at)
+            return true
+        }
         if (playingFromLibrary) {
             println("Exhale: lossless copy of ${song.id} dropped, playing YouTube's — $reason")
             LosslessLibrary.reject(song.id)
@@ -604,6 +625,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             source.command(ConnectAction.PAUSE, null)
         }
         if (song.id != retriedSongId) retriedSongId = null
+        lastStartedSongId?.takeIf { it != song.id }?.let(LosslessLibrary::forgive)
+        lastStartedSongId = song.id
         loadJob?.cancel()
         skipJob?.cancel()
         stallJob?.cancel()

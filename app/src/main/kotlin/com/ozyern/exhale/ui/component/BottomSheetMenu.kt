@@ -67,9 +67,14 @@ class MenuState(
     var isVisible by mutableStateOf(isVisible)
     var content by mutableStateOf(content)
 
-    fun show(content: @Composable ColumnScope.() -> Unit) {
-        isVisible = true
+    /** Open at full height rather than half: for a long menu that shouldn't need scrolling. */
+    var large by mutableStateOf(false)
+        private set
+
+    fun show(large: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+        this.large = large
         this.content = content
+        isVisible = true
     }
 
     fun dismiss() {
@@ -114,8 +119,8 @@ fun BottomSheetMenu(
     val configuration = LocalConfiguration.current
     val compactLandscape = configuration.screenWidthDp > configuration.screenHeightDp &&
         configuration.screenHeightDp < CompactLandscapeHeightDp
-    androidx.compose.runtime.key(compactLandscape) {
-        MenuSheet(modifier, state, background, compactLandscape)
+    androidx.compose.runtime.key(compactLandscape, state.large) {
+        MenuSheet(modifier, state, background, compactLandscape || state.large)
     }
 }
 

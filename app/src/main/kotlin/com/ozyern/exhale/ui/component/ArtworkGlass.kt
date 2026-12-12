@@ -79,6 +79,7 @@ fun Modifier.frostedGlass(
 ): Modifier {
     val look = com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Header)
     val spec = look.spec
+    val light = com.ozyern.exhale.ui.component.glass.LocalGlassLight.current
     val live = backdrop != null && remember { com.kyant.backdrop.isRuntimeShaderSupported() }
     val pane = if (live) {
         drawBackdrop(
@@ -88,7 +89,7 @@ fun Modifier.frostedGlass(
                 vibrancy()
                 blur(spec.blurDp.dp.toPx())
             },
-            highlight = { Highlight.Default.copy(alpha = spec.rimAlpha) },
+            highlight = { Highlight.Default.copy(alpha = spec.rimAlpha, style = com.kyant.backdrop.highlight.HighlightStyle.Default(angle = light())) },
             shadow = { Shadow(alpha = spec.shadowAlpha) },
             onDrawSurface = {
                 drawRect(look.tint)

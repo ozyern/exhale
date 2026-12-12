@@ -1429,6 +1429,8 @@ internal fun ArtistWordmark(
             model = signatureUrl,
             contentDescription = "$name signature",
             contentScale = ContentScale.Fit,
+            // Signatures are bare black ink; Apple Music sets them in white over the photo.
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
             alignment = Alignment.BottomCenter,
             onError = { signatureFailed = true },
             modifier = Modifier
@@ -1535,9 +1537,23 @@ private fun FeaturedReleaseCard(
         modifier = sourceModifier
             .fillMaxWidth()
             .height(114.dp)
-            .clip(shape)
-            .background(Color.White.copy(alpha = AppleColors.cardFillAlpha(pageBgRgb)))
-            .border(0.33.dp, Color.White.copy(alpha = 0.10f), shape)
+            .then(
+                // The shared glass, as the info and star circles have it; the measured wash where
+                // glass can't render.
+                if (com.ozyern.exhale.ui.component.isGlassAllowed()) {
+                    Modifier.exhaleGlass(
+                        shape = shape,
+                        role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
+                        backdrop = com.ozyern.exhale.ui.component.LocalAppBackdrop.current,
+                        name = "featured-release",
+                    ).clip(shape)
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(Color.White.copy(alpha = AppleColors.cardFillAlpha(pageBgRgb)))
+                        .border(0.33.dp, Color.White.copy(alpha = 0.10f), shape)
+                }
+            )
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {

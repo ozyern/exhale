@@ -81,7 +81,8 @@ object ArtistWordmarkAssets {
 
     private fun download(url: String, destination: File) {
         runCatching {
-            val request = Request.Builder().url(url).get().build()
+            // Wikimedia refuses OkHttp's generic User-Agent (403) for the signature files.
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return
                 val body = response.body ?: return
@@ -106,4 +107,5 @@ object ArtistWordmarkAssets {
     }
 
     private const val MAX_ASSET_BYTES = 3 * 1024 * 1024
+    private const val USER_AGENT = "Exhale/1.0 (https://github.com/ozyern/exhale)"
 }

@@ -760,6 +760,10 @@
     <string name="queue_keep_playing">Keep playing</string>
     <string name="queue_crossfade">Crossfade</string>
     <string name="queue_8d_audio">8D audio</string>
+    <string name="video_quality">Quality</string>
+    <string name="video_quality_auto">Auto</string>
+    <string name="eight_d_auto_headphones">Turn on with headphones</string>
+    <string name="eight_d_auto_headphones_desc">8D comes on when wired, USB-C or Bluetooth headphones connect, and goes off when they disconnect</string>
     <string name="eight_d_audio_desc">The song circles your head, passing behind you on the way round. Best on headphones</string>
     <string name="song_transitions">Song transitions</string>
     <string name="song_transitions_desc">Beginnings and endings of songs blend together. Albums and some genres still play without transitions.</string>

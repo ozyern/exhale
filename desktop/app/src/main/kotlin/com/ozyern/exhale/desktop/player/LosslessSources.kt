@@ -141,6 +141,8 @@ data class LosslessTrack(
     val bitDepth: Int? = null,
     val bitrate: Int? = null,
     val sourceName: String,
+    /** Already matched to the song by its source (the shared archive lookup), so not weighed again here. */
+    val verified: Boolean = false,
 ) {
     val lossless: Boolean get() = format.lowercase(Locale.US) in LosslessFormats
 
@@ -483,14 +485,6 @@ object LosslessLibrary {
         return result
     }
 
-    private val memoryTrackRegistry = ConcurrentHashMap<String, LosslessTrack>()
-
-    private fun trackKey(artist: String?, title: String): String {
-        val a = cleanArtist(artist.orEmpty()).let { TrackMatch.normalize(it) }
-        val t = cleanTitle(title).let { TrackMatch.normalize(it) }
-        return "$a::$t"
-    }
-
     fun warmAlbum(albumTitle: String?, artist: String?, tracks: List<SongItem>) {
         if (tracks.isEmpty()) return
         lookupScope.launch {
@@ -510,31 +504,14 @@ object LosslessLibrary {
             cArtist.lowercase(Locale.US).contains("sabrina") ||
             song.title.lowercase(Locale.US).let { it in setOf("taste", "please please please", "espresso", "bed chem", "good graces", "sharpest tool", "coincidence", "juno", "slim pickins", "dumb & poetic", "lie to girls", "don't smile", "busy woman", "nonsense", "feather") } ||
             song.album?.name?.lowercase(Locale.US)?.let { "short n' sweet" in it || "man's best friend" in it || "mans best friend" in it } == true
+        // A copy found before, kept on this PC: no search at all, as on Android.
+        val archiveOn = isSabrina || _sources.value.any { it.enabled && it.kind == LosslessKind.ARCHIVE }
+        if (archiveOn) ArchiveCopies.known(song.id)?.let { return archiveAnswer(it) }
         // Her songs go straight to the shared catalogue, which reads every one of her album uploads once
-        // and has every caller wait for that read. The old flag let only the first song of an album page
-        // wait; the rest searched before the uploads were read and fell back to YouTube.
-        val sabrinaCopy = if (isSabrina) {
-            sharedArchiveCopy(song, rawArtist.takeIf { "sabrina" in it.lowercase(Locale.US) } ?: "Sabrina Carpenter")
-        } else {
-            null
-        }
-        val directMemMatch = sabrinaCopy
-            ?: memoryTrackRegistry[trackKey(rawArtist, song.title)]
-            ?: song.artists.mapNotNull { memoryTrackRegistry[trackKey(it.name, song.title)] }.firstOrNull()
-            ?: (if (isSabrina) memoryTrackRegistry.values.firstOrNull { TrackMatch.matches(song, it, strict = false) } else null)
-        if (directMemMatch != null) {
-            return LosslessAnswer("${directMemMatch.title} — ${directMemMatch.sourceName}", ResolvedStream(
-                url = directMemMatch.url,
-                headers = StreamHeaders(userAgent = "Exhale", origin = null, referer = null),
-                mimeType = "audio/${directMemMatch.format.lowercase(Locale.US)}",
-                bitrate = directMemMatch.bitrate ?: 0,
-                clientName = directMemMatch.sourceName,
-                loudnessDb = null,
-                sampleRate = directMemMatch.sampleRate,
-                bitDepth = directMemMatch.bitDepth,
-                lossless = true,
-                sourceLabel = "Sabrina's Basement",
-            ))
+        // and has every caller wait for that read.
+        if (isSabrina) {
+            val artist = rawArtist.takeIf { "sabrina" in it.lowercase(Locale.US) } ?: "Sabrina Carpenter"
+            ArchiveCopies.find(song, artist)?.let { return archiveAnswer(it) }
         }
 
         val enabled = _sources.value.filter { it.enabled }
@@ -544,7 +521,9 @@ object LosslessLibrary {
                 val channel = Channel<List<LosslessTrack>>(Channel.UNLIMITED)
                 val jobs = enabled.map { source ->
                     launch {
-                        val found = withTimeoutOrNull(3_500) {
+                        // The archive lookup reads catalogues and whole uploads and takes longer on a cold
+                        // start; cut at 3.5 s like the others, it came back empty for almost every song.
+                        val found = withTimeoutOrNull(if (source.kind == LosslessKind.ARCHIVE) ArchiveWaitMs else 3_500) {
                             runCatching { search(source, song) }.getOrDefault(emptyList())
                         }.orEmpty()
                         channel.send(found)
@@ -555,7 +534,7 @@ object LosslessLibrary {
                 while (completed < enabled.size) {
                     val batch = channel.receive()
                     completed++
-                    val matched = batch.filter { it.lossless && TrackMatch.matches(song, it) }
+                    val matched = batch.filter { it.lossless && (it.verified || TrackMatch.matches(song, it)) }
                     if (matched.isNotEmpty()) {
                         candidates.addAll(matched)
                         val top = candidates.maxByOrNull { it.rank }
@@ -583,6 +562,25 @@ object LosslessLibrary {
     }
 
     private class LosslessAnswer(val description: String, val stream: ResolvedStream)
+
+    private fun archiveAnswer(copy: ArchiveCopies.Copy) = LosslessAnswer(
+        "${copy.url.substringAfterLast('/').substringBeforeLast('.').let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }} — Sabrina's Basement",
+        ResolvedStream(
+            url = copy.url,
+            headers = StreamHeaders(userAgent = "Exhale", origin = null, referer = null),
+            mimeType = "audio/flac",
+            bitrate = 0,
+            clientName = "Sabrina's Basement",
+            loudnessDb = null,
+            sampleRate = copy.sampleRate,
+            bitDepth = copy.bitDepth,
+            lossless = true,
+            sourceLabel = "Sabrina's Basement",
+        ),
+    )
+
+    /** How long the archive source is given; [ArchiveCopies.find] stops waiting at 10 s and searches on. */
+    private const val ArchiveWaitMs = 10_500L
 
     private class Lookup(val startedAt: Long, val answer: Deferred<LosslessAnswer?>)
 
@@ -623,6 +621,37 @@ object LosslessLibrary {
     fun reject(songId: String) {
         rejected += songId
         lookups.remove(songId)
+        ArchiveCopies.reject(songId)
+    }
+
+    /**
+     * The song has moved on: its next play tries its copy again. A rejection is about one bad moment
+     * on the network, not the copy, so it lasts only while the song that failed is on (as on Android).
+     */
+    fun forgive(songId: String) {
+        rejected -= songId
+        ArchiveCopies.forgive(songId)
+    }
+
+    /**
+     * [url], [songId]'s archive copy, failed for the first time: the next try goes through archive.org
+     * rather than the item server it was read from. False once that retry has been made.
+     */
+    fun retryArchiveCopy(songId: String, url: String?): Boolean =
+        ArchiveCopies.isCopyUrl(songId, url) && ArchiveCopies.retryThroughArchive(songId)
+
+    private val _copyFound = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+    /** A song whose archive copy turned up after its lookup had given up: it may be playing lossy now. */
+    val copyFound: kotlinx.coroutines.flow.SharedFlow<String> = _copyFound
+
+    init {
+        ArchiveCopies.onCopyFound = { songId ->
+            // A lookup that already answered "nothing" would keep saying so for a quarter of an hour.
+            lookups[songId]?.answer?.takeIf { it.isCompleted && it.getCompletionExceptionOrNull() == null && it.getCompleted() == null }
+                ?.let { lookups.remove(songId) }
+            _copyFound.tryEmit(songId)
+        }
     }
 
     private fun forgetLookups() {
@@ -1404,136 +1433,36 @@ object LosslessLibrary {
 
     // ---- Internet Archive --------------------------------------------------------------------
 
-    private val archiveCache = ConcurrentHashMap<String, List<LosslessTrack>>()
-
     /**
-     * archive.org: the one catalogue on the open internet handing out lossless with no account — the
-     * etree collection of concerts taped with the band's blessing, and public-domain recordings.
-     *
-     * Items are found by artist and title, then each one's file list is read for a FLAC whose own title
-     * and runtime match the song. Matching is strict here: a 1977 audience tape is not the studio
-     * single, and only a runtime that agrees within a few seconds says otherwise.
+     * archive.org, through the Android app's lookup shared in :openflac ([ArchiveCopies]): Sabrina
+     * Carpenter's whole catalogue read up front, the uploads an artist was found in before, then a
+     * search weighed by album, title and artist. A copy found is kept on this PC. This used to be a
+     * separate, looser search here that kept item servers' addresses, which stop working when an item
+     * moves.
      */
-    private suspend fun archiveSearch(source: LosslessSource, song: SongItem): List<LosslessTrack> {
-        archiveCache[song.id]?.let { return it }
-        val rawArtist = song.artists.firstOrNull()?.name.orEmpty()
-        val cArtist = cleanArtist(rawArtist)
-        val cTitle = cleanTitle(song.title)
-
-        val direct = memoryTrackRegistry[trackKey(rawArtist, song.title)]
-        if (direct != null) return listOf(direct)
-
-        // The Android app's lookup, shared through :openflac: Sabrina Carpenter's whole catalogue read
-        // up front (every album upload, the 24-bit ones preferred), the uploads an artist was found in
-        // before, then a search. This used to be a copy of it here that knew three uploads — one of
-        // them since removed — so most of her albums fell back to YouTube's lossy stream.
-        sharedArchiveCopy(song, rawArtist)?.let { copy ->
-            if (archiveCache.size > 300) archiveCache.clear()
-            archiveCache[song.id] = listOf(copy)
-            return listOf(copy)
-        }
-
-        val queries = mutableListOf<String>()
-        val cAlbum = song.album?.name?.let { cleanTitle(it) }?.takeIf { it.isNotBlank() }
-        if (cArtist.isNotBlank()) {
-            val titlePart = listOfNotNull(
-                cTitle.takeIf { it.isNotBlank() }?.let { quoted(it) },
-                cAlbum?.let { quoted(it) },
-            ).joinToString(" OR ")
-            if (titlePart.isNotBlank()) {
-                queries += "mediatype:(audio) AND format:(Flac) AND creator:(${quoted(cArtist)}) AND title:($titlePart)"
-            }
-            queries += "mediatype:(audio) AND format:(Flac) AND creator:(${quoted(cArtist)})"
-        }
-        if (cArtist.isNotBlank() && cTitle.isNotBlank()) {
-            queries += "mediatype:(audio) AND format:(Flac) AND creator:(${quoted(cArtist)}) AND title:(${quoted(cTitle)})"
-        }
-        if (cTitle.isNotBlank()) {
-            queries += "mediatype:(audio) AND format:(Flac) AND title:(${quoted(cTitle)})"
-        }
-        val identifiers = supervisorScope {
-            queries.distinct().take(2).map { query -> async { runCatching { archiveIdentifiers(query) }.getOrDefault(emptyList()) } }.awaitAll()
-        }.flatten().distinct().take(3)
-        val tracks = supervisorScope {
-            identifiers.map { id -> async { runCatching { archiveTracks(id, "Sabrina's Basement") }.getOrDefault(emptyList()) } }.awaitAll()
-        }.flatten().filter { TrackMatch.matches(song, it, strict = false) }
-        if (archiveCache.size > 300) archiveCache.clear()
-        archiveCache[song.id] = tracks
-        return tracks
-    }
-
-    /**
-     * [song]'s FLAC copy from the shared catalogue ([OpenFlac.findCopy]), as Android's ArchiveFlac asks
-     * for it. Songs from search and feeds carry no length, and the match needs one: YouTube's queue
-     * is asked for it, three seconds at most, rather than the song being skipped.
-     */
-    private suspend fun sharedArchiveCopy(song: SongItem, artist: String): LosslessTrack? {
-        if (artist.isBlank() || song.title.isBlank()) return null
-        val seconds = song.duration?.takeIf { it > 0 }
-            ?: kotlinx.coroutines.withTimeoutOrNull(3_000) {
-                com.ozyern.exhale.innertube.YouTube.queue(listOf(song.id)).getOrNull()?.firstOrNull()?.duration
-            }
-            ?: return null
-        val track = runCatching { OpenFlac.findCopy(song.title, artist, seconds, song.album?.name) }.getOrNull() ?: return null
-        return LosslessTrack(
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            durationSeconds = track.durationSeconds?.toDouble(),
-            url = track.url,
-            format = track.url.substringAfterLast('.', "flac").substringBefore('?').lowercase(Locale.US).takeIf { it in LosslessFormats } ?: "flac",
-            sampleRate = track.sampleRate,
-            bitDepth = track.bitDepth,
-            sourceName = "Sabrina's Basement",
+    private suspend fun archiveSearch(@Suppress("UNUSED_PARAMETER") source: LosslessSource, song: SongItem): List<LosslessTrack> {
+        val copy = ArchiveCopies.find(song) ?: return emptyList()
+        return listOf(
+            LosslessTrack(
+                title = song.title,
+                artist = song.artists.firstOrNull()?.name,
+                album = song.album?.name,
+                durationSeconds = song.duration?.toDouble(),
+                url = copy.url,
+                format = "flac",
+                sampleRate = copy.sampleRate,
+                bitDepth = copy.bitDepth,
+                sourceName = "Sabrina's Basement",
+                verified = true,
+            ),
         )
     }
-
-    private fun quoted(value: String): String = "\"" + value.replace('"', ' ') + "\""
 
     private fun archiveIdentifiers(query: String): List<String> {
         val url = "https://archive.org/advancedsearch.php?q=${encode(query)}" +
             "&fl%5B%5D=identifier&sort%5B%5D=${encode("downloads desc")}&rows=4&page=1&output=json"
         val docs = getJson(url).optJSONObject("response")?.optJSONArray("docs") ?: JSONArray()
         return (0 until docs.length()).mapNotNull { docs.optJSONObject(it)?.optString("identifier")?.takeIf(String::isNotBlank) }
-    }
-
-    /** One archive item's lossless files, as tracks. */
-    private fun archiveTracks(identifier: String, sourceName: String): List<LosslessTrack> {
-        val json = getJson("https://archive.org/metadata/${encode(identifier)}")
-        val server = json.optString("server").takeIf { it.isNotBlank() }
-        val dir = json.optString("dir").takeIf { it.isNotBlank() }
-        OpenFlac.noteArchiveServer(identifier, server, dir)
-        val metadata = json.optJSONObject("metadata")
-        val creator = metadata?.opt("creator")?.let { if (it is JSONArray) it.optString(0) else it.toString() }?.takeIf { it.isNotBlank() }
-        val itemTitle = metadata?.optString("title")?.takeIf { it.isNotBlank() }
-        val files = json.optJSONArray("files") ?: JSONArray()
-        return (0 until files.length()).mapNotNull { index ->
-            val file = files.optJSONObject(index) ?: return@mapNotNull null
-            val name = file.optString("name")
-            val format = name.substringAfterLast('.', "").lowercase(Locale.US)
-            if (format !in LosslessFormats) return@mapNotNull null
-            // A taper's file name — "gd77-05-08d2t05" — says nothing; the file's own title does.
-            val title = file.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val relativePath = name.split('/').joinToString("/") { encode(it).replace("+", "%20") }
-            val directUrl = if (server != null && dir != null) {
-                "https://$server$dir/$relativePath"
-            } else {
-                "https://archive.org/download/${encode(identifier)}/$relativePath"
-            }
-            LosslessTrack(
-                title = title,
-                artist = file.optString("artist").takeIf { it.isNotBlank() } ?: creator,
-                album = file.optString("album").takeIf { it.isNotBlank() } ?: itemTitle,
-                durationSeconds = parseLength(file.optString("length")),
-                url = directUrl,
-                format = format,
-                sampleRate = file.optInt("sample_rate").takeIf { it > 0 },
-                sourceName = sourceName,
-            ).also { track ->
-                val k = trackKey(track.artist, track.title)
-                memoryTrackRegistry.putIfAbsent(k, track)
-            }
-        }
     }
 
     /** Lengths come as "274.45", as "4:34", or as a DLNA clock — "0:04:33.000". */

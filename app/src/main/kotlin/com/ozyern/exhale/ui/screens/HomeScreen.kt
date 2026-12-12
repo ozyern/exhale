@@ -206,6 +206,7 @@ import com.ozyern.exhale.ui.component.HideOnScrollFAB
 import com.ozyern.exhale.ui.component.HomeHeroCard
 import com.ozyern.exhale.ui.component.HomeAmbientArtwork
 import com.ozyern.exhale.ui.component.HomeImageBackground
+import com.ozyern.exhale.ui.component.FestiveSnowBackdrop
 import com.ozyern.exhale.ui.component.hasCustomHomeBackground
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalMenuState
@@ -554,6 +555,9 @@ fun HomeScreen(
                             if (atTop) 0f else feedScroll.floatValue
                         },
                     )
+                    // Nothing playing: snow and fairy lights over the paused artwork; it fades as music plays.
+                    val (reduceMotion) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.ReduceDynamicBlurKey, false)
+                    FestiveSnowBackdrop(pageBackground, reduceMotion)
                     HomeChipBackdrop(
                         url = homePage?.background?.takeIf { selectedChip != null && pendingChip == null },
                         fadeTo = pageBackground,

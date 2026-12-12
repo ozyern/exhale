@@ -161,8 +161,10 @@ fun SymbolIcon(
 }
 
 /** Resolves a legacy `SFHeartFill` or Apple `heart.fill` name. */
-fun sf(name: String): SfSymbol =
-    symbolCache.getOrPut(name) { SfSymbol.named(name) ?: error("Unknown SF Symbol: $name") }
+fun sf(name: String): SfSymbol {
+    SymbolWarmup.record(name)
+    return symbolCache.getOrPut(name) { SfSymbol.named(name) ?: error("Unknown SF Symbol: $name") }
+}
 
 private val symbolCache = java.util.concurrent.ConcurrentHashMap<String, SfSymbol>()
 

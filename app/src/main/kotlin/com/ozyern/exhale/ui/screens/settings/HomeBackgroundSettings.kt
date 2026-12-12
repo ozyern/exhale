@@ -270,6 +270,7 @@ fun HomeBackgroundControls() {
         // Exhale master's live background: shown when no picture of your own is set.
         val (liveArtwork, onLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.HomeLiveArtworkKey, true)
         val (playerLiveArtwork, onPlayerLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
+        val (festive, onFestiveChange) = rememberPreference(com.ozyern.exhale.constants.HomeFestiveBackdropKey, true)
         IosSettingsGroup(
             title = "Live artwork",
             items = listOf(
@@ -296,6 +297,18 @@ fun HomeBackgroundControls() {
                         )
                     },
                     onClick = { onPlayerLiveArtworkChange(!playerLiveArtwork) },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.image),
+                    title = { Text("Winter scene") },
+                    description = { Text("Snow and soft fairy lights behind Home while nothing is playing.") },
+                    trailingContent = {
+                        Switch(
+                            checked = festive,
+                            onCheckedChange = onFestiveChange,
+                        )
+                    },
+                    onClick = { onFestiveChange(!festive) },
                 ),
             ),
         )

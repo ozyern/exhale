@@ -395,6 +395,7 @@ dependencies {
     implementation(project(":lyrics-data"))
     implementation(project(":integrations"))
     implementation(project(":spotify"))
+    implementation(project(":dsp"))
     implementation(project(":artwork"))
     implementation(project(":network-storage"))
     implementation(project(":canvas"))

@@ -107,6 +107,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
     backdrop: Backdrop?,
     accentColor: Color
 ) {
+    val glassLight = com.ozyern.exhale.ui.component.glass.LocalGlassLight.current
     // The standalone tab (e.g. search) never appears here — it's always its
     // own floating circle, rendered as a sibling by ExpandedBar (see
     // ExpandedStandaloneTab). Only the regular tabs form this pill/puck group.
@@ -475,7 +476,11 @@ internal fun SharedTransitionScope.ExpandedTabs(
                                 )
                             },
                             highlight = {
-                                Highlight(width = 1.dp, alpha = dampedDragAnimation.pressProgress)
+                                Highlight(
+                                    width = 1.dp,
+                                    alpha = dampedDragAnimation.pressProgress,
+                                    style = com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle.Default(angle = glassLight()),
+                                )
                             },
                             shadow = null,
                             innerShadow = {

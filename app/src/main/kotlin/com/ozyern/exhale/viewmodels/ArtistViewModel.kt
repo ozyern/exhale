@@ -101,7 +101,29 @@ class ArtistViewModel(
             } ?: return@launch
             com.ozyern.exhale.utils.AppleArt.prefetch(context, com.ozyern.exhale.utils.AppleArtQuery.Artist(page.artist.title))
             artistPage = page.filtered()
+            artistPage = withFullTopSongs(artistPage ?: return@launch)
         }
+    }
+
+    /**
+     * YouTube's artist page carries five top songs; the shelf pages four at a time, so it showed
+     * barely more than one page. The section's own "see all" list is read for up to
+     * [MaxTopSongs], as BitChord shows, and the five stay on screen until it arrives.
+     */
+    private suspend fun withFullTopSongs(page: ArtistPage): ArtistPage {
+        val index = page.sections.indexOfFirst { (it.items.firstOrNull() as? com.music.innertube.models.SongItem)?.album != null }
+        val section = page.sections.getOrNull(index) ?: return page
+        val endpoint = section.moreEndpoint ?: return page
+        if (section.items.size >= MaxTopSongs) return page
+        val more = YouTube.artistItems(endpoint).getOrNull()?.items
+            ?.filterIsInstance<com.music.innertube.models.SongItem>() ?: return page
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
+        val songs = (section.items + more.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs))
+            .distinctBy { it.id }
+            .take(MaxTopSongs)
+        if (songs.size <= section.items.size) return page
+        return page.copy(sections = page.sections.toMutableList().also { it[index] = section.copy(items = songs) })
     }
 
     fun fetchArtistSignature(name: String) {
@@ -132,3 +154,6 @@ class ArtistViewModel(
         )
     }
 }
+
+/** As many top songs as BitChord's artist page shows: five pages of four. */
+private const val MaxTopSongs = 20

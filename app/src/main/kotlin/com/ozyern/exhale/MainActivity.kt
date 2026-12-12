@@ -195,6 +195,12 @@ class MainActivity : ComponentActivity() {
             !introPlayedThisProcess &&
             introStyle != com.ozyern.exhale.constants.IntroStyle.OFF &&
             intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
+        // The symbol warm-up must finish before anything composes: the library's caches aren't thread-safe.
+        com.ozyern.exhale.ui.component.SymbolWarmup.await()
+        window.decorView.postDelayed(
+            { com.ozyern.exhale.ui.component.SymbolWarmup.finishRecording(applicationContext) },
+            4_000L,
+        )
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
             androidx.compose.runtime.SideEffect { composed = true }
@@ -238,10 +244,13 @@ class MainActivity : ComponentActivity() {
                     }
                     when (introStyle) {
                         com.ozyern.exhale.constants.IntroStyle.LENS ->
-                            com.ozyern.exhale.ui.component.lensboot.LensBootSplash(onFinished = {
-                            homeReveal.value = 1f
-                            introDone()
-                        })
+                            com.ozyern.exhale.ui.component.lensboot.LensBootSplash(
+                                onReveal = { homeReveal.value = it },
+                                onFinished = {
+                                    homeReveal.value = 1f
+                                    introDone()
+                                },
+                            )
                         else -> com.ozyern.exhale.ui.component.BootSplash(
                             onReveal = { homeReveal.value = it },
                             onFinished = {

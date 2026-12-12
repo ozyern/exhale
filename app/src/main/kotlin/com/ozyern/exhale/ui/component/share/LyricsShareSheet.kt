@@ -139,10 +139,14 @@ fun LyricsShareSheet(
     // Exhale's own pick (the Apple motion artwork) is where the sheet opens; a song without one
     // falls back to the gradient until another source is chosen.
     var background by remember(request) { mutableStateOf(ShareBackground.APPLE) }
+    // What is actually drawn: a choice the song has no clip for would only be the gradient again
+    // (so "Exhale" and "Gradient" looked the same), so until its clip turns up it is the gradient,
+    // shown as such, and the choice itself is greyed out below.
+    val shown = background.takeIf { it.source == null || it.source in clips } ?: ShareBackground.GRADIENT
     // Video (the song, the words sweeping with it, on the gradient or a canvas) or Image (the
     // still card, every line lit white, on the gradient or a frame of the canvas).
     var asVideo by remember(request) { mutableStateOf(true) }
-    val chosenClip = background.source?.let(clips::get)?.let { found ->
+    val chosenClip = shown.source?.let(clips::get)?.let { found ->
         // A story is 9:16: the portrait rendition crops to it with less thrown away.
         if (story) found.copy(url = found.portraitUrl ?: found.url) else found
     }
@@ -229,19 +233,22 @@ fun LyricsShareSheet(
             )
 
             run {
-                // Exhale (Apple's motion artwork) and Spotify are always offered, for the video and
-                // the image alike; one the song has no clip from leaves the gradient. The other
+                // Exhale (Apple's motion artwork) and Spotify are always shown, for the video and
+                // the image alike, and greyed out when the song has no clip from them; the other
                 // sources' clip only when there is one.
                 val choices = ShareBackground.entries.filter {
                     it != ShareBackground.OTHER || ShareClipSource.OTHER in clips
                 }
                 GlassSegmentedControl(
                     options = choices.map { stringResource(it.label) },
-                    selectedIndex = choices.indexOf(background).coerceAtLeast(0),
+                    selectedIndex = choices.indexOf(shown).coerceAtLeast(0),
                     onSelect = {
                         tap()
                         background = choices[it]
                     },
+                    disabled = choices.withIndex()
+                        .filter { (_, choice) -> choice.source != null && choice.source !in clips }
+                        .mapTo(HashSet()) { it.index },
                 )
             }
 

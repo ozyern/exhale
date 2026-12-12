@@ -77,28 +77,44 @@ internal class ShareTimeline(
 internal class LineWindow(val line: Int, val fromUs: Long, val toUs: Long)
 
 /**
- * The timeline for [lines], or null when they carry no timing (unsynced lyrics). Lines that run
- * on from each other share one stretch, so a verse plays as one take; a skip ("(...)" on the
- * card) cuts straight to the next.
+ * The timeline for [lines], or null when they carry no timing (unsynced lyrics). Lines picked next
+ * to each other play as one take, the breath between them included, as they do in the player: a
+ * line's end is its last word, so cutting from one line's end to the next one's start stitched the
+ * passage together line by line. A pause longer than [MAX_JOIN_GAP_MS] is still cut, and a skip
+ * ("(...)" on the card) cuts straight to the next.
  */
 internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
     val segments = mutableListOf<Pair<Long, Long>>()
     val windows = mutableListOf<LineWindow>()
     var cursor = 0L
+    // Whether the row before this one was a timed, picked line the next can run on from.
+    var joinable = false
     lines.forEachIndexed { index, line ->
-        val start = line.startMs ?: return@forEachIndexed
-        val room = MAX_SHARE_MS - cursor
-        if (room <= MIN_LINE_MS) return@forEachIndexed
-        val end = minOf(line.endMs ?: return@forEachIndexed, start + room)
-        if (end - start < MIN_LINE_MS) return@forEachIndexed
+        if (line.isGap) {
+            joinable = false
+            return@forEachIndexed
+        }
+        val sungFrom = line.startMs ?: run { joinable = false; return@forEachIndexed }
         val last = segments.lastOrNull()
-        if (last != null && last.second == start) {
-            segments[segments.lastIndex] = last.first to end
+        val gap = if (joinable && last != null) sungFrom - last.second else null
+        // Word timings may run a little past the next line's start: that still joins, from where
+        // the previous take ended, so nothing is heard twice.
+        val joins = gap != null && gap in -MAX_JOIN_GAP_MS..MAX_JOIN_GAP_MS
+        val start = if (joins && gap!! < 0) last!!.second else sungFrom
+        val lead = if (joins) maxOf(gap!!, 0L) else 0L
+        val room = MAX_SHARE_MS - cursor - lead
+        if (room <= MIN_LINE_MS) return@forEachIndexed
+        val end = minOf(line.endMs ?: run { joinable = false; return@forEachIndexed }, start + room)
+        if (end - start < MIN_LINE_MS) return@forEachIndexed
+        if (joins) {
+            segments[segments.lastIndex] = last!!.first to end
+            cursor += lead
         } else {
             segments += start to end
         }
         windows += LineWindow(index, cursor * 1000, (cursor + end - start) * 1000)
         cursor += end - start
+        joinable = true
     }
     return if (windows.isEmpty()) null else ShareTimeline(segments, windows, cursor)
 }
@@ -415,6 +431,9 @@ private const val MAX_SHARE_MS = 60_000L
 
 /** Shorter than this and a "line" is a stamp glitch, not something sung. */
 private const val MIN_LINE_MS = 300L
+
+/** The longest pause between two picked lines that still plays through rather than being cut. */
+private const val MAX_JOIN_GAP_MS = 6_000L
 
 private const val FRAME_RATE = 30
 private const val BACKDROP_FILE_NAME = "lyrics-backdrop.png"

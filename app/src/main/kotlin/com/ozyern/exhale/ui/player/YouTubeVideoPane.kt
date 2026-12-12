@@ -1,5 +1,6 @@
 package com.ozyern.exhale.ui.player
 
+import androidx.compose.foundation.gestures.calculateZoom
 import android.app.PictureInPictureParams
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -186,7 +187,20 @@ internal fun YouTubeVideoPane(
                 .pointerInput(stream.mediaId) {
                     awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); interactionEpoch++ }
                 }
-                .pointerInput(stream.mediaId) { detectTapGestures { controlsVisible = !controlsVisible } },
+                .pointerInput(stream.mediaId) { detectTapGestures { controlsVisible = !controlsVisible } }
+                // Pinch out to fill the screen, pinch in to fit the whole picture, as Photos and
+                // YouTube do it. Decided once the fingers lift, so the picture never jitters mid-pinch.
+                .pointerInput(stream.mediaId) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var zoom = 1f
+                        do {
+                            val event = awaitPointerEvent()
+                            if (event.changes.count { it.pressed } >= 2) zoom *= event.calculateZoom()
+                        } while (event.changes.any { it.pressed })
+                        if (zoom > 1.12f) cropVideo = true else if (zoom < 0.9f) cropVideo = false
+                    }
+                },
         ) {
             Box(Modifier.fillMaxSize().layerBackdrop(videoBackdrop)) { videoSurface(Modifier.fillMaxSize()) }
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

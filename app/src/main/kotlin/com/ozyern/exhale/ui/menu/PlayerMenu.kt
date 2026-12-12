@@ -228,11 +228,8 @@ fun PlayerMenu(
         )
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
+    // The grabber already sits above: the quick actions start right under it.
+    Spacer(modifier = Modifier.height(4.dp))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -301,14 +298,6 @@ fun PlayerMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.retry_stream)) },
-                            description = {
-                                Text(
-                                    text = if (saavnEnabled)
-                                        stringResource(R.string.retry_stream_desc_saavn)
-                                    else
-                                        stringResource(R.string.retry_stream_desc_yt)
-                                )
-                            },
                             icon = {
                                 SymbolIcon(symbol = sf("arrow.counterclockwise"), contentDescription = null, size = 24.dp)
                             },
@@ -419,7 +408,7 @@ fun PlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(8.dp)) }
 
         if (!mediaMetadata.isLocalFile) item {
             IosMenuGroup(
@@ -552,7 +541,6 @@ fun PlayerMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.details)) },
-                            description = { Text(text = stringResource(R.string.details_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("info.circle"), contentDescription = null, size = 24.dp)
                             },
@@ -567,7 +555,6 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.equalizer)) },
-                                description = { Text(text = stringResource(R.string.equalizer_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("slider.vertical.3"), contentDescription = null, size = 24.dp)
                                 },
@@ -580,7 +567,6 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.advanced)) },
-                                description = { Text(text = stringResource(R.string.advanced_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("slider.horizontal.3"), contentDescription = null, size = 24.dp)
                                 },

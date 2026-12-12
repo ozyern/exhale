@@ -4,6 +4,7 @@ import com.music.innertube.InnerTube
 import com.music.innertube.SearchFilter
 import com.music.innertube.YouTubeConstants
 import com.music.innertube.models.AlbumItem
+import com.music.innertube.models.Artist
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SearchSuggestions
@@ -48,11 +49,23 @@ internal object SearchMapper {
                 cardShelf != null -> {
                     val title = cardShelf.header?.musicCardShelfHeaderBasicRenderer?.title
                         ?.runs?.firstOrNull()?.text ?: YouTubeConstants.DEFAULT_TOP_RESULT
+                    val card = SearchSummaryPage.fromMusicCardShelfRenderer(cardShelf)
+                    // Under an artist's card YouTube leaves the artist out of each song's line
+                    // ("Song • 2.4B plays"): the card is the artist. Without it the rows showed no
+                    // name at all, so they take the card's.
+                    val cardArtist = (card as? ArtistItem)?.let { Artist(name = it.title, id = it.id) }
                     val items = (
-                        listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(cardShelf)) +
+                        listOfNotNull(card) +
                             cardShelf.contents
                                 ?.mapNotNull { it.musicResponsiveListItemRenderer }
                                 ?.mapNotNull(SearchSummaryPage.Companion::fromMusicResponsiveListItemRenderer)
+                                ?.map { item ->
+                                    if (cardArtist != null && item is SongItem && item.artists.isEmpty()) {
+                                        item.copy(artists = listOf(cardArtist))
+                                    } else {
+                                        item
+                                    }
+                                }
                                 .orEmpty()
                         ).distinctBy { it.id }
 

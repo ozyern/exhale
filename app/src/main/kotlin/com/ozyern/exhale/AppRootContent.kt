@@ -807,6 +807,9 @@ internal fun AppRootContent(
                 LocalGlassEffectConfig provides glassEffectConfig,
                 // Glass off, or the Transparent style: every exhaleGlass surface draws its flat tier.
                 com.ozyern.exhale.ui.component.glass.LocalReduceTransparency provides glassConfigState.reduceTransparency,
+                // The light on every glass rim follows the phone's tilt; at rest with glass off.
+                com.ozyern.exhale.ui.component.glass.LocalGlassLight provides
+                    com.ozyern.exhale.ui.component.glass.rememberGlassLight(enabled = !glassConfigState.reduceTransparency),
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
                 LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
@@ -1266,7 +1269,7 @@ internal fun AppRootContent(
                                     onAccessoryLongClick = {
                                         val metadata = playerConnection?.mediaMetadata?.value
                                         if (metadata != null) {
-                                            menuState.show {
+                                            menuState.show(large = true) {
                                                 PlayerMenu(
                                                     mediaMetadata = metadata,
                                                     navController = navController,

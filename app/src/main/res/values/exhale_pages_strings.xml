@@ -22,7 +22,7 @@
     <string name="exhale_about_built_on">Built on Convx</string>
     <string name="exhale_about_built_on_desc">By CosmicTaser and the Convx contributors</string>
     <string name="exhale_about_license">License</string>
-    <string name="exhale_about_license_desc">GPL-3.0 · free and open source</string>
+    <string name="exhale_about_license_desc">GPL-3.0 · includes Convx and BitChord (GPL-3.0) and liquid_glass_easy (MIT, © 2025 Ahmed Gamil)</string>
     <string name="exhale_about_credit_bitchord">Lyrics share card · GPL-3.0 · kushagrasinghx</string>
     <string name="exhale_about_credit_liquid_glass_easy">Tab bar motion · MIT · © 2025 Ahmed Gamil</string>
 

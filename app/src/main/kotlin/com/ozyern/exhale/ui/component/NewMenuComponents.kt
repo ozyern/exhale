@@ -79,7 +79,13 @@ fun NewActionGrid(
     val gap = if (inPanel) 12.dp else 0.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val minCell = if (compact) MenuActionCompactCellWidth else MenuActionMinCellWidth
+        // The floating menu panel is ~250dp inside: at the sheet's 120dp minimum only one action
+        // fits per row and they stack, so the panel takes three across.
+        val minCell = when {
+            compact -> MenuActionCompactCellWidth
+            inPanel -> MenuActionPanelCellWidth
+            else -> MenuActionMinCellWidth
+        }
         val columnCount = menuActionColumnCount(maxWidth, minCell, gap, columns)
         Column(verticalArrangement = Arrangement.spacedBy(if (inPanel) 12.dp else 8.dp)) {
             actions.chunked(columnCount).forEach { row ->
@@ -106,6 +112,9 @@ fun NewActionGrid(
 
 /** Narrowest action cell that still fits a two-line caption such as "Add to playlist". */
 internal val MenuActionMinCellWidth = 120.dp
+
+/** A cell in the floating menu panel: three across its ~250dp, captions wrapping to two lines. */
+internal val MenuActionPanelCellWidth = 72.dp
 
 /** A compact cell: a glyph over a one-word caption such as "Radio". */
 internal val MenuActionCompactCellWidth = 64.dp

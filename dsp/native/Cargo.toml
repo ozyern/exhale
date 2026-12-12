@@ -1,0 +1,23 @@
+[package]
+name = "exhale_dsp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+
+[lib]
+name = "exhale_dsp"
+# rlib as well, so `cargo test` can run the kernel on the host.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+# Half-spectrum FFT for the Demucs STFT; rustfft underneath, with NEON on arm64.
+realfft = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+# Unwinding, so the JNI boundary can catch a panic instead of killing playback.
+panic = "unwind"
