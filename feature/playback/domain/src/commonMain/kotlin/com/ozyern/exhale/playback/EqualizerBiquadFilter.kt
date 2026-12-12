@@ -100,9 +100,6 @@ class EqualizerBiquadFilter(
         return output
     }
 
-    /** Normalized coefficients as `b0, b1, b2, a1, a2`, for a native filter kernel. */
-    fun coefficients(): DoubleArray = doubleArrayOf(b0, b1, b2, a1, a2)
-
     fun processStereo(inputLeft: Double, inputRight: Double): Pair<Double, Double> =
         processSample(inputLeft) to processRightSample(inputRight)
 

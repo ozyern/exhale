@@ -10,7 +10,6 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import com.ozyern.exhale.constants.DemucsAutoDownloadKey
 import com.ozyern.exhale.constants.DemucsModelUrlKey
-import com.ozyern.exhale.dsp.NativeDsp
 import com.ozyern.exhale.utils.YTPlayerUtils
 import com.ozyern.exhale.utils.dataStore
 import kotlinx.coroutines.Dispatchers
@@ -328,12 +327,6 @@ internal class DemucsSeparator(private val context: Context) : AutoCloseable {
         val re = buffers.re
         val im = buffers.im
         for ((channel, samples) in listOf(left, right).withIndex()) {
-            val reOffset = (2 * channel) * bins * frames
-            val imOffset = (2 * channel + 1) * bins * frames
-            // The Rust STFT writes straight into the model's input layout.
-            if (NativeDsp.available &&
-                NativeDsp.nativeDemucsForward(samples, length, spec, reOffset, imOffset, frames) == 0
-            ) continue
             DemucsStft.forward(samples, length, re, im)
             for (bin in 0 until bins) {
                 re[bin].copyInto(spec, ((2 * channel) * bins + bin) * frames)
@@ -355,25 +348,17 @@ internal class DemucsSeparator(private val context: Context) : AutoCloseable {
                         val stemRe = buffers.re
                         val stemIm = buffers.im
                         val branch = buffers.branch
-                        // The Rust inverse reads the model's output in place; ORT hands back a heap copy.
-                        val freqArray = if (NativeDsp.available && freq.hasArray() && freq.arrayOffset() == 0) freq.array() else null
                         for (stem in 0 until STEMS) {
                             for (channel in 0..1) {
-                                val target = if (channel == 0) stemLeft else stemRight
-                                val reOffset = (((stem * 4) + 2 * channel) * bins) * frames
-                                val imOffset = (((stem * 4) + 2 * channel + 1) * bins) * frames
-                                if (freqArray == null ||
-                                    NativeDsp.nativeDemucsInverse(freqArray, reOffset, imOffset, frames, length, target) != 0
-                                ) {
-                                    // Whole rows at a time: element-wise get() on an 11-million-float buffer was the slow part.
-                                    for (bin in 0 until bins) {
-                                        freq.position((((stem * 4) + 2 * channel) * bins + bin) * frames)
-                                        freq.get(stemRe[bin], 0, frames)
-                                        freq.position((((stem * 4) + 2 * channel + 1) * bins + bin) * frames)
-                                        freq.get(stemIm[bin], 0, frames)
-                                    }
-                                    DemucsStft.inverse(stemRe, stemIm, length, target)
+                                // Whole rows at a time: element-wise get() on an 11-million-float buffer was the slow part.
+                                for (bin in 0 until bins) {
+                                    freq.position((((stem * 4) + 2 * channel) * bins + bin) * frames)
+                                    freq.get(stemRe[bin], 0, frames)
+                                    freq.position((((stem * 4) + 2 * channel + 1) * bins + bin) * frames)
+                                    freq.get(stemIm[bin], 0, frames)
                                 }
+                                val target = if (channel == 0) stemLeft else stemRight
+                                DemucsStft.inverse(stemRe, stemIm, length, target)
                                 time.position(((stem * 2) + channel) * length)
                                 time.get(branch, 0, length)
                                 for (i in 0 until length) target[i] += branch[i]

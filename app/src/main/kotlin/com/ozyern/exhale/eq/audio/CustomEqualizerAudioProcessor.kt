@@ -4,7 +4,6 @@ import com.ozyern.exhale.playback.EqualizerProfileParser
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
-import com.ozyern.exhale.dsp.NativeDsp
 import com.ozyern.exhale.eq.data.ParametricEQ
 import com.ozyern.exhale.eq.data.ParametricEQBand
 import timber.log.Timber
@@ -36,15 +35,6 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     private var inputEnded = false
 
     private var filters: List<BiquadFilter> = emptyList()
-
-    /**
-     * The same filters laid out for the Rust kernel: per filter, the five
-     * coefficients and then its history. Null when the kernel is unavailable,
-     * in which case [filters] process every sample in Kotlin.
-     */
-    private var filterBlock: ByteBuffer? = null
-    private var nativeScratch: ByteBuffer = EMPTY_BUFFER
-    private var nativeFailed = false
     private var preampGain: Double = 1.0  // Linear preamp gain multiplier
     private var pendingProfile: ParametricEQ? = null
 
@@ -72,7 +62,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         createFilters(parametricEQ.bands)
         equalizerEnabled = true
 
-        resetFilters()
+        filters.forEach { it.reset() }
 
         Timber.tag(TAG)
             .d("Applied EQ profile with ${filters.size} bands and ${parametricEQ.preamp} dB preamp")
@@ -84,7 +74,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     @Synchronized
     fun disable() {
         equalizerEnabled = false
-        setFilters(emptyList())
+        filters = emptyList()
         preampGain = 1.0
         pendingProfile = null
         Timber.tag(TAG).d("Equalizer disabled")
@@ -100,7 +90,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         }
 
         // Filter out disabled bands and frequencies above Nyquist limit
-        setFilters(bands
+        filters = bands
             .filter { it.enabled && it.gain != 0.0 && it.frequency < sampleRate / 2.0 }
             .map { band ->
                 BiquadFilter(
@@ -110,7 +100,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
                     q = band.q,
                     filterType = band.filterType
                 )
-            })
+            }
 
         Timber.tag(TAG)
             .d("Created ${filters.size} biquad filters from ${bands.size} bands (PK/LSC/HSC)")
@@ -127,41 +117,13 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         channelCount = pendingFormat.channelCount
         encoding = pendingFormat.encoding
         if (!supports(pendingFormat)) {
-            setFilters(emptyList())
+            filters = emptyList()
             return
         }
         pendingProfile?.let { profile ->
             preampGain = 10.0.pow(profile.preamp / 20.0)
             createFilters(profile.bands)
             equalizerEnabled = true
-        }
-    }
-
-    private fun setFilters(newFilters: List<BiquadFilter>) {
-        filters = newFilters
-        filterBlock = if (NativeDsp.available && !nativeFailed && newFilters.size <= NativeDsp.EQ_MAX_FILTERS) {
-            ByteBuffer.allocateDirect(newFilters.size * NativeDsp.EQ_FILTER_STRIDE * Double.SIZE_BYTES)
-                .order(ByteOrder.nativeOrder())
-                .apply {
-                    val doubles = asDoubleBuffer()
-                    newFilters.forEach { filter ->
-                        doubles.put(filter.coefficients())
-                        doubles.position(doubles.position() + NativeDsp.EQ_FILTER_STRIDE - 5)
-                    }
-                }
-        } else {
-            null
-        }
-    }
-
-    /** Clears the history of every filter, on both the Kotlin and the native side. */
-    private fun resetFilters() {
-        filters.forEach { it.reset() }
-        val block = filterBlock ?: return
-        val doubles = block.asDoubleBuffer()
-        for (index in filters.indices) {
-            val history = index * NativeDsp.EQ_FILTER_STRIDE + 5
-            for (slot in history until history + NativeDsp.EQ_FILTER_STRIDE - 5) doubles.put(slot, 0.0)
         }
     }
 
@@ -212,7 +174,6 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         (softClip(sample) * 32768.0).coerceIn(-32768.0, 32767.0).toInt().toShort()
 
     private fun processAudioBuffer16Bit(input: ByteBuffer, output: ByteBuffer) {
-        if (processNative(input, output)) return
         val frames = input.remaining() / (Short.SIZE_BYTES * channelCount)
         repeat(frames) {
             var left = input.short / 32768.0
@@ -226,44 +187,6 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
             if (channelCount == 2) output.putShort(toPcm16Sample(right * preampGain))
         }
         output.put(input)
-    }
-
-    /**
-     * Runs the buffer through the Rust kernel. Returns false, having consumed
-     * nothing, when the kernel is unavailable or refuses the call.
-     */
-    private fun processNative(input: ByteBuffer, output: ByteBuffer): Boolean {
-        val block = filterBlock ?: return false
-        val frameBytes = Short.SIZE_BYTES * channelCount
-        val frames = input.remaining() / frameBytes
-        val bytes = frames * frameBytes
-        val source = if (input.isDirect) {
-            input
-        } else {
-            if (nativeScratch.capacity() < bytes) {
-                nativeScratch = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
-            }
-            nativeScratch.clear()
-            nativeScratch.put(input.duplicate().limit(input.position() + bytes) as ByteBuffer)
-            nativeScratch.flip()
-            nativeScratch
-        }
-        val status = NativeDsp.nativeEqProcess(
-            source, source.position(), output, output.position(),
-            frames, channelCount, block, filters.size, preampGain,
-        )
-        if (status != 0) {
-            // Stay on the Kotlin path from here on. Its filters start from an empty
-            // history, so this costs at most a faint click, once.
-            Timber.tag(TAG).w("Native EQ failed with status $status; using the Kotlin path")
-            nativeFailed = true
-            filterBlock = null
-            return false
-        }
-        input.position(input.position() + bytes)
-        output.position(output.position() + bytes)
-        output.put(input)
-        return true
     }
 
     override fun getOutput(): ByteBuffer {
@@ -284,7 +207,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         inputEnded = false
         applyFormat()
 
-        resetFilters()
+        filters.forEach { it.reset() }
     }
 
     @Synchronized
@@ -296,7 +219,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         sampleRate = 0
         channelCount = 0
         encoding = C.ENCODING_INVALID
-        resetFilters()
+        filters.forEach { it.reset() }
     }
 
     override fun queueEndOfStream() {

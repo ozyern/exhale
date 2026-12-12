@@ -61,8 +61,6 @@ include(":lyrics-data")
 project(":lyrics-data").projectDir = file("feature/lyrics/data")
 include(":integrations")
 include(":spotify")
-// Rust DSP kernels (EQ inner loop); see dsp/native.
-include(":dsp")
 include(":artwork")
 include(":network-storage")
 include(":network-storage-core")

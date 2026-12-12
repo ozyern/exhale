@@ -160,7 +160,6 @@ Exhale_GitHub_Analytics.xlsx
 # Workspace-local native toolchains and Cargo outputs.
 .tools/
 spotify/native/target/
-dsp/native/target/
 
 # Local-only folders: reference assets, resumes, dev scripts, generated/tooling output
 design-reference/
