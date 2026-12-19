@@ -137,6 +137,7 @@ fun NewScreen(feed: HomeFeed, player: DesktopPlayer, state: PlayerState, insets:
                             playing = active && state.isPlaying,
                             onClick = { open(album) },
                             width = width,
+                            menuFor = album,
                         )
                     }
                 }

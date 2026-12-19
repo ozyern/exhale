@@ -5,6 +5,11 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
+import com.ozyern.exhale.desktop.ui.LocalWindowAway
+import com.ozyern.exhale.desktop.ui.glass.pageGlass
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -129,12 +134,14 @@ fun rememberSmoothPositionMs(state: PlayerState, playerPosition: StateFlow<Doubl
     val source by rememberUpdatedState(playerPosition)
     val running by rememberUpdatedState(state.isPlaying && !state.isLoading && !state.isBuffering)
     val speed by rememberUpdatedState(com.ozyern.exhale.desktop.player.AudioEffects.effectiveSpeed(LocalSettings.current).toDouble())
+    val window = LocalWindowAway.current
     LaunchedEffect(Unit) {
         var clock = position.longValue.toDouble()
         var shown = clock
         var lastFrame = -1L
         var lastReported = Double.NaN
         while (true) {
+            window.awaitBack()
             // No lyrics on screen: follow the song at the position's own pace instead of every frame.
             if (!isActive) {
                 clock = source.value * 1000.0
@@ -188,6 +195,7 @@ private fun lyricStyle(
     fontWeight = FontWeight.Bold,
     lineHeight = (fontSize * 1.3f).sp,
     letterSpacing = (-0.015).em,
+    textDirection = TextDirection.Content,
 )
 
 /**
@@ -258,9 +266,8 @@ internal fun LyricsPanel(
 private fun SyncChip(offsetMs: Long, nudged: Boolean, onNudge: (Long) -> Unit, onReset: (() -> Unit)?, modifier: Modifier) {
     Row(
         modifier
+            .pageGlass(CircleShape)
             .clip(CircleShape)
-            .background(Color(0xCC141116))
-            .border(0.7.dp, Color.White.copy(alpha = 0.12f), CircleShape)
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,9 +475,8 @@ private fun BackToNowButton(visible: Boolean, below: Boolean, modifier: Modifier
                 scaleX = s
                 scaleY = s
             }
+            .pageGlass(CircleShape)
             .clip(CircleShape)
-            .background(Color(0xE6141116))
-            .border(0.8.dp, Color.White.copy(alpha = if (hovered) 0.3f else 0.14f), CircleShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = 14.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
@@ -573,19 +579,44 @@ private fun WordLine(words: List<LyricWord>, positionMs: Long) {
     val background = words.filter { it.isBackground }
     val size = LocalSettings.current.lyricsTextSize * LocalLyricsScale.current
     val arrangement = if (LocalSettings.current.lyricsAlign == "CENTER") Arrangement.Center else Arrangement.Start
+    // Arabic, Hebrew and Urdu run from the right, and so do their words along the line.
+    val direction = if (words.any { it.text.isRightToLeft() }) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
     Column {
         if (main.isNotEmpty()) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
-                main.forEach { word -> AnimatedWord(word, positionMs, size, isBackground = false) }
+                Words(main) { word -> AnimatedWord(word, positionMs, size, isBackground = false) }
             }
         }
         if (background.isNotEmpty()) {
             if (main.isNotEmpty()) Spacer(Modifier.height(4.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
-                background.forEach { word -> AnimatedWord(word, positionMs, size * 0.65f, isBackground = true) }
+                Words(background) { word -> AnimatedWord(word, positionMs, size * 0.65f, isBackground = true) }
             }
         }
     }
+    }
+}
+
+/** Syllables timed one by one still belong to a word, and a word never breaks across two lines. */
+@Composable
+private fun Words(syllables: List<LyricWord>, draw: @Composable (LyricWord) -> Unit) {
+    val words = remember(syllables) {
+        val joined = mutableListOf<MutableList<LyricWord>>()
+        syllables.forEachIndexed { i, syllable ->
+            val before = syllables.getOrNull(i - 1)?.text
+            val carriesOn = before != null && !before.last().isWhitespace() && !before.last().isIdeographic() && !syllable.text.first().isIdeographic()
+            if (carriesOn) joined.last() += syllable else joined += mutableListOf(syllable)
+        }
+        joined
+    }
+    words.forEach { word -> if (word.size == 1) draw(word[0]) else Row { word.forEach { draw(it) } } }
+}
+
+private fun Char.isIdeographic() = code in 0x3040..0x30FF || code in 0x3400..0x9FFF || code in 0xAC00..0xD7AF
+
+internal fun String.isRightToLeft(): Boolean = any {
+    Character.getDirectionality(it) in listOf(Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC)
 }
 
 /**
@@ -625,6 +656,7 @@ private fun AnimatedWord(word: LyricWord, positionMs: Long, fontSize: Float, isB
     // Unlit words on the sung line sit brighter than the rest of the page, so the line reads ahead.
     val restingAlpha = if (isBackground) 0.4f else 0.56f
     val style = lyricStyle(fontSize)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(
         Modifier.graphicsLayer {
@@ -656,8 +688,8 @@ private fun AnimatedWord(word: LyricWord, positionMs: Long, fontSize: Float, isB
                                     0f to Color.Black,
                                     0.55f to Color.Black.copy(alpha = 0.45f),
                                     1f to Color.Transparent,
-                                    startX = center - edge,
-                                    endX = center + edge,
+                                    startX = if (rtl) size.width - center + edge else center - edge,
+                                    endX = if (rtl) size.width - center - edge else center + edge,
                                 ),
                                 blendMode = BlendMode.DstIn,
                             )

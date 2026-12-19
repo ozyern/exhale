@@ -246,7 +246,7 @@ fun LibraryScreen(
         if (tab == 2) {
             // Stations are artist radios: square station cards that play, not artist photos.
             itemsIndexed(feed.topPicks, key = { i, pick -> "stations:$i:${pick.item.id}" }) { _, pick ->
-                StationCard(pick.title, pick.eyebrow, pick.image, onClick = { player.playItem(pick.item) }, artSize = 184.dp)
+                StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) }, artSize = 184.dp)
             }
         } else {
             itemsIndexed(items, key = { i, item -> "$tab:$i:${item.id}" }) { _, item ->

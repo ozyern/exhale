@@ -323,8 +323,12 @@ object YouTube {
         )
     }
 
-    suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+    /**
+     * [anonymous] leaves the visitor out of the request. YouTube trims results by visitor: the same
+     * search can miss the best-known recording of a song for one and not for another.
+     */
+    suspend fun search(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<SearchResult> = runCatching {
+        val response = innerTube.search(WEB_REMIX, query, filter.value, anonymous = anonymous).body<SearchResponse>()
         val contents =
             response.contents
                 ?.tabbedSearchResultsRenderer

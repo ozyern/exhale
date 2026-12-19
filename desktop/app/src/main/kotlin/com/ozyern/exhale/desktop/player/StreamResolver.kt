@@ -10,14 +10,30 @@ import com.ozyern.exhale.innertube.NewPipeUtils
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.YouTubeClient
 import com.ozyern.exhale.innertube.models.response.PlayerResponse
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.net.Proxy
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 data class StreamHeaders(
     val userAgent: String,
@@ -60,6 +76,8 @@ data class ResolvedStream(
     val lossless: Boolean = false,
     /** The lossless source this came from, named in the badge. Null for YouTube's own streams. */
     val sourceLabel: String? = null,
+    /** When the address stops working, if it says so. */
+    val expiresAt: Long? = null,
 ) {
     /** "Opus · 160 kbps · 48 kHz", or "FLAC · 24-bit/96 kHz · My library" off a lossless source. */
     fun describe(): String {
@@ -128,7 +146,7 @@ object StreamResolver {
     private fun http(): OkHttpClient {
         val proxy = YouTube.proxy
         httpFor?.let { (p, client) -> if (p == proxy) return client }
-        return OkHttpClient.Builder().proxy(proxy).build().also { httpFor = proxy to it }
+        return OkHttpClient.Builder().proxy(proxy).dns(IpFamily).connectTimeout(6, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build().also { httpFor = proxy to it }
     }
 
     /**
@@ -204,19 +222,74 @@ object StreamResolver {
     /** The client known to deliver whole files here, tried before the long list. */
     private val proven = YouTubeClient.VISIONOS
 
+    private class Kept(val until: Long, val session: String, val stream: ResolvedStream)
+
     /** Songs resolved a moment ago: replaying, or skipping back, shouldn't ask YouTube all over again. */
-    private val cached = ConcurrentHashMap<String, Pair<Long, ResolvedStream>>()
+    private val cached = ConcurrentHashMap<String, Kept>()
     private const val CacheMs = 10 * 60_000L
 
+    /** An address is dropped this long before it runs out, so a song never outlives the one it started on. */
+    private const val ExpiryMarginMs = 20 * 60_000L
+
+    /** Who is asking, how, and for what: an address issued under another answer to that isn't used. */
+    private fun session(): String = with(AppSettings.current) {
+        listOf(YouTube.cookie?.hashCode(), YouTube.proxy, IpFamily.ipv4Only, audioQuality, audioCodec, streamClient, preferLossless).joinToString("|")
+    }
+
     suspend fun resolve(videoId: String): Result<ResolvedStream> {
-        cached[videoId]?.let { (at, stream) ->
-            if (System.currentTimeMillis() - at < CacheMs) return Result.success(stream)
+        val session = session()
+        cached[videoId]?.let { kept ->
+            if (System.currentTimeMillis() < kept.until && kept.session == session) return Result.success(kept.stream)
             cached.remove(videoId)
         }
         return resolveFresh(videoId).onSuccess { stream ->
             if (cached.size > 60) cached.clear()
-            cached[videoId] = System.currentTimeMillis() to stream
+            val now = System.currentTimeMillis()
+            val until = minOf(now + CacheMs, stream.expiresAt?.minus(ExpiryMarginMs) ?: Long.MAX_VALUE)
+            if (until > now) cached[videoId] = Kept(until, session, stream)
         }
+    }
+
+    internal fun expiryOf(url: String): Long? = Regex("[?&/]expire[=/](\\d{9,11})").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1_000)
+
+    /** How long a client may take before the next one is asked beside it. */
+    private const val SlowStartMs = 2_500L
+    private const val AskedAtOnce = 3
+
+    /**
+     * The first of [clients] to come up with a stream. They are asked in turn, but one that is slow to
+     * answer doesn't hold the rest up: the next is asked beside it, and whoever is still out when a
+     * stream arrives is called off.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal suspend fun <C, S : Any> firstToAnswer(clients: List<C>, slowStartMs: Long = SlowStartMs, ask: suspend (C) -> S?): Pair<C, S>? = coroutineScope {
+        val answers = Channel<Pair<C, S?>>(Channel.UNLIMITED)
+        val waiting = ArrayDeque(clients)
+        var out = 0
+        fun askNext() {
+            val client = waiting.removeFirstOrNull() ?: return
+            out++
+            launch { answers.send(client to ask(client)) }
+        }
+        askNext()
+        while (out > 0) {
+            val answer = select<Pair<C, S?>?> {
+                answers.onReceive { it }
+                if (waiting.isNotEmpty() && out < AskedAtOnce) onTimeout(slowStartMs) { null }
+            }
+            if (answer == null) {
+                askNext()
+                continue
+            }
+            out--
+            val stream = answer.second
+            if (stream != null) {
+                coroutineContext.cancelChildren()
+                return@coroutineScope answer.first to stream
+            }
+            if (out == 0) askNext()
+        }
+        null
     }
 
     /** Drops a cached URL that mpv couldn't play, so the retry asks YouTube for a fresh one. */
@@ -234,13 +307,14 @@ object StreamResolver {
             val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
             val isLoggedIn = YouTube.cookie != null
             // Why each client/format fell through, so a failure says more than "no stream".
-            val failures = mutableListOf<String>()
-            var botChecks = 0
+            val failures = Collections.synchronizedList(mutableListOf<String>())
+            val botChecks = AtomicInteger()
+            var movedToIpv4 = false
 
             suspend fun ask(client: YouTubeClient): ResolvedStream? {
                 // Refused a few times running means this network is being refused. Every further ask
                 // from a client that isn't signed in is another request toward keeping it that way.
-                if (botChecks >= BotChecksBeforeStopping && !client.loginSupported) return null
+                if (botChecks.get() >= BotChecksBeforeStopping && !client.loginSupported) return null
                 val name = client.clientName
                 val response = YouTube.player(videoId, null, client, signatureTimestamp)
                     .getOrElse { failure ->
@@ -255,7 +329,7 @@ object StreamResolver {
                     failures += "$name: $status $reason"
                     when {
                         isBotCheck(reason) -> {
-                            botChecks++
+                            botChecks.incrementAndGet()
                             if (client != proven) markDead(client, BotCheckedForMs)
                         }
                         status == "LOGIN_REQUIRED" -> markDead(client)
@@ -268,30 +342,41 @@ object StreamResolver {
 
                 val headers = headersFor(client)
                 var refused = 0
+                var deciphered = false
                 for (format in candidates.take(4)) {
                     val url = NewPipeUtils.getStreamUrl(format, videoId, client)
                         .getOrElse { failures += "$name/${format.itag}: ${it.message?.take(120)}"; continue }
                         .replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
+                    deciphered = true
                     val code = probe(url, headers)
                     if (code in 200..399 || code == 416) {
                         val loudness = response.playerConfig?.audioConfig?.let { it.loudnessDb ?: it.perceptualLoudnessDb }
                             ?: format.loudnessDb
                         return ResolvedStream(
                             playable(url, headers, client), headers, format.mimeType, format.bitrate, name, loudness,
-                            format.audioSampleRate, lossless = isLosslessMime(format.mimeType),
+                            format.audioSampleRate, lossless = isLosslessMime(format.mimeType), expiresAt = expiryOf(url),
                         )
                     }
                     failures += "$name/${format.itag}: HTTP $code"
+                    if (code == 403 && IpFamily.refused(url)) {
+                        StreamLog.add("Exhale: YouTube refuses IPv6 on this network, using IPv4 here from now on")
+                        movedToIpv4 = true
+                        return null
+                    }
                     // Two refusals in a row and the rest of this client's formats are the same wall.
                     if (code == 403 && ++refused >= 2) {
                         markDead(client)
                         break
                     }
                 }
+                // Streams on offer, and not one whose address could be worked out: the same for every song.
+                if (candidates.isNotEmpty() && !deciphered) markDead(client)
                 return null
             }
 
-            val everyClient = listOfNotNull(preferredClient(), losslessClient, lastWorkingClient, proven)
+            // Signed in, the listener's own session goes first: it is the least likely to be taken for a bot.
+            val ownSession = YouTubeClient.WEB_REMIX.takeIf { isLoggedIn }
+            val everyClient = listOfNotNull(preferredClient(), ownSession, losslessClient, lastWorkingClient, proven)
                 .plus(clients)
                 .distinct()
                 .filter { !it.loginRequired || isLoggedIn }
@@ -302,8 +387,10 @@ object StreamResolver {
             var settled: ResolvedStream? = null
             var settledClient: YouTubeClient? = null
             var asked = 0
-            for (client in rested) {
-                val stream = ask(client) ?: continue
+            var left = rested
+            while (left.isNotEmpty()) {
+                val (client, stream) = firstToAnswer(left) { ask(it) } ?: break
+                left = left.drop(left.indexOf(client) + 1)
                 if (stream.lossless) {
                     losslessClient = client
                     lastWorkingClient = client
@@ -319,6 +406,14 @@ object StreamResolver {
                 lastWorkingClient = settledClient
                 if (lookingForLossless) noLosslessUntil = System.currentTimeMillis() + NoLosslessForMs
                 return@runCatching stream
+            }
+            // The addresses that were refused were signed for the old one; every client gets a fresh start.
+            if (movedToIpv4) {
+                deadUntil.clear()
+                firstToAnswer(everyClient) { ask(it) }?.let { (client, stream) ->
+                    lastWorkingClient = client
+                    return@runCatching stream
+                }
             }
 
             // Nobody in the running had it. The clients sitting out get another say before the song is
@@ -337,7 +432,7 @@ object StreamResolver {
                 }
             }
 
-            error("No playable stream for $videoId — ${failures.joinToString("; ")}")
+            error("No playable stream for $videoId — ${synchronized(failures) { failures.joinToString("; ") }}")
         }
     }
 
@@ -570,7 +665,7 @@ object StreamResolver {
         client: YouTubeClient,
         renew: (() -> String?)? = null,
     ): String =
-        if (client.clientName.uppercase(Locale.US) in RangedClients) MediaProxy.serve(url, headers, renew) else url
+        if (client.clientName.uppercase(Locale.US) in RangedClients || IpFamily.ipv4Only) MediaProxy.serve(url, headers, renew) else url
 
     /**
      * How to be issued this same track again. A URL stops answering after enough of it has been read —
@@ -612,7 +707,7 @@ object StreamResolver {
      * about a third of the file, so a song picked on that evidence plays a minute and stops. A byte
      * well into the stream is asked for as well; a client that can't serve it isn't playable.
      */
-    private fun probe(url: String, headers: StreamHeaders): Int {
+    private suspend fun probe(url: String, headers: StreamHeaders): Int {
         val (first, total) = probeRange(url, headers, "bytes=0-0")
         if (first !in 200..399 && first != 416) return first
         val length = Regex("""[?&]clen=(\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull() ?: total ?: return first
@@ -622,7 +717,7 @@ object StreamResolver {
     }
 
     /** Status of one range request, and the stream's total length if the answer says. */
-    private fun probeRange(url: String, headers: StreamHeaders, range: String): Pair<Int, Long?> = runCatching {
+    private suspend fun probeRange(url: String, headers: StreamHeaders, range: String): Pair<Int, Long?> {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", headers.userAgent)
@@ -632,6 +727,16 @@ object StreamResolver {
                 headers.referer?.let { header("Referer", it) }
             }
             .build()
-        http().newCall(request).execute().use { it.code to it.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() }
-    }.getOrDefault(-1 to null)
+        // Called off with whoever asked, so a client that lost the race isn't left downloading.
+        return suspendCancellableCoroutine { waiting ->
+            val call = http().newCall(request)
+            waiting.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) = waiting.resume(-1 to null)
+                override fun onResponse(call: Call, response: Response) = response.use {
+                    waiting.resume(it.code to it.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull())
+                }
+            })
+        }
+    }
 }

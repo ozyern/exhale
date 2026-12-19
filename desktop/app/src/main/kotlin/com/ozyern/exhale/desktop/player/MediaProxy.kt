@@ -106,6 +106,7 @@ object MediaProxy {
     @Volatile private var server: HttpServer? = null
 
     private val http = OkHttpClient.Builder()
+        .dns(IpFamily)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

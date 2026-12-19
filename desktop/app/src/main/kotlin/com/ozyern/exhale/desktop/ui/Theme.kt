@@ -15,6 +15,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -37,6 +38,7 @@ import com.ozyern.exhale.desktop.data.AccentPalette
 import com.ozyern.exhale.desktop.data.AccentPalettes
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.ui.glass.glassFilm
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Same key colour as the Android app's DefaultThemeColor. */
@@ -106,6 +108,33 @@ fun exhaleColorScheme(palette: AccentPalette, pureBlack: Boolean): ColorScheme {
         surfaceDim = n.surfaceDim.c(),
     )
     return if (pureBlack) scheme.copy(background = Color.Black, surface = Color.Black) else scheme
+}
+
+/** Doomsday's own colours: emerald on gunmetal and near-black green, whatever the accent is set to. */
+private fun doomsdayScheme(pureBlack: Boolean): ColorScheme {
+    val base = exhaleColorScheme(AccentPalettes.byId("emerald_green"), pureBlack)
+    val ground = if (pureBlack) Color.Black else Doomsday.Canvas
+    return base.copy(
+        primary = Doomsday.Emerald,
+        onPrimary = Doomsday.OnEmerald,
+        primaryContainer = Doomsday.Forest,
+        onPrimaryContainer = Doomsday.Text,
+        secondary = Doomsday.Steel,
+        tertiary = Doomsday.EmeraldDeep,
+        background = ground,
+        onBackground = Doomsday.Text,
+        surface = ground,
+        onSurface = Doomsday.Text,
+        surfaceVariant = Doomsday.GunmetalLight,
+        onSurfaceVariant = Doomsday.TextSecondary,
+        surfaceContainerLowest = ground,
+        surfaceContainerLow = Doomsday.Surface,
+        surfaceContainer = Doomsday.Surface,
+        surfaceContainerHigh = Doomsday.SurfaceRaised,
+        surfaceContainerHighest = Doomsday.GunmetalLight,
+        outline = Doomsday.Track,
+        outlineVariant = Doomsday.Track.copy(alpha = 0.6f),
+    )
 }
 
 /** Accent changes glide instead of snapping — the colours the UI actually paints with. */
@@ -196,7 +225,8 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
     } else {
         AccentPalettes.byId(settings.accent)
     }
-    val target = remember(palette, settings.pureBlack) {
+    val target = remember(palette, settings.pureBlack, settings.theme) {
+        if (settings.doomsday) return@remember doomsdayScheme(settings.pureBlack)
         val scheme = exhaleColorScheme(palette, settings.pureBlack)
         // Left on the default accent, the app wears the Music app's own: macOS 27's system blue for what's
         // playing, links and active controls. A chosen accent, or colour from artwork, still wins.
@@ -207,6 +237,7 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         }
     }
     val scheme = animate(target)
+    SideEffect { glassFilm = if (settings.doomsday) Doomsday.Gunmetal.copy(alpha = 0.08f) else null }
     val typography = remember { exhaleTypography(Inter) }
     val density = LocalDensity.current
 

@@ -237,8 +237,8 @@ fun ExhaleGlassMoreMenu(
                             local.center.x / size.width.coerceAtLeast(1f),
                             local.center.y / size.height.coerceAtLeast(1f),
                         )
-                        scaleX = (g.panelSize.width / shown.width).coerceAtLeast(0.01f)
-                        scaleY = (g.panelSize.height / shown.height).coerceAtLeast(0.01f)
+                        scaleX = panelScale(g.panelSize.width, shown.width)
+                        scaleY = panelScale(g.panelSize.height, shown.height)
                         translationX = g.panelCenter.x - shown.center.x
                         translationY = g.panelCenter.y - shown.center.y
                         val resizing = resizedFrom != null
@@ -388,6 +388,12 @@ private class DropletMotion {
         )
     }
 }
+
+/**
+ * How far the rows are scaled to fit the glass. Before the panel is first measured both sides are 0, and
+ * 0 / 0 is NaN: a slider among the rows then has no bounds on screen, which Compose treats as a crash.
+ */
+internal fun panelScale(glass: Float, rest: Float): Float = if (rest > 0f) (glass / rest).coerceAtLeast(0.01f) else 0.01f
 
 /** Where the panel rests and the point it pours out of, in the host's pixels. */
 internal data class MoreMenuPlacement(val panel: Rect, val trigger: Offset) {

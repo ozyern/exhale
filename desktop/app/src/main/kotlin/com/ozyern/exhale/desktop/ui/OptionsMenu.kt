@@ -5,306 +5,173 @@
 
 package com.ozyern.exhale.desktop.ui
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import coil3.compose.AsyncImage
-import com.ozyern.exhale.desktop.ui.glass.menuGlass
-import kotlinx.coroutines.launch
+import com.ozyern.exhale.desktop.ui.glass.GlassPopover
+import com.ozyern.exhale.desktop.ui.glass.LocalGlassHost
+import com.ozyern.exhale.desktop.ui.glass.MenuCorner
+import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 
 /**
- * The ⋯ menu as the Android app draws it (OverlayMenu + the iOS 27 menu panel), sized for a pointer:
- * a dark frosted panel that grows out of the ⋯ it was opened from, the item at its head with a heart,
- * a strip of quick actions sitting bare on the panel, then groups of rows split by hairline bands, each
- * row a symbol, a title and, where Android has one, a line saying what it does.
- *
- * Phone → desktop: 270 → 250 dp wide, corners 32 → 22, 17 → 13 sp titles, 44 → ~30 dp rows.
+ * The ⋯ menu as the Android app has it: one flat list of glyph and label on a pane of live glass, no
+ * cards, headings or captions. Phone → pointer: 42 → 35 dp rows, 40 → 30 dp corners, the same type.
  */
 object OptionsMenuStyle {
-    /** The Android menu's dark panel fill (IosMenuMaterial.DarkPanelFill). */
-    val PanelFill = Color(0xFF1C1C1E)
-    val Label = Color(0xFFF8F8FA)
-    val SecondaryLabel = Color.White.copy(alpha = 0.68f)
-    val Separator = Color.White.copy(alpha = 0.06f)
-    val Highlight = Color.White.copy(alpha = 0.09f)
-    val Width = 250.dp
-    val Shape = RoundedCornerShape(22.dp)
+    val Label = Color.White
+    val SecondaryLabel = Color.White.copy(alpha = 0.62f)
+    val Separator = Color.White.copy(alpha = 0.10f)
+    val Highlight = Color.White.copy(alpha = 0.13f)
+    val Destructive = Color(0xFFFF6259)
+    val Width = 244.dp
+    val RowHeight = 35.dp
+    val RowInset = 8.dp
+    val RowShape = RoundedCornerShape(13.dp)
+    val RowText = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.2).sp)
 }
 
 /**
- * The panel. Place it inside the Box that holds the ⋯ (as a DropdownMenu would be): it lines its right
- * edge up with that Box's, opens below it when there is room and above it otherwise, and grows from the
- * ⋯ on the Android menu's springs — width leading, height a little softer. Escape or a click outside
- * closes it.
+ * The panel. Place it inside the Box that holds the ⋯, or the surface that was right-clicked: it pours
+ * out of the button, or out of the pointer, and stays inside the window. Escape or a click outside
+ * closes it. The panel itself is drawn by the window's [com.ozyern.exhale.desktop.ui.glass.GlassHost].
  */
 @Composable
-fun OptionsMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val scaleX = remember { Animatable(0.12f) }
-    val scaleY = remember { Animatable(0.12f) }
-    val alpha = remember { Animatable(0f) }
+fun OptionsMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    width: Dp = OptionsMenuStyle.Width,
+    below: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val host = LocalGlassHost.current ?: return
+    var anchor by remember { mutableStateOf<Rect?>(null) }
+    Spacer(Modifier.onGloballyPositioned { anchor = it.parentLayoutCoordinates?.takeIf { p -> p.isAttached }?.boundsInRoot() })
+
     // Stays composed until the close has played, then drops out.
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            shown = true
-            scaleX.snapTo(0.12f); scaleY.snapTo(0.12f); alpha.snapTo(0f)
-            launch { alpha.animateTo(1f, tween(90)) }
-            launch { scaleX.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 700f)) }
-            scaleY.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 420f))
-        } else if (shown) {
-            launch { scaleX.animateTo(0.12f, spring(dampingRatio = 1f, stiffness = 900f)) }
-            launch { scaleY.animateTo(0.12f, spring(dampingRatio = 1f, stiffness = 900f)) }
-            alpha.animateTo(0f, tween(140, delayMillis = 40))
-            shown = false
-        }
-    }
+    if (expanded && !shown) shown = true
     if (!shown) return
 
-    var origin by remember { mutableStateOf(TransformOrigin(1f, 0f)) }
-    val position = remember {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                val margin = 8
-                val gap = 6
-                val x = (anchorBounds.right - popupContentSize.width)
-                    .coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin))
-                val fitsBelow = anchorBounds.bottom + gap + popupContentSize.height <= windowSize.height - margin
-                val y = (if (fitsBelow) anchorBounds.bottom + gap else anchorBounds.top - gap - popupContentSize.height)
-                    .coerceIn(margin, (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin))
-                if (popupContentSize.width > 0 && popupContentSize.height > 0) {
-                    val ox = ((anchorBounds.center.x - x).toFloat() / popupContentSize.width).coerceIn(0f, 1f)
-                    val oy = if (fitsBelow) 0f else 1f
-                    if (origin.pivotFractionX != ox || origin.pivotFractionY != oy) origin = TransformOrigin(ox, oy)
+    val locals = currentCompositionLocalContext
+    val top = LocalTitleBarHeight.current
+    val open by rememberUpdatedState(expanded)
+    val dismiss by rememberUpdatedState(onDismiss)
+    val rows by rememberUpdatedState(content)
+    val small = with(LocalDensity.current) { 72.dp.toPx() }
+    val drop = with(LocalDensity.current) { Offset(17.dp.toPx(), 25.dp.toPx()) }
+    val trigger = remember {
+        // Hung under what holds it, left edges in line: the recent searches under their field.
+        anchor?.takeIf { below }?.let { return@remember it.bottomLeft + drop }
+        val button = anchor?.takeIf { !host.pressWasSecondary && it.width in 1f..small && it.height in 1f..small }
+        button?.center ?: host.press.takeIf { it.isSpecified } ?: anchor?.center ?: Offset.Zero
+    }
+    DisposableEffect(host) {
+        val remove = host.show { backdrop ->
+            CompositionLocalProvider(locals) {
+                CompositionLocalProvider(LocalContentColor provides OptionsMenuStyle.Label) {
+                    GlassPopover(
+                        backdrop = backdrop,
+                        visible = open,
+                        trigger = trigger,
+                        width = width,
+                        corner = MenuCorner,
+                        topInset = top,
+                        onDismiss = { dismiss() },
+                        onGone = { shown = false },
+                        content = { rows() },
+                    )
                 }
-                return IntOffset(x, y)
             }
         }
-    }
-    // The page recording, read out here: it is what the panel's glass bends.
-    val backdrop = com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop.current
-    Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(
-            Modifier
-                .padding(18.dp) // room for the shadow inside the popup's bounds
-                .graphicsLayer {
-                    transformOrigin = origin
-                    this.scaleX = scaleX.value
-                    this.scaleY = scaleY.value
-                    this.alpha = alpha.value
-                }
-                .width(OptionsMenuStyle.Width)
-                .heightIn(max = 640.dp)
-                // Android's menu glass: frosted, saturated page through the panel, a lens at the rim.
-                .then(Modifier.menuGlass(OptionsMenuStyle.Shape, backdrop))
-                .clip(OptionsMenuStyle.Shape)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            content = content,
-        )
+        onDispose { remove() }
     }
 }
 
-/** The item the menu is for: its cover, title, a line under it, and the heart on the right. */
+/** The heart at the top of a song's, album's or playlist's menu. The panel carries no header of its own. */
 @Composable
-fun OptionsHeader(
-    image: String?,
-    title: String,
-    subtitle: String?,
-    roundImage: Boolean = false,
-    liked: Boolean? = null,
-    onLike: () -> Unit = {},
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, top = 2.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val shape = if (roundImage) CircleShape else RoundedCornerShape(6.dp)
-        Box(Modifier.size(40.dp).clip(shape).background(Color.White.copy(alpha = 0.08f))) {
-            AsyncImage(image?.resizedThumbnail(120), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = OptionsMenuStyle.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, fontSize = 11.5.sp, color = OptionsMenuStyle.SecondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (liked != null) {
-            val interaction = remember { MutableInteractionSource() }
-            val hovered by interaction.collectIsHoveredAsState()
-            Box(
-                Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(if (hovered) OptionsMenuStyle.Highlight else Color.Transparent)
-                    .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = onLike)
-                    .semantics { role = Role.Button },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (liked) OptionsIcons.HeartFill else OptionsIcons.Heart,
-                    contentDescription = if (liked) "Remove from Favorite Songs" else "Add to Favorite Songs",
-                    // Android tints the filled heart with the theme's error red.
-                    tint = if (liked) Color(0xFFFF453A) else OptionsMenuStyle.Label,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
-    }
-    OptionsSeparator(Modifier.padding(bottom = 4.dp))
-}
+fun OptionsHeader(liked: Boolean, onLike: () -> Unit) = OptionsMenuRow(
+    title = if (liked) "Liked" else "Like",
+    icon = if (liked) OptionsIcons.HeartFill else OptionsIcons.Heart,
+    onClick = onLike,
+)
 
-/** One of the quick actions across the top: a symbol over a short label. */
 class OptionsAction(val icon: ImageVector, val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** The quick actions, bare on the panel as Android's menu panel lays them, three across. */
+/** What a listener reaches for first, as ordinary rows. */
 @Composable
-fun OptionsQuickActions(actions: List<OptionsAction>) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        actions.forEach { action ->
-            val interaction = remember { MutableInteractionSource() }
-            val hovered by interaction.collectIsHoveredAsState()
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (hovered && action.enabled) OptionsMenuStyle.Highlight else Color.Transparent)
-                    .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null, enabled = action.enabled, onClick = action.onClick)
-                    .graphicsLayer { alpha = if (action.enabled) 1f else 0.4f }
-                    .padding(vertical = 8.dp, horizontal = 4.dp)
-                    .semantics(mergeDescendants = true) { role = Role.Button },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(action.icon, contentDescription = null, tint = OptionsMenuStyle.Label, modifier = Modifier.size(20.dp))
-                Text(
-                    action.label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = OptionsMenuStyle.Label,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
+fun OptionsQuickActions(actions: List<OptionsAction>) =
+    actions.forEach { OptionsMenuRow(it.label, it.icon, enabled = it.enabled, onClick = it.onClick) }
 
-/** One row of a group: a symbol, the title, and what it does underneath when Android says so. */
 class OptionsItem(
     val icon: ImageVector,
     val title: String,
-    val description: String? = null,
     val destructive: Boolean = false,
     val onClick: () -> Unit,
 )
 
-/**
- * A group of rows: inside the panel Android draws no card, only a hairline band above the group
- * (FlatMenuGroup), and the rows straight on the panel.
- */
 @Composable
-fun OptionsGroup(items: List<OptionsItem>) {
-    if (items.isEmpty()) return
-    OptionsSeparator(Modifier.padding(vertical = 4.dp))
-    items.forEach { OptionsRow(it) }
-}
-
-@Composable
-private fun OptionsRow(item: OptionsItem) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val ink = if (item.destructive) Color(0xFFFF453A) else OptionsMenuStyle.Label
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered) OptionsMenuStyle.Highlight else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
-            .heightIn(min = 30.dp)
-            .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
-            .semantics(mergeDescendants = true) { role = Role.Button },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterStart) {
-            Icon(item.icon, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(item.title, fontSize = 13.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            item.description?.let {
-                Text(it, fontSize = 11.sp, color = OptionsMenuStyle.SecondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
+fun OptionsGroup(items: List<OptionsItem>) =
+    items.forEach { OptionsMenuRow(it.title, it.icon, destructive = it.destructive, onClick = it.onClick) }
 
 /**
- * A free-standing row for any menu in the app, so every popup reads as the Android ⋯ menu: an
- * optional symbol, the title, an optional line under it, and a tick or trailing content on the right.
- * Without an icon the title still lines up with the iconed rows.
+ * The row every menu in the app is made of: an optional symbol, the title, an optional line under it,
+ * and a tick or [trailing] on the right.
  */
 @Composable
 fun OptionsMenuRow(
@@ -317,30 +184,16 @@ fun OptionsMenuRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val ink = if (destructive) Color(0xFFFF453A) else OptionsMenuStyle.Label
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered && enabled) OptionsMenuStyle.Highlight else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
-            .heightIn(min = 30.dp)
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
-            .semantics(mergeDescendants = true) { role = Role.Button },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterStart) {
-            if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+    val ink = if (destructive) OptionsMenuStyle.Destructive else OptionsMenuStyle.Label
+    MenuRowSurface(enabled, onClick) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(14.dp))
         }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, fontSize = 13.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(vertical = if (description != null) 5.dp else 0.dp)) {
+            Text(title, style = LocalTextStyle.current.merge(OptionsMenuStyle.RowText), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             description?.let {
-                Text(it, fontSize = 11.sp, color = OptionsMenuStyle.SecondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, fontSize = 11.sp, lineHeight = 14.sp, color = OptionsMenuStyle.SecondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         when {
@@ -350,25 +203,63 @@ fun OptionsMenuRow(
     }
 }
 
-/** A row whose title is drawn by the caller (a font preview, say), with the same hover wash and tick. */
+/** A row whose title is drawn by the caller (a font preview, say). */
 @Composable
-fun OptionsMenuCustomRow(checked: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
+fun OptionsMenuCustomRow(checked: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) = MenuRowSurface(true, onClick) {
+    Box(Modifier.weight(1f).padding(vertical = 5.dp)) { content() }
+    if (checked) Icon(OptionsIcons.Tick, contentDescription = "Selected", tint = OptionsMenuStyle.Label, modifier = Modifier.padding(start = 8.dp).size(15.dp))
+}
+
+/** A row that opens its control in place beneath it, with where the setting stands at the right. */
+@Composable
+fun OptionsMenuSetting(title: String, icon: ImageVector, value: String, expanded: Boolean, onToggle: () -> Unit, control: @Composable () -> Unit) {
+    val turn by animateFloatAsState(if (expanded) 90f else 0f, spring(dampingRatio = 0.8f, stiffness = 600f), label = "menu_setting_turn")
+    OptionsMenuRow(
+        title = title,
+        icon = icon,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, fontSize = 12.5.sp, color = OptionsMenuStyle.SecondaryLabel, maxLines = 1)
+                Icon(
+                    NavIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = OptionsMenuStyle.SecondaryLabel,
+                    modifier = Modifier.padding(start = 2.dp).size(16.dp).graphicsLayer { rotationZ = turn },
+                )
+            }
+        },
+        onClick = onToggle,
+    )
+    if (expanded) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)) { control() }
+    }
+}
+
+@Composable
+private fun MenuRowSurface(enabled: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by pressScale(pressed, pressedScale = 0.97f)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered) OptionsMenuStyle.Highlight else Color.Transparent)
+            .padding(horizontal = OptionsMenuStyle.RowInset)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.38f
+            }
+            .clip(OptionsMenuStyle.RowShape)
+            .background(if (hovered && enabled) OptionsMenuStyle.Highlight else Color.Transparent)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .heightIn(min = OptionsMenuStyle.RowHeight)
+            .padding(start = 14.dp, end = 12.dp)
             .semantics(mergeDescendants = true) { role = Role.Button },
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) { content() }
-        if (checked) Icon(OptionsIcons.Tick, contentDescription = "Selected", tint = OptionsMenuStyle.Label, modifier = Modifier.padding(start = 8.dp).size(15.dp))
-    }
+        content = content,
+    )
 }
 
 /** A small heading at the top of a menu ("Name style for …"). */
@@ -376,23 +267,18 @@ fun OptionsMenuCustomRow(checked: Boolean = false, onClick: () -> Unit, content:
 fun OptionsMenuTitle(text: String) {
     Text(
         text,
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
         color = OptionsMenuStyle.SecondaryLabel,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
     )
 }
 
-/** The hairline band between groups of rows. */
+/** The hairline between two kinds of row in a picker. */
 @Composable
-fun OptionsDivider() = OptionsSeparator(Modifier.padding(vertical = 4.dp))
-
-@Composable
-private fun OptionsSeparator(modifier: Modifier = Modifier) {
-    Box(modifier.padding(horizontal = 8.dp).fillMaxWidth().height(1.dp).background(OptionsMenuStyle.Separator))
-}
+fun OptionsDivider() = Box(Modifier.padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth().height(1.dp).background(OptionsMenuStyle.Separator))
 
 /** The menu's own symbols, drawn to sit with the app's SF-style line icons. */
 object OptionsIcons {

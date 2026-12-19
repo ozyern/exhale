@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -103,6 +104,7 @@ import com.ozyern.exhale.desktop.data.ReleaseInfo
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.data.UpdateChecker
 import com.ozyern.exhale.desktop.data.UpdateDownload
+import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.feedIntro
 import kotlinx.coroutines.Job
@@ -118,8 +120,23 @@ import androidx.compose.ui.graphics.lerp as lerpColor
 
 private enum class UpdateStatus { Checking, UpToDate, Available, Failed }
 
+private enum class UpdatePreview(val status: UpdateStatus) {
+    Checking(UpdateStatus.Checking),
+    UpToDate(UpdateStatus.UpToDate),
+    Available(UpdateStatus.Available),
+    Downloading(UpdateStatus.Available),
+    Verifying(UpdateStatus.Available),
+    Ready(UpdateStatus.Available),
+    Failed(UpdateStatus.Failed),
+}
+
+private const val PreviewTaps = 5
+
+private fun percent(download: UpdateDownload.Downloading): Int =
+    if (download.total > 0) (download.bytes * 100 / download.total).toInt().coerceIn(0, 100) else 0
+
 /** System Settings' palette, light and dark: grouped boxes, hairlines, system blue. */
-private class MacPalette(
+private data class MacPalette(
     val group: Color,
     val groupBorder: Color,
     val separator: Color,
@@ -127,6 +144,7 @@ private class MacPalette(
     val secondary: Color,
     val tertiary: Color,
     val accent: Color,
+    val onAccent: Color = Color.White,
     val buttonFill: Color,
     val buttonBorder: Color,
     val green: Color,
@@ -190,9 +208,13 @@ private fun macText(size: Float, weight: FontWeight = FontWeight.Normal): TextSt
  */
 @Composable
 internal fun UpdatesPage(progress: () -> Float) {
-    val mac = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkMac else LightMac
     val scope = rememberCoroutineScope()
     val settings = LocalSettings.current
+    val mac = when {
+        settings.doomsday -> DarkMac.copy(group = Doomsday.Gunmetal.copy(alpha = 0.80f), accent = Doomsday.Emerald, onAccent = Doomsday.OnEmerald, green = Doomsday.Emerald, sheet = Doomsday.Gunmetal)
+        MaterialTheme.colorScheme.background.luminance() < 0.5f -> DarkMac
+        else -> LightMac
+    }
     val available by UpdateChecker.available.collectAsState()
     val lastChecked by UpdateChecker.lastChecked.collectAsState()
     val download by UpdateChecker.download.collectAsState()
@@ -218,8 +240,27 @@ internal fun UpdatesPage(progress: () -> Float) {
     }
     LaunchedEffect(Unit) { check() }
 
-    val update = available
-    val status = when {
+    // Tapping the version steps through every state the page can be in, with nothing really downloaded.
+    var preview by remember { mutableStateOf<UpdatePreview?>(null) }
+    var badgeTaps by remember { mutableIntStateOf(0) }
+    val sample = remember(releases) { releases?.firstOrNull() ?: ReleaseInfo("v${AppInfo.VERSION}", null, AppInfo.RELEASES_URL) }
+    fun step() {
+        badgeTaps++
+        if (preview != null || badgeTaps >= PreviewTaps) {
+            preview = UpdatePreview.entries.getOrNull((preview?.ordinal ?: -1) + 1)
+            if (preview == null) badgeTaps = 0
+        }
+    }
+
+    val update = preview?.let { sample.takeIf { _ -> it >= UpdatePreview.Available && it != UpdatePreview.Failed } } ?: available.takeIf { preview == null }
+    val shownDownload = when (preview) {
+        null -> download
+        UpdatePreview.Downloading -> UpdateDownload.Downloading(sample, 61_000_000, 98_000_000, 7_400_000)
+        UpdatePreview.Verifying -> UpdateDownload.Verifying(sample)
+        UpdatePreview.Ready -> UpdateDownload.Ready(sample, java.io.File(""), verified = true)
+        else -> UpdateDownload.Idle
+    }
+    val status = preview?.status ?: when {
         checking -> UpdateStatus.Checking
         update != null -> UpdateStatus.Available
         failure != null -> UpdateStatus.Failed
@@ -230,11 +271,28 @@ internal fun UpdatesPage(progress: () -> Float) {
 
     CompositionLocalProvider(LocalMac provides mac) {
         Column(Modifier.widthIn(max = 780.dp).fillMaxWidth().padding(top = 6.dp)) {
-            Text(
-                "Software Update",
-                style = macText(26f, FontWeight.Bold).copy(letterSpacing = (-0.02).em),
-                color = mac.label,
-                modifier = Modifier.padding(start = 2.dp).feedIntro(0f, progress),
+            val progressNow = shownDownload.takeIf { update != null }
+            ReleaseHero(
+                title = if (update != null && status == UpdateStatus.Available) "Exhale ${update.version()}" else "Software Update",
+                status = when {
+                    status == UpdateStatus.Checking -> "Checking for updates"
+                    status == UpdateStatus.Failed -> "Couldn't reach GitHub"
+                    status == UpdateStatus.UpToDate -> "Exhale is up to date"
+                    progressNow is UpdateDownload.Downloading -> "Downloading, ${percent(progressNow)}%"
+                    progressNow is UpdateDownload.Verifying -> "Checking the download"
+                    progressNow is UpdateDownload.Ready -> "Ready to install"
+                    else -> "A new version is available"
+                },
+                badge = preview?.let { "Preview: ${it.name}" } ?: "Version ${AppInfo.VERSION}",
+                tall = true,
+                ring = when {
+                    status == UpdateStatus.Checking || progressNow is UpdateDownload.Verifying -> HeroRing.Sweep
+                    status == UpdateStatus.Failed -> HeroRing.Broken
+                    progressNow is UpdateDownload.Downloading -> HeroRing.Part(percent(progressNow) / 100f)
+                    status == UpdateStatus.UpToDate || progressNow is UpdateDownload.Ready -> HeroRing.Whole
+                    else -> HeroRing.None
+                },
+                onBadge = ::step,
             )
             Spacer(Modifier.height(16.dp))
 
@@ -243,10 +301,11 @@ internal fun UpdatesPage(progress: () -> Float) {
                     status = status,
                     update = update,
                     installed = installed,
-                    failure = failure,
-                    download = download,
-                    onCheck = ::check,
-                    onDownload = { release -> downloadJob = scope.launch { UpdateChecker.downloadInstaller(release) } },
+                    failure = failure ?: "Check your connection and try again.",
+                    download = shownDownload,
+                    onInstall = { file -> if (preview != null) true.also { step() } else UpdateChecker.install(file) },
+                    onCheck = { if (preview != null) step() else check() },
+                    onDownload = { release -> if (preview != null) step() else downloadJob = scope.launch { UpdateChecker.downloadInstaller(release) } },
                     onCancel = { downloadJob?.cancel() },
                     onNotes = { notesFor = it },
                 )
@@ -316,6 +375,7 @@ private fun StatusBlock(
     installed: ReleaseInfo?,
     failure: String?,
     download: UpdateDownload,
+    onInstall: (java.io.File) -> Boolean,
     onCheck: () -> Unit,
     onDownload: (ReleaseInfo) -> Unit,
     onCancel: () -> Unit,
@@ -375,7 +435,7 @@ private fun StatusBlock(
             status == UpdateStatus.Available && update != null -> when (state) {
                 UpdateDownload.Idle -> MacButton("Update Now", primary = true) { onDownload(update) }
                 is UpdateDownload.Failed -> MacButton("Try Again", primary = true) { onDownload(update) }
-                is UpdateDownload.Ready -> MacButton("Restart Now", primary = true) { failedToStart = !UpdateChecker.install(state.file) }
+                is UpdateDownload.Ready -> MacButton("Restart Now", primary = true) { failedToStart = !onInstall(state.file) }
                 else -> Unit
             }
             else -> Unit
@@ -585,7 +645,7 @@ private fun MacButton(text: String, primary: Boolean = false, enabled: Boolean =
             .padding(horizontal = 14.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = macText(13f, FontWeight.Medium), color = if (primary) Color.White else mac.label, maxLines = 1)
+        Text(text, style = macText(13f, FontWeight.Medium), color = if (primary) mac.onAccent else mac.label, maxLines = 1)
     }
 }
 

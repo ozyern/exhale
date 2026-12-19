@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.lyrics
 
+import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.lyrics.LyricsSearch
 import com.ozyern.exhale.lyrics.LyricsSyncLevel
 import com.ozyern.exhale.lyrics.TimedLyricsParser
@@ -182,19 +183,31 @@ object LyricsParser {
 }
 
 /**
- * Per-song lyric timing nudges from the player ([ and ] keys, or the Sync chip). Kept for the session
- * and added on top of Settings → Lyrics → Sync offset.
+ * Per-song lyric timing nudges from the player ([ and ] keys, or the Sync chip), added on top of
+ * Settings → Lyrics → Sync offset and kept for the next time the song plays.
  */
 object LyricsSync {
-    private val offsets = androidx.compose.runtime.mutableStateMapOf<String, Long>()
+    private const val Key = "lyric_offsets"
+    private const val Kept = 500
+
+    private val offsets = androidx.compose.runtime.mutableStateMapOf<String, Long>().apply {
+        DesktopPrefs.raw(Key).orEmpty().split('\n').forEach { row ->
+            row.substringAfterLast('=', "").toLongOrNull()?.let { put(row.substringBeforeLast('='), it) }
+        }
+    }
 
     fun offsetFor(songId: String): Long = offsets[songId] ?: 0L
 
     fun nudge(songId: String, deltaMs: Long) {
-        offsets[songId] = (offsetFor(songId) + deltaMs).coerceIn(-5_000, 5_000)
+        val next = (offsetFor(songId) + deltaMs).coerceIn(-5_000, 5_000)
+        if (next == 0L) offsets.remove(songId) else offsets[songId] = next
+        save()
     }
 
     fun reset(songId: String) {
         offsets.remove(songId)
+        save()
     }
+
+    private fun save() = DesktopPrefs.putAll(mapOf(Key to offsets.entries.toList().takeLast(Kept).joinToString("\n") { "${it.key}=${it.value}" }))
 }

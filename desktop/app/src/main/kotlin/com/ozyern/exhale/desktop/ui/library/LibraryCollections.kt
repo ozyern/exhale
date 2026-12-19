@@ -73,6 +73,7 @@ enum class LibrarySection(val title: String) {
     Albums("Albums"),
     Songs("Songs"),
     MusicVideos("Music Videos"),
+    Downloads("Downloads"),
     AllPlaylists("All Playlists"),
     Favorites("Favorite Songs"),
 }
@@ -109,6 +110,7 @@ object AccountLibrary {
 fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: DesktopPlayer, state: PlayerState, insets: ChromeInsets) {
     // New is laid out like the Music app's, not as a library grid.
     if (section == LibrarySection.New) return NewScreen(feed, player, state, insets)
+    if (section == LibrarySection.Downloads) return DownloadsScreen(player, state, insets)
     val favorites by DesktopPrefs.favorites.collectAsState()
     val picked by DesktopPrefs.artists.collectAsState()
     val account by AccountSession.account.collectAsState()
@@ -122,7 +124,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
             LibrarySection.Albums -> AccountLibrary.load("FEmusic_liked_albums")
             LibrarySection.Artists -> AccountLibrary.load("FEmusic_library_corpus_artists")
             LibrarySection.AllPlaylists -> AccountLibrary.load("FEmusic_liked_playlists")
-            LibrarySection.Radio -> emptyList()
+            LibrarySection.Radio, LibrarySection.Downloads -> emptyList()
         }
     }
 
@@ -208,7 +210,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
         when {
             section == LibrarySection.Radio -> itemsIndexed(feed.topPicks, key = { i, pick -> "radio:$i:${pick.item.id}" }) { i, pick ->
                 Box(Modifier.cascade(i, cascade)) {
-                    StationCard(pick.title, pick.eyebrow, pick.image, onClick = { player.playItem(pick.item) }, artSize = 176.dp)
+                    StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) }, artSize = 176.dp)
                 }
             }
             isSongPage -> itemsIndexed(songs, key = { i, song -> "song:$i:${song.id}" }) { i, song ->

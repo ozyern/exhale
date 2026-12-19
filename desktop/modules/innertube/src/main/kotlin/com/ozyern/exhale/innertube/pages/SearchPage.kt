@@ -25,8 +25,36 @@ data class SearchResult(
     val continuation: String? = null,
 )
 
+private val CountLabel = Regex("""([\d.,]+)\s*([KMB]?)\s+(?:plays?|views?|monthly (?:audience|listeners))\b""", RegexOption.IGNORE_CASE)
+
+/** "1.7B plays" as a number. */
+internal fun parsePlayCount(text: String): Long? {
+    val (digits, unit) = CountLabel.find(text)?.destructured ?: return null
+    val scale = when (unit.uppercase()) {
+        "K" -> 1_000.0
+        "M" -> 1_000_000.0
+        "B" -> 1_000_000_000.0
+        else -> 1.0
+    }
+    return digits.replace(",", "").toDoubleOrNull()?.times(scale)?.toLong()
+}
+
 object SearchPage {
+    /** A row of results; a song carries the play count the row shows, an artist the audience. */
     fun toYTItem(renderer: MusicResponsiveListItemRenderer): YTItem? {
+        val item = read(renderer) ?: return null
+        if (item !is SongItem && item !is ArtistItem) return item
+        val count = renderer.flexColumns.firstNotNullOfOrNull { column ->
+            column.musicResponsiveListItemFlexColumnRenderer.text?.runs?.firstNotNullOfOrNull { parsePlayCount(it.text) }
+        } ?: return item
+        return when (item) {
+            is SongItem -> item.copy(playCount = count)
+            is ArtistItem -> item.copy(monthlyAudience = count)
+            else -> item
+        }
+    }
+
+    private fun read(renderer: MusicResponsiveListItemRenderer): YTItem? {
         val title = renderer.titleText ?: return null
         val thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
         val metadata = renderer.metadataGroups()

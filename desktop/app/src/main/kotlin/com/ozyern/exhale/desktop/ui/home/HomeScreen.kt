@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.home
 
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import androidx.compose.animation.animateColorAsState
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.data.AppSettings
+import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.ContentLanguageFilter
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.PreferredArtist
@@ -287,7 +289,9 @@ class HomeFeed(private val scope: CoroutineScope) {
     }
 }
 
-private data class Shortcut(val key: String, val title: String, val image: String?, val round: Boolean, val activeId: String?, val onClick: () -> Unit)
+private data class Shortcut(val key: String, val title: String, val image: String?, val round: Boolean, val item: YTItem, val onClick: () -> Unit) {
+    val activeId: String? get() = (item as? SongItem)?.id
+}
 
 private fun greetingFor(hour: Int): String = when (hour) {
     in 5..11 -> "Good morning"
@@ -356,14 +360,21 @@ fun HomeScreen(
     val playNow: (YTItem) -> Unit = { player.playNow(it) }
 
     val shortcuts = remember(history, artists) {
-        (history.take(4).map { song -> Shortcut("s:${song.id}", song.title, song.thumbnail, false, song.id) { player.playItem(song) } } +
+        (history.take(4).map { song -> Shortcut("s:${song.id}", song.title, song.thumbnail, false, song) { player.playItem(song) } } +
             // An artist's tile opens their profile; it used to start their radio, which is not what a face promises.
             artists.take(4).map { artist ->
-                Shortcut("a:${artist.id}", artist.name, artist.thumbnail, true, null) {
+                Shortcut("a:${artist.id}", artist.name, artist.thumbnail, true, ArtistItem(artist.id, artist.name, artist.thumbnail, shuffleEndpoint = null, radioEndpoint = null)) {
                     navigator?.openArtist?.invoke(artist.id, artist.name, artist.thumbnail) ?: player.playArtist(artist.id)
                 }
             })
             .take(8)
+    }
+
+    val layout = remember(LocalSettings.current.homeLayout) { homeLayout(AppSettings.current.homeLayout) }
+    val again by rememberListenAgain(history)
+    val playAll: (List<YTItem>) -> (() -> Unit)? = { items ->
+        val songs = items.filterIsInstance<SongItem>()
+        if (songs.size >= 4) ({ player.play(songs, 0) }) else null
     }
 
     val greeting = remember { greetingFor(LocalTime.now().hour) }
@@ -433,34 +444,115 @@ fun HomeScreen(
                 )
             }
 
-            when {
-                feed.recommended.isNotEmpty() && sidebar -> item(key = "recommended") {
-                    Column(Modifier.padding(top = 18.dp).feedIntro(0f, introProgress)) {
-                        // The Music app's Home opens on this shelf, titled like every other one.
-                        MusicShelfTitle("Top Picks for You", modifier = Modifier.padding(start = start, end = 40.dp, bottom = 12.dp))
-                        FeatureRow(feed.recommended, state, player, start)
+            layout.filter { it.shown }.forEach { slot ->
+                when (slot.section) {
+                    HomeSection.Moods -> feed.page?.chips?.filter { it.endpoint != null }?.takeIf { it.isNotEmpty() }?.let { chips ->
+                        item(key = "moods") {
+                            MoodChips(
+                                chips,
+                                start,
+                                onOpen = { chip -> chip.endpoint?.let { navigator?.openBrowse?.invoke(it.browseId, it.params, chip.title) } },
+                                modifier = Modifier.padding(top = 12.dp).feedIntro(0f, introProgress),
+                            )
+                        }
                     }
-                }
-                feed.recommended.isNotEmpty() -> item(key = "recommended") {
-                    RecommendedRow(feed.recommended, state, player, start, introProgress)
-                }
-                feed.isLoading -> item(key = "recommended_placeholder") { RecommendedPlaceholder(start) }
-            }
-
-            if (sidebar && history.isNotEmpty()) {
-                item(key = "recent_songs") {
-                    Column(Modifier.feedIntro(1f, introProgress)) {
-                        MusicShelfTitle("Recently Played", modifier = Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp))
-                        // As the Music app on macOS 27 lists songs on its pages ("Best New Songs"): rows in
-                        // columns — a small cover, the title over the artist, a ⋯ — not a row of big covers.
-                        SongListGrid(history.take(24).distinctBy { it.id }, state, player, start)
+                    HomeSection.TopPicks -> {
+                        when {
+                            feed.recommended.isNotEmpty() && sidebar -> item(key = "recommended") {
+                                Column(Modifier.padding(top = 18.dp).feedIntro(0f, introProgress)) {
+                                    // The Music app's Home opens on this shelf, titled like every other one.
+                                    MusicShelfTitle("Top Picks for You", modifier = Modifier.padding(start = start, end = 40.dp, bottom = 12.dp))
+                                    FeatureRow(feed.recommended, state, player, start)
+                                }
+                            }
+                            feed.recommended.isNotEmpty() -> item(key = "recommended") {
+                                RecommendedRow(feed.recommended, state, player, start, introProgress)
+                            }
+                            feed.isLoading -> item(key = "recommended_placeholder") { if (sidebar) FeaturePlaceholder(start) else RecommendedPlaceholder(start) }
+                        }
                     }
-                }
-            } else if (shortcuts.isNotEmpty()) {
-                item(key = "shortcuts") {
-                    Column(Modifier.feedIntro(1f, introProgress)) {
-                        Box(Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) { SectionHeader("Jump back in", "Recently played") }
-                        ShortcutGrid(shortcuts, state, Modifier.padding(start = start, end = 40.dp, bottom = 4.dp), introProgress)
+                    HomeSection.ListenAgain -> if (again.size >= 4) {
+                        item(key = "listen_again") {
+                            Column(Modifier.feedIntro(0.6f, introProgress)) {
+                                MusicShelfTitle("Listen Again", modifier = Modifier.padding(start = start, end = 40.dp, top = 28.dp, bottom = 12.dp)) { player.play(again, 0) }
+                                ListenAgainGrid(again, state, player, start)
+                            }
+                        }
+                    }
+                    HomeSection.RecentlyPlayed -> {
+                        if (sidebar && history.isNotEmpty()) {
+                            item(key = "recent_songs") {
+                                Column(Modifier.feedIntro(1f, introProgress)) {
+                                    MusicShelfTitle("Recently Played", modifier = Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) {
+                                        player.play(history.distinctBy { it.id }, 0)
+                                    }
+                                    // As the Music app on macOS 27 lists songs on its pages ("Best New Songs"): rows in
+                                    // columns — a small cover, the title over the artist, a ⋯ — not a row of big covers.
+                                    SongListGrid(history.take(24).distinctBy { it.id }, state, player, start)
+                                }
+                            }
+                        } else if (shortcuts.isNotEmpty()) {
+                            item(key = "shortcuts") {
+                                Column(Modifier.feedIntro(1f, introProgress)) {
+                                    Box(Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) { SectionHeader("Jump back in", "Recently played") }
+                                    ShortcutGrid(shortcuts, state, Modifier.padding(start = start, end = 40.dp, bottom = 4.dp), introProgress)
+                                }
+                            }
+                        }
+                    }
+                    HomeSection.Mixes -> {
+                        feed.tasteShelves.forEach { shelf ->
+                            val sectionIntro = nextIntro()
+                            header(shelf.key, start, sectionIntro) {
+                                if (sidebar) MusicShelfTitle(shelf.title, shelf.label, onPlayAll = playAll(shelf.items)) else SectionHeader(shelf.label, shelf.title, shelf.thumbnail, shelf.roundThumbnail)
+                            }
+                            shelfRow("${shelf.key}_row", shelf.items, rowPadding, sectionIntro, isActive, playNow, open)
+                        }
+                    }
+                    HomeSection.Stations -> {
+                        if (feed.topPicks.isNotEmpty()) {
+                            val sectionIntro = nextIntro()
+                            header("stations", start, sectionIntro) { if (sidebar) MusicShelfTitle("Stations for You") else SectionHeader("Made for you", "Stations") }
+                            item(key = "stations_row") {
+                                LazyRow(sectionIntro, contentPadding = rowPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(feed.topPicks, key = { i, pick -> "$i:${pick.item.id}" }) { _, pick ->
+                                        StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HomeSection.Artists -> {
+                        if (feed.similarArtists.isNotEmpty()) {
+                            val sectionIntro = nextIntro()
+                            header("similar", start, sectionIntro) { if (sidebar) MusicShelfTitle("Artists You Might Like") else SectionHeader("Discover", "Artists you might like") }
+                            shelfRow("similar_row", feed.similarArtists, rowPadding, sectionIntro, isActive, playNow, open)
+                        }
+                    }
+                    HomeSection.Releases -> {
+                        if (feed.releases.isNotEmpty()) {
+                            val sectionIntro = nextIntro()
+                            header("releases", start, sectionIntro) { if (sidebar) MusicShelfTitle("New Releases") else SectionHeader(null, "New releases") }
+                            shelfRow("releases_row", feed.releases.take(24), rowPadding, sectionIntro, isActive, playNow, open)
+                        }
+                    }
+                    HomeSection.Feed -> {
+                        ytSections.forEachIndexed { index, section ->
+                            val key = "yt_${ytKeys[index]}"
+                            val sectionIntro = nextIntro()
+                            header(key, start, sectionIntro) {
+                                if (sidebar) MusicShelfTitle(section.title, section.label, onPlayAll = playAll(section.items))
+                                else SectionHeader(section.label, section.title, section.thumbnail, section.endpoint?.browseId?.startsWith("UC") == true)
+                            }
+                            // A shelf of songs is a list in the Music app ("Best New Songs"): rows in columns, each a
+                            // small cover, the title over the artist and a ⋯. Albums, playlists and artists keep cards.
+                            val songs = section.items.filterIsInstance<SongItem>()
+                            if (sidebar && songs.size >= 4 && songs.size == section.items.size) {
+                                item(key = "${key}_row") { Box(sectionIntro) { SongListGrid(songs, state, player, start) } }
+                            } else {
+                                shelfRow("${key}_row", section.items, rowPadding, sectionIntro, isActive, playNow, open)
+                            }
+                        }
                     }
                 }
             }
@@ -470,55 +562,6 @@ fun HomeScreen(
             }
             if (!feed.isLoading && feed.isEmpty && feed.error != null) {
                 item(key = "empty") { EmptyState(feed.error!!, onRetry, Modifier.padding(start = start)) }
-            }
-
-            feed.tasteShelves.forEach { shelf ->
-                val sectionIntro = nextIntro()
-                header(shelf.key, start, sectionIntro) {
-                    if (sidebar) MusicShelfTitle(shelf.title, shelf.label) else SectionHeader(shelf.label, shelf.title, shelf.thumbnail, shelf.roundThumbnail)
-                }
-                shelfRow("${shelf.key}_row", shelf.items, rowPadding, sectionIntro, isActive, playNow, open)
-            }
-
-            if (feed.topPicks.isNotEmpty()) {
-                val sectionIntro = nextIntro()
-                header("stations", start, sectionIntro) { if (sidebar) MusicShelfTitle("Stations for You") else SectionHeader("Made for you", "Stations") }
-                item(key = "stations_row") {
-                    LazyRow(sectionIntro, contentPadding = rowPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        itemsIndexed(feed.topPicks, key = { i, pick -> "$i:${pick.item.id}" }) { _, pick ->
-                            StationCard(pick.title, pick.eyebrow, pick.image, onClick = { player.playItem(pick.item) })
-                        }
-                    }
-                }
-            }
-
-            if (feed.similarArtists.isNotEmpty()) {
-                val sectionIntro = nextIntro()
-                header("similar", start, sectionIntro) { if (sidebar) MusicShelfTitle("Artists You Might Like") else SectionHeader("Discover", "Artists you might like") }
-                shelfRow("similar_row", feed.similarArtists, rowPadding, sectionIntro, isActive, playNow, open)
-            }
-
-            if (feed.releases.isNotEmpty()) {
-                val sectionIntro = nextIntro()
-                header("releases", start, sectionIntro) { if (sidebar) MusicShelfTitle("New Releases") else SectionHeader(null, "New releases") }
-                shelfRow("releases_row", feed.releases.take(24), rowPadding, sectionIntro, isActive, playNow, open)
-            }
-
-            ytSections.forEachIndexed { index, section ->
-                val key = "yt_${ytKeys[index]}"
-                val sectionIntro = nextIntro()
-                header(key, start, sectionIntro) {
-                    if (sidebar) MusicShelfTitle(section.title, section.label)
-                    else SectionHeader(section.label, section.title, section.thumbnail, section.endpoint?.browseId?.startsWith("UC") == true)
-                }
-                // A shelf of songs is a list in the Music app ("Best New Songs"): rows in columns, each a
-                // small cover, the title over the artist and a ⋯. Albums, playlists and artists keep cards.
-                val songs = section.items.filterIsInstance<SongItem>()
-                if (sidebar && songs.size >= 4 && songs.size == section.items.size) {
-                    item(key = "${key}_row") { Box(sectionIntro) { SongListGrid(songs, state, player, start) } }
-                } else {
-                    shelfRow("${key}_row", section.items, rowPadding, sectionIntro, isActive, playNow, open)
-                }
             }
 
             if (feed.isLoadingMore) item(key = "loading_more") { ShelfPlaceholder(rowPadding, start) }
@@ -646,6 +689,7 @@ private fun SpotlightCard(pick: Recommendation, active: Boolean, playing: Boolea
             .shadow(if (hovered) 30.dp else 0.dp, shape)
             .clip(shape)
             .background(lerp(base, Color.Black, 0.55f))
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onPlay),
     ) {
@@ -774,6 +818,7 @@ private fun PickCard(pick: Recommendation, active: Boolean, playing: Boolean, on
             .shadow(if (hovered) 26.dp else 0.dp, shape)
             .clip(shape)
             .background(panel)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onPlay),
     ) {
@@ -860,6 +905,7 @@ private fun ShortcutTile(tile: Shortcut, active: Boolean, playing: Boolean, modi
                 scaleY = scale
             }
             .glassPlate(RoundedCornerShape(8.dp))
+            .itemMenu(tile.item)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = tile.onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -945,13 +991,7 @@ fun SectionHeader(label: String?, title: String, thumbnail: String? = null, roun
 
 @Composable
 fun ShelfPlaceholder(rowPadding: PaddingValues, start: Dp) {
-    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "skeleton_alpha",
-    )
-    Column(Modifier.graphicsLayer { alpha = pulse }.padding(top = 30.dp)) {
+    Column(Modifier.padding(top = 30.dp).shimmer()) {
         Box(Modifier.padding(start = start, bottom = 14.dp).width(220.dp).height(26.dp).glassPlate(RoundedCornerShape(10.dp)))
         LazyRow(contentPadding = rowPadding, horizontalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false) {
             items(count = 8) {

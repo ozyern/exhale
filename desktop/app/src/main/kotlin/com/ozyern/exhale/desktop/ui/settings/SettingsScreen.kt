@@ -8,6 +8,8 @@ package com.ozyern.exhale.desktop.ui.settings
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -155,8 +157,28 @@ import com.ozyern.exhale.desktop.integrations.ListenBrainz
 import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.player.DolbyAccess
+import com.ozyern.exhale.desktop.data.ThemeDefault
+import com.ozyern.exhale.desktop.data.ThemeDoomsday
+import com.ozyern.exhale.desktop.ui.AnywhereShortcuts
 import com.ozyern.exhale.desktop.ui.AppShortcuts
+import com.ozyern.exhale.desktop.ui.Keycap
+import com.ozyern.exhale.desktop.ui.PlayerShortcuts
+import com.ozyern.exhale.desktop.ui.Doomsday
+import com.ozyern.exhale.desktop.ui.glass.GlassDial
+import com.ozyern.exhale.desktop.ui.home.HomeSlot
+import com.ozyern.exhale.desktop.ui.home.homeLayout
+import com.ozyern.exhale.desktop.ui.home.saved
+import com.ozyern.exhale.desktop.ui.rememberDragReorder
+import com.ozyern.exhale.desktop.ui.reorderHandle
+import com.ozyern.exhale.desktop.ui.reorderable
+import androidx.compose.animation.animateBounds
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.platform.LocalDensity
+import com.ozyern.exhale.desktop.ui.LocalSharedScopes
 import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.ui.SharedScopes
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.account.SignInBrowser
 import com.ozyern.exhale.desktop.ui.feedIntro
@@ -319,6 +341,9 @@ private fun categories(
             Group(
                 "Theme",
                 listOf(
+                    CustomItem("App theme", if (s.doomsday) "Doomsday" else "Default", keywords = "doomsday default look theme emerald") {
+                        ThemeChoice(s.doomsday, { dark -> update { it.copy(theme = if (dark) ThemeDoomsday else ThemeDefault) } }, Modifier.padding(14.dp))
+                    },
                     CustomItem("Accent colour", AccentPalettes.byId(s.accent).label, keywords = "palette theme colour color") { PalettePicker(s) },
                     SwitchItem("Colour from artwork", "Tint the whole app from what's playing.", s.dynamicTheme) { v -> update { it.copy(dynamicTheme = v) } }.withIcon(NavIcons.Sparkles, "dynamic_theme"),
                     SwitchItem("Pure black", "True black backgrounds.", s.pureBlack) { v -> update { it.copy(pureBlack = v) } }.withIcon(NavIcons.Moon, "pure_black"),
@@ -332,7 +357,7 @@ private fun categories(
                 listOf(
                     ChoiceItem(
                         "Open on", "The page Exhale starts on.",
-                        listOf("HOME" to "Home", "MOOD" to "Mood & Genres", "LIBRARY" to "Library", "SEARCH" to "Search"),
+                        listOf("LAST" to "Where you were", "HOME" to "Home", "MOOD" to "Mood & Genres", "LIBRARY" to "Library", "SEARCH" to "Search"),
                         s.defaultTab,
                     ) { v -> update { it.copy(defaultTab = v) } }.withIcon(NavIcons.Home, "default_tab"),
                     ChoiceItem("Card size", null, listOf("BIG" to "Big", "SMALL" to "Small"), s.gridSize) { v -> update { it.copy(gridSize = v) } }.withIcon(NavIcons.New, "grid_size"),
@@ -340,6 +365,10 @@ private fun categories(
                         update { it.copy(artworkCorner = v.roundToInt()) }
                     }.withIcon(NavIcons.Image, "artwork_corner"),
                 ),
+            ),
+            Group(
+                "Home",
+                listOf(CustomItem("Home sections", "Drag to reorder, switch off what you don't want", keywords = "home sections order hide moods listen again recently played stations") { HomeSectionsRow(s) }),
             ),
             Group(
                 "Effects",
@@ -354,6 +383,7 @@ private fun categories(
                         s.graphics,
                     ) { v -> update { it.copy(graphics = v) } }.withIcon(NavIcons.Chip, "graphics"),
                     SwitchItem("Liquid glass", "Blur and refraction on the dock, bars and menus. Off uses plain frosted panels.", s.liquidGlass) { v -> update { it.copy(liquidGlass = v) } }.withIcon(NavIcons.Glass, "liquid_glass"),
+                    CustomItem("Glass tint", "Clear to tinted, on every pane at once", keywords = "liquid glass intensity blur opacity clear tinted") { GlassTintRow(s) },
                     SwitchItem("Moving artwork", "The cover's colours drift slowly behind pages and the player. Drawn on the GPU.", s.animatedBackground) { v -> update { it.copy(animatedBackground = v) } }.withIcon(NavIcons.Sparkles, "animated_background"),
                     SwitchItem("Moving covers", "Plays a song's moving cover in the player, from Apple Music or Tidal, where it has one.", s.motionCovers) { v -> update { it.copy(motionCovers = v) } }.withIcon(NavIcons.Image, "motion_covers"),
                     SwitchItem("Ambient glow", "A wash of the artwork's colour behind the page.", s.ambientGlow) { v -> update { it.copy(ambientGlow = v) } }.withIcon(NavIcons.Palette, "ambient_glow"),
@@ -543,7 +573,7 @@ private fun categories(
                 "Your music",
                 listOf(
                     ActionItem("Your Music Taste", "${DesktopPrefs.languages.size} languages · ${DesktopPrefs.artists.value.size} artists", "Edit", onClick = onEditTaste).withIcon(NavIcons.Taste),
-                    ActionItem("Run setup again", "Sources, sound, look and Exhale Connect, as on first start", "Open") {
+                    ActionItem("Replay App Setup", "Sources, sound, look and Exhale Connect, as on first start", "Open") {
                         com.ozyern.exhale.desktop.ui.setup.SetupLaunch.reopen()
                     }.withIcon(NavIcons.Taste),
                     ChoiceItem("Content language", "What YouTube is told you speak.", listOf("AUTO" to "Match Your Music Taste") + ContentLanguages, s.contentLanguage) { v ->
@@ -699,38 +729,13 @@ private fun categories(
     ),
 )
 
-private val AnywhereShortcuts = listOf(
-    "Play or pause" to listOf("Space"),
-    "Next / previous song" to listOf("N", "P"),
-    "Seek back / forward" to listOf("←", "→"),
-    "Volume up / down" to listOf("+", "−"),
-    "Mute" to listOf("M"),
-    "Shuffle" to listOf("S"),
-    "Open lyrics" to listOf("L"),
-    "Up next" to listOf("Q"),
-    "Search" to listOf("/"),
-    "Search from a field" to listOf("Ctrl", "F"),
-    "Full screen window" to listOf("F11"),
-    "Media keys" to listOf("⏯", "⏭", "⏮"),
-)
-
-private val PlayerShortcuts = listOf(
-    "Play or pause" to listOf("Space"),
-    "Seek back / forward" to listOf("←", "→"),
-    "Lyrics" to listOf("L"),
-    "Full-screen lyrics" to listOf("F"),
-    "Up next" to listOf("Q"),
-    "Lyrics earlier / later" to listOf("[", "]"),
-    "Reset this song's lyric timing" to listOf("\\"),
-    "Close" to listOf("Esc"),
-)
-
 /**
  * Settings the way the Android app lays it out on a big screen: on the left, the landing — a large
  * title, a real search field (Ctrl+F), the Exhale hero, Essentials as tiles, Integrations as brand
  * pills and every category in a list whose highlight slides to the one open; on the right, that
  * category as grouped glass cards. Changed settings carry a dot and a reset.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SettingsScreen(
     insets: ChromeInsets,
@@ -787,7 +792,7 @@ fun SettingsScreen(
     CompositionLocalProvider(LocalChangedKeys provides changed, LocalReset provides resetKey) {
         Row(
             // Android's grouped page: black, the cards lifted off it in #1C1C1E.
-            Modifier.fillMaxSize().background(SettingsStyle.PageFill).padding(start = insets.start + 20.dp, top = 24.dp, end = 24.dp),
+            Modifier.fillMaxSize().background(if (settings.doomsday) Color.Transparent else SettingsStyle.PageFill).padding(start = insets.start + 20.dp, top = 24.dp, end = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             val landingState = rememberLazyListState()
@@ -818,7 +823,9 @@ fun SettingsScreen(
                 }
             }
 
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            // One transition scope for the pages, so About's picture can grow into Software Update's.
+            SharedTransitionLayout(Modifier.weight(1f).fillMaxHeight()) {
+                val transition = this
                 AnimatedContent(
                     targetState = if (query.isBlank()) selected else "search:${query.trim()}",
                     transitionSpec = {
@@ -826,6 +833,7 @@ fun SettingsScreen(
                     },
                     label = "settings_page",
                 ) { page ->
+                    val pageScopes = SharedScopes(transition, this)
                     val scroll = rememberScrollState()
                     val scope = rememberCoroutineScope()
                     val intro = remember { Animatable(0f) }
@@ -855,9 +863,10 @@ fun SettingsScreen(
                             if (!page.startsWith("search:")) {
                                 val category = all.firstOrNull { it.id == page } ?: all.first()
                                 val accent = category.accent(scheme)
+                                CompositionLocalProvider(LocalSharedScopes provides pageScopes) {
                                 if (category.id == "about") {
                                     // About is its own page, as on Android — not a list of settings.
-                                    AboutPage(onOpenUpdates = { open("updates") }, progress = progress)
+                                    AboutPage(onOpenUpdates = { open("updates") }, onOpen = ::open, progress = progress)
                                 } else if (category.id == "updates") {
                                     UpdatesPage(progress = progress)
                                 } else {
@@ -885,6 +894,7 @@ fun SettingsScreen(
                                             )
                                         }
                                     }
+                                }
                                 }
                             } else {
                                 val q = page.removePrefix("search:").trim().lowercase()
@@ -940,7 +950,7 @@ fun SettingsScreen(
 internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsStyle.CardRadius)): Modifier =
     // The Android app's inset-grouped card (IosSettingsGroup): one flat secondary-grouped fill on the
     // black page, no rim, no sheen.
-    clip(shape).background(SettingsStyle.CardFill)
+    clip(shape).background(if (LocalSettings.current.doomsday) Doomsday.Gunmetal.copy(alpha = 0.80f) else SettingsStyle.CardFill)
 
 /** The Android settings look (iOS inset-grouped, dark), in the desktop app's units. */
 internal object SettingsStyle {
@@ -1007,22 +1017,6 @@ private fun highlighted(text: String): AnnotatedString {
             from = index + query.length
         }
     }
-}
-
-@Composable
-private fun Keycap(label: String) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(0.7.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))), RoundedCornerShape(7.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
 }
 
 // ── The landing ──
@@ -1230,8 +1224,8 @@ private fun CategoryRow(category: Category, accent: Color, selected: Boolean, ch
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val hue = categoryHue(category.id)
-        if (hue != null) CategoryGlyph(category.id, hue, 28.dp) else Icon(category.icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+        val glyph = categoryGlyph(category.id)
+        if (glyph != null) SettingsGlyph(glyph, 26.dp) else Icon(category.icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(11.dp))
         // One line, the way a sidebar names a place. What the page is for belongs on the page.
         Text(
@@ -1287,12 +1281,13 @@ private fun Modifier.settingsColumn(): Modifier = fillMaxWidth().widthIn(max = 7
 
 @Composable
 private fun GroupCard(title: String, items: List<Item>, accent: Color, hue: Color = accent, modifier: Modifier = Modifier) {
-    CompositionLocalProvider(LocalRowAccent provides accent, LocalRowHue provides hue) {
+    val ink = if (LocalSettings.current.doomsday) MaterialTheme.colorScheme.primary else accent
+    CompositionLocalProvider(LocalRowAccent provides ink, LocalRowHue provides if (ink == accent) hue else ink) {
         Column(modifier.fillMaxWidth()) {
             SectionLabel(title)
             Column(Modifier.fillMaxWidth().settingsGroup()) {
                 items.forEachIndexed { index, item ->
-                    if (index > 0) RowDivider(if (item.icon != null) 60.dp else 16.dp)
+                    if (index > 0) RowDivider(if (item.icon != null) 58.dp else 16.dp)
                     ItemRow(item)
                 }
             }
@@ -1345,6 +1340,79 @@ private fun ResetMark(settingKey: String?, hovered: Boolean) {
 }
 
 @Composable
+private fun RowIcon(icon: ImageVector, key: String?, title: String, accent: Color) {
+    val glyph = rowGlyph(key, title)
+    if (glyph != null) SettingsGlyph(glyph) else Icon(icon, contentDescription = null, tint = LocalRowHue.current.takeIf { it.isSpecified } ?: accent, modifier = Modifier.size(24.dp))
+}
+
+/** Home's sections, dragged into order by the grip and switched off one by one. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun HomeSectionsRow(s: Settings) {
+    val slots = remember(s.homeLayout) { homeLayout(s.homeLayout) }
+    fun save(changed: List<HomeSlot>) = update { it.copy(homeLayout = changed.saved()) }
+    val current by rememberUpdatedState(slots)
+    val reorder = rememberDragReorder { from, to -> save(current.toMutableList().apply { add(to, removeAt(from)) }) }
+    val rowHeight = 50.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    LookaheadScope {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            slots.forEachIndexed { index, slot ->
+                key(slot.section) {
+                    Row(
+                        Modifier
+                            .then(if (reorder.dragged == slot.section) Modifier else Modifier.animateBounds(this@LookaheadScope))
+                            .reorderable(reorder, slot.section)
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SettingsGlyph(slot.section.glyph)
+                        Spacer(Modifier.width(16.dp))
+                        Text(slot.section.title, fontSize = 15.sp, color = if (slot.shown) SettingsStyle.Label else SettingsStyle.SecondaryLabel, modifier = Modifier.weight(1f))
+                        com.ozyern.exhale.desktop.ui.glass.LiquidToggle(slot.shown, onCheckedChange = { shown -> save(slots.map { if (it.section == slot.section) it.copy(shown = shown) else it }) }, accent = LocalRowAccent.current)
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.reorderHandle(reorder, slot.section, index, slots.lastIndex, rowPx))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Clear ↔ Tinted: every pane in the window follows the thumb as it moves, and the value is saved on release. */
+@Composable
+private fun GlassTintRow(s: Settings) {
+    val accent = LocalRowAccent.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.primary
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    LaunchedEffect(s.glassIntensity) { GlassDial.preview(s.glassIntensity) }
+    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = 16.dp, vertical = 12.dp).graphicsLayer { alpha = if (s.liquidGlass) 1f else 0.45f }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsGlyph("opacity")
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(highlighted("Glass tint"), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
+                Text(highlighted("Clear to tinted, on every pane at once"), fontSize = 13.sp, lineHeight = 17.sp, color = SettingsStyle.SecondaryLabel)
+            }
+            ResetMark("glass_intensity", hovered)
+        }
+        Row(Modifier.padding(start = 42.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Clear", fontSize = 12.sp, color = SettingsStyle.SecondaryLabel)
+            com.ozyern.exhale.desktop.ui.glass.LiquidSlider(
+                value = GlassDial.intensity,
+                onValueChange = GlassDial::preview,
+                onValueChangeFinished = GlassDial::commit,
+                accent = accent,
+                modifier = Modifier.weight(1f),
+            )
+            Text("Tinted", fontSize = 12.sp, color = SettingsStyle.SecondaryLabel)
+        }
+    }
+}
+
+@Composable
 private fun RowShell(
     title: String,
     subtitle: String?,
@@ -1378,9 +1446,8 @@ private fun RowShell(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            // Android's filled tile at the head of the row, the glyph white on the group's hue.
-            IconSquircle(icon, LocalRowHue.current.takeIf { it.isSpecified } ?: accent)
-            Spacer(Modifier.width(15.dp))
+            RowIcon(icon, settingKey, title, accent)
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(highlighted(title), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
@@ -1485,8 +1552,8 @@ private fun SliderRow(item: SliderItem, accent: Color) {
     Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             item.icon?.let { icon ->
-                Icon(icon, contentDescription = null, tint = LocalRowHue.current.takeIf { it.isSpecified } ?: accent, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(14.dp))
+                RowIcon(icon, item.key, item.title, accent)
+                Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(highlighted(item.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -1509,7 +1576,7 @@ private fun SliderRow(item: SliderItem, accent: Color) {
             valueRange = item.range,
             steps = item.steps,
             accent = accent,
-            modifier = Modifier.padding(start = if (item.icon != null) 38.dp else 0.dp, top = 6.dp),
+            modifier = Modifier.padding(start = if (item.icon != null) 42.dp else 0.dp, top = 6.dp),
         )
     }
 }
@@ -1728,8 +1795,8 @@ private fun OptionsRow(icon: ImageVector, title: String, subtitle: String, setti
     val hovered by interaction.collectIsHoveredAsState()
     Column(Modifier.fillMaxWidth().hoverable(interaction).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = LocalRowHue.current.takeIf { it.isSpecified } ?: accent, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(14.dp))
+            RowIcon(icon, settingKey, title, accent)
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(highlighted(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(highlighted(subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1846,7 +1913,7 @@ private fun PalettePicker(s: Settings) {
     Column(Modifier.fillMaxWidth().hoverable(interaction).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val accent = MaterialTheme.colorScheme.primary
-            Icon(NavIcons.Palette, contentDescription = null, tint = LocalRowHue.current.takeIf { it.isSpecified } ?: accent, modifier = Modifier.size(24.dp))
+            SettingsGlyph("palette")
             Spacer(Modifier.width(14.dp))
             Text(highlighted("Accent colour"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             ResetMark("accent", hovered)

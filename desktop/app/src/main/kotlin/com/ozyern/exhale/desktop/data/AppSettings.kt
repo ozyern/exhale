@@ -87,14 +87,18 @@ object EqualizerPresets {
 /** Every setting, immutable. Changed only through [AppSettings.update]. */
 data class Settings(
     // Appearance
+    /** [ThemeDefault] or [ThemeDoomsday]. */
+    val theme: String = ThemeDefault,
     val accent: String = "default",
     val dynamicTheme: Boolean = false,
     val pureBlack: Boolean = false,
     val uiScale: Float = 1f,
     val artworkCorner: Int = 18,
     val gridSize: String = "BIG",
-    val defaultTab: String = "HOME",
+    val defaultTab: String = "LAST",
     val liquidGlass: Boolean = true,
+    /** Clear (0) to Tinted (1), for every pane of glass at once. */
+    val glassIntensity: Float = 0.35f,
     val ambientGlow: Boolean = true,
     val playerBackground: String = "ARTWORK",
     val reducedMotion: Boolean = false,
@@ -152,6 +156,8 @@ data class Settings(
     val saavnFallbackToYouTube: Boolean = true,
     /** Where a song is played from, first choice first: [StreamSource] names, comma-separated. */
     val sourceOrder: String = StreamSource.DefaultOrder,
+    /** Home's sections in their order, a dash before the hidden ones. Empty is the usual order. */
+    val homeLayout: String = "",
     /** The keyboard's play/pause, next and previous keys reach Exhale from any window. */
     val mediaKeys: Boolean = true,
     val normalization: Boolean = true,
@@ -199,9 +205,21 @@ data class Settings(
     val discordShowPaused: Boolean = false,
     // Updates
     val checkUpdates: Boolean = true,
-)
+) {
+    val doomsday: Boolean get() = theme == ThemeDoomsday
+}
+
+const val ThemeDefault = "default"
+const val ThemeDoomsday = "doomsday"
+
+/** A seasonal theme saved by an older build becomes the theme that took its place. */
+private fun themeFrom(saved: String): String = when (saved.lowercase()) {
+    ThemeDoomsday, "christmas", "xmas" -> ThemeDoomsday
+    else -> ThemeDefault
+}
 
 private fun Settings.toProps(): Map<String, String?> = mapOf(
+    "theme" to theme,
     "accent" to accent,
     "dynamic_theme" to dynamicTheme.toString(),
     "pure_black" to pureBlack.toString(),
@@ -210,6 +228,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "grid_size" to gridSize,
     "default_tab" to defaultTab,
     "liquid_glass" to liquidGlass.toString(),
+    "glass_intensity" to glassIntensity.toString(),
     "ambient_glow" to ambientGlow.toString(),
     "player_background" to playerBackground,
     "reduced_motion" to reducedMotion.toString(),
@@ -228,6 +247,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "saavn_max_kbps" to saavnMaxKbps.toString(),
     "saavn_fallback_youtube" to saavnFallbackToYouTube.toString(),
     "source_order" to sourceOrder,
+    "home_layout" to homeLayout,
     "media_keys" to mediaKeys.toString(),
     "lyrics_style" to lyricsStyle,
     "lyrics_text_size" to lyricsTextSize.toString(),
@@ -315,6 +335,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
     fun csv(key: String) = get(key)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
 
     return Settings(
+        theme = themeFrom(s("theme", d.theme)),
         accent = s("accent", d.accent),
         dynamicTheme = b("dynamic_theme", d.dynamicTheme),
         pureBlack = b("pure_black", d.pureBlack),
@@ -323,6 +344,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         gridSize = s("grid_size", d.gridSize),
         defaultTab = s("default_tab", d.defaultTab),
         liquidGlass = b("liquid_glass", d.liquidGlass),
+        glassIntensity = f("glass_intensity", d.glassIntensity).coerceIn(0f, 1f),
         ambientGlow = b("ambient_glow", d.ambientGlow),
         playerBackground = s("player_background", d.playerBackground),
         reducedMotion = b("reduced_motion", d.reducedMotion),
@@ -340,6 +362,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         saavnStreaming = b("saavn_streaming", d.saavnStreaming),
         saavnMaxKbps = i("saavn_max_kbps", d.saavnMaxKbps).let { kbps -> listOf(320, 160, 96).firstOrNull { it <= kbps } ?: 96 },
         saavnFallbackToYouTube = b("saavn_fallback_youtube", d.saavnFallbackToYouTube),
+        homeLayout = s("home_layout", d.homeLayout),
         sourceOrder = StreamSource.normalize(s("source_order", d.sourceOrder)),
         mediaKeys = b("media_keys", d.mediaKeys),
         lyricsStyle = s("lyrics_style", d.lyricsStyle),

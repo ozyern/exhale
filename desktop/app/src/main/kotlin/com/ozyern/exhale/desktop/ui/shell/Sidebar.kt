@@ -167,6 +167,7 @@ enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
     Albums("Albums", LibrarySection.Albums),
     Songs("Songs", LibrarySection.Songs),
     MusicVideos("Music Videos", LibrarySection.MusicVideos),
+    Downloads("Downloads", LibrarySection.Downloads),
     Flac("FLAC Store"),
     AllPlaylists("All Playlists", LibrarySection.AllPlaylists),
     Favorites("Favorite Songs", LibrarySection.Favorites),
@@ -243,7 +244,7 @@ fun AppSidebar(
             var n = count(SidebarItem.Search, SidebarItem.Home, SidebarItem.New, SidebarItem.Radio)
             if (open("Library")) {
                 if (shown(PinsKey)) n += 1 + if (prefs.pinsOpen && !editing) pins.size else 0
-                n += count(SidebarItem.RecentlyAdded, SidebarItem.Artists, SidebarItem.Albums, SidebarItem.Songs, SidebarItem.MusicVideos)
+                n += count(SidebarItem.RecentlyAdded, SidebarItem.Artists, SidebarItem.Albums, SidebarItem.Songs, SidebarItem.MusicVideos, SidebarItem.Downloads)
             }
             if (open("Store")) n += count(SidebarItem.Flac)
             if (open("Playlists")) n += count(SidebarItem.AllPlaylists, SidebarItem.Favorites) + if (editing) 0 else playlists.size
@@ -254,7 +255,8 @@ fun AppSidebar(
         val rowHeight by androidx.compose.animation.core.animateDpAsState(fitted, tween(220), label = "sidebar_row_height")
         val metrics = remember(rowHeight) { SidebarMetrics(rowHeight) }
         val rows = rememberLayerBackdrop()
-        androidx.compose.runtime.CompositionLocalProvider(LocalSidebarMetrics provides metrics) {
+        val plate = remember { SidebarPlate() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSidebarMetrics provides metrics, LocalSidebarPlate provides plate) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -264,7 +266,8 @@ fun AppSidebar(
                 .fadeOutBottom(fadeLength = 40.dp, fadeEnd = SidebarFooter - 12.dp)
                 .recordBackdrop(rows)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 10.dp, end = 10.dp, bottom = SidebarFooter + 14.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = SidebarFooter + 14.dp)
+                .slidingPlate(plate, RowInk),
         ) {
             @Composable
             fun Item(icon: ImageVector, item: SidebarItem) {
@@ -341,6 +344,7 @@ fun AppSidebar(
                 Item(SidebarIcons.Stack, SidebarItem.Albums)
                 Item(SidebarIcons.Note, SidebarItem.Songs)
                 Item(SidebarIcons.Video, SidebarItem.MusicVideos)
+                Item(SidebarIcons.Download, SidebarItem.Downloads)
             }
 
             SidebarSection("Store", open("Store"), editing, paneMenu) {
@@ -527,7 +531,8 @@ private fun SidebarRow(
     // is marked by a grey plate alone.
     val accent = MaterialTheme.colorScheme.primary
     val lit = on && !editing
-    val fill by animateFloatAsState(if (lit) 0.11f else if (hovered || menuOpen) 0.05f else 0f, tween(110), label = "sidebar_row")
+    val fill by animateFloatAsState(if (!lit && (hovered || menuOpen)) 0.05f else 0f, tween(110), label = "sidebar_row")
+    val plate = LocalSidebarPlate.current
     val glyph by animateColorAsState(if (editing && !checked) ink.copy(alpha = 0.4f) else accent, tween(110), label = "sidebar_glyph")
     val text by animateColorAsState(if (editing && !checked) ink.copy(alpha = 0.4f) else ink, tween(110), label = "sidebar_text")
     val turn by animateFloatAsState(if (disclosure == true) 90f else 0f, tween(160), label = "sidebar_disclosure")
@@ -536,6 +541,7 @@ private fun SidebarRow(
             Modifier
                 .fillMaxWidth()
                 .height(m.row)
+                .marksPlate(plate, lit)
                 .clip(RowShape)
                 .background(ink.copy(alpha = fill))
                 .hoverable(interaction)
@@ -745,6 +751,7 @@ private object SidebarIcons {
             innerScale = 0.52f,
         )
     }
+    val Download by lazy { lineIcon("Sidebar.Download", "M12,3.8v11 M7.4,10.4l4.6,4.6l4.6,-4.6 M4.2,15.4v3.2a1.8,1.8 0 0 0 1.8,1.8h12a1.8,1.8 0 0 0 1.8,-1.8v-3.2", stroke = 1.6f) }
     val Chevron by lazy { lineIcon("Sidebar.Chevron", "M9,5l7,7l-7,7", stroke = 2.6f) }
     val Tick by lazy { lineIcon("Sidebar.Tick", "M5.5,12.5l4.2,4.2L18.5,7.5", stroke = 3f) }
 

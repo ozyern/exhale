@@ -8,6 +8,8 @@ package com.ozyern.exhale.desktop.ui.setup
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.data.ThemeDefault
+import com.ozyern.exhale.desktop.data.ThemeDoomsday
 import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.player.LosslessKind
 import com.ozyern.exhale.desktop.player.LosslessLibrary
@@ -34,7 +36,10 @@ data class SetupChoices(
     val audioOutput: String,
     val exclusiveAudio: Boolean,
     val dolbyPassthrough: Boolean,
+    val doomsday: Boolean,
+    val pureBlack: Boolean,
     val liquidGlass: Boolean,
+    val glassIntensity: Float,
     val animatedBackground: Boolean,
     val closeToTray: Boolean,
     /** Music folders picked during setup, added as lossless sources when it finishes. */
@@ -80,7 +85,10 @@ data class SetupChoices(
             audioOutput = audioOutput,
             exclusiveAudio = exclusiveAudio,
             dolbyPassthrough = dolbyPassthrough,
+            theme = if (doomsday) ThemeDoomsday else ThemeDefault,
+            pureBlack = pureBlack,
             liquidGlass = liquidGlass,
+            glassIntensity = glassIntensity,
             animatedBackground = animatedBackground,
             ambientGlow = animatedBackground,
             closeToTray = closeToTray,
@@ -117,7 +125,10 @@ data class SetupChoices(
                 audioOutput = settings.audioOutput,
                 exclusiveAudio = settings.exclusiveAudio,
                 dolbyPassthrough = settings.dolbyPassthrough,
+                doomsday = settings.doomsday,
+                pureBlack = settings.pureBlack,
                 liquidGlass = settings.liquidGlass,
+                glassIntensity = settings.glassIntensity,
                 animatedBackground = settings.animatedBackground,
                 closeToTray = settings.closeToTray,
             )

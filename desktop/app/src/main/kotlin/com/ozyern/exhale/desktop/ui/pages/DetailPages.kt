@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.player.LosslessWaveformIcon
 import com.ozyern.exhale.desktop.player.LosslessLibrary
@@ -1095,6 +1096,7 @@ fun TrackRow(
             )
             .clip(shape)
             .background(fill)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .heightIn(min = if (compact) 44.dp else 58.dp)
@@ -1206,7 +1208,7 @@ internal fun AppleCapsule(text: String, icon: ImageVector, enabled: Boolean = tr
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     // Unfilled, it's the quiet grey capsule the Music app uses for secondary actions.
-    val base = if (filled) AppleColors.Accent else Color.White.copy(alpha = 0.12f)
+    val base = if (filled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f)
     val fill = when {
         pressed -> lerp(base, Color.Black, 0.18f)
         hovered -> lerp(base, Color.White, 0.1f)

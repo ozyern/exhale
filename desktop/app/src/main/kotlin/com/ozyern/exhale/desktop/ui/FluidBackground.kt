@@ -262,9 +262,14 @@ fun FluidArtwork(url: String?, modifier: Modifier = Modifier, brightness: Float 
 
     // Field time, in seconds. Advanced once per displayed frame while running; read while drawing.
     val clock = remember { mutableFloatStateOf(0f) }
+    val window = LocalWindowAway.current
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
+            if (window.now) {
+                window.awaitBack()
+                last = 0L
+            }
             if (!running || (holdWhileBusy && UiMotion.busy)) {
                 last = 0L
                 delay(50L)

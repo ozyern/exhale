@@ -5,6 +5,10 @@
 
 package com.ozyern.exhale.desktop.ui
 
+import com.ozyern.exhale.desktop.player.Downloads
+import com.ozyern.exhale.desktop.player.DownloadState
+import com.ozyern.exhale.desktop.player.OpenFlacSongs
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -63,22 +67,13 @@ fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, on
     LaunchedEffect(expanded) { if (!expanded) picking = false }
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
         var liked by remember(song.id, expanded) { mutableStateOf(DesktopPrefs.isFavorite(song.id)) }
-        OptionsHeader(
-            image = song.thumbnail,
-            title = song.title,
-            subtitle = listOfNotNull(
-                song.artists.joinToString { it.name }.ifBlank { null },
-                song.duration?.let { formatTime(it.toDouble()) },
-            ).joinToString(" • "),
-            liked = liked,
-            onLike = {
-                DesktopPrefs.toggleFavorite(song)
-                liked = !liked
-            },
-        )
         if (picking) {
             PlaylistPicker(song, onBack = { picking = false }, onDone = onDismiss)
             return@OptionsMenu
+        }
+        OptionsHeader(liked) {
+            DesktopPrefs.toggleFavorite(song)
+            liked = !liked
         }
         OptionsQuickActions(
             listOf(
@@ -87,7 +82,7 @@ fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, on
                     onDismiss()
                 },
                 // Android's Add puts the song in one of your playlists; that needs an account.
-                OptionsAction(OptionsIcons.Add, "Add", enabled = AccountSession.isSignedIn) { picking = true },
+                OptionsAction(OptionsIcons.Add, "Add to playlist", enabled = AccountSession.isSignedIn) { picking = true },
                 OptionsAction(OptionsIcons.Share, "Share") {
                     copyToClipboard(com.ozyern.exhale.desktop.data.ShareLinks.song(song.id))
                     onDismiss()
@@ -96,20 +91,21 @@ fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, on
         )
         OptionsGroup(
             listOf(
-                OptionsItem(OptionsIcons.Radio, "Start radio", "Create a station based on this item") {
+                OptionsItem(OptionsIcons.Radio, "Start radio") {
                     player.startRadio(song)
                     onDismiss()
                 },
-                OptionsItem(OptionsIcons.Queue, "Add to queue", "Add to the bottom of your queue") {
+                OptionsItem(OptionsIcons.Queue, "Add to queue") {
                     player.addToQueue(song)
                     onDismiss()
                 },
             ),
         )
+        DownloadRow(listOf(song), onDismiss)
         val pinned = remember(song.id, expanded) { DesktopPrefs.isPinned(song.id) }
         OptionsGroup(
             listOf(
-                OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin", "Keep it at the top of your Library") {
+                OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
                     DesktopPrefs.togglePin(Pin(Pin.Kind.Song, song.id, song.title, song.artists.joinToString { it.name }.ifBlank { null }, song.thumbnail))
                     onDismiss()
                 },
@@ -120,13 +116,13 @@ fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, on
             OptionsGroup(
                 listOfNotNull(
                     artist?.let {
-                        OptionsItem(OptionsIcons.Artist, "View artist", song.artists.joinToString { a -> a.name }) {
+                        OptionsItem(OptionsIcons.Artist, "View artist") {
                             nav.openArtist(it.id!!, it.name, null)
                             onDismiss()
                         }
                     },
                     album?.let {
-                        OptionsItem(OptionsIcons.Album, "View album", it.name) {
+                        OptionsItem(OptionsIcons.Album, "View album") {
                             nav.openAlbum(it.id, it.name, song.thumbnail)
                             onDismiss()
                         }
@@ -157,7 +153,7 @@ private fun PlaylistPicker(song: SongItem, onBack: () -> Unit, onDone: () -> Uni
             add(OptionsItem(NavIcons.Back, "Back", onClick = onBack))
             playlists?.forEach { playlist ->
                 add(
-                    OptionsItem(OptionsIcons.Queue, playlist.title, if (adding == playlist.id) "Adding…" else playlist.songCountText) {
+                    OptionsItem(OptionsIcons.Queue, if (adding == playlist.id) "Adding…" else playlist.title) {
                         if (adding != null) return@OptionsItem
                         adding = playlist.id
                         scope.launch {
@@ -185,48 +181,23 @@ private fun copyToClipboard(text: String) {
     runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
 }
 
-/**
- * A menu as macOS 27 draws one: a rounded, nearly opaque dark panel with a hairline rim and a soft
- * shadow, rows of 13-point text with their symbols, the row under the pointer filled with the accent.
- */
+/** Keep these songs on this PC, or let them go again. */
 @Composable
-internal fun MacMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-    OptionsMenu(expanded = expanded, onDismiss = onDismiss, content = content)
-
-/** A hairline between groups of a menu, inset from its edges as macOS insets them. */
-@Composable
-internal fun MenuDivider() {
-    androidx.compose.foundation.layout.Box(
-        Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(OptionsMenuStyle.Separator),
-    )
-}
-
-/** One row of a menu, as the Android ⋯ menu draws it: symbol and title in the label colour, a soft wash under the pointer. */
-@Composable
-internal fun MacMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val ink = OptionsMenuStyle.Label
-    androidx.compose.foundation.layout.Row(
-        Modifier
-            .fillMaxWidth()
-            .height(32.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered) OptionsMenuStyle.Highlight else androidx.compose.ui.graphics.Color.Transparent)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        androidx.compose.foundation.layout.Box(Modifier.width(22.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
-            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
-        }
-        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 13.sp, color = ink, maxLines = 1)
+internal fun DownloadRow(songs: List<SongItem>, onDismiss: () -> Unit) {
+    val all by Downloads.all.collectAsState()
+    val wanted = songs.filterNot { OpenFlacSongs.isFlacId(it.id) }
+    if (wanted.isEmpty()) return
+    val kept = all.associateBy { it.id }
+    val missing = wanted.filter { kept[it.id].let { d -> d == null || d.state == DownloadState.FAILED } }
+    val coming = wanted.any { kept[it.id]?.state in setOf(DownloadState.WAITING, DownloadState.RUNNING) }
+    val title = when {
+        missing.isNotEmpty() -> "Download"
+        coming -> "Cancel download"
+        else -> "Remove download"
+    }
+    OptionsMenuRow(title, if (missing.isNotEmpty()) NavIcons.Download else NavIcons.Delete) {
+        if (missing.isNotEmpty()) Downloads.add(missing) else wanted.forEach { Downloads.remove(it.id) }
+        onDismiss()
     }
 }
 
@@ -247,14 +218,6 @@ fun CollectionActionsMenu(
     val nav = LocalNavigator.current
     val canPlay = songs.isNotEmpty()
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
-        if (pin != null) {
-            OptionsHeader(
-                image = pin.thumbnail,
-                title = pin.title,
-                subtitle = listOfNotNull(pin.subtitle, if (canPlay) (if (songs.size == 1) "1 song" else "${songs.size} songs") else null).joinToString(" • "),
-                roundImage = pin.kind == Pin.Kind.Artist,
-            )
-        }
         OptionsQuickActions(
             listOf(
                 OptionsAction(OptionsIcons.PlayNext, "Play next", enabled = canPlay) {
@@ -274,7 +237,7 @@ fun CollectionActionsMenu(
         OptionsGroup(
             listOfNotNull(
                 if (canPlay) {
-                    OptionsItem(OptionsIcons.Queue, "Add to queue", "Add to the bottom of your queue") {
+                    OptionsItem(OptionsIcons.Queue, "Add to queue") {
                         player.addToQueue(songs)
                         onDismiss()
                     }
@@ -283,18 +246,19 @@ fun CollectionActionsMenu(
                 },
                 pin?.let {
                     val pinned = remember(it.id, expanded) { DesktopPrefs.isPinned(it.id) }
-                    OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin", "Keep it at the top of your Library") {
+                    OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
                         DesktopPrefs.togglePin(it)
                         onDismiss()
                     }
                 },
             ),
         )
+        if (canPlay) DownloadRow(songs, onDismiss)
         val artistId = artist?.id
         if (nav != null && artist != null && artistId != null) {
             OptionsGroup(
                 listOf(
-                    OptionsItem(OptionsIcons.Artist, "View artist", artist.name) {
+                    OptionsItem(OptionsIcons.Artist, "View artist") {
                         nav.openArtist(artistId, artist.name, null)
                         onDismiss()
                     },
