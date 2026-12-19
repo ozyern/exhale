@@ -55,6 +55,8 @@ data class SongItem(
     override val explicit: Boolean = false,
     val endpoint: WatchEndpoint? = null,
     val setVideoId: String? = null,
+    /** Plays, or views of a video, where the page said. Rounded to what it shows ("1.7B"). */
+    val playCount: Long? = null,
 ) : YTItem() {
     override val shareLink: String
         get() = "https://music.youtube.com/watch?v=$id"
@@ -103,6 +105,8 @@ data class ArtistItem(
     val radioEndpoint: WatchEndpoint?,
     val subscriberCountText: String? = null,
     val monthlyListenerCountText: String? = null,
+    /** Listeners a month, where the page said. */
+    val monthlyAudience: Long? = null,
 ) : YTItem() {
     override val explicit: Boolean
         get() = false

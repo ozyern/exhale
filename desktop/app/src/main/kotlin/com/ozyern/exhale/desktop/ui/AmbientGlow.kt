@@ -133,10 +133,12 @@ fun AmbientGlow(colors: List<Color>, modifier: Modifier = Modifier, intensity: F
     val phase = remember { mutableFloatStateOf(0f) }
     val drifting = blobs.isNotEmpty()
     val focused by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused)
+    val window = LocalWindowAway.current
     LaunchedEffect(drifting) {
         if (!drifting) return@LaunchedEffect
         val start = System.nanoTime()
         while (true) {
+            window.awaitBack()
             if (isPaused) {
                 delay(250L)
                 continue

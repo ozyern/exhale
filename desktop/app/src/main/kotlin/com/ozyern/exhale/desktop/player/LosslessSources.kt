@@ -322,6 +322,11 @@ object LosslessLibrary {
         }
     }
 
+    /** Every file in the music folders added in Settings. Read from disk once, then kept. */
+    suspend fun folderTracks(): List<LosslessTrack> = withContext(Dispatchers.IO) {
+        _sources.value.filter { it.enabled && it.kind == LosslessKind.FOLDER }.flatMap { FolderIndex.tracks(it) }
+    }
+
     /** Reads folder sources before the first song asks for one, so no song waits on the disk. */
     suspend fun warm() = withContext(Dispatchers.IO) {
         // Off the window's thread: this walks the whole library and opens every FLAC in it.

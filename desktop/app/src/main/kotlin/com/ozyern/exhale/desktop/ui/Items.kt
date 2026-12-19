@@ -147,6 +147,7 @@ fun ItemCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .itemMenu(item)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null) {
                 if (flies) SharedArt.claim(sharedKey)
@@ -259,7 +260,7 @@ fun ItemCard(
  * never the round photo, so it can't pass for the artist's profile. Pressing it plays the station.
  */
 @Composable
-fun StationCard(title: String, subtitle: String?, image: String?, onClick: () -> Unit, artSize: Dp? = null) {
+fun StationCard(title: String, subtitle: String?, image: String?, onClick: () -> Unit, artSize: Dp? = null, item: YTItem? = null) {
     val settings = LocalSettings.current
     val cardSize = artSize ?: if (settings.gridSize == "SMALL") 136.dp else 168.dp
     val interaction = remember { MutableInteractionSource() }
@@ -276,6 +277,7 @@ fun StationCard(title: String, subtitle: String?, image: String?, onClick: () ->
                 scaleX = scale
                 scaleY = scale
             }
+            .itemMenu(item)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -341,6 +343,7 @@ fun HeroCard(song: SongItem, isActive: Boolean, onClick: () -> Unit) {
             .shadow(if (hovered) 24.dp else 0.dp, shape, clip = false)
             .clip(shape)
             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -416,10 +419,12 @@ fun EqualizerBars(color: Color, modifier: Modifier = Modifier) {
     val reduced = LocalSettings.current.reducedMotion
     val clock = remember { mutableFloatStateOf(0.6f) }
     val focused by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused)
+    val window = LocalWindowAway.current
     LaunchedEffect(reduced) {
         if (reduced) return@LaunchedEffect
         val start = System.nanoTime()
         while (true) {
+            window.awaitBack()
             clock.floatValue = (System.nanoTime() - start) / 1_000_000_000f
             delay(if (focused) 33 else UnfocusedTickMs)
         }

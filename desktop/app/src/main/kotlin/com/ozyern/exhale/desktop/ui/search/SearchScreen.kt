@@ -15,9 +15,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.Canvas
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import com.ozyern.exhale.desktop.ui.library.isAudioTrack
+import com.ozyern.exhale.desktop.ui.OptionsIcons
+import com.ozyern.exhale.desktop.ui.OptionsMenu
+import com.ozyern.exhale.desktop.ui.OptionsMenuRow
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -127,7 +131,15 @@ import com.ozyern.exhale.desktop.ui.playNow
 import com.ozyern.exhale.desktop.ui.rememberItemOpener
 import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.glass.GlassChip
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
+import com.ozyern.exhale.desktop.ui.glass.pointerGlow
+import com.ozyern.exhale.desktop.ui.glass.specularRim
+import com.ozyern.exhale.desktop.data.CatalogueResults
+import com.ozyern.exhale.desktop.data.CatalogueSearch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.flow.catch
 import com.ozyern.exhale.desktop.ui.home.ChromeInsets
 import com.ozyern.exhale.desktop.ui.home.LargeTitle
 import com.ozyern.exhale.desktop.ui.rememberArtworkColors
@@ -139,15 +151,9 @@ import com.ozyern.exhale.innertube.models.ArtistItem
 import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.models.YTItem
-import com.ozyern.exhale.innertube.models.audioTrackFor
-import com.ozyern.exhale.innertube.models.bestSongFor
 import com.ozyern.exhale.innertube.models.filterExplicit
 import com.ozyern.exhale.innertube.models.isMusicVideo
-import com.ozyern.exhale.innertube.models.isNamedBy
-import com.ozyern.exhale.innertube.models.songsFirst
 import com.ozyern.exhale.innertube.models.filterVideo
-import com.ozyern.exhale.innertube.pages.SearchSummary
-import com.ozyern.exhale.innertube.pages.SearchSummaryPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -211,7 +217,7 @@ class SearchModel(private val scope: CoroutineScope) {
         private set
     var tab by mutableStateOf(SearchTab.All)
         private set
-    var summary by mutableStateOf<SearchSummaryPage?>(null)
+    var results by mutableStateOf<CatalogueResults?>(null)
         private set
     var items by mutableStateOf<List<YTItem>>(emptyList())
         private set
@@ -222,7 +228,7 @@ class SearchModel(private val scope: CoroutineScope) {
 
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
-    private val summaries = HashMap<String, SearchSummaryPage>()
+    private val pages = HashMap<String, CatalogueResults>()
     private val filtered = HashMap<String, List<YTItem>>()
 
     /** Results stay up while the field changes, until the next ones replace them. */
@@ -243,12 +249,12 @@ class SearchModel(private val scope: CoroutineScope) {
             return
         }
         suggestJob = scope.launch {
-            delay(220)
-            withContext(Dispatchers.IO) { YouTube.searchSuggestions(q) }
-                .onSuccess { suggestions = it.queries.take(12) }
-            // Results as you type, once the typing pauses (Apple's "start search immediately").
-            delay(260)
-            if (q.length >= 2 && query.trim() == q && searchedQuery != q) {
+            // One pause in the typing asks for both: the words it may become, and what it already finds.
+            delay(TypingPauseMs)
+            launch {
+                withContext(Dispatchers.IO) { YouTube.searchSuggestions(q) }.onSuccess { suggestions = it.queries.take(12) }
+            }
+            if (q.length >= 2 && searchedQuery != q) {
                 searchedQuery = q
                 run(q)
             }
@@ -287,166 +293,81 @@ class SearchModel(private val scope: CoroutineScope) {
     private fun run(q: String) {
         searchJob?.cancel()
         error = null
-        val current = tab
-        val key = "$q|${current.name}"
-        val filter = current.filter
-        if (filter == null) {
-            summaries[key]?.let {
-                summary = it
-                searching = false
-                return
-            }
-        } else {
-            filtered[key]?.let {
-                items = it
-                searching = false
-                return
-            }
+        val filter = tab.filter
+        val key = "$q|${tab.name}"
+        if (key in pages || key in filtered) {
+            pages[key]?.let { results = it }
+            filtered[key]?.let { items = it }
+            searching = false
+            return
         }
         searching = true
         searchJob = scope.launch {
-            if (filter == null && MusicLinks.isLink(q)) {
-                // A Spotify, Apple Music, Deezer, Tidal, SoundCloud or YouTube link: the same song or
-                // album here as the top result, and the ordinary results for it underneath — searching
-                // the raw address found only pages about the address.
-                val found = MusicLinks.resolve(q)
-                if (found == null) {
-                    error = "Couldn't find the music in that link here."
-                } else {
-                    val by = when (found) {
-                        is SongItem -> found.artists.joinToString(" ") { it.name }
-                        is AlbumItem -> found.artists?.joinToString(" ") { it.name }.orEmpty()
-                        else -> ""
+            when {
+                filter != null ->
+                    withContext(Dispatchers.IO) { YouTube.search(q, filter) }
+                        .onSuccess { result ->
+                            val allowed = result.items.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
+                            items = CatalogueSearch.fold(q, allowed).also { filtered[key] = it }
+                        }
+                        .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
+                MusicLinks.isLink(q) -> {
+                    // A Spotify, Apple Music, Deezer, Tidal, SoundCloud or YouTube link: the same song
+                    // or album here on top, and the ordinary results for it underneath.
+                    val found = MusicLinks.resolve(q)
+                    if (found == null) {
+                        error = "Couldn't find the music in that link here."
+                    } else {
+                        val by = when (found) {
+                            is SongItem -> found.artists.joinToString(" ") { it.name }
+                            is AlbumItem -> found.artists?.joinToString(" ") { it.name }.orEmpty()
+                            else -> ""
+                        }
+                        collect("${found.title} $by".trim()) { show(key, it.ledBy(found)) }
                     }
-                    val more = withContext(Dispatchers.IO) { YouTube.searchSummary("${found.title} $by".trim()) }.getOrNull()
-                    val page = SearchSummaryPage(
-                        listOf(SearchSummary("Top result", listOf(found))) +
-                            more?.summaries.orEmpty().filterNot { it.title.contains("top", ignoreCase = true) },
-                    )
-                    val cleaned = page.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
-                    summaries[key] = cleaned
-                    summary = cleaned
                 }
-            } else if (filter == null) {
-                // A line of a song — "his palms are sweaty" — is asked of Genius alongside YouTube, whose
-                // own search reads titles and so turns up nothing much for it.
-                val fromLyrics: kotlinx.coroutines.Deferred<List<LyricSearch.Match>>? = if (LyricSearch.looksLikeLyrics(q)) {
-                    async { runCatching { LyricSearch.search(q) }.getOrDefault(emptyList()) }
-                } else {
-                    null
-                }
-                // The Songs search alongside the summary, as the Android app does: YouTube's summary
-                // often leaves the song itself out (a search for "blinding lights" came back with its
-                // video, a live take, an extended edit and two covers, and no Blinding Lights), and
-                // the song can only be put first when it is among the results.
-                val songSearch = async(Dispatchers.IO) { YouTube.search(q, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty() }
-                withContext(Dispatchers.IO) { YouTube.searchSummary(q) }
-                    .onSuccess { page ->
-                        val withSongs = withSongResults(page, songSearch.await().filterIsInstance<SongItem>(), q)
-                        val cleaned = smarten(withSongs.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos), q)
-                        summaries[key] = cleaned
-                        summary = cleaned
+                else -> {
+                    // A line of a song ("his palms are sweaty") is asked of Genius as well: the
+                    // catalogue reads titles and turns up nothing much for it.
+                    val lyrics = if (LyricSearch.looksLikeLyrics(q)) {
+                        async { runCatching { LyricSearch.search(q) }.getOrDefault(emptyList()).map { it.song } }
+                    } else {
+                        null
                     }
-                    .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
-                searching = false
-                val matches = fromLyrics?.await().orEmpty()
-                // Words that are a song's own title are that song, however much they read like a lyric.
-                if (matches.isNotEmpty() && searchedQuery == q && tab == SearchTab.All && !namesASong(summary, q)) {
-                    val merged = withLyricMatches(summary, matches.map { it.song })
-                    summaries[key] = merged
-                    summary = merged
-                    error = null
-                }
-            } else {
-                withContext(Dispatchers.IO) { YouTube.search(q, filter) }
-                    .onSuccess { result ->
-                        val cleaned = result.items.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
-                        filtered[key] = cleaned
-                        items = cleaned
+                    collect(q) { show(key, it) }
+                    val matches = lyrics?.await().orEmpty()
+                    val page = pages[key] ?: CatalogueResults()
+                    // Words that are a song's own title are that song, however much they read like a lyric.
+                    if (matches.isNotEmpty() && !queryNamesASong(q, (listOfNotNull(page.top) + page.songs).map { it.title })) {
+                        error = null
+                        show(key, page.ledBy(matches.first()).copy(fromLyrics = matches.drop(1)))
                     }
-                    .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
+                }
             }
             searching = false
         }
     }
 
-    /**
-     * The Songs section: YouTube's own picks first — its summary ranks by who you most likely mean,
-     * which is why the Android app shows it as it is — then, after them, songs from the Songs search
-     * whose own title answers what was typed. That search ranks on any word anywhere, so for
-     * "fruitcake" it led with every song by a band called Fruitcake, ahead of Sabrina Carpenter's.
-     */
-    private fun withSongResults(page: SearchSummaryPage, songs: List<SongItem>, q: String): SearchSummaryPage {
-        val index = page.summaries.indexOfFirst { it.title.equals("Songs", ignoreCase = true) }
-        val extra = songs.filter { songTitleAnswers(q, it.title) }
-        if (extra.isEmpty()) return page
-        val merged = (page.summaries.getOrNull(index)?.items.orEmpty() + extra).distinctBy { it.id }
-        val section = SearchSummary("Songs", merged)
-        val summaries = page.summaries.toMutableList()
-        if (index >= 0) {
-            summaries[index] = section
-        } else {
-            // Straight after the top section.
-            val top = summaries.indexOfFirst { it.title.contains("top", ignoreCase = true) }
-            summaries.add((top + 1).coerceIn(0, summaries.size), section)
-        }
-        return SearchSummaryPage(summaries)
+    private suspend fun collect(q: String, onPage: (CatalogueResults) -> Unit) {
+        CatalogueSearch.search(q)
+            .catch { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
+            .collect { onPage(it) }
     }
 
-    /**
-     * The results as someone searching means them, the same rules as the Android app:
-     *
-     *  - **The song that was typed leads.** YouTube's own first result is often the song's music
-     *    video, a remix, an edit, a cover or a lyric video. The plain track whose title and artist
-     *    were typed is found among everything returned ([bestSongFor]) and put first; an artist,
-     *    album or playlist stays first only when its exact name was typed ([isNamedBy]).
-     *  - **Each thing once.** The summary's sections are separate searches that overlap, so the
-     *    same song turned up in Top Results, Songs and Videos. It now appears in the first place
-     *    it would show and nowhere after.
-     *  - **Songs before videos** inside each section.
-     */
-    private fun smarten(page: SearchSummaryPage, q: String): SearchSummaryPage {
-        val sections = page.summaries
-        if (sections.isEmpty()) return page
-        val topIndex = sections.indexOfFirst { it.title.contains("top", ignoreCase = true) }.coerceAtLeast(0)
-        val top = sections[topIndex]
-        val lead = top.items.firstOrNull()
-        val everything = sections.flatMap { it.items }
-        val best: YTItem? = when {
-            lead == null -> null
-            lead.isNamedBy(q) -> lead
-            else -> everything.bestSongFor(q) ?: if (lead.isMusicVideo) everything.audioTrackFor(lead) else null
-        }
-        val topItems = if (best != null && best.id != lead?.id) listOf(best) + top.items.filter { it.id != best.id } else top.items
-        val seen = HashSet<String>()
-        val rebuilt = sections.mapIndexed { i, section ->
-            val items = if (i == topIndex) topItems else section.items.songsFirst()
-            SearchSummary(section.title, items.filter { seen.add(it.id) })
-        }
-        return SearchSummaryPage(rebuilt.filter { it.items.isNotEmpty() })
+    private fun show(key: String, page: CatalogueResults) {
+        pages[key] = page
+        results = page
+        searching = false
     }
 
-    private fun namesASong(page: SearchSummaryPage?, q: String): Boolean =
-        queryNamesASong(q, page?.summaries.orEmpty().flatMap { it.items }.filterIsInstance<SongItem>().map { it.title })
-
-    /**
-     * The song the line came from takes the top spot, unless YouTube's top result already is one of
-     * them; the other matches sit in their own shelf, first, so they are seen before the rest. What
-     * YouTube had on top stays on the page: its song was moved up there from the Songs list, so
-     * dropping the section lost the song the search had actually found.
-     */
-    private fun withLyricMatches(page: SearchSummaryPage?, songs: List<SongItem>): SearchSummaryPage {
-        val summaries = page?.summaries.orEmpty()
-        val top = summaries.firstOrNull { it.title.contains("top", ignoreCase = true) }
-        val topIsMatch = top?.items?.firstOrNull()?.id in songs.map { it.id }
-        val lead = if (topIsMatch) top!! else SearchSummary("Top result", listOf(songs.first()))
-        val others = songs.filterNot { it.id == lead.items.firstOrNull()?.id }
-        val displaced = top?.takeUnless { topIsMatch }?.let { SearchSummary("More results", it.items) }
-        return SearchSummaryPage(
-            listOf(lead) +
-                (if (others.isNotEmpty()) listOf(SearchSummary("From the lyrics", others)) else emptyList()) +
-                listOfNotNull(displaced) +
-                summaries.filterNot { it === top },
+    /** [lead] on top, and what was there first among its own kind. */
+    private fun CatalogueResults.ledBy(lead: YTItem): CatalogueResults {
+        val displaced = top?.takeIf { it.id != lead.id }
+        return copy(
+            top = lead,
+            songs = (listOfNotNull(displaced as? SongItem) + songs).filter { it.id != lead.id }.distinctBy { it.id },
+            artists = if (displaced is ArtistItem) listOf(displaced) + artists else artists,
+            albums = if (displaced is AlbumItem) listOf(displaced) + albums else albums,
         )
     }
 
@@ -456,12 +377,14 @@ class SearchModel(private val scope: CoroutineScope) {
         query = ""
         suggestions = emptyList()
         searchedQuery = null
-        summary = null
+        results = null
         items = emptyList()
         searching = false
         error = null
     }
 }
+
+private const val TypingPauseMs = 240L
 
 private enum class SearchMode { Recent, Suggest, Results, Library, Saavn }
 
@@ -491,6 +414,15 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
                 Modifier.onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { clickedIn = true },
             ) {
                 SearchToolbar(model, focus, onFocus = { fieldFocused = it; if (!it) clickedIn = false })
+                // Clicking into the empty field pours your recent searches out of it.
+                Box(Modifier.align(Alignment.Center).size(FieldWidth, ToolbarHeight)) {
+                    OptionsMenu(
+                        expanded = fieldFocused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
+                        onDismiss = { clickedIn = false },
+                        width = FieldWidth,
+                        below = true,
+                    ) { RecentSearches(history, onPick = { clickedIn = false; model.search(it) }) }
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -503,20 +435,9 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
             else -> SearchMode.Recent
         }
         if (mode == SearchMode.Results) {
-            // The Music app has no filter bar over its results: each section's "›" shows all of that
-            // kind, and from there a link leads back to everything.
-            if (model.tab != SearchTab.All) {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { model.selectTab(SearchTab.All) }
-                        .padding(vertical = 2.dp, horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(NavIcons.Back, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("All Results", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SearchTab.entries.forEach { tab -> GlassChip(tab.label, selected = tab == model.tab) { model.selectTab(tab) } }
+                GlassChip("Library", selected = false) { model.selectWhere(SearchScope.Library) }
             }
             if (model.typingAhead && model.suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -538,23 +459,14 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
                 target == SearchMode.Recent.name -> BrowseCategories(bottom)
                 target == SearchMode.Suggest.name -> Suggestions(model.suggestions, model.query, bottom, onPick = { model.search(it) })
                 // Live results keep the last ones up while the next arrive; a spinner only when there are none.
-                model.searching && model.summary == null && model.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }
+                model.searching && (if (model.tab == SearchTab.All) model.results == null else model.items.isEmpty()) -> Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }
                 model.error != null -> Hint(model.error!!)
-                model.tab == SearchTab.All -> AllResults(model.summary, model.searchedQuery.orEmpty(), player, state, bottom, onScope = model::selectTab)
+                model.tab == SearchTab.All -> AllResults(model.results, model.searchedQuery.orEmpty(), player, state, bottom, onScope = model::selectTab)
                 else -> FilteredResults(model.tab, model.items, model.searchedQuery.orEmpty(), player, state, bottom)
             }
         }
     }
 
-    // Clicking into the empty field drops your recent searches under it, as the Music app does.
-    androidx.compose.animation.AnimatedVisibility(
-        visible = showField && fieldFocused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
-        enter = fadeIn(tween(140)) + androidx.compose.animation.expandVertically(spring(1f, 700f), expandFrom = Alignment.Top),
-        exit = fadeOut(tween(100)),
-        modifier = Modifier.align(Alignment.TopCenter).padding(start = insets.start, top = 6.dp + ToolbarHeight + 6.dp),
-    ) {
-        RecentDropdown(history, onPick = { model.search(it) })
-    }
     }
 }
 
@@ -615,37 +527,27 @@ private fun ScopeButtons(selected: SearchScope, onSelect: (SearchScope) -> Unit,
     }
 }
 
-/** Recent searches under the field: a frosted card of rows, newest first, with Clear at its foot. */
+/** Recent searches, newest first, each with its own way out, and Clear at the foot. */
 @Composable
-private fun RecentDropdown(history: List<String>, onPick: (String) -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        Modifier
-            .width(FieldWidth)
-            .shadow(24.dp, shape)
-            .clip(shape)
-            // Opaque: the category tiles under it showed through and muddied the text.
-            .background(com.ozyern.exhale.desktop.ui.OptionsMenuStyle.PanelFill)
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
-            .padding(6.dp),
-    ) {
+private fun RecentSearches(history: List<String>, onPick: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 8.dp)) {
         Text(
             "Recently Searched",
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White.copy(alpha = 0.48f),
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+            color = Color.White.copy(alpha = 0.55f),
+            modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
         )
         history.take(8).forEach { q -> RecentRow(q, onClick = { onPick(q) }, onRemove = { DesktopPrefs.removeSearch(q) }) }
         Text(
             "Clear Recent Searches",
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .padding(top = 2.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .clickable { DesktopPrefs.clearSearchHistory() }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
         )
     }
 }
@@ -659,18 +561,10 @@ private fun LibraryResults(query: String, player: DesktopPlayer, state: PlayerSt
     val favorites by DesktopPrefs.favorites.collectAsState()
     val history by DesktopPrefs.history.collectAsState()
     val q = query.trim()
-    val songs = remember(q, favorites, history) {
-        val all = (favorites + history).distinctBy { it.id }
-        if (q.isEmpty()) {
-            all
-        } else {
-            all.filter { song ->
-                song.title.contains(q, ignoreCase = true) ||
-                    song.artists.any { it.name.contains(q, ignoreCase = true) } ||
-                    song.album?.name?.contains(q, ignoreCase = true) == true
-            }
-        }
+    val found by produceState<List<SongItem>?>(null, q, favorites, history) {
+        value = if (q.isEmpty()) (favorites + history).distinctBy { it.id } else withContext(Dispatchers.IO) { CatalogueSearch.library(q, limit = 200) }
     }
+    val songs = found ?: return
     if (songs.isEmpty()) {
         Hint(if (q.isEmpty()) "Songs you favourite or play show up here." else "Nothing in your library matches “$q”.")
         return
@@ -713,11 +607,11 @@ private fun SaavnResults(query: String, player: DesktopPlayer, state: PlayerStat
         found == null && loading -> { Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }; return }
         found == null -> { Hint(failed ?: "Nothing on JioSaavn matches “$q”."); return }
     }
-    val songs = remember(found) { found!!.songs.filter { !(DesktopPrefs.hideExplicit && it.explicit) }.map(SaavnStreams::songFor) }
-    fun playCollection(load: suspend () -> List<JioSaavn.Song>) {
+    val songs = remember(found) { found!!.songs.filter { !(DesktopPrefs.hideExplicit && it.explicit) }.map(SaavnStreams::songFor).let { CatalogueSearch.fold(q, it).filterIsInstance<SongItem>() } }
+    fun withSongs(load: suspend () -> List<JioSaavn.Song>, use: (List<SongItem>) -> Unit) {
         scope.launch {
             runCatching { load() }
-                .onSuccess { list -> list.map(SaavnStreams::songFor).takeIf { it.isNotEmpty() }?.let { player.play(it, 0) } }
+                .onSuccess { list -> list.map(SaavnStreams::songFor).takeIf { it.isNotEmpty() }?.let(use) }
                 .onFailure { println("Exhale saavn: couldn't open that (${it.message})") }
         }
     }
@@ -733,28 +627,32 @@ private fun SaavnResults(query: String, player: DesktopPlayer, state: PlayerStat
         if (albums.isNotEmpty()) {
             item(key = "saavn-albums-h") { ResultsHeader("Albums") }
             items(albums, key = { "saavn-album:${it.id}" }) { album ->
-                SaavnRow(album.title, listOfNotNull(album.artists, album.year).joinToString(" · "), album.image) {
-                    playCollection { JioSaavn.album(album.id)?.songs.orEmpty() }
+                SaavnRow(album.title, listOfNotNull(album.artists, album.year).joinToString(" · "), album.image, player) { use ->
+                    withSongs({ JioSaavn.album(album.id)?.songs.orEmpty() }, use)
                 }
             }
         }
         if (found.playlists.isNotEmpty()) {
             item(key = "saavn-playlists-h") { ResultsHeader("Playlists") }
             items(found.playlists, key = { "saavn-playlist:${it.id}" }) { list ->
-                SaavnRow(list.title, list.subtitle, list.image) { playCollection { JioSaavn.playlist(list.id)?.songs.orEmpty() } }
+                SaavnRow(list.title, list.subtitle, list.image, player) { use -> withSongs({ JioSaavn.playlist(list.id)?.songs.orEmpty() }, use) }
             }
         }
         if (found.artists.isNotEmpty()) {
             item(key = "saavn-artists-h") { ResultsHeader("Artists") }
             items(found.artists, key = { "saavn-artist:${it.id}" }) { artist ->
-                SaavnRow(artist.name, "Top songs", artist.image, round = true) { playCollection { JioSaavn.artistTopSongs(artist.id) } }
+                SaavnRow(artist.name, "Top songs", artist.image, player, round = true) { use -> withSongs({ JioSaavn.artistTopSongs(artist.id) }, use) }
             }
         }
     }
 }
 
+/** An album, playlist or artist on JioSaavn. [withSongs] loads what is in it and hands the songs over. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SaavnRow(title: String, subtitle: String, image: String?, round: Boolean = false, onClick: () -> Unit) {
+private fun SaavnRow(title: String, subtitle: String, image: String?, player: DesktopPlayer, round: Boolean = false, withSongs: ((List<SongItem>) -> Unit) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val onClick = { withSongs { player.play(it, 0) } }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -763,6 +661,7 @@ private fun SaavnRow(title: String, subtitle: String, image: String?, round: Boo
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = if (hovered) 0.06f else 0f))
             .hoverable(interaction)
+            .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed) menu = true }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -779,6 +678,16 @@ private fun SaavnRow(title: String, subtitle: String, image: String?, round: Boo
             if (subtitle.isNotBlank()) {
                 Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        OptionsMenu(expanded = menu, onDismiss = { menu = false }) {
+            fun act(use: (List<SongItem>) -> Unit): () -> Unit = {
+                withSongs(use)
+                menu = false
+            }
+            OptionsMenuRow("Play", OptionsIcons.Play, onClick = act { player.play(it, 0) })
+            OptionsMenuRow("Shuffle", OptionsIcons.Shuffle, onClick = act { player.play(it.shuffled(), 0) })
+            OptionsMenuRow("Play next", OptionsIcons.PlayNext, onClick = act { player.playNext(it) })
+            OptionsMenuRow("Add to queue", OptionsIcons.Queue, onClick = act { player.addToQueue(it) })
         }
     }
 }
@@ -1012,72 +921,147 @@ private fun rememberIntro(key: Any?): () -> Float {
 }
 
 @Composable
-private fun AllResults(summary: SearchSummaryPage?, query: String, player: DesktopPlayer, state: PlayerState, padding: PaddingValues, onScope: (SearchTab) -> Unit) {
-    val summaries = summary?.summaries.orEmpty()
-    val topSummary = summaries.firstOrNull { it.title.contains("top", ignoreCase = true) }
-    // The likeliest things, whatever they are; the first is the big card, the rest a shelf of their own.
-    val top = (topSummary?.items ?: summaries.mapNotNull { it.items.firstOrNull() }).distinctBy { it.id }.take(8)
-    val best = top.firstOrNull()
-    val songSummary = summaries.firstOrNull { it.title.equals("Songs", ignoreCase = true) }
-    // Songs are audio tracks, by YouTube's own tag on each result: not the music videos, interviews,
-    // fan uploads and podcast episodes a summary also carries (those have their own shelves).
-    val songs = (songSummary?.items ?: summaries.flatMap { it.items })
-        .filterIsInstance<SongItem>()
-        .filter { it.isAudioTrack && it.id != best?.id }
-        .distinctBy { it.id }
-        .take(12)
-    val shelves = summaries.filter { it !== topSummary && it !== songSummary && it.items.isNotEmpty() }
+private fun AllResults(page: CatalogueResults?, query: String, player: DesktopPlayer, state: PlayerState, padding: PaddingValues, onScope: (SearchTab) -> Unit) {
+    page ?: return
     val intro = rememberIntro(query)
     val open = rememberItemOpener(player)
-
-    if (top.isEmpty() && shelves.isEmpty() && songs.isEmpty()) {
+    if (page.isEmpty) {
         Hint("Nothing found for “$query”.")
         return
     }
+    val shelves = listOf(
+        Triple("From the Lyrics", page.fromLyrics, null),
+        Triple("Artists", page.artists, SearchTab.Artists),
+        Triple("Albums", page.albums, SearchTab.Albums),
+        Triple("Videos", page.videos, SearchTab.Videos),
+        Triple("Playlists", page.playlists, SearchTab.Playlists),
+    ).filter { it.second.isNotEmpty() }
 
     LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-        // The Music app on macOS 27: Top Results as a grid of compact rows — what each one is and who
-        // it's by under its name — then Songs the same way, then a shelf for each other kind.
-        if (top.isNotEmpty()) {
-            item(key = "top-h") { ResultsHeader("Top Results") }
-            item(key = "top") {
-                ResultGrid(top.take(6), rows = 2, modifier = Modifier.feedIntro(0f, intro)) { item, divider ->
-                    ResultRow(
-                        item,
-                        active = item.id == state.current?.id,
-                        playing = state.isPlaying,
-                        player = player,
-                        divider = divider,
-                        onClick = { if (item is SongItem) player.playNow(item) else open(item) },
-                    )
-                }
-            }
-        }
-        if (songs.isNotEmpty()) {
-            item(key = "songs-h") {
-                ResultsHeader("Songs", onMore = { onScope(SearchTab.Songs) }) {
-                    HeaderAction("Play") { player.play(songs, 0) }
-                }
-            }
-            item(key = "songs") {
-                ResultGrid(songs, rows = 4, modifier = Modifier.feedIntro(1f, intro)) { song, divider ->
-                    // A tapped song plays its own radio, as everywhere else in search; "Play" above
-                    // is the way to queue the results themselves.
-                    ResultRow(song, active = song.id == state.current?.id, playing = state.isPlaying, player = player, divider = divider) {
-                        player.playItem(song)
+        item(key = "top") {
+            BoxWithConstraints(Modifier.fillMaxWidth().feedIntro(0f, intro)) {
+                if (maxWidth >= 760.dp && page.songs.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        TopResult(page, player, state, open, Modifier.weight(0.9f))
+                        LeadingSongs(page, player, state, onScope, Modifier.weight(1.1f))
+                    }
+                } else {
+                    Column {
+                        TopResult(page, player, state, open)
+                        LeadingSongs(page, player, state, onScope)
                     }
                 }
             }
         }
-        shelves.forEachIndexed { index, shelf ->
-            val scope = SearchTab.entries.firstOrNull { it.filter != null && shelf.title.contains(it.label.removeSuffix("s"), ignoreCase = true) }
-            item(key = "shelf-h:$index") {
-                ResultsHeader(shelf.title, onMore = scope?.let { { onScope(it) } })
+        if (page.library.isNotEmpty()) {
+            item(key = "library-h") { ResultsHeader("In Your Library") }
+            item(key = "library") {
+                ResultGrid(page.library, rows = 2, modifier = Modifier.feedIntro(0.6f, intro)) { song, divider -> SongResult(song, player, state, divider) }
             }
-            item(key = "shelf:$index") {
+        }
+        val more = page.songs.drop(BesideTop)
+        if (more.isNotEmpty()) {
+            item(key = "songs-h") { ResultsHeader("More Songs", onMore = { onScope(SearchTab.Songs) }) }
+            item(key = "songs") {
+                ResultGrid(more, rows = 4, modifier = Modifier.feedIntro(1f, intro)) { song, divider -> SongResult(song, player, state, divider) }
+            }
+        }
+        shelves.forEachIndexed { index, (title, items, scope) ->
+            item(key = "shelf-h:$title") { ResultsHeader(title, onMore = scope?.let { { onScope(it) } }) }
+            item(key = "shelf:$title") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.feedIntro(index + 2f, intro)) {
-                    itemsIndexed(shelf.items, key = { i, item -> "$index:$i:${item.id}" }) { _, item ->
+                    items(items, key = { it.id }) { item ->
                         ItemCard(item, isActive = item.id == state.current?.id, onClick = { open(item) }, artSize = 150.dp, onPlay = { player.playNow(item) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How many songs stand beside the top result's card, filling its height. */
+private const val BesideTop = 4
+
+/** A found song plays its own radio, as everywhere else in search; "Play all" queues the results themselves. */
+@Composable
+private fun SongResult(song: SongItem, player: DesktopPlayer, state: PlayerState, divider: Boolean) =
+    ResultRow(song, active = song.id == state.current?.id, playing = state.isPlaying, player = player, divider = divider) { player.playItem(song) }
+
+@Composable
+private fun LeadingSongs(page: CatalogueResults, player: DesktopPlayer, state: PlayerState, onScope: (SearchTab) -> Unit, modifier: Modifier = Modifier) {
+    if (page.songs.isEmpty()) return
+    Column(modifier) {
+        ResultsHeader("Songs", onMore = { onScope(SearchTab.Songs) }) {
+            HeaderAction("Play all") { player.play(listOfNotNull(page.top as? SongItem) + page.songs, 0) }
+        }
+        val shown = page.songs.take(BesideTop)
+        shown.forEachIndexed { i, song -> SongResult(song, player, state, divider = i < shown.lastIndex) }
+    }
+}
+
+/** The best answer, large: lit by its own artwork, with what it is and play. */
+@Composable
+private fun TopResult(page: CatalogueResults, player: DesktopPlayer, state: PlayerState, open: (YTItem) -> Unit, modifier: Modifier = Modifier) {
+    val item = page.top ?: return
+    val active = item.id == state.current?.id
+    val shape = RoundedCornerShape(24.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by pressScale(pressed, pressedScale = 0.98f)
+    val colors by rememberArtworkColors(item.thumbnail)
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(modifier) {
+        ResultsHeader("Top Result")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(216.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(shape)
+                .background(Brush.linearGradient(listOf((colors.firstOrNull() ?: Color(0xFF2A2A2E)).copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f))))
+                .specularRim(shape, 0.5f)
+                .pointerGlow(shape, radius = 180.dp)
+                .itemMenu(item)
+                .clickable(interaction, indication = null) { if (item is SongItem) player.playNow(item) else open(item) }
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                item.thumbnail?.resizedThumbnail(480),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(160.dp)
+                    .clip(if (item is ArtistItem) CircleShape else RoundedCornerShape(18.dp))
+                    .background(Color.White.copy(alpha = 0.08f)),
+            )
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.title, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    listOf(typeLabel(item), item.subtitle().orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = Color.White.copy(alpha = 0.68f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val playing = active && state.isPlaying
+                    GlassChip(if (playing) "Pause" else "Play", selected = true, icon = if (playing) TransportIcons.Pause else TransportIcons.Play) {
+                        if (active) player.togglePlayPause() else player.playNow(item)
+                    }
+                    if (item is SongItem) {
+                        GlassChip("Queue", selected = false, icon = TransportIcons.Queue) { player.addToQueue(item) }
+                        Box {
+                            GlassChip(null, selected = false, icon = NavIcons.More) { menuOpen = true }
+                            SongActionsMenu(item, player, expanded = menuOpen, onDismiss = { menuOpen = false })
+                        }
                     }
                 }
             }
@@ -1130,7 +1114,7 @@ private fun ResultRow(item: YTItem, active: Boolean, playing: Boolean, player: D
             .clip(RoundedCornerShape(8.dp))
             .background(ink.copy(alpha = if (hovered) 0.05f else 0f))
             .hoverable(interaction)
-            .onPointerEvent(PointerEventType.Press) { if (song != null && it.buttons.isSecondaryPressed) menuOpen = true }
+            .itemMenu(item)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1244,7 +1228,7 @@ private fun HeaderAction(label: String, onClick: () -> Unit) {
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 3.dp),
     )
 }
 
@@ -1361,7 +1345,7 @@ private fun SearchField(
                 }
             } else if (!focused) {
                 Text(
-                    "Ctrl K",
+                    "Ctrl F",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = ink.copy(alpha = 0.5f),
@@ -1382,6 +1366,3 @@ private fun SearchField(
 private fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp, horizontal = 4.dp))
 }
-
-@Suppress("unused")
-private val UnusedIcon: ImageVector? = null

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -111,9 +113,11 @@ import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.ui.account.DiscordLoginWindow
 import com.ozyern.exhale.desktop.ui.account.SignInWindow
+import com.ozyern.exhale.desktop.ui.floating.MiniPlayer
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.PageBackdropHost
 import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
+import com.ozyern.exhale.desktop.ui.glass.topEdgeBlur
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.ui.home.ChromeInsets
 import com.ozyern.exhale.desktop.ui.home.HomeFeed
@@ -133,6 +137,8 @@ import com.ozyern.exhale.desktop.ui.player.FullPlayer
 import com.ozyern.exhale.desktop.ui.player.LocalPlayerReveal
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.player.VideoSurfaceHost
+import com.ozyern.exhale.desktop.ui.search.QuickAction
+import com.ozyern.exhale.desktop.ui.search.QuickSearch
 import com.ozyern.exhale.desktop.ui.search.SearchModel
 import com.ozyern.exhale.desktop.ui.search.SearchScreen
 import com.ozyern.exhale.desktop.ui.settings.SettingsScreen
@@ -205,7 +211,11 @@ object AppShortcuts {
         return true
     }
 
+    /** An open menu or card has the keys first: Escape puts it away. */
+    @Volatile var modal: ((KeyEvent) -> Boolean)? = null
+
     fun dispatch(event: KeyEvent): Boolean {
+        if (modal?.invoke(event) == true) return true
         if (event.key == Key.Spacebar && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed &&
             (event.type == KeyEventType.KeyDown || event.type == KeyEventType.KeyUp)
         ) {
@@ -263,6 +273,36 @@ private val WideDockMinWidth = 1040.dp
 private val ColorOsPageSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 340f)
 private val ColorOsSlideSpring = spring<IntOffset>(dampingRatio = 0.92f, stiffness = 340f, visibilityThreshold = IntOffset(1, 1))
 
+private const val LastPageKey = "last_page"
+private const val PartSeparator = '\u001F'
+
+/** The page as one line for the settings file; null for the ones that make no sense to come back to. */
+private fun Route.saved(): String? = when (this) {
+    is Route.Artist -> listOf("artist", browseId, name.orEmpty(), thumbnail.orEmpty())
+    is Route.Album -> listOf("album", browseId, title.orEmpty(), thumbnail.orEmpty())
+    is Route.Playlist -> listOf("playlist", playlistId, title.orEmpty(), thumbnail.orEmpty())
+    is Route.Collection -> listOf("section", section.name)
+    Route.Home, Route.Mood, Route.Library, Route.Search, Route.Flac -> listOf(key)
+    else -> null
+}?.joinToString(PartSeparator.toString())
+
+/** The pages to start on when Exhale opens where it was left, Home underneath so back leads somewhere. */
+private fun lastStack(): List<Route> {
+    val parts = DesktopPrefs.raw(LastPageKey)?.split(PartSeparator).orEmpty()
+    fun part(i: Int) = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }
+    val id = part(1)
+    return when (part(0)) {
+        "artist" -> id?.let { listOf(Route.Home, Route.Artist(it, part(2), part(3))) }
+        "album" -> id?.let { listOf(Route.Home, Route.Album(it, part(2), part(3), null)) }
+        "playlist" -> id?.let { listOf(Route.Home, Route.Playlist(it, part(2), part(3), null)) }
+        "section" -> LibrarySection.entries.firstOrNull { it.name == id }?.let { listOf(Route.Collection(it)) }
+        else -> listOf(Route.Mood, Route.Library, Route.Search, Route.Flac).firstOrNull { it.key == part(0) }?.let(::listOf)
+    } ?: listOf(Route.Home)
+}
+
+private fun initialStack(): List<Route> =
+    if (System.getenv("EXHALE_START") == null && AppSettings.current.defaultTab == "LAST") lastStack() else listOf(initialRoute())
+
 // Development aid: EXHALE_START=search (or any default tab) starts there, whatever Settings says.
 private fun initialRoute(): Route = when (val start = (System.getenv("EXHALE_START") ?: AppSettings.current.defaultTab).uppercase()) {
     // A sidebar section by name, for the development aid: EXHALE_START=section:Albums, section:New…
@@ -294,7 +334,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     val search = remember { SearchModel(scope) }
     val searchFocus = remember { FocusRequester() }
 
-    var stack by remember { mutableStateOf(listOf(initialRoute())) }
+    var stack by remember { mutableStateOf(initialStack()) }
     // The Library section the sidebar last opened: Recently Played, Artists or Stations.
     var libraryTab by remember { mutableIntStateOf(0) }
     var navKind by remember { mutableStateOf(NavKind.Tab) }
@@ -444,7 +484,10 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
     val route = stack.last()
-    LaunchedEffect(route) { dockCollapsed = false }
+    LaunchedEffect(route) {
+        dockCollapsed = false
+        route.saved()?.let { DesktopPrefs.putAll(mapOf(LastPageKey to it)) }
+    }
 
     // The player grows out of the dock (the Android Dynamic Island morph) and shrinks back into it;
     // on wide windows the cover flies between the dock and the player as it does.
@@ -587,6 +630,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
+    ItemMenuHost(player) {
     BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { rootHeight = it.height.toFloat().coerceAtLeast(1f) }) {
         val wide = maxWidth >= WideDockMinWidth
         val latestWide by rememberUpdatedState(wide)
@@ -595,6 +639,38 @@ fun ExhaleApp(player: DesktopPlayer) {
             selectRoot(Route.Search)
             if (latestWide) runCatching { searchFocus.requestFocus() }
         }
+
+        var quickSearch by remember { mutableStateOf(false) }
+        var shortcuts by remember { mutableStateOf(false) }
+        val quickActions = remember {
+            fun page(title: String, icon: ImageVector, route: Route) = QuickAction(title, icon) {
+                playerOpen = false
+                selectRoot(route)
+            }
+            listOf(
+                page("Home", NavIcons.Home, Route.Home),
+                page("New", NavIcons.New, Route.Collection(LibrarySection.New)),
+                page("Downloads", NavIcons.Download, Route.Collection(LibrarySection.Downloads)),
+                page("Favorite Songs", NavIcons.Star, Route.Collection(LibrarySection.Favorites)),
+                page("FLAC Store", NavIcons.HighQuality, Route.Flac),
+                page("Settings", NavIcons.Settings, Route.Settings),
+                QuickAction("Mini player", NavIcons.Split, listOf("Ctrl", "M"), MiniPlayer::toggle),
+                QuickAction("Keyboard shortcuts", NavIcons.Keyboard, listOf("Ctrl", "/")) { shortcuts = true },
+            )
+        }
+        QuickSearch(
+            open = quickSearch,
+            player = player,
+            actions = quickActions,
+            onOpen = { navigator.open(it, player) },
+            onSearchPage = {
+                playerOpen = false
+                openSearch()
+                search.search(it)
+            },
+            onDismiss = { quickSearch = false },
+        )
+        ShortcutsSheet(shortcuts, onDismiss = { shortcuts = false })
 
         val windowState = LocalWindowState.current
         DisposableEffect(Unit) {
@@ -609,7 +685,10 @@ fun ExhaleApp(player: DesktopPlayer) {
                     event.key == Key.MediaPlayPause -> { player.togglePlayPause(); true }
                     event.key == Key.MediaNext -> { player.next(); true }
                     event.key == Key.MediaPrevious -> { player.previous(); true }
-                    event.isCtrlPressed && (event.key == Key.F || event.key == Key.K) -> { openSearch(); true }
+                    event.isCtrlPressed && event.key == Key.K -> { quickSearch = true; true }
+                    event.isCtrlPressed && event.key == Key.F -> { openSearch(); true }
+                    event.isCtrlPressed && event.key == Key.Slash -> { shortcuts = true; true }
+                    event.isCtrlPressed && event.key == Key.M -> { MiniPlayer.toggle(); true }
                     event.isCtrlPressed && event.key == Key.P -> { player.togglePlayPause(); true }
                     // The Music app's Ctrl-Cmd-S: show or hide the sidebar.
                     event.isCtrlPressed && event.isAltPressed && event.key == Key.S && latestWide -> {
@@ -758,7 +837,9 @@ fun ExhaleApp(player: DesktopPlayer) {
                 background = {
                     val ground = MaterialTheme.colorScheme.background
                     Box(Modifier.fillMaxSize().background(ground))
-                    if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
+                    if (settings.doomsday) {
+                        DoomsdayBackdrop(settings.pureBlack, Modifier.fillMaxSize(), paused = playerCovering)
+                    } else if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
                         // What's playing, moving slowly under every page — and under the glass, which bends it.
                         FluidArtwork(state.current?.thumbnail?.resizedThumbnail(120), Modifier.fillMaxSize(), brightness = 0.5f, paused = playerCovering)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.3f), ground.copy(alpha = 0.72f)))))
@@ -796,12 +877,13 @@ fun ExhaleApp(player: DesktopPlayer) {
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { translationX = sidebarSlide() }
-                        .padding(top = LocalTitleBarHeight.current)
                         .nestedScroll(dockScroll),
                     label = "route",
                 ) { current ->
                     CompositionLocalProvider(LocalSharedScopes provides SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {
                     saveable.SaveableStateProvider(current.key) {
+                        // An artist's photograph runs to the top of the window, under the caption.
+                        Box(if (current is Route.Artist) Modifier else Modifier.padding(top = LocalTitleBarHeight.current)) {
                         when (current) {
                             Route.Home -> HomeScreen(
                                 feed = home,
@@ -840,11 +922,17 @@ fun ExhaleApp(player: DesktopPlayer) {
                             Route.Flac -> FlacScreen(insets, onBack = if (stack.size > 1) ({ pop() }) else null)
                             is Route.FlacRelease -> FlacReleaseScreen(current.releaseKey, player, state, insets, onBack = { pop() })
                         }
+                        }
                     }
                     }
                 }
                 }
             }
+        }
+
+        // A page's rows soften as they leave under the title bar, instead of being cut off there.
+        if (!Graphics.lite && !playerCovering && route !is Route.Artist) {
+            Box(Modifier.fillMaxWidth().height(LocalTitleBarHeight.current + 22.dp).topEdgeBlur(appBackdrop))
         }
 
         CompositionLocalProvider(LocalAppBackdrop provides appBackdrop) {
@@ -1050,6 +1138,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                 .align(Alignment.TopEnd)
                 .padding(top = LocalTitleBarHeight.current + 8.dp, end = 16.dp),
         )
+    }
     }
     }
 }

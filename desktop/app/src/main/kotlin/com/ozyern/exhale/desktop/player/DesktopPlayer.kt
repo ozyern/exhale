@@ -114,6 +114,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     private val _sleepAtEndOfSong = MutableStateFlow(false)
     val sleepAtEndOfSong: StateFlow<Boolean> = _sleepAtEndOfSong.asStateFlow()
     private var sleepJob: Job? = null
+    @Volatile private var sleepFade = 1f
 
     private var appliedFilters: String? = null
     /** The track mpv has open, once it's loaded: what [AudioEffects.filterChain] must leave alone. */
@@ -152,6 +153,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** The address the stream playing was issued under, before any shortcut to its server. */
     @Volatile private var playingOriginalUrl: String? = null
 
+    @Volatile private var loadStartedAt = 0L
+    @Volatile private var startedInMs: Long? = null
+
     /** Times this load has run dry since it started playing. */
     private var rebuffers = 0
     private var stallJob: Job? = null
@@ -173,6 +177,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 pendingSeek = null
                 mpv.seekTo(it)
             }
+            if (startedInMs == null) startedInMs = (System.nanoTime() - loadStartedAt) / 1_000_000
             _state.update { it.copy(isLoading = false, isPlaying = true) }
             WindowsMediaSession.setPlaying(true)
             scope.launch {
@@ -282,8 +287,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             LosslessLibrary.copyFound.collect { songId ->
                 val current = _state.value.current ?: return@collect
                 if (current.id != songId || loadedSongId != songId || playingLossless || _videoMode.value || remote != null) return@collect
-                if (!AppSettings.current.preferLossless) return@collect
-                println("Exhale: FLAC copy of ${current.title} found, moving onto it")
+                if (!AppSettings.current.preferLossless || songId in SongSources.picked.value) return@collect
+                StreamLog.add("Exhale: FLAC copy of ${current.title} found, moving onto it")
                 load(_state.value.index, _position.value.takeIf { it > 1.0 })
             }
         }
@@ -373,7 +378,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             mpv.setProperty("volume-gain", String.format(Locale.US, "%.2f", gain))
             appliedGain = gain
         }
-        mpv.setVolume(_state.value.volume * fade)
+        mpv.setVolume(_state.value.volume * fade * sleepFade)
     }
 
     /**
@@ -423,7 +428,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             else -> stream.bitDepth
         }
         if (stream.lossless && !lossless) {
-            println("Exhale quality: ${stream.sourceLabel ?: stream.clientName} promised lossless, mpv is decoding ${codec ?: "nothing it can name"}")
+            StreamLog.add("Exhale quality: ${stream.sourceLabel ?: stream.clientName} promised lossless, mpv is decoding ${codec ?: "nothing it can name"}")
         }
         val verified = stream.copy(
             mimeType = if (stream.lossless != lossless && codec != null) "audio/$codec" else stream.mimeType,
@@ -431,7 +436,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             bitDepth = depth,
             lossless = lossless,
         )
-        println("Exhale quality: ${verified.describe()} (${format ?: "?"} from mpv)")
+        StreamLog.add("Exhale quality: ${verified.describe()} (${format ?: "?"} from mpv)")
         _state.update {
             it.copy(
                 streamInfo = verified.describe(),
@@ -495,6 +500,11 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         if (loadedSongId != song.id || _videoMode.value) return false
         stallJob?.cancel()
         val at = _position.value.takeIf { it > 1.0 }
+        if (Downloads.reject(song.id)) {
+            StreamLog.add("Exhale: the downloaded file of ${song.id} wouldn't play, streaming it — $reason")
+            load(_state.value.index, at)
+            return true
+        }
         // If a direct server was at fault, the next try asks archive.org where the file is.
         OpenFlac.forgetServerFor(song.id.removePrefix("flac:"))
         playingOriginalUrl?.let(OpenFlac::forgetServerFor)
@@ -503,7 +513,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         if (playingFromLibrary && LosslessLibrary.retryArchiveCopy(song.id, playingOriginalUrl)) {
             // First failure of an archive copy: once more through archive.org, which knows where the
             // file is now, before the song is given up to YouTube's stream.
-            println("Exhale: archive copy of ${song.id} failed, retrying through archive.org — $reason")
+            StreamLog.add("Exhale: archive copy of ${song.id} failed, retrying through archive.org — $reason")
             losslessRetriedSongId = song.id
             load(_state.value.index, at)
             return true
@@ -511,14 +521,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         if (playingFromLibrary && losslessRetriedSongId != song.id) {
             // Any other source gets the same one clean retry: looked up afresh (a signed URL may simply
             // have expired) and read from whichever of its servers answers best now.
-            println("Exhale: lossless copy of ${song.id} failed, looking it up again — $reason")
+            StreamLog.add("Exhale: lossless copy of ${song.id} failed, looking it up again — $reason")
             losslessRetriedSongId = song.id
             LosslessLibrary.refresh(song.id)
             load(_state.value.index, at)
             return true
         }
         if (playingFromLibrary) {
-            println(
+            StreamLog.add(
                 "Exhale fallback: song=${song.id} from=\"${_state.value.sourceLabel ?: "lossless"}\" to=YouTube " +
                     "at=${at?.toInt() ?: 0}s reason=\"$reason\"",
             )
@@ -527,7 +537,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             return true
         }
         if (playingSaavn && !SaavnStreams.isSaavnId(song.id)) {
-            println("Exhale fallback: song=${song.id} from=\"JioSaavn\" to=next source at=${at?.toInt() ?: 0}s reason=\"$reason\"")
+            StreamLog.add("Exhale fallback: song=${song.id} from=\"JioSaavn\" to=next source at=${at?.toInt() ?: 0}s reason=\"$reason\"")
             SaavnStreams.reject(song.id)
             load(_state.value.index, at)
             return true
@@ -535,7 +545,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         if (song.id == retriedSongId) return false
         retriedSongId = song.id
         StreamResolver.forget(song.id)
-        println("Exhale: retrying ${song.id} with a fresh stream — $reason")
+        StreamLog.add("Exhale: retrying ${song.id} with a fresh stream — $reason")
         load(_state.value.index, at)
         return true
     }
@@ -565,45 +575,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             delay(patience)
             if (_state.value.isPlaying && _state.value.isBuffering) recover("no data for ${patience / 1000} s")
         }
-    }
-
-    /**
-     * What this song should play from. FLAC comes first wherever it can be had: a copy from the
-     * listener's sources, or YouTube's own FLAC rendition when it offers one. Both are asked at once.
-     * If YouTube's answer is itself FLAC there is nothing to wait for; otherwise the sources get a few
-     * seconds to find a copy before the song starts on the best YouTube has. A search still running
-     * then carries on, and its answer is ready the next time the song plays.
-     */
-    /**
-     * Where [song] plays from: each source in the listener's order (Settings, or first-run setup), all
-     * asked at once so a later choice is ready the moment an earlier one comes up empty.
-     */
-    private suspend fun chooseStream(song: SongItem): Result<ResolvedStream> = coroutineScope {
-        val settings = AppSettings.current
-        val lookup = if (settings.preferLossless) LosslessLibrary.lookup(song) else null
-        val saavn = if (settings.saavnStreaming) async { runCatching { SaavnStreams.match(song) }.getOrNull() } else null
-        val youtube = async { StreamResolver.resolve(song.id) }
-        // Saavn-or-nothing: a song JioSaavn hasn't got isn't swapped for YouTube's audio.
-        val youtubeAllowed = saavn == null || settings.saavnFallbackToYouTube
-
-        for (source in StreamSource.order(settings.sourceOrder)) {
-            val chosen = when (source) {
-                StreamSource.LOSSLESS -> lookup?.let {
-                    withTimeoutOrNull(LosslessLookupMs) { it.await() ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
-                }
-                StreamSource.SAAVN -> saavn?.await()
-                StreamSource.YOUTUBE -> if (youtubeAllowed) youtube.await().getOrNull() else null
-            }
-            if (chosen != null) {
-                if (source != StreamSource.YOUTUBE) youtube.cancel()
-                saavn?.cancel()
-                return@coroutineScope Result.success(chosen)
-            }
-        }
-        // Nothing in order had it: a copy that turns up late is still better than no song at all.
-        lookup?.let { withTimeoutOrNull(LosslessLookupMs) { it.await() } }?.let { return@coroutineScope Result.success(it) }
-        if (!youtubeAllowed) return@coroutineScope Result.failure(IllegalStateException("Not on JioSaavn, and YouTube is turned off for it"))
-        youtube.await()
     }
 
     /** Starts [index] of [queue]. With shuffle on, everything after the chosen song is shuffled. */
@@ -741,6 +712,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         loadJob?.cancel()
         skipJob?.cancel()
         stallJob?.cancel()
+        loadStartedAt = System.nanoTime()
+        startedInMs = null
         rebuffers = 0
         playingFromLibrary = false
         playingSaavn = false
@@ -805,7 +778,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                         video.copy(audioUrl = sound.url, headers = video.headers.merge(sound.headers))
                     }
                     .onSuccess { video ->
-                        println("Exhale video: playing ${video.quality} from ${video.clientName}")
+                        StreamLog.add("Exhale video: playing ${video.quality} from ${video.clientName}")
                         ensureActive()
                         normalizationDb = 0.0
                         _state.update { it.copy(streamInfo = "Video · ${video.quality}") }
@@ -828,7 +801,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                             scope.launch {
                                 val measured = VideoAlignment.offsetMs(videoId, song.id, ownSound.first, ownSound.second, itsSong.first, itsSong.second)
                                     ?: return@launch
-                                println("Exhale video: $videoId starts its song ${measured} ms in")
+                                StreamLog.add("Exhale video: $videoId starts its song ${measured} ms in")
                                 if (_videoMode.value && loadedSongId == song.id) applyVideoOffset(measured / 1000.0)
                             }
                         }
@@ -836,17 +809,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         // No video after all: fall back to the sound rather than stopping.
-                        println("Exhale video: failed — ${error.message}")
+                        StreamLog.add("Exhale video: failed — ${error.message}")
                         _state.update { it.copy(error = error.message ?: "No video for this song") }
                         setVideoMode(false)
                     }
                 return@launch
             }
-            val pendingFlac = if (AppSettings.current.preferLossless) LosslessLibrary.lookup(song) else null
+            val pendingFlac = if (AppSettings.current.preferLossless && song.id !in SongSources.picked.value) LosslessLibrary.lookup(song) else null
             val resolved = when {
                 direct != null -> Result.success(direct)
                 fromSaavn -> SaavnStreams.streamFor(song.id)
-                else -> chooseStream(song)
+                else -> SongSources.choose(song)
             }
             resolved
                 .onSuccess { stream ->
@@ -863,7 +836,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
                     applyVolume()
                     playingOriginalUrl = stream.url
-                    mpv.load(playableUrl(stream), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
+                    mpv.load(SongSources.address(stream), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
                     persistQueue()
                     prefetchNext(index)
 
@@ -872,7 +845,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                         scope.launch {
                             val flac = runCatching { pendingFlac.await() }.getOrNull()
                             if (flac != null && flac.lossless && loadedSongId == song.id) {
-                                println("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
+                                StreamLog.add("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
                                 val curPos = _position.value
                                 normalizationDb = flac.loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
                                 loadedStream = flac
@@ -885,7 +858,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                                 LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
                                 applyVolume()
                                 playingOriginalUrl = flac.url
-                                mpv.load(playableUrl(flac), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
+                                mpv.load(SongSources.address(flac), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
                             }
                         }
                     }
@@ -897,14 +870,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     // breath, before this song is given up on.
                     if (song.id != retriedSongId) {
                         retriedSongId = song.id
-                        println("Exhale: no stream for ${song.id}, trying once more — ${error.message}")
+                        StreamLog.add("Exhale: no stream for ${song.id}, trying once more — ${error.message}")
                         delay(RetryNoStreamMs)
                         ensureActive()
                         StreamResolver.forget(song.id)
                         load(_state.value.index, startAt)
                         return@launch
                     }
-                    println("Exhale: giving up on ${song.id} — ${error.message}")
+                    StreamLog.add("Exhale: giving up on ${song.id} — ${error.message}")
                     _state.update { it.copy(isLoading = false, error = StreamResolver.explain(error, song.title)) }
                     scheduleAutoSkip()
                 }
@@ -918,7 +891,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
      */
     fun setVideoMode(on: Boolean) {
         if (_videoMode.value == on) return
-        println("Exhale video: mode -> $on")
+        StreamLog.add("Exhale video: mode -> $on")
         _videoMode.value = on
         if (!on) {
             videoSurface = null
@@ -934,14 +907,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
      */
     fun detachVideoSurface(handle: Long) {
         if (videoSurface != handle || handle == 0L) return
-        println("Exhale video: surface $handle gone")
+        StreamLog.add("Exhale video: surface $handle gone")
         videoSurface = null
         if (_videoMode.value) rebuildMpv(null)
     }
 
     fun attachVideoSurface(handle: Long) {
         if (!_videoMode.value || videoSurface == handle || handle == 0L) return
-        println("Exhale video: attaching surface $handle")
+        StreamLog.add("Exhale video: attaching surface $handle")
         videoSurface = handle
         rebuildMpv(handle)
     }
@@ -1036,18 +1009,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     /**
-     * Where mpv reads [stream] from. A remote lossless file goes through [LosslessRangeProxy]: one
-     * connection to those hosts is slower than the music. YouTube's own FLAC is only served in the
-     * shape MediaProxy asks for, so it stays as it is.
-     */
-    private fun playableUrl(stream: ResolvedStream): String =
-        if (stream.lossless && LosslessRangeProxy.wants(stream.url) && !StreamResolver.isYouTubeMedia(stream.url)) {
-            LosslessRangeProxy.serve(stream.url, stream.headers)
-        } else {
-            OpenFlac.fastUrl(stream.url)
-        }
-
-    /**
      * Play anything a home shelf shows. A song starts at once and its radio fills the queue in
      * behind it; albums, playlists and artists start from the queue YouTube hands back.
      */
@@ -1058,7 +1019,11 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             is PlaylistItem -> item.playEndpoint ?: WatchEndpoint(playlistId = item.id.removePrefix("VL"))
             is ArtistItem -> item.radioEndpoint ?: item.shuffleEndpoint ?: item.playEndpoint ?: return
         }
-        if (item is SongItem) play(listOf(item), 0)
+        if (item is SongItem) {
+            play(listOf(item), 0)
+            // JioSaavn's songs and files on this PC have no radio on YouTube to follow them.
+            if (SaavnStreams.isSaavnId(item.id) || OpenFlacSongs.isFlacId(item.id)) return
+        }
 
         queueJob?.cancel()
         queueJob = scope.launch {
@@ -1291,6 +1256,53 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         persistQueue()
     }
 
+    /** Puts a song back where it was taken from. */
+    fun insertInQueue(index: Int, song: SongItem) {
+        val current = _state.value
+        if (current.queue.isEmpty()) {
+            play(listOf(song), 0)
+            return
+        }
+        val at = index.coerceIn(0, current.queue.size)
+        _state.update { it.copy(queue = it.queue.toMutableList().apply { add(at, song) }, index = if (at <= it.index) it.index + 1 else it.index) }
+        persistQueue()
+    }
+
+    /** Moves the song playing onto its copy from [source], at the same place; null is the usual order. */
+    fun playFrom(source: StreamSource?) {
+        val song = _state.value.current ?: return
+        SongSources.pick(song.id, source)
+        if (_videoMode.value) setVideoMode(false) else load(_state.value.index, _position.value.takeIf { it > 1.0 })
+    }
+
+    /** What the audio engine says about the stream open right now. Anything it has no reading for is absent. */
+    suspend fun measured(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        fun read(name: String) = mpv.getProperty(name)?.takeIf { it.isNotBlank() && it != "unknown" }
+        fun rate(name: String) = read(name)?.toDoubleOrNull()?.let { "%.1f kHz".format(it / 1000).replace(".0 ", " ") }
+        fun samples(name: String) = read(name)?.let { format ->
+            when (format.removeSuffix("p")) {
+                "s16" -> "16-bit"
+                "s32" -> "32-bit integer"
+                "float" -> "32-bit float"
+                "double" -> "64-bit float"
+                else -> format
+            }
+        }
+        fun joined(vararg parts: String?) = parts.filterNotNull().joinToString(" · ").ifEmpty { null }
+        listOf(
+            "Codec" to joined(read("audio-codec-name")?.uppercase(), read("file-format")?.substringBefore(',')),
+            "Decoded" to joined(samples("audio-params/format"), rate("audio-params/samplerate"), read("audio-params/hr-channels")),
+            "Bitrate" to read("audio-bitrate")?.toDoubleOrNull()?.takeIf { it > 0 }?.let { "${(it / 1000).toInt()} kbps" },
+            "Output" to joined(samples("audio-out-params/format"), rate("audio-out-params/samplerate"), read("audio-out-params/hr-channels")),
+            "Driver" to read("current-ao")?.let { if (it == "wasapi" && AppSettings.current.exclusiveAudio) "WASAPI, exclusive" else it.uppercase() },
+            "Level change" to normalizationDb.takeIf { it != 0.0 && AppSettings.current.normalization }?.let { "%.1f dB".format(it) },
+            "Buffered" to read("demuxer-cache-duration")?.toDoubleOrNull()?.let { "%.0f s".format(it) },
+            "Arriving at" to read("cache-speed")?.toDoubleOrNull()?.takeIf { it >= 1_000 }?.let { if (it < 1_000_000) "%.0f kB/s".format(it / 1_000) else "%.1f MB/s".format(it / 1_000_000) },
+            "Started in" to startedInMs?.let { "%.2f s".format(it / 1000.0) },
+            "Ran dry" to rebuffers.takeIf { it > 0 }?.let { if (it == 1) "once" else "$it times" },
+        ).mapNotNull { (name, value) -> value?.let { name to it } }
+    }
+
     /** Everything after the song playing, gone. */
     fun clearUpNext() {
         val current = _state.value
@@ -1302,6 +1314,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** Menu → Sleep timer. Null turns it off; 0 means "at the end of this song". */
     fun setSleepTimer(minutes: Int?) {
         sleepJob?.cancel()
+        sleepFade = 1f
+        applyVolume()
         _sleepAt.value = null
         _sleepAtEndOfSong.value = false
         when {
@@ -1310,9 +1324,21 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             else -> {
                 _sleepAt.value = System.currentTimeMillis() + minutes * 60_000L
                 sleepJob = scope.launch {
-                    delay(minutes * 60_000L)
+                    delay(minutes * 60_000L - SleepFadeMs)
+                    // Down over the last half minute, slowly at first, so nobody is woken by the silence.
+                    val steps = (SleepFadeMs / 100).toInt()
+                    for (step in 1..steps) {
+                        val left = 1f - step / steps.toFloat()
+                        sleepFade = left * left * (3f - 2f * left)
+                        applyVolume()
+                        delay(100)
+                    }
                     if (_state.value.isPlaying) mpv.togglePause()
                     _sleepAt.value = null
+                    // The level comes back once it has stopped, ready for the morning.
+                    delay(400)
+                    sleepFade = 1f
+                    applyVolume()
                 }
             }
         }
@@ -1424,7 +1450,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     private companion object {
         /** How long a song waits for a lossless copy to be found before starting on YouTube's stream. */
-        const val LosslessLookupMs = 8_000L
         const val StallMs = 20_000L
         const val LosslessStallMs = 25_000L
         const val MaxRebuffers = 3
@@ -1439,5 +1464,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         const val MaxCushionSeconds = 12.0
         const val MaxFailuresInARow = 4
         const val RetryNoStreamMs = 3_000L
+        const val SleepFadeMs = 30_000L
     }
 }

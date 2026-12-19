@@ -140,7 +140,7 @@ fun Modifier.iosGlass(
             layerBlock = if (interactive) {
                 {
                     val press = highlight.pressProgress
-                    val lift = lerp(1f, 1f + 4.dp.toPx() / size.height, press)
+                    val lift = lerp(1f, 1f + 4.dp.toPx() / size.height.coerceAtLeast(1f), press)
                     scaleX = lift
                     scaleY = lift
                 }

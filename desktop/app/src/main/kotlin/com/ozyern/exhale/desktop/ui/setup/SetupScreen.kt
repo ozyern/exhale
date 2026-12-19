@@ -6,6 +6,7 @@
 package com.ozyern.exhale.desktop.ui.setup
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -107,6 +108,11 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.integrations.DesktopConnect
 import com.ozyern.exhale.desktop.player.DesktopPlayer
+import com.ozyern.exhale.desktop.ui.Doomsday as DoomsdayColors
+import com.ozyern.exhale.desktop.ui.DoomsdayBackdrop
+import com.ozyern.exhale.desktop.ui.glass.GlassDial
+import com.ozyern.exhale.desktop.ui.glass.LiquidSlider
+import com.ozyern.exhale.desktop.ui.settings.ThemeChoice
 import com.ozyern.exhale.desktop.ui.shell.ChromeNav
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +170,24 @@ private data class SetupPalette(
     val accentHover: Color,
 ) {
     companion object {
+        val Doomsday = SetupPalette(
+            light = false,
+            ground = DoomsdayColors.Canvas,
+            bloomA = Color.Transparent,
+            bloomB = Color.Transparent,
+            card = DoomsdayColors.Gunmetal.copy(alpha = 0.82f),
+            cardStroke = Color(0x24FFFFFF),
+            text = DoomsdayColors.Text,
+            secondary = DoomsdayColors.TextSecondary,
+            control = Color(0x12FFFFFF),
+            controlHover = Color(0x1CFFFFFF),
+            controlStroke = Color(0x16FFFFFF),
+            subtle = Color(0x0EFFFFFF),
+            accent = DoomsdayColors.Emerald,
+            onAccent = DoomsdayColors.OnEmerald,
+            accentHover = DoomsdayColors.Emerald.copy(alpha = 0.9f),
+        )
+
         fun of(light: Boolean, accentRgb: Int?): SetupPalette {
             val accent = Color(0xFF000000 or (accentRgb ?: 0x0067C0).toLong())
             return if (light) {
@@ -220,11 +244,12 @@ private val LocalPalette = staticCompositionLocalOf { SetupPalette.of(false, nul
  */
 @Composable
 fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () -> Unit) {
-    val palette = remember {
-        SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
+    var choices by remember { mutableStateOf(SetupChoices.from(AppSettings.current)) }
+    val palette = remember(choices.doomsday) {
+        if (choices.doomsday) SetupPalette.Doomsday
+        else SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
     }
     SideEffect { ChromeNav.lightCaption = palette.light }
-    var choices by remember { mutableStateOf(SetupChoices.from(AppSettings.current)) }
     var step by remember { mutableStateOf(SetupStep.Welcome) }
     var forward by remember { mutableStateOf(true) }
     val intro = remember { Animatable(0f) }
@@ -286,7 +311,13 @@ fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () ->
                 }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = card.value < 1f) { skipIntro() },
         ) {
-            Backdrop(palette)
+            Crossfade(choices.doomsday to choices.pureBlack, animationSpec = tween(700), label = "setup_ground") { (hall, black) ->
+                when {
+                    hall -> DoomsdayBackdrop(black, Modifier.fillMaxSize(), dim = 0.5f)
+                    black -> Box(Modifier.fillMaxSize().background(Color.Black))
+                    else -> Backdrop(palette)
+                }
+            }
             Text(
                 "Hi",
                 style = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 46.sp, color = palette.text),
@@ -762,10 +793,31 @@ private fun ComboBox(options: List<Pair<String, String>>, selected: String, onSe
 
 @Composable
 private fun LookStep(choices: SetupChoices, onChange: (SetupChoices) -> Unit) {
+    val palette = LocalPalette.current
+    ThemeChoice(choices.doomsday, { onChange(choices.copy(doomsday = it)) }, height = 168.dp)
+    Spacer(Modifier.height(8.dp))
+    ListRow("Pure black", "Exact black behind everything, for OLED screens", selected = false, onClick = { onChange(choices.copy(pureBlack = !choices.pureBlack)) }) {
+        Toggle(choices.pureBlack, { onChange(choices.copy(pureBlack = it)) })
+    }
     SectionLabel("Translucency")
     ListRow("Liquid glass", "Panels pick up the colour of what's behind them", selected = choices.liquidGlass, onClick = { onChange(choices.copy(liquidGlass = true)) }) { Radio(choices.liquidGlass) }
     Spacer(Modifier.height(2.dp))
     ListRow("Solid", "Plain panels. Lighter on older graphics cards", selected = !choices.liquidGlass, onClick = { onChange(choices.copy(liquidGlass = false)) }) { Radio(!choices.liquidGlass) }
+    if (choices.liquidGlass) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Clear", style = TextStyle(fontFamily = Body, fontSize = 12.sp, color = palette.secondary))
+            LiquidSlider(
+                value = choices.glassIntensity,
+                onValueChange = {
+                    GlassDial.preview(it)
+                    onChange(choices.copy(glassIntensity = it))
+                },
+                accent = palette.accent,
+                modifier = Modifier.weight(1f),
+            )
+            Text("Tinted", style = TextStyle(fontFamily = Body, fontSize = 12.sp, color = palette.secondary))
+        }
+    }
     SectionLabel("Window")
     ListRow("Moving background", "The artwork's colours drift slowly behind the app", selected = false, onClick = { onChange(choices.copy(animatedBackground = !choices.animatedBackground)) }) {
         Toggle(choices.animatedBackground, { onChange(choices.copy(animatedBackground = it)) })

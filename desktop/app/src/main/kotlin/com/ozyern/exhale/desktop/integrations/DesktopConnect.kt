@@ -249,9 +249,9 @@ object DesktopConnect {
     }
 
     /** "Continue on phone": the phone takes over this queue where it is, and this PC pauses. */
-    fun handOffToPhone(): Boolean {
+    fun handOffToPhone(to: String? = null): Boolean {
         val player = player ?: return false
-        val id = _connected.value.firstOrNull() ?: return false
+        val id = to?.takeIf { it in _connected.value } ?: _connected.value.firstOrNull() ?: return false
         val state = player.state.value
         if (state.current == null) return false
         host?.send(

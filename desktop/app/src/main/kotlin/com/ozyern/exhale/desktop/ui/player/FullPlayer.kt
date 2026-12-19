@@ -5,7 +5,17 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.platform.LocalDensity
+import com.ozyern.exhale.desktop.ui.rememberDragReorder
+import com.ozyern.exhale.desktop.ui.reorderHandle
+import com.ozyern.exhale.desktop.ui.reorderable
+import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
+import com.ozyern.exhale.desktop.ui.glass.pageGlass
+import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.unit.sp
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import com.ozyern.exhale.desktop.data.DesktopPrefs
@@ -149,6 +159,10 @@ import com.ozyern.exhale.desktop.ui.FluidArtwork
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.LocalNavigator
 import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.ui.OptionsHeader
+import com.ozyern.exhale.desktop.ui.OptionsMenu
+import com.ozyern.exhale.desktop.ui.OptionsMenuRow
+import com.ozyern.exhale.desktop.ui.OptionsMenuSetting
 import com.ozyern.exhale.desktop.ui.PlayPauseIcon
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.fluidBackgroundAvailable
@@ -288,7 +302,8 @@ fun FullPlayer(
         }
     }
 
-    CompositionLocalProvider(LocalPlayerActive provides active) {
+    val ground = rememberLayerBackdrop()
+    CompositionLocalProvider(LocalPlayerActive provides active, LocalPageBackdrop provides ground.takeUnless { videoMode }) {
     Box(
         Modifier
             .fillMaxSize()
@@ -333,7 +348,7 @@ fun FullPlayer(
         if (videoMode) {
             Box(Modifier.fillMaxSize().background(Color.Black))
         } else {
-            PlayerBackground(song.thumbnail, colors, settings, paused = !active || !state.isPlaying)
+            Box(Modifier.fillMaxSize().recordBackdrop(ground)) { PlayerBackground(song.thumbnail, colors, settings, paused = !active || !state.isPlaying) }
         }
 
         Column(Modifier.fillMaxSize().padding(top = LocalTitleBarHeight.current)) {
@@ -402,17 +417,7 @@ fun FullPlayer(
             }
         }
 
-        AnimatedVisibility(visible = menuOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(140))) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { menuOpen = false } })
-        }
-        AnimatedVisibility(
-            visible = menuOpen,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp + LocalTitleBarHeight.current, end = 28.dp),
-            enter = fadeIn(tween(160)) + scaleIn(spring(0.72f, 420f), initialScale = 0.86f, transformOrigin = TransformOrigin(1f, 0f)),
-            exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.92f, transformOrigin = TransformOrigin(1f, 0f)),
-        ) {
-            PlayerMenu(song, state, player, onDismiss = { menuOpen = false })
-        }
+        PlayerMenu(song, state, player, expanded = menuOpen, onDismiss = { menuOpen = false })
         AnimatedVisibility(
             visible = syncShownAt > 0L,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp + LocalTitleBarHeight.current),
@@ -460,13 +465,13 @@ private fun SplitPlayer(
         val columnWidth = (maxWidth * (1f / (1f + 1.15f * panelFraction)) - 24.dp).coerceIn(300.dp, 560.dp)
         // What sits under the cover — title, progress, transport, volume, the row of panel buttons —
         // needs about 360dp.
-        val art = minOf(columnWidth, maxHeight - 360.dp).coerceIn(200.dp, 560.dp)
+        val art = minOf(columnWidth, maxHeight - 376.dp).coerceIn(200.dp, 560.dp)
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             if (lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = true)
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 // Title, progress, controls and volume line up under the cover, as the Music app sets them.
-                NowPlayingColumn(state, player, art, art, dismissGesture, onArtworkBounds, artworkAlpha, panel, onToggle, onMore)
+                NowPlayingColumn(state, player, art, art, dismissGesture, onArtworkBounds, artworkAlpha, panel, onToggle, onMore, lyrics, position, lyricOffset)
             }
             if (!lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = false)
         }
@@ -613,9 +618,8 @@ private fun FullScreenLyrics(
 private fun SyncToast(offsetMs: Long) {
     Row(
         Modifier
+            .pageGlass(CircleShape)
             .clip(CircleShape)
-            .background(Color(0xE6141116))
-            .border(0.7.dp, Color.White.copy(alpha = 0.12f), CircleShape)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -704,12 +708,25 @@ private fun NowPlayingColumn(
     panel: PlayerPanel,
     onToggle: (PlayerPanel) -> Unit,
     onMore: () -> Unit,
+    lyrics: Lyrics?,
+    position: State<Long>,
+    lyricOffset: Long,
 ) {
     val song = state.current ?: return
     val settings = LocalSettings.current
     val videoMode by player.videoMode.collectAsState()
     Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
-        Artwork(song, art, playing = state.isPlaying || state.isLoading, modifier = dismissGesture, onBounds = onArtworkBounds, alpha = artworkAlpha)
+        Box {
+            Artwork(song, art, playing = state.isPlaying || state.isLoading, modifier = dismissGesture, onBounds = onArtworkBounds, alpha = artworkAlpha)
+            BestPartButton(
+                song.id,
+                (state.durationSeconds * 1000).toLong(),
+                lyrics,
+                position,
+                player::seekTo,
+                Modifier.align(Alignment.BottomEnd).padding(14.dp).reveal(0.7f, 12.dp),
+            )
+        }
 
         Spacer(Modifier.height(26.dp))
 
@@ -769,10 +786,20 @@ private fun NowPlayingColumn(
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(6.dp))
+        LyricTicker(
+            lyrics.takeIf { panel != PlayerPanel.Lyrics && LocalPlayerActive.current },
+            position,
+            lyricOffset,
+            onOpen = { onToggle(PlayerPanel.Lyrics) },
+            modifier = Modifier.reveal(0.48f, 20.dp),
+        )
+        Spacer(Modifier.height(6.dp))
         Column(Modifier.reveal(0.5f, 20.dp)) { ProgressSection(state, player, settings) }
         Spacer(Modifier.height(4.dp))
-        Box(Modifier.reveal(0.56f, 22.dp)) { TransportRow(state, player) }
+        Box(Modifier.fillMaxWidth().reveal(0.56f, 22.dp)) {
+            Box(Modifier.align(Alignment.Center)) { TransportRow(state, player) }
+        }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.reveal(0.62f, 22.dp)) { VolumeRow(state, player) }
         Spacer(Modifier.height(18.dp))
@@ -791,6 +818,15 @@ private fun NowPlayingColumn(
         state.error?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
+            Text(
+                "Copy details",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.75f),
+                modifier = Modifier.clip(CircleShape).clickable {
+                    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(com.ozyern.exhale.desktop.player.StreamLog.text()), null) }
+                }.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
         }
     }
 }
@@ -918,8 +954,8 @@ private fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings:
     )
     Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { QualityBadge(state, settings) }
-        Text("-" + formatTime(duration - shown), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { QualityBadge(state, player, settings) }
+        Text(if (duration > 0) "-" + formatTime(duration - shown) else "--:--", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
     }
 }
 
@@ -936,47 +972,34 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
         restHeight = 5.dp,
         modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
     )
-    Text("-" + formatTime(duration - elapsed), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+    Text(if (duration > 0) "-" + formatTime(duration - elapsed) else "--:--", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
 }
 
 /**
  * The line under the scrubber, as the reference design writes it: a glyph and a word in the scrubber's own
  * grey, no chip, no outline box. Lossless and Spatial Audio appear side by side when active.
- * Tapping the Lossless badge opens the AudioQualityFlyout: the format mpv verified and the source it came from.
+ * Clicking it opens what the audio engine measures, and the choice of where the song plays from.
  */
 @Composable
-private fun QualityBadge(state: PlayerState, settings: Settings) {
+private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Settings) {
     val output by AudioOutputStatus.state.collectAsState()
     val spatial = settings.spatialAudio != "OFF" && output?.isSurround == true
     val immersive = state.immersive
     val ink = Color.White.copy(alpha = 0.6f)
     var showQualityInfo by remember { mutableStateOf(false) }
 
+    Box {
+    AudioInfoMenu(state, player, showQualityInfo, onDismiss = { showQualityInfo = false })
     Row(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(remember { MutableInteractionSource() }, indication = null) { showQualityInfo = !showQualityInfo }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (state.isLossless) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { showQualityInfo = !showQualityInfo }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    // The Android player's badge: its glyph, its type, its light sweeping the words.
-                    LosslessQualityBadge(hiRes = state.isHiRes, ink = Color.White, playing = state.isPlaying)
-                }
-
-                if (showQualityInfo) {
-                    AudioQualityFlyout(
-                        state = state,
-                        onDismiss = { showQualityInfo = false },
-                    )
-                }
-            }
-        }
+        // The Android player's badge: its glyph, its type, its light sweeping the words.
+        if (state.isLossless) LosslessQualityBadge(hiRes = state.isHiRes, ink = Color.White, playing = state.isPlaying)
 
         if (immersive != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1015,6 +1038,7 @@ private fun QualityBadge(state: PlayerState, settings: Settings) {
                 maxLines = 1,
             )
         }
+    }
     }
 }
 
@@ -1365,31 +1389,79 @@ private fun QueuePanel(state: PlayerState, player: DesktopPlayer, modifier: Modi
                 )
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).edgeFade()) {
-            itemsIndexed(state.queue, key = { i, song -> "$i:${song.id}" }) { i, song ->
-                QueueRow(
-                    song,
-                    current = i == state.index,
-                    past = i < state.index,
-                    playing = state.isPlaying,
-                    onRemove = { player.removeFromQueue(i) },
-                    onClick = { player.skipTo(i) },
-                )
+        Box(Modifier.weight(1f)) {
+            val reorder = rememberDragReorder(player::moveInQueue)
+            var removed by remember { mutableStateOf<Pair<Int, SongItem>?>(null) }
+            LaunchedEffect(removed) {
+                if (removed != null) {
+                    delay(5_000)
+                    removed = null
+                }
+            }
+            // A song can be in the queue twice, so a row is its song and which time round it is.
+            val keys = remember(state.queue) {
+                val seen = HashMap<String, Int>()
+                state.queue.map { song -> "${song.id}#${seen.merge(song.id, 1, Int::plus)}" }
+            }
+            val rowHeight = with(LocalDensity.current) { QueueRowHeight.toPx() }
+            LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 44.dp), modifier = Modifier.fillMaxSize().edgeFade()) {
+                itemsIndexed(state.queue, key = { i, _ -> keys[i] }) { i, song ->
+                    val key = keys[i]
+                    QueueRow(
+                        song,
+                        current = i == state.index,
+                        past = i < state.index,
+                        playing = state.isPlaying,
+                        onRemove = {
+                            removed = i to song
+                            player.removeFromQueue(i)
+                        },
+                        onClick = { player.skipTo(i) },
+                        modifier = (if (reorder.dragged == key) Modifier else Modifier.animateItem()).reorderable(reorder, key),
+                        handle = Modifier.reorderHandle(reorder, key, i, state.queue.lastIndex, rowHeight),
+                    )
+                }
+            }
+            AnimatedContent(
+                removed,
+                transitionSpec = { (fadeIn(tween(180)) + slideInVertically(spring(0.75f, 400f)) { it }) togetherWith (fadeOut(tween(160)) + slideOutVertically(tween(200)) { it }) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                label = "queue_undo",
+            ) { gone ->
+                if (gone != null) {
+                    Row(Modifier.widthIn(max = 380.dp).pageGlass(CircleShape).padding(start = 18.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Removed “${gone.second.title}”", fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(
+                            "Undo",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 8.dp).clip(CircleShape).clickable {
+                                player.insertInQueue(gone.first, gone.second)
+                                removed = null
+                            }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+private val QueueRowHeight = 60.dp
+
 @Composable
-private fun QueueRow(song: SongItem, current: Boolean, past: Boolean, playing: Boolean, onRemove: () -> Unit, onClick: () -> Unit) {
+private fun QueueRow(song: SongItem, current: Boolean, past: Boolean, playing: Boolean, onRemove: () -> Unit, onClick: () -> Unit, modifier: Modifier, handle: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
+            .height(QueueRowHeight)
             .clip(shape)
             .background(if (current) Color.White.copy(alpha = 0.14f) else if (hovered) Color.White.copy(alpha = 0.07f) else Color.Transparent)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1427,12 +1499,13 @@ private fun QueueRow(song: SongItem, current: Boolean, past: Boolean, playing: B
                 )
             }
         }
+        Box(handle.graphicsLayer { alpha = if (hovered) 1f else 0.45f })
     }
 }
 
-/** The player menu, as a card off the More button. */
+/** The player's ⋯: the song's menu, with the sleep timer, spatial audio, sound and speed opening in place. */
 @Composable
-internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlayer, onDismiss: () -> Unit) {
+internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlayer, expanded: Boolean, onDismiss: () -> Unit) {
     val settings = LocalSettings.current
     val sleepAt by player.sleepTimerEndsAt.collectAsState()
     val sleepAtEndOfSong by player.sleepAtEndOfSong.collectAsState()
@@ -1446,89 +1519,52 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
     val link = "https://music.youtube.com/watch?v=${song.id}"
     val shareLink = com.ozyern.exhale.desktop.data.ShareLinks.song(song.id)
 
-    val colors by rememberArtworkColors(song.thumbnail.resizedThumbnail(120))
-    val wash = (colors.firstOrNull() ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.34f)
     val nav = LocalNavigator.current
     val linkedArtist = song.artists.firstOrNull { it.id != null }
 
-    // The Music app's menu on macOS 27, as the song menu elsewhere in the app is (see MacMenu): the song
-    // at the head, then groups parted by hairlines, rows that fill with the accent under the pointer.
-    // The settings among them show where they stand in grey and open their control in place when
-    // clicked. It was a 384-wide coloured card of big tiles and always-open segmented controls.
     var open by remember { mutableStateOf<String?>(null) }
     val toggle: (String) -> Unit = { key -> open = if (open == key) null else key }
-    Column(
-        Modifier
-            .width(300.dp)
-            .heightIn(max = 640.dp)
-            // The same panel as every other ⋯ menu (the Android app's menu, sized for a pointer).
-            .shadow(28.dp, com.ozyern.exhale.desktop.ui.OptionsMenuStyle.Shape)
-            .clip(com.ozyern.exhale.desktop.ui.OptionsMenuStyle.Shape)
-            .background(com.ozyern.exhale.desktop.ui.OptionsMenuStyle.PanelFill.copy(alpha = 0.96f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), com.ozyern.exhale.desktop.ui.OptionsMenuStyle.Shape)
-            .pointerInput(Unit) { detectTapGestures { } }
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp, vertical = 8.dp)
-            .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 600f)),
-    ) {
-        Row(Modifier.padding(start = 7.dp, end = 7.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                song.thumbnail.resizedThumbnail(120),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f)),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(song.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artists.joinToString { it.name }, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                state.streamInfo?.let { Text(it, fontSize = 11.sp, color = Color.White.copy(alpha = 0.4f), maxLines = 1) }
-            }
+    LaunchedEffect(expanded) { if (!expanded) open = null }
+    OptionsMenu(expanded = expanded, onDismiss = onDismiss, width = 264.dp) {
+        val favorite = remember(song.id) { DesktopPrefs.isFavorite(song.id) }
+        OptionsHeader(favorite) {
+            DesktopPrefs.toggleFavorite(song)
+            onDismiss()
         }
-
         // Only offered when YouTube actually has a video of this — an official video, a live take.
         val videoAvailable by player.videoAvailable.collectAsState()
         val watching by player.videoMode.collectAsState()
         if (videoAvailable || watching) {
-            com.ozyern.exhale.desktop.ui.MenuDivider()
-            com.ozyern.exhale.desktop.ui.MacMenuRow(if (watching) NavIcons.New else NavIcons.Image, if (watching) "Switch to Audio" else "Switch to Video") {
+            OptionsMenuRow(if (watching) "Switch to audio" else "Switch to video", if (watching) NavIcons.New else NavIcons.Image) {
                 player.setVideoMode(!watching)
                 onDismiss()
             }
         }
 
-        com.ozyern.exhale.desktop.ui.MenuDivider()
-        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Radio, "Create Station") {
+        OptionsMenuRow("Start radio", NavIcons.Radio) {
             player.startRadio(song)
             onDismiss()
         }
-        val favorite = remember(song.id) { DesktopPrefs.isFavorite(song.id) }
-        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Star, if (favorite) "Undo Favorite" else "Favorite") {
-            DesktopPrefs.toggleFavorite(song)
-            onDismiss()
-        }
-
+        com.ozyern.exhale.desktop.ui.DownloadRow(listOf(song), onDismiss)
         if (nav != null && (linkedArtist != null || song.album != null)) {
-            com.ozyern.exhale.desktop.ui.MenuDivider()
             song.album?.let { album ->
-                com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Library, "Go to Album") {
+                OptionsMenuRow("Go to album", NavIcons.Library) {
                     nav.openAlbum(album.id, album.name, song.thumbnail)
                     onDismiss()
                 }
             }
             linkedArtist?.let { artist ->
-                com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Artists, "Go to Artist") {
+                OptionsMenuRow("Go to artist", NavIcons.Artists) {
                     nav.openArtist(artist.id!!, artist.name, null)
                     onDismiss()
                 }
             }
         }
 
-        com.ozyern.exhale.desktop.ui.MenuDivider()
         val remaining = sleepAt?.let { ((it - now) / 1000).coerceAtLeast(0) }
-        SettingRow(
+        OptionsMenuSetting(
+            "Sleep timer",
             NavIcons.Moon,
-            "Sleep Timer",
             when {
                 sleepAtEndOfSong -> "End of Song"
                 remaining != null -> formatTime(remaining.toDouble())
@@ -1552,9 +1588,9 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
             }
         }
         val modes = listOf("OFF" to "Off", "SURROUND_51" to "5.1", "SURROUND_71" to "7.1")
-        SettingRow(
+        OptionsMenuSetting(
+            "Spatial audio",
             NavIcons.Surround,
-            "Spatial Audio",
             modes.firstOrNull { it.first == settings.spatialAudio }?.second ?: "Off",
             open == "spatial",
             { toggle("spatial") },
@@ -1565,9 +1601,9 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
         }
         // One tap to a different sound, as on Android: the record-speed presets, with 8D beside them.
         val presets = com.ozyern.exhale.desktop.player.AudioEffects.SoundPresets
-        SettingRow(
-            TransportIcons.Equalizer,
+        OptionsMenuSetting(
             "Sound",
+            TransportIcons.Equalizer,
             listOfNotNull(
                 presets.firstOrNull { it.first == settings.soundPreset }?.second?.takeIf { settings.soundPreset != "NORMAL" },
                 "8D".takeIf { settings.eightD },
@@ -1584,114 +1620,28 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
             }
         }
         val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-        SettingRow(NavIcons.Speed, "Speed", "${settings.playbackSpeed}×", open == "speed", { toggle("speed") }) {
+        OptionsMenuSetting("Speed", NavIcons.Speed, "${settings.playbackSpeed}×", open == "speed", { toggle("speed") }) {
             Segmented(speeds.map { if (it == 1f) "1×" else "$it" }, speeds.indexOfFirst { it == settings.playbackSpeed }) { index ->
                 AppSettings.update { it.copy(playbackSpeed = speeds[index]) }
             }
         }
 
-        com.ozyern.exhale.desktop.ui.MenuDivider()
-        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Link, "Copy Link") {
+        OptionsMenuRow("Mini player", NavIcons.Split) {
+            com.ozyern.exhale.desktop.ui.floating.MiniPlayer.toggle()
+            onDismiss()
+        }
+        OptionsMenuRow("Copy link", NavIcons.Link) {
             runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(shareLink), null) }
             onDismiss()
         }
-        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.OpenInNew, "Open in YouTube Music") {
+        OptionsMenuRow("Open in YouTube Music", NavIcons.OpenInNew) {
             runCatching { Desktop.getDesktop().browse(URI(link)) }
             onDismiss()
         }
-        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Headphones, if (DolbyAccess.isInstalled) "Open Dolby Access" else "Get Dolby Access") {
+        OptionsMenuRow(if (DolbyAccess.isInstalled) "Open Dolby Access" else "Get Dolby Access", NavIcons.Headphones) {
             DolbyAccess.open()
             onDismiss()
         }
-    }
-}
-
-/**
- * A setting in the menu: its name, where it stands in grey at the right, and a chevron that turns as
- * its control opens beneath it in place.
- */
-@Composable
-private fun SettingRow(icon: ImageVector, label: String, value: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val turn by animateFloatAsState(if (expanded) 90f else 0f, spring(dampingRatio = 0.8f, stiffness = 600f), label = "menu_setting_turn")
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(26.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (hovered) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                .hoverable(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onToggle)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(9.dp))
-            Text(label, fontSize = 13.sp, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
-            Text(value, fontSize = 12.sp, color = Color.White.copy(alpha = 0.45f), maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Text("›", fontSize = 14.sp, color = Color.White.copy(alpha = 0.45f), modifier = Modifier.graphicsLayer { rotationZ = turn })
-        }
-        if (expanded) {
-            Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) { content() }
-        }
-    }
-}
-
-/** One of the four tiles across the top of the sheet. */
-@Composable
-private fun RowScope.QuickTile(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by pressScale(pressed, hovered, pressedScale = 0.94f, hoverScale = 1.03f)
-    val fill by animateColorAsState(if (hovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f), tween(160), label = "quick_tile_fill")
-    Column(
-        Modifier
-            .weight(1f)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(18.dp))
-            .background(fill)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** A titled group: the setting's name and where it stands, with its control under it. */
-@Composable
-private fun MenuCard(icon: ImageVector, label: String, value: String, content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 5.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-            AnimatedContent(
-                targetState = value,
-                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
-                label = "menu_card_value",
-            ) { shown ->
-                Text(shown, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-            }
-        }
-        content()
     }
 }
 
@@ -1703,26 +1653,5 @@ private fun MenuCard(icon: ImageVector, label: String, value: String, content: @
 private fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     // The Android app's liquid glass segmented control: click a segment, or drag the pill along.
     com.ozyern.exhale.desktop.ui.glass.LiquidSegmented(labels, selected, onSelect, accent = MaterialTheme.colorScheme.primary, fill = true)
-}
-
-@Composable
-private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = Color.White)
-    }
 }
 

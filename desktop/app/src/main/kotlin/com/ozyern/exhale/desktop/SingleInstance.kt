@@ -8,6 +8,7 @@ package com.ozyern.exhale.desktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.InetAddress
@@ -30,7 +31,7 @@ object SingleInstance {
     private var lock: FileLock? = null
 
     private val _showRequests = MutableStateFlow(0)
-    /** Bumped each time another start asked this window to show itself. */
+    /** Bumped each time this window is asked to show itself. */
     val showRequests: StateFlow<Int> = _showRequests.asStateFlow()
 
     /** True when this is the only Exhale running (and now holds the lock). */
@@ -52,6 +53,9 @@ object SingleInstance {
         }.getOrDefault(true) // If the lock itself fails, never stop Exhale from starting.
     }
 
+    /** The same request from inside this Exhale: the tray's panel and the mini player. */
+    fun requestShow() = _showRequests.update { it + 1 }
+
     /** Asks the running Exhale to bring its window forward. */
     fun showRunning() {
         runCatching {
@@ -71,7 +75,7 @@ object SingleInstance {
                     client.use {
                         it.soTimeout = 1_000
                         val line = it.getInputStream().bufferedReader().readLine()
-                        if (line?.trim() == "show") _showRequests.value++
+                        if (line?.trim() == "show") requestShow()
                     }
                 }
             }

@@ -101,6 +101,7 @@ import com.ozyern.exhale.desktop.ui.Motion
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.formatTime
+import com.ozyern.exhale.desktop.ui.glass.GlassHost
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import kotlinx.coroutines.delay
@@ -170,6 +171,7 @@ fun VideoControlsOverlay(bounds: State<Rectangle?>, state: PlayerState, player: 
             }
         }
 
+        GlassHost(solid = true) {
         var lastMoved by remember { mutableLongStateOf(System.currentTimeMillis()) }
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val chromeInteraction = remember { MutableInteractionSource() }
@@ -317,20 +319,8 @@ fun VideoControlsOverlay(bounds: State<Rectangle?>, state: PlayerState, player: 
                 }
             }
 
-            // The menu belongs in this window: one drawn in the app's own would be behind the picture.
-            if (menuOpen) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .pointerInput(Unit) { detectTapGestures { menuOpen = false } },
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(Modifier.padding(end = 28.dp).pointerInput(Unit) { detectTapGestures { } }) {
-                        PlayerMenu(song, state, player, onDismiss = { menuOpen = false })
-                    }
-                }
-            }
+            PlayerMenu(song, state, player, expanded = menuOpen, onDismiss = { menuOpen = false })
+        }
         }
     }
 }

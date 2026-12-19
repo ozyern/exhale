@@ -323,7 +323,7 @@ private fun BarButton(icon: ImageVector, description: String, enabled: Boolean =
 /** Shuffle and repeat: the accent, on a soft disc of it, while they're on. */
 @Composable
 private fun BarToggle(icon: ImageVector, description: String, active: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val accent = com.ozyern.exhale.desktop.ui.AppleColors.Accent
+    val accent = MaterialTheme.colorScheme.primary
     val lit by animateFloatAsState(if (active) 1f else 0f, tween(180), label = "bar_toggle")
     Box(
         Modifier

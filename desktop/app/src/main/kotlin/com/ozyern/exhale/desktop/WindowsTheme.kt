@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop
 
+import com.sun.jna.Function
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -39,6 +40,10 @@ object WindowsTheme {
     fun appsUseLightTheme(): Boolean =
         dword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme") == 1
 
+    /** The taskbar and its flyouts in light mode, a separate switch from the apps'. */
+    fun systemUsesLightTheme(): Boolean =
+        dword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "SystemUsesLightTheme") == 1
+
     /** The accent colour as 0xRRGGBB, or null. Windows stores it as ABGR. */
     fun accentRgb(): Int? {
         val abgr = dword("Software\\Microsoft\\Windows\\DWM", "AccentColor") ?: return null
@@ -46,5 +51,12 @@ object WindowsTheme {
         val g = (abgr shr 8) and 0xFF
         val b = (abgr shr 16) and 0xFF
         return (r shl 16) or (g shl 8) or b
+    }
+
+    /** The Windows build number, which Java's own version string leaves out. */
+    val build: Int? by lazy {
+        val number = IntByReference()
+        runCatching { Function.getFunction("ntdll", "RtlGetNtVersionNumbers").invokeVoid(arrayOf(IntByReference(), IntByReference(), number)) }.getOrNull()
+            ?.let { number.value and 0xFFFF }
     }
 }

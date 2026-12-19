@@ -78,7 +78,11 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.appIcon
 import com.ozyern.exhale.desktop.data.AppInfo
+import com.ozyern.exhale.desktop.WindowsTheme
 import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.data.UpdateChecker
+import com.ozyern.exhale.desktop.integrations.DesktopConnect
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.ui.Motion
@@ -173,7 +177,7 @@ private const val SecretTapCount = 7
  * then cards side by side for who made it, this build, what it's built on, and the licence.
  */
 @Composable
-internal fun AboutPage(onOpenUpdates: () -> Unit, progress: () -> Float) {
+internal fun AboutPage(onOpenUpdates: () -> Unit, onOpen: (String) -> Unit, progress: () -> Float) {
     var showEgg by remember { mutableStateOf(false) }
     val output by AudioOutputStatus.state.collectAsState()
     val facts = remember(output) {
@@ -191,56 +195,49 @@ internal fun AboutPage(onOpenUpdates: () -> Unit, progress: () -> Float) {
 
     if (showEgg) ExhaleBreathingEgg(onDismiss = { showEgg = false })
 
-    Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        AboutHero(facts, onSecretUnlocked = { showEgg = true }, modifier = Modifier.feedIntro(0f, progress))
-        Spacer(Modifier.height(8.dp))
-        AboutActions(facts, onOpenUpdates, Modifier.feedIntro(0.6f, progress))
-        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SpecTable(facts, Modifier.feedIntro(1.2f, progress))
-            MakerCard(Modifier.feedIntro(1.6f, progress))
+    val settings = LocalSettings.current
+    val connected by DesktopConnect.connected.collectAsState()
+    val paired by DesktopConnect.devices.collectAsState()
+    val update by UpdateChecker.available.collectAsState()
+    val cache = rememberCacheSize()
+    var taps by remember { mutableIntStateOf(0) }
+
+    Column(Modifier.widthIn(max = 780.dp).fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReleaseHero(
+            title = "Exhale",
+            status = update?.let { "Exhale ${it.tag.trimStart('v', 'V')} is available" } ?: "For Windows. Music, exhaled.",
+            badge = "${facts.version} (${facts.commit})",
+            onBadge = {
+                if (++taps >= SecretTapCount) {
+                    taps = 0
+                    showEgg = true
+                }
+            },
+            onClick = onOpenUpdates,
+        )
+        FactGrid(
+            listOf(
+                Fact("wave", "Audio pipeline", output?.let { listOfNotNull(it.sampleRate?.let { rate -> "${rate / 1000.0} kHz".replace(".0 ", " ") }, it.layout).joinToString(" · ") } ?: "Idle", output?.let { if (it.exclusive) "libmpv, WASAPI exclusive" else "libmpv, WASAPI shared" } ?: "libmpv, WASAPI") { onOpen("player") },
+                Fact(
+                    "streams",
+                    "Sources",
+                    "${listOf(settings.preferLossless, settings.saavnStreaming, settings.saavnFallbackToYouTube || !settings.saavnStreaming).count { it }} on",
+                    listOfNotNull("Lossless".takeIf { settings.preferLossless }, "JioSaavn".takeIf { settings.saavnStreaming }, "YouTube Music".takeIf { settings.saavnFallbackToYouTube || !settings.saavnStreaming }).joinToString(),
+                ) { onOpen("player") },
+                connectFact(connected, paired.size) { onOpen("devices") },
+                Fact("storage", "Artwork cache", cache ?: "…", "of ${settings.imageCacheMb} MB") { onOpen("storage") },
+                Fact("model", "This PC", "${System.getProperty("os.name")}, ${facts.architecture}", listOfNotNull(WindowsTheme.build?.let { "Build $it" }, facts.graphics).joinToString(" · ")),
+                Fact("update", "Updates", if (update != null) "Available" else "Stable channel", if (settings.checkUpdates) "Checked when Exhale opens" else "Checked by hand", onOpenUpdates),
+            ),
+            Modifier.feedIntro(0.6f, progress),
+        )
+        AboutActions(facts, onOpenUpdates, Modifier.padding(top = 4.dp).feedIntro(0.9f, progress))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            MakerCard(Modifier.feedIntro(1.2f, progress))
+            SpecTable(facts, Modifier.feedIntro(1.6f, progress))
             StackCard(Modifier.feedIntro(2.0f, progress))
             LicenceCard(Modifier.feedIntro(2.4f, progress))
         }
-    }
-}
-
-/**
- * Who this is, the way a desktop says it: the mark, the name, the version, centred and quiet. No
- * banner, no aurora — what someone opens this page for is the version number and a way to check for
- * a newer one, and everything else here is in the way of that.
- */
-@Composable
-private fun AboutHero(facts: BuildFacts, onSecretUnlocked: () -> Unit, modifier: Modifier = Modifier) {
-    var taps by remember { mutableIntStateOf(0) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(118.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    taps++
-                    if (taps >= SecretTapCount) {
-                        taps = 0
-                        onSecretUnlocked()
-                    }
-                },
-        ) {
-            Image(appIcon, contentDescription = null, modifier = Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.height(14.dp))
-        Text("Exhale", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Version ${facts.version} (${facts.commit})",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

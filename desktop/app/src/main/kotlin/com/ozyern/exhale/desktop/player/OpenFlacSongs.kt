@@ -27,6 +27,15 @@ object OpenFlacSongs {
         duration = track.durationSeconds,
     )
 
+    /** A FLAC file in one of the music folders, played straight from the disk. */
+    fun songForFile(track: LosslessTrack) = SongItem(
+        id = Prefix + track.url,
+        title = track.title,
+        artists = listOfNotNull(track.artist?.let { Artist(name = it, id = null) }),
+        thumbnail = "",
+        duration = track.durationSeconds?.toInt(),
+    )
+
     /** The file itself, for mpv to open — or null when [id] isn't a FLAC song. */
     fun streamFor(id: String): ResolvedStream? {
         if (!isFlacId(id)) return null

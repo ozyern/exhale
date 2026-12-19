@@ -21,7 +21,12 @@ kotlin {
         kotlin.srcDir("../../feature/lyrics/domain/src/commonMain/kotlin")
         kotlin.srcDir("../../feature/lyrics/data/src/commonMain/kotlin")
         kotlin.srcDir("../../feature/lyrics/data/src/jvmMain/kotlin")
-        kotlin.exclude("**/providers/TextNormalization.kt", "**/providers/TextNormalization.jvm.kt")
+        // How search reads titles and orders results: the Android app's own ranking.
+        kotlin.srcDir("../../feature/search/domain/src/commonMain/kotlin")
+        // Where a song's best part is: the Android app's own arithmetic, without its Android half.
+        kotlin.srcDir("../../app/src/main/kotlin/com/ozyern/exhale/bestpart")
+        kotlin.exclude("**/BestParts.kt")
+        kotlin.exclude("**/search/SearchHistory*.kt", "**/search/SearchSuggestionPolicy.kt", "**/providers/TextNormalization.kt", "**/providers/TextNormalization.jvm.kt")
     }
 }
 
@@ -115,7 +120,19 @@ val writeBuildInfo = tasks.register("writeBuildInfo") {
     }
 }
 sourceSets.main { resources.srcDir(buildInfoDir) }
-tasks.named("processResources") { dependsOn(writeBuildInfo) }
+tasks.named<ProcessResources>("processResources") {
+    dependsOn(writeBuildInfo)
+    // The settings icons and theme pictures are the Android app's own files, so the two never drift apart.
+    val android = rootProject.file("../app/src/main/res")
+    from(android.resolve("drawable")) {
+        include("glyph_*.xml")
+        into("glyphs")
+    }
+    from(android.resolve("drawable-nodpi")) {
+        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "theme_icon_dark.webp", "welcome_icon_doomsday.webp")
+        into("artwork")
+    }
+}
 
 tasks.test {
     // The smoke test hits YouTube and plays audio (muted); opt in with EXHALE_SMOKE=1, or with

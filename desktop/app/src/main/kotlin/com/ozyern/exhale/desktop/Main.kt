@@ -54,8 +54,11 @@ import com.ozyern.exhale.desktop.ui.ExhaleTheme
 import com.ozyern.exhale.desktop.ui.LocalWindowState
 import com.ozyern.exhale.desktop.ui.ThemeSeed
 import com.ozyern.exhale.desktop.ui.account.SignInBrowser
+import com.ozyern.exhale.desktop.ui.floating.ExhaleTray
+import com.ozyern.exhale.desktop.ui.floating.MiniPlayer
+import com.ozyern.exhale.desktop.ui.floating.MiniPlayerWindow
+import com.ozyern.exhale.desktop.ui.floating.TaskbarControls
 import com.ozyern.exhale.desktop.ui.shell.ExhaleTitleBar
-import com.ozyern.exhale.desktop.ui.shell.ExhaleTray
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import com.ozyern.exhale.desktop.ui.shell.ResizeHandles
 import com.ozyern.exhale.desktop.ui.shell.TitleBarHeight
@@ -105,7 +108,10 @@ fun main(args: Array<String>) {
     // YouTube is composed until it has finished (see [boot] below).
     val boot = kotlin.concurrent.thread(name = "exhale-boot", isDaemon = true) {
         StartupTrace.timed("content locale") { ContentLocale.apply() }
-        StartupTrace.timed("network proxy") { NetworkProxy.apply() }
+        StartupTrace.timed("network proxy") {
+            NetworkProxy.apply()
+            com.ozyern.exhale.desktop.player.IpFamily.install()
+        }
         StartupTrace.timed("saved account") { AccountSession.applySaved() }
         StartupTrace.mark("boot thread done")
     }
@@ -154,6 +160,7 @@ fun main(args: Array<String>) {
         LaunchedEffect(player) {
             player?.getOrNull()?.let {
                 Integrations.start(it, scope)
+                com.ozyern.exhale.desktop.player.Downloads.start()
                 // The phone's Wi-Fi link: always listening, so a paired phone connects by itself.
                 com.ozyern.exhale.desktop.integrations.DesktopConnect.start(it, scope)
                 // Listen Together rooms, shared with the Android app.
@@ -187,7 +194,14 @@ fun main(args: Array<String>) {
             if (AppSettings.current.closeToTray) windowVisible = false else closeApp()
         }
         if (settings.trayIcon || !windowVisible) {
-            ExhaleTray(player?.getOrNull(), onShow = { windowVisible = true }, onQuit = closeApp)
+            ExhaleTray(player?.getOrNull(), onShow = SingleInstance::requestShow, onQuit = closeApp)
+        }
+        val mini by MiniPlayer.open.collectAsState()
+        player?.getOrNull()?.takeIf { mini }?.let {
+            MiniPlayerWindow(it) {
+                MiniPlayer.close()
+                SingleInstance.requestShow()
+            }
         }
 
         Window(
@@ -206,7 +220,10 @@ fun main(args: Array<String>) {
             StartupTrace.mark("window composed")
             LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { StartupTrace.mark("first frame") } }
 
-            // Another start of Exhale asked for this window: show it, restore it, bring it forward.
+            player?.getOrNull()?.let { TaskbarControls(it, window) }
+
+            // The tray, the mini player or another start of Exhale asked for this window: show it,
+            // restore it, bring it forward.
             LaunchedEffect(Unit) {
                 SingleInstance.showRequests.collect { requests ->
                     if (requests == 0) return@collect
@@ -246,14 +263,19 @@ fun main(args: Array<String>) {
                 onDispose { }
             }
 
-            CompositionLocalProvider(LocalWindowState provides windowState, LocalTitleBarHeight provides TitleBarHeight) {
+            val away = remember { com.ozyern.exhale.desktop.ui.WindowAway { !windowVisible || windowState.isMinimized } }
+            CompositionLocalProvider(
+                LocalWindowState provides windowState,
+                LocalTitleBarHeight provides TitleBarHeight,
+                com.ozyern.exhale.desktop.ui.LocalWindowAway provides away,
+            ) {
                 ExhaleTheme(settings, artworkSeed) {
                     // Surface rather than a background modifier: it also sets LocalContentColor,
                     // without which any Text that doesn't pass a colour renders black.
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         Box(Modifier.fillMaxSize()) {
                             player?.fold(
-                                onSuccess = { ExhaleApp(it) },
+                                onSuccess = { com.ozyern.exhale.desktop.ui.glass.GlassHost { ExhaleApp(it) } },
                                 onFailure = { error -> PlayerUnavailable(error) },
                             )
                             ExhaleTitleBar(titleBar, windowState, onClose = closeWindow)
