@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.musicchem
 
+import com.ozyern.exhale.ui.component.dissolveUnderTopBar
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -208,7 +209,7 @@ fun MusicChemScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 overscrollEffect = heroZoom.listOverscroll(),
-                modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                modifier = Modifier.dissolveUnderTopBar().hazeSource(hazeState).heroPullZoom(heroZoom),
                 state = lazyListState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {

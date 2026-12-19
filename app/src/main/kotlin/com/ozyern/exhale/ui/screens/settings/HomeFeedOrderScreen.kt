@@ -4,6 +4,8 @@
  */
 package com.ozyern.exhale.ui.screens.settings
 
+import androidx.compose.ui.graphics.Color
+import com.ozyern.exhale.ui.component.groupedCard
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -135,8 +137,8 @@ fun HomeFeedOrderScreen(
         // cannot aim a drag at.
         titleAlpha = 1f,
         pageColor = AppTheme.colorScheme.background,
-    ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    ) { chrome ->
+    Column(modifier = chrome.contentModifier().fillMaxSize()) {
         Text(
             text = stringResource(R.string.home_feed_order_desc),
             style = AppTheme.typography.bodyMedium,
@@ -162,9 +164,9 @@ fun HomeFeedOrderScreen(
                     // the drop are both animated.
                     val elevation by animateDpAsState(if (dragging) 8.dp else 0.dp, label = "lift")
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = ContinuousRoundedRectangle(AppleTokens.Control),
-                        color = AppTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth().groupedCard(RowShape),
+                        shape = RowShape,
+                        color = Color.Transparent,
                         tonalElevation = elevation,
                         shadowElevation = elevation,
                     ) {
@@ -233,3 +235,5 @@ fun HomeFeedOrderScreen(
     }
     }
 }
+
+private val RowShape = ContinuousRoundedRectangle(20.dp)

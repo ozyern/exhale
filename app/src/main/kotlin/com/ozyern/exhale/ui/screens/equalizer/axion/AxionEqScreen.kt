@@ -1,5 +1,8 @@
 package com.ozyern.exhale.ui.screens.equalizer.axion
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.screens.settings.settingsLargeTitle
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -8,21 +11,14 @@ import com.ozyern.exhale.ui.ios.compat.SingleChoiceSegmentedButtonRow
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField as IosOutlinedTextField
 
 import androidx.compose.animation.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import androidx.compose.material3.*
-import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
+import com.ozyern.exhale.ui.ios.compat.Switch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +27,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
@@ -39,7 +34,6 @@ import com.ozyern.exhale.R
 import com.ozyern.exhale.eq.data.SavedEQProfile
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.backToMain
 import kotlin.math.abs
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import com.ozyern.exhale.ui.component.ScreenPage
@@ -92,10 +86,11 @@ fun AxionEqScreen(
         title = stringResource(R.string.exhale_equalizer),
         onBack = onBackClick,
         horizontalPadding = 16.dp,
+        largeTitle = settingsLargeTitle(stringResource(R.string.exhale_equalizer), 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
             IosSettingsGroup(items = listOf(IosSettingsItem(
-                icon = painterResource(R.drawable.equalizer),
+                icon = settingsGlyph(R.drawable.glyph_import),
                 title = { Text(stringResource(R.string.import_profile)) },
                 description = { Text(stringResource(if (isImporting) R.string.eq_import_progress else R.string.eq_import_description)) },
                 onClick = { if (!isImporting) importLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
@@ -103,23 +98,19 @@ fun AxionEqScreen(
             IosSettingsGroup(
                 items = listOf(
                     IosSettingsItem(
-                        icon = androidx.compose.ui.res.painterResource(R.drawable.equalizer),
+                        icon = settingsGlyph(R.drawable.glyph_mixer),
                         title = { Text(stringResource(R.string.eq_enable_title)) },
                         description = { Text(stringResource(R.string.eq_enable_summary)) },
                         trailingContent = {
                             Switch(
                                 checked = enabled,
                                 onCheckedChange = { viewModel.setEnabled(it) },
-                                thumbContent = {
-                                    SymbolIcon(symbol = if (enabled) sf("checkmark") else sf("xmark")
-                                        , contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize))
-                                }
                             )
                         },
                         onClick = { viewModel.setEnabled(!enabled) }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.equalizer),
+                        icon = settingsGlyph(R.drawable.glyph_spatial),
                         title = { Text(stringResource(R.string.spatial_audio)) },
                         description = { Text(stringResource(if (bitPerfect) R.string.spatial_audio_disabled_by_bit_perfect else R.string.spatial_audio_description)) },
                         trailingContent = {
@@ -383,7 +374,7 @@ private fun PresetSection(
                 Text(
                     text = title,
                     style = AppTheme.typography.titleSmall,
-                    color = AppTheme.colorScheme.primary,
+                    color = AppTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                 )
                 
@@ -533,8 +524,7 @@ private fun AdvancedEqMode(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(AppTheme.shapes.extraLarge)
-                .background(AppTheme.colorScheme.surfaceContainerLow)
+                .groupedCard(AppTheme.shapes.extraLarge)
                 .padding(vertical = 16.dp)
         ) {
             Row(

@@ -1627,7 +1627,7 @@ fun BottomSheetPlayer(
             defaultValue = com.ozyern.exhale.constants.PlayerArtworkStyle.CARD,
         )
         val coverStyle = coverArtworkStyle.coverStyle()
-        androidx.activity.compose.BackHandler(enabled = classicPages.showing) {
+        com.ozyern.exhale.ui.component.SheetBackHandler(enabled = classicPages.showing, sheet = state) {
             classicPages.value = PlayerInternalState.COVER
         }
         // Scrolling the queue down hides the controls and scrolling up brings them back, like V2.

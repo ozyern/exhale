@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.shape.CircleShape
@@ -92,7 +92,7 @@ fun LyricsSettingsScreen(navController: NavController) {
     SettingsPage(navController = navController, title = stringResource(R.string.lyrics), horizontalPadding = 16.dp) {
         IosSettingsGroup(title = stringResource(R.string.lyrics_animation_style), items = listOf(
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_lyrics_center),
                 title = { Text(lyricsStyleLabel(animationStyle)) },
                 description = { Text(stringResource(R.string.lyrics_centered_scroll_description)) },
                 onClick = { showStyleDialog = true },
@@ -102,21 +102,21 @@ fun LyricsSettingsScreen(navController: NavController) {
         if (animationStyle == LyricsAnimationStyle.FLAMINGO) {
             IosSettingsGroup(title = stringResource(R.string.lyrics_style_flamingo), items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_bright),
                     title = { Text(stringResource(R.string.flamingo_bright_singing_words)) },
                     description = { Text(stringResource(R.string.flamingo_bright_singing_words_desc)) },
                     trailingContent = { Switch(checked = brightSingingWords, onCheckedChange = onBrightSingingWordsChange) },
                     onClick = { onBrightSingingWordsChange(!brightSingingWords) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_swell),
                     title = { Text(stringResource(R.string.flamingo_word_swell)) },
                     description = { Text(stringResource(R.string.flamingo_word_swell_desc)) },
                     trailingContent = { Switch(checked = wordSwell, onCheckedChange = onWordSwellChange) },
                     onClick = { onWordSwellChange(!wordSwell) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_drop),
                     title = { Text(stringResource(R.string.flamingo_glow_color)) },
                     description = { Text(stringResource(R.string.flamingo_glow_color_desc)) },
                     trailingContent = {
@@ -138,21 +138,21 @@ fun LyricsSettingsScreen(navController: NavController) {
         val lockContext = androidx.compose.ui.platform.LocalContext.current
         IosSettingsGroup(title = "Lyrics outside the app", items = listOf(
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_lock),
                 title = { Text("Lyrics on the lock-screen music card") },
                 description = { Text("The line being sung shows on the media card in place of the artist") },
                 trailingContent = { Switch(checked = onMediaCard, onCheckedChange = setOnMediaCard) },
                 onClick = { setOnMediaCard(!onMediaCard) },
             ),
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_live),
                 title = { Text("Live Space lyrics (ColorOS / OxygenOS)") },
                 description = { Text("Publishes the whole song's timed lyrics for the lock-screen lyric page and the Live Alert capsule") },
                 trailingContent = { Switch(checked = liveSpace, onCheckedChange = setLiveSpace) },
                 onClick = { setLiveSpace(!liveSpace) },
             ),
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_phone_lock),
                 title = { Text("Lyrics screen over the lock screen") },
                 description = { Text(if (com.ozyern.exhale.playback.LockScreenLyrics.canShow(lockContext)) "Shown when the screen turns off while music plays" else "Needs \"Display over other apps\" — tap to allow") },
                 trailingContent = { Switch(checked = overlay, onCheckedChange = setOverlay) },
@@ -170,14 +170,14 @@ fun LyricsSettingsScreen(navController: NavController) {
                 },
             ),
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_eye),
                 title = { Text("Preview the lock-screen lyrics") },
                 onClick = { com.ozyern.exhale.playback.LockScreenLyrics.preview(lockContext) },
             ),
         ))
         IosSettingsGroup(title = "Lyrics sources", items = listOf(
             IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
+                icon = settingsGlyph(R.drawable.glyph_priority),
                 title = { Text("Provider order and availability") },
                 description = { Text("Drag to reorder sources and enable or disable each provider") },
                 onClick = { navController.navigate("settings/content/advanced") },
@@ -198,21 +198,21 @@ fun LyricsSettingsScreen(navController: NavController) {
             title = "Lyrics effects",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_highlight),
                     title = { Text(stringResource(R.string.lyrics_glow_effect)) },
                     description = { Text(stringResource(R.string.lyrics_glow_effect_desc)) },
                     trailingContent = { Switch(checked = glow, onCheckedChange = onGlowChange) },
                     onClick = { onGlowChange(!glow) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_blur),
                     title = { Text(stringResource(R.string.studio_lyrics_blur)) },
                     description = { Text(stringResource(R.string.studio_lyrics_blur_desc)) },
                     trailingContent = { Switch(checked = appleBlur, onCheckedChange = onAppleBlurChange) },
                     onClick = { onAppleBlurChange(!appleBlur) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_blur),
                     title = { Text(stringResource(R.string.standard_lyrics_blur)) },
                     description = { Text(stringResource(R.string.studio_lyrics_blur_desc)) },
                     trailingContent = { Switch(checked = standardBlur, onCheckedChange = onStandardBlurChange) },

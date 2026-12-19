@@ -23,7 +23,7 @@ class IosDesignTokensTest {
         assertEquals(ExhaleDesignTokens.Colors.AccentRed, light.accent)
         assertEquals(ExhaleDesignTokens.Colors.AccentRed, dark.accent)
         assertEquals(44f, IosMetrics.ListRowHeight.value)
-        assertEquals(26f, IosMetrics.GroupedCornerRadius.value)
+        assertEquals(24f, IosMetrics.GroupedCornerRadius.value)
     }
 
     @Test

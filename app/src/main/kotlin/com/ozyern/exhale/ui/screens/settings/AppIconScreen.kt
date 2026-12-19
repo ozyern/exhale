@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
@@ -27,13 +28,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,11 +53,9 @@ import androidx.navigation.NavController
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AppIconKey
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.rememberTitleCollapseProgressState
 import com.ozyern.exhale.ui.component.topBarContentPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.AppIcon
 import com.ozyern.exhale.utils.rememberPreference
 
@@ -132,6 +129,9 @@ fun AppIconScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+                settingsLargeTitle(stringResource(R.string.app_icon), 16.dp)()
+            }
             items(AppIcon.entries, key = { it.id }) { icon ->
                 AppIconTile(
                     icon = icon,

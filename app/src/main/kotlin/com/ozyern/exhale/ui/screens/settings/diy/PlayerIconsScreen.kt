@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings.diy
 
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import android.net.Uri
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,14 +28,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.Icon
@@ -45,7 +41,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,12 +52,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.PlayerIconsKey
 import com.ozyern.exhale.constants.UseStudioPlayerKey
@@ -75,8 +68,6 @@ import com.ozyern.exhale.ui.player.customize.PlayerIconSet
 import com.ozyern.exhale.ui.player.customize.PlayerIconSlot
 import com.ozyern.exhale.ui.player.customize.PlayerIconStore
 import com.ozyern.exhale.ui.player.customize.rememberPlayerIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.MediaImport
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.rememberPreference
@@ -331,6 +322,8 @@ fun PlayerIconsScreen(
  */
 private val ACCEPTED_TYPES = arrayOf("image/*", "image/svg+xml")
 
+private val SlotShape = ContinuousRoundedRectangle(12.dp)
+
 @Composable
 private fun SlotRow(
     slot: PlayerIconSlot,
@@ -351,8 +344,7 @@ private fun SlotRow(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(ContinuousRoundedRectangle(10.dp))
-                .background(AppTheme.colorScheme.surfaceVariant),
+                .groupedCard(SlotShape),
             contentAlignment = Alignment.Center,
         ) {
             if (icon.isCustom && !icon.tint) {

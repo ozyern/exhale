@@ -68,7 +68,7 @@ fun NetworkStorageSettingsScreen(
         navController = navController,
         title = stringResource(R.string.network_storage),
         pageColor = AppTheme.colorScheme.background,
-        horizontalPadding = 24.dp,
+        horizontalPadding = 16.dp,
     ) {
         Text(
             text = stringResource(R.string.network_storage_desc),

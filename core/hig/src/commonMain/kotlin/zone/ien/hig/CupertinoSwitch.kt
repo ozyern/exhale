@@ -21,7 +21,6 @@
 
 package zone.ien.hig
 
-import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -130,6 +129,10 @@ fun CupertinoSwitch(
                     fraction = if (updatedChecked) 0f else 1f
                     onCheckedChange(fraction == 1f)
                 }
+            },
+            onDragCancelled = {
+                fraction = if (updatedChecked) 1f else 0f
+                didDrag = false
             },
             onDrag = { _, dragAmount ->
                 if (!didDrag) {

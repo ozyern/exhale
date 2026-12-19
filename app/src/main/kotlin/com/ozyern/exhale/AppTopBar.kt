@@ -99,11 +99,14 @@ fun AppTopBar(
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 // Keep the blur fixed during scrolling; route visibility controls when it hides.
+                // A page with a header of its own keeps its buttons just under the status bar, so the
+                // strip stops there instead of blurring them.
                 TopFadeBlur(
                     hazeState = hazeState,
                     pageColor = rememberAppBackgroundTint(
                         AppTheme.colorScheme.background
                     ),
+                    heightOverride = if (chromeVisible) null else statusBarTop,
                     backdrop = backdrop,
                     startFade = if (showRail) startInset else 0.dp,
                 )

@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ozyern.exhale.ui.ios.compat.Button
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
 import com.ozyern.exhale.ui.ios.compat.Surface
@@ -45,13 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.LocalExcludedFoldersKey
 import com.ozyern.exhale.ui.screens.library.LocalMusicViewModel
@@ -141,7 +138,7 @@ fun LocalFoldersSettingsScreen(
         navController = navController,
         title = stringResource(R.string.excluded_folders),
         pageColor = AppTheme.colorScheme.background,
-        horizontalPadding = 24.dp,
+        horizontalPadding = 16.dp,
     ) {
 
         Text(

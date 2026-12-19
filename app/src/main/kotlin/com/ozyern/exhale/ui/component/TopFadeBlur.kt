@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -238,3 +239,31 @@ half4 main(float2 c) {
     col.rgb += half((noise - 0.5) / 255.0) * col.a;
     return col;
 }"""
+
+/**
+ * Dissolves a list as it passes under the top bar. For pages whose list lies straight on artwork: with
+ * nothing solid behind the rows, a blur over them leaves the sharp ones showing through.
+ */
+@Composable
+fun Modifier.dissolveUnderTopBar(): Modifier {
+    val bar = topBarHeight()
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val end = (bar + DISSOLVE_BELOW).toPx()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    (bar - DISSOLVE_ABOVE).toPx() / end to Color.Transparent,
+                    1f to Color.Black,
+                    endY = end,
+                ),
+                size = Size(size.width, end),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+}
+
+private val DISSOLVE_ABOVE = 8.dp
+private val DISSOLVE_BELOW = 18.dp

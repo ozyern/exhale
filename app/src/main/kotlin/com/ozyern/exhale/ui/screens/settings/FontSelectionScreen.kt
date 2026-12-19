@@ -5,46 +5,35 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import androidx.compose.ui.graphics.Color
+import com.ozyern.exhale.ui.component.groupedCard
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.RadioButton
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AppFont
 import com.ozyern.exhale.constants.BrandFontEnabledKey
@@ -52,7 +41,6 @@ import com.ozyern.exhale.constants.CustomFontEnabledKey
 import com.ozyern.exhale.constants.CustomFontNameKey
 import com.ozyern.exhale.constants.CustomFontPathKey
 import com.ozyern.exhale.constants.SelectedFontKey
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.theme.GoogleSansFontFamily
@@ -60,8 +48,6 @@ import com.ozyern.exhale.ui.theme.OutfitFontFamily
 import com.ozyern.exhale.ui.theme.PlusJakartaSansFontFamily
 import com.ozyern.exhale.ui.theme.SansFlexFontFamily
 import com.ozyern.exhale.ui.theme.copyCustomFont
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,12 +120,13 @@ fun FontSelectionScreen(
             Card(
                 shape = AppTheme.shapes.large,
                 colors = CardDefaults.cardColors(
-                    containerColor = AppTheme.colorScheme.surfaceVariant,
+                    containerColor = Color.Transparent,
                     contentColor = AppTheme.colorScheme.onSurface
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 16.dp)
+                    .groupedCard()
             ) {
                 Column(
                     modifier = Modifier
@@ -149,7 +136,7 @@ fun FontSelectionScreen(
                     Text(
                         text = stringResource(R.string.typography_preview).uppercase(),
                         style = AppTheme.typography.labelMedium,
-                        color = AppTheme.colorScheme.primary,
+                        color = AppTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -176,12 +163,7 @@ fun FontSelectionScreen(
                 title = stringResource(R.string.font_selection),
                 items = listOf(
                     IosSettingsItem(
-                        leadingContent = {
-                            RadioButton(
-                                selected = selectedFont == AppFont.SYSTEM.value,
-                                onClick = null
-                            )
-                        },
+                        selected = selectedFont == AppFont.SYSTEM.value,
                         title = {
                             Text(
                                 text = stringResource(R.string.font_system),
@@ -197,12 +179,7 @@ fun FontSelectionScreen(
                         onClick = { onSelectedFontChange(AppFont.SYSTEM.value) }
                     ),
                     IosSettingsItem(
-                        leadingContent = {
-                            RadioButton(
-                                selected = selectedFont == AppFont.GOOGLE_SANS.value,
-                                onClick = null
-                            )
-                        },
+                        selected = selectedFont == AppFont.GOOGLE_SANS.value,
                         title = {
                             Text(
                                 text = stringResource(R.string.font_google_sans),
@@ -218,12 +195,7 @@ fun FontSelectionScreen(
                         onClick = { onSelectedFontChange(AppFont.GOOGLE_SANS.value) }
                     ),
                     IosSettingsItem(
-                        leadingContent = {
-                            RadioButton(
-                                selected = selectedFont == AppFont.SANS_FLEX.value,
-                                onClick = null
-                            )
-                        },
+                        selected = selectedFont == AppFont.SANS_FLEX.value,
                         title = {
                             Text(
                                 text = stringResource(R.string.font_sans_flex),
@@ -239,12 +211,7 @@ fun FontSelectionScreen(
                         onClick = { onSelectedFontChange(AppFont.SANS_FLEX.value) }
                     ),
                     IosSettingsItem(
-                        leadingContent = {
-                            RadioButton(
-                                selected = selectedFont == AppFont.OUTFIT.value,
-                                onClick = null
-                            )
-                        },
+                        selected = selectedFont == AppFont.OUTFIT.value,
                         title = {
                             Text(
                                 text = stringResource(R.string.font_outfit),
@@ -260,12 +227,7 @@ fun FontSelectionScreen(
                         onClick = { onSelectedFontChange(AppFont.OUTFIT.value) }
                     ),
                     IosSettingsItem(
-                        leadingContent = {
-                            RadioButton(
-                                selected = selectedFont == AppFont.PLUS_JAKARTA_SANS.value,
-                                onClick = null
-                            )
-                        },
+                        selected = selectedFont == AppFont.PLUS_JAKARTA_SANS.value,
                         title = {
                             Text(
                                 text = stringResource(R.string.font_plus_jakarta_sans),
@@ -288,7 +250,7 @@ fun FontSelectionScreen(
                 title = stringResource(R.string.font_additional),
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_font),
                         title = { Text(stringResource(R.string.brand_font)) },
                         description = { Text(stringResource(R.string.brand_font_desc)) },
                         trailingContent = {
@@ -300,7 +262,7 @@ fun FontSelectionScreen(
                         onClick = { onBrandFontChange(!brandFont) }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_font),
                         title = { Text(stringResource(R.string.custom_font)) },
                         description = {
                             Text(

@@ -15,8 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.SwitchDefaults
-import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
+import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -428,10 +427,6 @@ private fun SwitchOptionItem(
         Switch(
             checked = checked,
             onCheckedChange = null,
-            thumbContent = {
-                SymbolIcon(symbol = if (checked) sf("checkmark") else sf("xmark")
-                    , contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize))
-            },
             modifier = Modifier
                 .padding(end = 2.dp)
                 .scale(0.8f)

@@ -16,9 +16,10 @@ import com.ozyern.exhale.ui.screens.Screens
  * How one page gives way to another.
  *
  * Tabs swap outright: the bar is the navigation and carries its own movement, so a fade between
- * two of them only reads as a stutter. A page opened from a tile grows out of that tile as a card,
+ * two of them only reads as a stutter; back swaps them too, since the title and the bar stand still. A page opened from a tile grows out of that tile as a card,
  * the way ColorOS opens a widget into its app (see ContainerTransform), and shrinks back into it.
- * Every other page crossfades, quickly, so the app answers the tap rather than performing at it.
+ * Every other page crossfades in, quickly, so the app answers the tap rather than performing at it,
+ * and goes back as a card under the finger ([BackMotion]).
  */
 object PageMotion {
     const val FadeMillis = 180
@@ -40,6 +41,7 @@ object PageMotion {
     fun exit(from: String?, to: String?): ExitTransition {
         // Going forward: no page is closing, so a page left under the new one never shrinks.
         ContainerReturn.closingEntry = null
+        BackMotion.leaving = null
         return exitFor(from, to)
     }
 
@@ -55,7 +57,8 @@ object PageMotion {
         isTabSwap(from, to) -> EnterTransition.None
         isMorphRoute(from) && ContainerReturn.targetFor(closing) != null -> fadeIn(tween(ContainerMillis), initialAlpha = ContainerDim)
         grows(from) -> fadeIn(tween(ContainerMillis), initialAlpha = ContainerDim)
-        else -> fadeIn(ExhaleMotion.crisp())
+        // Solid from the start: it lies under the card (see BackMotion).
+        else -> EnterTransition.None
     }
 
     /**
@@ -63,14 +66,22 @@ object PageMotion {
      * gesture, so this is where the page learns it is closing (see ContainerReturn.closingEntry).
      */
     fun popExit(from: String?, to: String?, closing: String? = null): ExitTransition = when {
-        isTabSwap(from, to) -> ExitTransition.None
+        isTabSwap(from, to) -> {
+            BackMotion.leaving = null
+            ExitTransition.None
+        }
         // Held on screen while the page shrinks into its tile (containerReturnPage draws it, in the
         // overlay), wherever that tile was when it was tapped.
         isMorphRoute(from) && ContainerReturn.targetFor(closing) != null -> {
+            BackMotion.leaving = null
             ContainerReturn.closingEntry = closing
             fadeOut(tween(ContainerMillis), targetAlpha = 0.999f)
         }
-        else -> fadeOut(ExhaleMotion.crisp())
+        // Held on screen while backPage draws it leaving.
+        else -> {
+            BackMotion.pop(closing)
+            fadeOut(tween(BackMotion.Millis), targetAlpha = 0.999f)
+        }
     }
 
     /** How dark the page under a growing card gets; the blur behind it does the rest (ContainerTransform). */

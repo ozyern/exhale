@@ -1,5 +1,8 @@
 package com.ozyern.exhale.ui.screens.settings
 
+import androidx.compose.foundation.layout.size
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -14,7 +17,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ozyern.exhale.ui.ios.compat.rememberIosModalSheetState
 import com.ozyern.exhale.ui.ios.compat.Checkbox
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.ModalBottomSheet
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
@@ -25,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -282,7 +283,7 @@ private fun SpotifySourceRow(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    SymbolIcon(symbol = sf("heart.fill"), contentDescription = null, size = 24.dp, tint = AppTheme.colorScheme.primary)
+                    SettingsGlyph(settingsGlyph(R.drawable.glyph_heart))
                 }
             }
             Column(

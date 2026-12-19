@@ -422,13 +422,6 @@ private fun PlayerV2Content(
     val canSkipPrevious by ui.canSkipPrevious
     val canSkipNext by ui.canSkipNext
 
-    // Re-register while expanded so this handler takes precedence over the sheet's back handler.
-    androidx.compose.runtime.key(state.isExpanded) {
-        androidx.activity.compose.BackHandler(enabled = playerState != PlayerInternalState.COVER) {
-            playerState = PlayerInternalState.COVER
-        }
-    }
-
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // The default lyrics put the controls away as the reader scrolls on through the lines and
@@ -792,6 +785,7 @@ private fun PlayerV2Content(
         mutableStateOf(if (playerState == PlayerInternalState.QUEUE) PlayerInternalState.QUEUE else PlayerInternalState.LYRICS)
     }
     var pageOpening by remember { mutableStateOf(true) }
+    val pageReturn = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(playerState, isWidePlayerLayout) {
         // The wide layout shows lyrics beside the cover, so that is no page change.
         val open = playerState != PlayerInternalState.COVER &&
@@ -802,6 +796,30 @@ private fun PlayerV2Content(
             if (open) 1f else 0f,
             PageMorph.motion(),
         )
+    }
+    // Back from lyrics or the queue: the cover starts growing back under the finger. Registered again as
+    // the sheet lands open, so it comes before the sheet's own, and off while the sheet is docked.
+    androidx.compose.runtime.key(state.isExpanded) {
+        androidx.activity.compose.PredictiveBackHandler(
+            enabled = playerState != PlayerInternalState.COVER && state.takesBack,
+        ) { events ->
+            val from = pageProgress.value
+            try {
+                events.collect { event ->
+                    if (from < PageMorph.BACK_PREVIEW) return@collect
+                    pageOpening = false
+                    pageProgress.snapTo(PageMorph.backPreview(from, event.progress))
+                }
+                playerState = PlayerInternalState.COVER
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                pageReturn.launch {
+                    if (from < PageMorph.BACK_PREVIEW) return@launch
+                    pageProgress.animateTo(1f, PageMorph.motion())
+                    pageOpening = true
+                }
+                throw e
+            }
+        }
     }
     // Flips once per change, so the few things that cannot be drawn half-way recompose once.
     val onPage by remember { derivedStateOf { pageProgress.value > 0.5f } }

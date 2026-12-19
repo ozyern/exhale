@@ -5,9 +5,8 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,11 +30,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -63,24 +58,21 @@ import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.core.updater.getAutoUpdateCheckSetting
 import com.ozyern.exhale.core.updater.getUpdateAvailableState
 import com.ozyern.exhale.ui.component.AccountAvatar
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.shapes.ContinuousCapsule
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.iosRowPress
-import com.ozyern.exhale.ui.ios.foundation.IosMetrics
 import com.ozyern.exhale.constants.LocalOnlyModeKey
 import com.ozyern.exhale.utils.rememberPreference
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,7 +81,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.ui.res.painterResource
 import com.ozyern.exhale.viewmodels.HomeViewModel
 
 /** Root rows that open a page directly rather than a category. */
@@ -98,25 +89,22 @@ private val historyLink = SettingsLink(
     R.drawable.history_heart,
     { systemBlue },
     SettingsAction.Route("history"),
-    artwork = true,
 )
 private val statsLink = SettingsLink(
     "Stats",
     R.drawable.stats_book,
     { systemOrange },
     SettingsAction.Route("stats"),
-    artwork = true,
 )
 private val listenTogetherLink = SettingsLink(
     "Listen Together",
     R.drawable.settings_listen_together,
     { systemCyan },
     SettingsAction.Route("listen_together_from_topbar"),
-    artwork = true,
 )
 private val aboutLink = SettingsLink(
     "About",
-    R.drawable.info,
+    R.drawable.glyph_info,
     { systemGray },
     SettingsAction.Route("settings/about"),
 )
@@ -125,7 +113,6 @@ private val updateLink = SettingsLink(
     R.drawable.settings_software_update,
     { systemGray },
     SettingsAction.Route("settings/update"),
-    artwork = true,
 )
 
 /** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
@@ -252,12 +239,16 @@ private fun rememberSearchEntries(): List<SearchEntry> {
             listOf(SearchEntry(hub.asLink(), "Settings")) +
                 hub.groups.flatMap { g -> g.links.map { SearchEntry(it, hub.title) } }
         }
+        val routeIcons = fromTree.reversed().mapNotNull { entry ->
+            (entry.link.action as? SettingsAction.Route)?.let { it.route to entry.link.icon }
+        }.toMap()
+        val hubIcons = SettingsHubs.all.associate { it.title.lowercase() to it.icon }
         val treeTitles = fromTree.map { it.link.title.lowercase() }.toSet()
         fromTree + settings.filter { it.title.lowercase() !in treeTitles }.map { s ->
             SearchEntry(
                 SettingsLink(
                     s.title,
-                    R.drawable.search,
+                    routeIcons[s.route] ?: hubIcons[s.category.lowercase()] ?: R.drawable.glyph_search,
                     { systemGray },
                     when {
                         s.opensLyricsSheet -> SettingsAction.LyricsStyle
@@ -308,19 +299,13 @@ private fun LocalOnlyRow() {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .groupedCard()
             .clickable { setLocalOnly(!localOnly) }
             .defaultMinSize(minHeight = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(30.dp).clip(ContinuousRoundedRectangle(7.dp)).background(IosTheme.colors.systemOrange),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.music_note), null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
+        SettingsGlyph(settingsGlyph(R.drawable.glyph_note))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.local_only_mode), style = IosTheme.typography.body, color = IosTheme.colors.label)
@@ -330,6 +315,7 @@ private fun LocalOnlyRow() {
                 color = IosTheme.colors.secondaryLabel,
             )
         }
+        Spacer(Modifier.width(12.dp))
         Switch(checked = localOnly, onCheckedChange = setLocalOnly)
     }
 }
@@ -340,8 +326,7 @@ private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(ContinuousRoundedRectangle(20.dp))
-            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .groupedCard()
             .iosRowPress(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -407,8 +392,7 @@ private fun SearchBar(
                     .weight(1f)
                     .height(if (docked) 52.dp else 44.dp)
                     .then(if (docked) Modifier.shadow(10.dp, ContinuousCapsule(), clip = false) else Modifier)
-                    .clip(ContinuousCapsule())
-                    .background(colors.secondarySystemGroupedBackground)
+                    .groupedCard(ContinuousCapsule(), solid = true)
                     // The whole pill focuses the field, not just the line of text inside it.
                     .clickable(interactionSource = null, indication = null) {
                         focusRequester.requestFocus()

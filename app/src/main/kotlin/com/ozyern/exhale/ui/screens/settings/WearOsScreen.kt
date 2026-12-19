@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,11 +84,11 @@ fun WearOsScreen(navController: NavController) {
             title = "Your watches",
             items = when {
                 list == null -> listOf(
-                    IosSettingsItem(icon = painterResource(R.drawable.watch), title = { Text("Looking for watches…") }),
+                    IosSettingsItem(icon = settingsGlyph(R.drawable.glyph_watch), title = { Text("Looking for watches…") }),
                 )
                 list.isEmpty() -> listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.watch),
+                        icon = settingsGlyph(R.drawable.glyph_watch),
                         title = { Text("No watch connected") },
                         description = { Text("Pair a Wear OS watch with this phone in its companion app first.") },
                     ),
@@ -141,7 +141,7 @@ private fun watchItem(
         else -> null
     }
     return IosSettingsItem(
-        icon = painterResource(R.drawable.watch),
+        icon = settingsGlyph(R.drawable.glyph_watch),
         title = { Text(watch.name) },
         description = { Text(subtitle) },
         trailingContent = action?.let { (label, _) -> { Text(label, color = IosTheme.colors.systemBlue) } },
@@ -197,7 +197,7 @@ private fun InstallSteps(nodeId: String, watchName: String, onDone: () -> Unit) 
     IosSettingsGroup(
         items = listOf(
             IosSettingsItem(
-                icon = painterResource(if (installed) R.drawable.check else R.drawable.download),
+                icon = settingsGlyph(if (installed) R.drawable.glyph_check else R.drawable.glyph_import),
                 title = { Text(if (installed) "Done" else if (busy) "Installing…" else "Install") },
                 enabled = ready || installed,
                 onClick = { if (installed) onDone() else WatchInstaller.pairAndInstall(context, nodeId, code) },

@@ -10,7 +10,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -25,6 +24,8 @@ class DampedDragAnimation(
     val pressedScale: Float,
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
+    /** Set, a touch the page takes for scrolling ends here instead of in [onDragStopped]. */
+    val onDragCancelled: (DampedDragAnimation.() -> Unit)? = null,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
@@ -64,6 +65,7 @@ class DampedDragAnimation(
 
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         inspectDragGestures(
+            yieldsToParent = onDragCancelled != null,
             onDragStart = { down ->
                 onDragStarted(down.position)
                 press()
@@ -73,7 +75,7 @@ class DampedDragAnimation(
                 release()
             },
             onDragCancel = {
-                onDragStopped()
+                (onDragCancelled ?: onDragStopped)()
                 release()
             }
         ) { change, dragAmount ->

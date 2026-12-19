@@ -17,14 +17,12 @@ import com.ozyern.exhale.ui.component.share.LyricsShareRequest
 import com.ozyern.exhale.ui.component.share.LyricsShareSheet
 import com.ozyern.exhale.ui.component.share.LyricsShareSong
 import com.ozyern.exhale.ui.component.share.pickedShareLines
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -34,7 +32,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +63,6 @@ import com.ozyern.exhale.ui.ios.compat.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.FilledTonalButton
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.utils.VibrantChromeInk
@@ -91,8 +87,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,7 +97,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -169,7 +162,6 @@ import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.ozyern.exhale.lyrics.LyricsEntry
 import com.ozyern.exhale.lyrics.isSingerSectionStart
 import com.ozyern.exhale.lyrics.primaryAgentId
-import com.ozyern.exhale.lyrics.LyricsUtils.findCurrentLineIndex
 import com.ozyern.exhale.lyrics.LyricsUtils.isBelarusian
 import com.ozyern.exhale.lyrics.LyricsUtils.isBulgarian
 import com.ozyern.exhale.lyrics.LyricsUtils.isChinese
@@ -684,7 +676,7 @@ fun Lyrics(
     
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
 
-    BackHandler(enabled = isSelectionModeActive) {
+    SheetBackHandler(enabled = isSelectionModeActive) {
         isSelectionModeActive = false
         selectedIndices.clear()
     }

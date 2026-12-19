@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.constants.ShowVideoSwitchKey
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -142,7 +142,7 @@ fun PlayerAdvancedSettings(
                     title = "Audio engine",
                     items = buildList {
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.graphic_eq),
+                            icon = settingsGlyph(R.drawable.glyph_streams),
                             title = { Text(stringResource(R.string.jiosaavn_settings)) },
                             description = {
                                 Text(
@@ -154,7 +154,7 @@ fun PlayerAdvancedSettings(
                         ))
                         if (crossfadeEnabled) {
                             add(IosSettingsItem(
-                                icon = painterResource(R.drawable.album),
+                                icon = settingsGlyph(R.drawable.glyph_crossfade),
                                 title = { Text(stringResource(R.string.crossfade_gapless)) },
                                 description = { Text(stringResource(R.string.crossfade_gapless_desc)) },
                                 trailingContent = {
@@ -167,7 +167,7 @@ fun PlayerAdvancedSettings(
                             ))
                         }
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.library_music),
+                            icon = settingsGlyph(R.drawable.glyph_video),
                             title = { Text(stringResource(R.string.show_video_switch)) },
                             description = { Text(stringResource(R.string.show_video_switch_desc)) },
                             trailingContent = {
@@ -176,7 +176,7 @@ fun PlayerAdvancedSettings(
                             onClick = { onShowVideoSwitchChange(!showVideoSwitch) }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.crop),
+                            icon = settingsGlyph(R.drawable.glyph_player),
                             title = { Text(stringResource(R.string.compact_player_tab_view)) },
                             description = { Text(stringResource(R.string.compact_player_tab_view_desc)) },
                             trailingContent = {
@@ -188,19 +188,19 @@ fun PlayerAdvancedSettings(
                             onClick = { onCompactPlayerInTabViewChange(!compactPlayerInTabView) }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.library_music),
+                            icon = settingsGlyph(R.drawable.glyph_folder_off),
                             title = { Text(stringResource(R.string.excluded_folders)) },
                             description = { Text(stringResource(R.string.excluded_folders_desc)) },
                             onClick = { navController.navigate("settings/player/local_folders") }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.library_music),
+                            icon = settingsGlyph(R.drawable.glyph_folder_net),
                             title = { Text(stringResource(R.string.network_storage)) },
                             description = { Text(stringResource(R.string.network_storage_desc)) },
                             onClick = { navController.navigate("settings/network_storage") }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.history),
+                            icon = settingsGlyph(R.drawable.glyph_history),
                             title = { Text(stringResource(R.string.history_duration)) },
                             description = {
                                 Column {
@@ -214,7 +214,7 @@ fun PlayerAdvancedSettings(
                             }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.skip_next),
+                            icon = settingsGlyph(R.drawable.glyph_silence),
                             title = { Text(stringResource(R.string.skip_silence_instant)) },
                             description = { Text(stringResource(R.string.skip_silence_instant_desc)) },
                             trailingContent = {
@@ -227,7 +227,7 @@ fun PlayerAdvancedSettings(
                             onClick = { if (skipSilence) onSkipSilenceInstantChange(!skipSilenceInstant) }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.graphic_eq),
+                            icon = settingsGlyph(R.drawable.glyph_offload),
                             title = { Text(stringResource(R.string.audio_offload)) },
                             description = {
                                 Text(
@@ -245,13 +245,13 @@ fun PlayerAdvancedSettings(
                             onClick = { if (!crossfadeEnabled) onAudioOffloadChange(!audioOffload) }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.graphic_eq),
+                            icon = settingsGlyph(R.drawable.glyph_bit_perfect),
                             title = { Text(stringResource(R.string.bit_perfect_output)) },
                             description = { Text(bitPerfectMode.label()) },
                             onClick = { navController.navigate("settings/bit_perfect") }
                         ))
                         add(IosSettingsItem(
-                            icon = painterResource(R.drawable.arrow_forward),
+                            icon = settingsGlyph(R.drawable.glyph_seek_add),
                             title = { Text(stringResource(R.string.seek_seconds_addup)) },
                             description = { Text(stringResource(R.string.seek_seconds_addup_description)) },
                             trailingContent = {
@@ -269,7 +269,7 @@ fun PlayerAdvancedSettings(
                     items = listOf(
                         // Two choices, so a tap switches between them and the row shows the one in use.
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.search),
+                            icon = settingsGlyph(R.drawable.glyph_queue_search),
                             title = { Text(stringResource(R.string.search_queue_mode)) },
                             trailingContent = {
                                 Text(
@@ -293,7 +293,7 @@ fun PlayerAdvancedSettings(
                             }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.playlist_add),
+                            icon = settingsGlyph(R.drawable.glyph_add_to),
                             title = { Text(stringResource(R.string.auto_load_more)) },
                             description = { Text(stringResource(R.string.auto_load_more_desc)) },
                             trailingContent = {
@@ -302,7 +302,7 @@ fun PlayerAdvancedSettings(
                             onClick = { onAutoLoadMoreChange(!autoLoadMore) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.repeat),
+                            icon = settingsGlyph(R.drawable.glyph_repeat),
                             title = { Text(stringResource(R.string.disable_load_more_when_repeat_all)) },
                             description = { Text(stringResource(R.string.disable_load_more_when_repeat_all_desc)) },
                             trailingContent = {
@@ -314,7 +314,7 @@ fun PlayerAdvancedSettings(
                             onClick = { onDisableLoadMoreWhenRepeatAllChange(!disableLoadMoreWhenRepeatAll) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.shuffle),
+                            icon = settingsGlyph(R.drawable.glyph_shuffle_keep),
                             title = { Text(stringResource(R.string.persistent_shuffle_title)) },
                             description = { Text(stringResource(R.string.persistent_shuffle_desc)) },
                             trailingContent = {
@@ -326,7 +326,7 @@ fun PlayerAdvancedSettings(
                             onClick = { onPersistentShuffleAcrossQueuesChange(!persistentShuffleAcrossQueues) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.shuffle),
+                            icon = settingsGlyph(R.drawable.glyph_shuffle_first),
                             title = { Text(stringResource(R.string.shuffle_playlist_first)) },
                             description = { Text(stringResource(R.string.shuffle_playlist_first_desc)) },
                             trailingContent = {
@@ -338,7 +338,7 @@ fun PlayerAdvancedSettings(
                             onClick = { onShufflePlaylistFirstChange(!shufflePlaylistFirst) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.queue_music),
+                            icon = settingsGlyph(R.drawable.glyph_duplicate),
                             title = { Text(stringResource(R.string.prevent_duplicate_tracks_in_queue)) },
                             description = { Text(stringResource(R.string.prevent_duplicate_tracks_in_queue_desc)) },
                             trailingContent = {
@@ -358,7 +358,7 @@ fun PlayerAdvancedSettings(
                     title = "Other",
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.clear_all),
+                            icon = settingsGlyph(R.drawable.glyph_swipe_away),
                             title = { Text(stringResource(R.string.stop_music_on_task_clear)) },
                             trailingContent = {
                                 Switch(

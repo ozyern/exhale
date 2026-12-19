@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,10 +40,11 @@ fun AccountAvatar(
     description: String? = null,
 ) {
     val sizePx = with(LocalDensity.current) { size.toPx() }
+    val ground = if (LocalDoomsday.current) ForgedGround else Ground
     Box(
         modifier.size(size).clip(CircleShape)
             .background(Brush.radialGradient(
-                listOf(Color(0xFFAABEDB), Color(0xFF7B80AE)),
+                ground,
                 center = Offset(sizePx / 2f, 0f), radius = sizePx,
             ))
             .border(0.33.dp, Color.Black.copy(alpha = 0.1f), CircleShape)
@@ -66,6 +68,9 @@ fun AccountAvatar(
         }
     }
 }
+
+private val Ground = listOf(Color(0xFFAABEDB), Color(0xFF7B80AE))
+private val ForgedGround = listOf(Color(0xFF7C8885), Color(0xFF232B29))
 
 /**
  * The account button of a page header: a circle of clear glass with a quiet person in it, or the

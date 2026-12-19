@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.dissolveUnderTopBar
 import com.ozyern.exhale.ui.utils.sideBarInset
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -245,11 +246,9 @@ fun ChartsScreen(
             } else {
                 LazyColumn(
                     overscrollEffect = heroZoom.listOverscroll(),
-                    modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                    modifier = Modifier.dissolveUnderTopBar().hazeSource(hazeState).heroPullZoom(heroZoom),
                     state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current
-                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                        .asPaddingValues(),
+                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(key = "charts_header") {
                         LargeScreenTitle(

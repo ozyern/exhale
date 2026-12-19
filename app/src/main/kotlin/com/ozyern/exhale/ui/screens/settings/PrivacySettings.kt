@@ -5,19 +5,11 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import androidx.compose.foundation.layout.Column
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -31,11 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.DisableScreenshotKey
 import com.ozyern.exhale.history.ListenHistoryRepository
@@ -163,7 +153,7 @@ fun PrivacySettings(
             title = stringResource(R.string.listen_history),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.history),
+                    icon = settingsGlyph(R.drawable.glyph_history_pause),
                     title = { Text(stringResource(R.string.pause_listen_history)) },
                     trailingContent = {
                         Switch(
@@ -174,7 +164,7 @@ fun PrivacySettings(
                     onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.delete_history),
+                    icon = settingsGlyph(R.drawable.glyph_history_clear),
                     title = { Text(stringResource(R.string.clear_listen_history)) },
                     onClick = { showClearListenHistoryDialog = true }
                 )
@@ -187,7 +177,7 @@ fun PrivacySettings(
             title = stringResource(R.string.search_history),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.search_off),
+                    icon = settingsGlyph(R.drawable.glyph_search_off),
                     title = { Text(stringResource(R.string.pause_search_history)) },
                     trailingContent = {
                         Switch(
@@ -198,7 +188,7 @@ fun PrivacySettings(
                     onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = settingsGlyph(R.drawable.glyph_clear),
                     title = { Text(stringResource(R.string.clear_search_history)) },
                     onClick = { showClearSearchHistoryDialog = true }
                 )
@@ -211,7 +201,7 @@ fun PrivacySettings(
             title = "Screen security",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.screenshot),
+                    icon = settingsGlyph(R.drawable.glyph_screenshot),
                     title = { Text(stringResource(R.string.disable_screenshot)) },
                     description = { Text(stringResource(R.string.disable_screenshot_desc)) },
                     trailingContent = {

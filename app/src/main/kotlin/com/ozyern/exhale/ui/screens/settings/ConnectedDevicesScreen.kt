@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,12 +116,12 @@ fun ConnectedDevicesScreen(navController: NavController) {
         IosSettingsGroup(
             items = listOfNotNull(
                 IosSettingsItem(
-                    icon = painterResource(if (status is ConnectStatus.Connected) R.drawable.cast_connected else R.drawable.cast),
+                    icon = settingsGlyph(if (status is ConnectStatus.Connected) R.drawable.glyph_devices else R.drawable.glyph_devices),
                     title = { Text(statusText) },
                 ),
                 // Drops the link and finds the PC again at once, without waiting out the backoff.
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.refresh),
+                    icon = settingsGlyph(R.drawable.glyph_refresh),
                     title = { Text("Reconnect") },
                     description = { Text("Connects to your PC again now, if the two have fallen out of step.") },
                     onClick = {
@@ -141,34 +141,34 @@ fun ConnectedDevicesScreen(navController: NavController) {
                 title = "On your PC",
                 items = listOfNotNull(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.music_note),
+                        icon = settingsGlyph(R.drawable.glyph_note),
                         title = { Text(track?.title ?: "Nothing playing") },
                         description = track?.let { { Text(it.artists) } },
                     ),
                     track?.let {
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.player_ic_player_previous),
+                            icon = settingsGlyph(R.drawable.glyph_previous),
                             title = { Text("Previous") },
                             onClick = { PhoneConnect.commandPc(ConnectAction.PREVIOUS) },
                         )
                     },
                     track?.let {
                         IosSettingsItem(
-                            icon = painterResource(if (now?.playing == true) R.drawable.pause else R.drawable.play),
+                            icon = settingsGlyph(if (now?.playing == true) R.drawable.glyph_pause else R.drawable.glyph_play),
                             title = { Text(if (now?.playing == true) "Pause" else "Play") },
                             onClick = { PhoneConnect.commandPc(ConnectAction.TOGGLE) },
                         )
                     },
                     track?.let {
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.player_ic_player_next),
+                            icon = settingsGlyph(R.drawable.glyph_next),
                             title = { Text("Next") },
                             onClick = { PhoneConnect.commandPc(ConnectAction.NEXT) },
                         )
                     },
                     track?.let {
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.play),
+                            icon = settingsGlyph(R.drawable.glyph_devices),
                             title = { Text("Play here") },
                             description = { Text("Carries on with what the PC is playing on this phone, and pauses the PC.") },
                             onClick = {
@@ -177,7 +177,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                         )
                     },
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.cast),
+                        icon = settingsGlyph(R.drawable.glyph_cast),
                         title = { Text("Continue on PC") },
                         description = { Text("Plays what's on this phone on the PC, from where it is, and pauses here.") },
                         onClick = {
@@ -197,7 +197,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                 items = buildList {
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.refresh),
+                            icon = settingsGlyph(R.drawable.glyph_refresh),
                             title = { Text(if (searching) "Looking…" else "Find PCs on this Wi-Fi") },
                             description = { Text("On the PC: Settings → Connected devices → Pair.") },
                             enabled = !searching,
@@ -206,7 +206,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                     )
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.link),
+                            icon = settingsGlyph(R.drawable.glyph_link),
                             title = {
                                 OutlinedTextField(
                                     value = typedAddress,
@@ -226,7 +226,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                     found.orEmpty().forEach { beacon ->
                         add(
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.link),
+                                icon = settingsGlyph(R.drawable.glyph_link),
                                 title = { Text(beacon.name) },
                                 description = { Text(beacon.host) },
                                 onClick = { pairingWith = beacon; code = ""; message = null },
@@ -254,7 +254,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
             IosSettingsGroup(
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.link),
+                        icon = settingsGlyph(R.drawable.glyph_link),
                         title = { Text(if (pairing) "Pairing…" else "Pair") },
                         enabled = code.length == 6 && !pairing,
                         onClick = {
@@ -273,7 +273,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                         },
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.close),
+                        icon = settingsGlyph(R.drawable.glyph_close),
                         title = { Text("Cancel") },
                         onClick = { pairingWith = null; code = "" },
                     ),
@@ -297,7 +297,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                 items = devices.sortedByDescending { it.pairedAtMs }.map { device ->
                     val online = (status as? ConnectStatus.Connected)?.peer?.id == device.id
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.cast),
+                        icon = settingsGlyph(R.drawable.glyph_devices),
                         title = { Text(device.name) },
                         description = { Text(if (online) "Connected" else "Connects by itself on the same Wi-Fi") },
                         trailingContent = {

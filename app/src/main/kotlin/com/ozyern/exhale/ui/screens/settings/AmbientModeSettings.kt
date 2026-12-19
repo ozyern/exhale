@@ -5,31 +5,24 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.component.groupedCard
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarScrollBehavior
+import com.ozyern.exhale.ui.ios.compat.Slider
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AmbientAutoHideBackButtonEnabledKey
 import com.ozyern.exhale.constants.AmbientCanvasAnchorSide
@@ -59,12 +52,9 @@ import com.ozyern.exhale.constants.AmbientVideoCanvasDimKey
 import com.ozyern.exhale.constants.AmbientVideoCanvasEnabledKey
 import com.ozyern.exhale.constants.CanvasSource
 import com.ozyern.exhale.constants.LyricsTextSizeKey
-import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
-import com.ozyern.exhale.ui.component.IconButton
+import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -73,7 +63,6 @@ import kotlin.math.roundToInt
 @Composable
 fun AmbientModeSettings(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val (videoCanvasEnabled, onVideoCanvasEnabledChange) = rememberPreference(
         AmbientVideoCanvasEnabledKey,
@@ -168,34 +157,23 @@ fun AmbientModeSettings(
         defaultValue = true,
     )
 
-    Column(
-        modifier = Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                )
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+    SettingsPage(
+        navController = navController,
+        title = stringResource(R.string.ambient_mode),
+        horizontalPadding = 16.dp,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
-            )
-        )
-
         Text(
             text = stringResource(R.string.ambient_mode_settings_desc),
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
+            color = IosTheme.colors.secondaryLabel,
+            style = IosTheme.typography.subheadline,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
         )
 
         IosSettingsGroup(
             title = stringResource(R.string.ambient_video_canvas),
             items = listOf(
                 switchItem(
-                    icon = R.drawable.canvas_art,
+                    icon = R.drawable.glyph_canvas,
                     title = R.string.ambient_video_canvas,
                     description = R.string.ambient_video_canvas_desc,
                     checked = videoCanvasEnabled,
@@ -287,7 +265,7 @@ fun AmbientModeSettings(
             title = stringResource(R.string.ambient_canvas_position_fit),
             items = listOf(
                 switchItem(
-                    icon = R.drawable.crop,
+                    icon = R.drawable.glyph_fit,
                     title = R.string.ambient_canvas_position_fit,
                     description = R.string.ambient_canvas_position_fit_desc,
                     checked = canvasSideFitEnabled,
@@ -464,21 +442,21 @@ fun AmbientModeSettings(
             title = stringResource(R.string.ambient_display),
             items = listOf(
                 switchItem(
-                    icon = R.drawable.fullscreen,
+                    icon = R.drawable.glyph_ring,
                     title = R.string.ambient_progress_ring,
                     description = R.string.ambient_progress_ring_desc,
                     checked = progressRingEnabled,
                     onCheckedChange = onProgressRingEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.play,
+                    icon = R.drawable.glyph_tap,
                     title = R.string.ambient_playback_feedback,
                     description = R.string.ambient_playback_feedback_desc,
                     checked = playbackFeedbackEnabled,
                     onCheckedChange = onPlaybackFeedbackEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.tune,
+                    icon = R.drawable.glyph_seek,
                     title = R.string.ambient_seek_time,
                     description = R.string.ambient_seek_time_desc,
                     checked = seekTimeEnabled,
@@ -486,7 +464,7 @@ fun AmbientModeSettings(
                     onCheckedChange = onSeekTimeEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.sparks,
+                    icon = R.drawable.glyph_haptics,
                     title = R.string.ambient_seek_haptics,
                     description = R.string.ambient_seek_haptics_desc,
                     checked = seekHapticsEnabled,
@@ -494,7 +472,7 @@ fun AmbientModeSettings(
                     onCheckedChange = onSeekHapticsEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.image,
+                    icon = R.drawable.glyph_info,
                     title = R.string.ambient_track_info,
                     description = R.string.ambient_track_info_desc,
                     checked = trackInfoEnabled,
@@ -509,21 +487,21 @@ fun AmbientModeSettings(
             title = stringResource(R.string.ambient_interactions),
             items = listOf(
                 switchItem(
-                    icon = R.drawable.play,
+                    icon = R.drawable.glyph_play,
                     title = R.string.ambient_tap_play_pause,
                     description = R.string.ambient_tap_play_pause_desc,
                     checked = tapToPlayPauseEnabled,
                     onCheckedChange = onTapToPlayPauseEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.sparks,
+                    icon = R.drawable.glyph_swipe,
                     title = R.string.ambient_swipe_navigation,
                     description = R.string.ambient_swipe_navigation_desc,
                     checked = swipeNavigationEnabled,
                     onCheckedChange = onSwipeNavigationEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.play,
+                    icon = R.drawable.glyph_crossfade,
                     title = R.string.ambient_track_transitions,
                     description = R.string.ambient_track_transitions_desc,
                     checked = trackTransitionsEnabled,
@@ -531,7 +509,7 @@ fun AmbientModeSettings(
                     onCheckedChange = onTrackTransitionsEnabledChange,
                 ),
                 switchItem(
-                    icon = R.drawable.fullscreen,
+                    icon = R.drawable.glyph_hide_back,
                     title = R.string.ambient_auto_hide_back_button,
                     description = R.string.ambient_auto_hide_back_button_desc,
                     checked = autoHideBackButtonEnabled,
@@ -539,26 +517,7 @@ fun AmbientModeSettings(
                 ),
             )
         )
-
-        Spacer(Modifier.height(36.dp))
     }
-
-    TopAppBar(
-        windowInsets = appTopBarWindowInsets(),
-        scrollBehavior = scrollBehavior,
-        title = { Text(stringResource(R.string.ambient_mode)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 }
 
 @Composable
@@ -570,7 +529,7 @@ private fun switchItem(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ): IosSettingsItem = IosSettingsItem(
-    icon = painterResource(icon),
+    icon = settingsGlyph(icon),
     title = { Text(stringResource(title)) },
     description = { Text(stringResource(description)) },
     enabled = enabled,
@@ -609,13 +568,7 @@ private fun radioItem(
     enabled: Boolean,
     onClick: () -> Unit,
 ): IosSettingsItem = IosSettingsItem(
-    leadingContent = {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            enabled = enabled,
-        )
-    },
+    selected = selected,
     title = { Text(stringResource(title)) },
     description = { Text(stringResource(description)) },
     enabled = enabled,
@@ -633,27 +586,27 @@ private fun AmbientSliderSetting(
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().groupedCard().padding(16.dp)) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                style = IosTheme.typography.headline,
+                color = IosTheme.colors.label,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = valueLabel,
-                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                style = IosTheme.typography.subheadline,
+                color = IosTheme.colors.secondaryLabel,
             )
         }
         Text(
             text = description,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            style = IosTheme.typography.footnote,
+            color = IosTheme.colors.secondaryLabel,
             modifier = Modifier.padding(top = 2.dp),
         )
         Slider(

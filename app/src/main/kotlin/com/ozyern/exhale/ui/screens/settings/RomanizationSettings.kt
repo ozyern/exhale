@@ -5,34 +5,21 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.LyricsRomanizeAsMainKey
 import com.ozyern.exhale.constants.LyricsRomanizeBelarusianKey
@@ -49,11 +36,9 @@ import com.ozyern.exhale.constants.LyricsRomanizeRussianKey
 import com.ozyern.exhale.constants.LyricsRomanizeSerbianKey
 import com.ozyern.exhale.constants.LyricsRomanizeUkrainianKey
 import com.ozyern.exhale.ui.component.ActionPromptDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberPreference
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +75,7 @@ fun RomanizationSettings(
             title = "Romanization",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_lines),
                     title = { Text(stringResource(R.string.lyrics_romanize_as_main)) },
                     trailingContent = {
                         Switch(
@@ -101,7 +86,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeAsMainChange(!lyricsRomanizeAsMain) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language_japanese_latin),
+                    icon = settingsGlyph(R.drawable.glyph_jp),
                     title = { Text(stringResource(R.string.lyrics_romanize_japanese)) },
                     trailingContent = {
                         Switch(
@@ -112,7 +97,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeJapaneseChange(!lyricsRomanizeJapanese) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language_korean_latin),
+                    icon = settingsGlyph(R.drawable.glyph_kr),
                     title = { Text(stringResource(R.string.lyrics_romanize_korean)) },
                     trailingContent = {
                         Switch(
@@ -123,7 +108,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeKoreanChange(!lyricsRomanizeKorean) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language),
+                    icon = settingsGlyph(R.drawable.glyph_zh),
                     title = { Text(stringResource(R.string.lyrics_romanize_chinese)) },
                     trailingContent = {
                         Switch(
@@ -134,7 +119,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeChineseChange(!lyricsRomanizeChinese) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language),
+                    icon = settingsGlyph(R.drawable.glyph_hi),
                     title = { Text(stringResource(R.string.lyrics_romanize_hindi)) },
                     trailingContent = {
                         Switch(
@@ -145,7 +130,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeHindiChange(!lyricsRomanizeHindi) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language),
+                    icon = settingsGlyph(R.drawable.glyph_pa),
                     title = { Text(stringResource(R.string.lyrics_romanize_punjabi)) },
                     trailingContent = {
                         Switch(
@@ -164,7 +149,7 @@ fun RomanizationSettings(
             title = stringResource(R.string.lyrics_romanization_cyrillic),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_ru),
                     title = { Text(stringResource(R.string.lyrics_romanize_russian)) },
                     trailingContent = {
                         Switch(
@@ -175,7 +160,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeRussianChange(!lyricsRomanizeRussian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_uk),
                     title = { Text(stringResource(R.string.lyrics_romanize_ukrainian)) },
                     trailingContent = {
                         Switch(
@@ -186,7 +171,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeUkrainianChange(!lyricsRomanizeUkrainian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_sr),
                     title = { Text(stringResource(R.string.lyrics_romanize_serbian)) },
                     trailingContent = {
                         Switch(
@@ -197,7 +182,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeSerbianChange(!lyricsRomanizeSerbian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_bg),
                     title = { Text(stringResource(R.string.lyrics_romanize_bulgarian)) },
                     trailingContent = {
                         Switch(
@@ -208,7 +193,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeBulgarianChange(!lyricsRomanizeBulgarian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_be),
                     title = { Text(stringResource(R.string.lyrics_romanize_belarusian)) },
                     trailingContent = {
                         Switch(
@@ -219,7 +204,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeBelarusianChange(!lyricsRomanizeBelarusian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_ky),
                     title = { Text(stringResource(R.string.lyrics_romanize_kyrgyz)) },
                     trailingContent = {
                         Switch(
@@ -230,7 +215,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeKyrgyzChange(!lyricsRomanizeKyrgyz) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_mk),
                     title = { Text(stringResource(R.string.lyrics_romanize_macedonian)) },
                     trailingContent = {
                         Switch(
@@ -241,7 +226,7 @@ fun RomanizationSettings(
                     onClick = { onLyricsRomanizeMacedonianChange(!lyricsRomanizeMacedonian) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.warning),
+                    icon = settingsGlyph(R.drawable.glyph_warning),
                     title = { Text(stringResource(R.string.line_by_line_option_title)) },
                     description = { Text(stringResource(R.string.line_by_line_option_desc)) },
                     trailingContent = {

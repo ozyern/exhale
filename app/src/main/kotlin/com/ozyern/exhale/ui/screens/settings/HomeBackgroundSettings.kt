@@ -5,8 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.settingsGlyph
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
@@ -271,7 +269,7 @@ fun HomeBackgroundControls() {
             title = "Live artwork",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.image),
+                    icon = settingsGlyph(R.drawable.glyph_canvas),
                     title = { Text("Moving album art") },
                     description = { Text("What's playing, drifting slowly behind Home. Your own picture takes its place when one is set.") },
                     trailingContent = {
@@ -283,7 +281,7 @@ fun HomeBackgroundControls() {
                     onClick = { onLiveArtworkChange(!liveArtwork) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.image),
+                    icon = settingsGlyph(R.drawable.glyph_player),
                     title = { Text("Moving album art in the player") },
                     description = { Text("The same drifting artwork under the Studio v2 and Espresso players.") },
                     trailingContent = {
@@ -295,7 +293,7 @@ fun HomeBackgroundControls() {
                     onClick = { onPlayerLiveArtworkChange(!playerLiveArtwork) },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.image),
+                    icon = settingsGlyph(R.drawable.glyph_flame),
                     title = { Text("Doomsday embers") },
                     description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
                     trailingContent = {
@@ -313,7 +311,7 @@ fun HomeBackgroundControls() {
             title = stringResource(R.string.home_background),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_toggle),
                     title = { Text(stringResource(R.string.home_background_enable)) },
                     trailingContent = {
                         Switch(
@@ -324,7 +322,7 @@ fun HomeBackgroundControls() {
                     onClick = { onEnabledChange(!enabled) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.image),
+                    icon = settingsGlyph(R.drawable.glyph_image),
                     title = { Text(stringResource(R.string.home_background_image)) },
                     description = {
                         Text(
@@ -342,23 +340,23 @@ fun HomeBackgroundControls() {
                     }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.sliders),
+                    icon = settingsGlyph(R.drawable.glyph_blur),
                     title = { Text(stringResource(R.string.home_background_blur)) },
                     onClick = { showBlurDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_moon),
                     title = { Text(stringResource(R.string.home_background_dim)) },
                     onClick = { showDimDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.sliders),
+                    icon = settingsGlyph(R.drawable.glyph_gem),
                     title = { Text(stringResource(R.string.home_background_quality)) },
                     description = { Text(stringResource(R.string.home_background_quality_desc)) },
                     onClick = { showQualityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_motion),
                     title = { Text(stringResource(R.string.home_background_animate)) },
                     description = { Text(stringResource(R.string.home_background_animate_desc)) },
                     trailingContent = {
@@ -370,7 +368,7 @@ fun HomeBackgroundControls() {
                     onClick = { onAnimateChange(!animate) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.delete),
+                    icon = settingsGlyph(R.drawable.glyph_trash),
                     title = { Text(stringResource(R.string.home_background_remove)) },
                     onClick = {
                         val current = path
@@ -396,11 +394,11 @@ fun HomeBackgroundControls() {
             title = stringResource(R.string.library_background),
             items = LibraryBackgroundMode.entries.map { mode ->
                 IosSettingsItem(
-                    icon = painterResource(
+                    icon = settingsGlyph(
                         when (mode) {
-                            LibraryBackgroundMode.PLAIN -> R.drawable.close
-                            LibraryBackgroundMode.THEME -> R.drawable.palette
-                            LibraryBackgroundMode.THUMBNAIL_BLUR -> R.drawable.image
+                            LibraryBackgroundMode.PLAIN -> R.drawable.glyph_layout
+                            LibraryBackgroundMode.THEME -> R.drawable.glyph_palette
+                            LibraryBackgroundMode.THUMBNAIL_BLUR -> R.drawable.glyph_image
                         }
                     ),
                     title = {
@@ -414,11 +412,7 @@ fun HomeBackgroundControls() {
                             )
                         )
                     },
-                    trailingContent = {
-                        if (mode == libraryBackgroundMode) {
-                            SymbolIcon(symbol = sf("checkmark"), contentDescription = null)
-                        }
-                    },
+                    selected = mode == libraryBackgroundMode,
                     onClick = { onLibraryBackgroundModeChange(mode) }
                 )
             }

@@ -5,9 +5,9 @@
 
 package com.ozyern.exhale.ui.component
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import com.ozyern.exhale.ui.ios.component.IosCheckmark
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -19,20 +19,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.component.IosBadge
 import com.ozyern.exhale.ui.ios.component.IosChevron
 import com.ozyern.exhale.ui.ios.component.IosText
@@ -72,8 +65,7 @@ fun IosSettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-                .background(colors.secondarySystemGroupedBackground)
+                .groupedCard()
         ) {
             items.forEachIndexed { index, item ->
                 if (index > 0) {
@@ -81,7 +73,7 @@ fun IosSettingsGroup(
                         Modifier
                             // The separator starts at the text, not the card edge —
                             // and clears the icon column when there is one.
-                            .padding(start = if (item.hasLeading) 60.dp else 16.dp)
+                            .padding(start = if (item.hasLeading) 16.dp + IosMetrics.IconTileSize + 14.dp else 16.dp)
                             .fillMaxWidth()
                             .height(IosMetrics.SeparatorThickness)
                             .background(colors.separator)
@@ -111,10 +103,10 @@ private fun IosSettingsItemRow(item: IosSettingsItem) {
     ) {
         if (item.leadingContent != null) {
             item.leadingContent.invoke()
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
         } else item.icon?.let { icon ->
             IosSettingsIconTile(icon, item)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
         }
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -138,6 +130,11 @@ private fun IosSettingsItemRow(item: IosSettingsItem) {
                 LocalIosTextStyle provides IosTheme.typography.body,
                 LocalIosContentColor provides colors.secondaryLabel,
             ) { item.trailingContent.invoke() }
+        } else if (item.selected != null) {
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                if (item.selected) IosCheckmark(color = if (item.enabled) IosTheme.tint else colors.tertiaryLabel)
+            }
         } else if (item.onClick != null) {
             // A row that goes somewhere gets a chevron; one that just toggles does not.
             Spacer(Modifier.width(8.dp))
@@ -146,47 +143,10 @@ private fun IosSettingsItemRow(item: IosSettingsItem) {
     }
 }
 
-/**
- * The filled rounded-square glyph tile iOS puts at the head of a settings row — the
- * icon sits on the accent, not tinted into a faint container.
- */
 @Composable
 private fun IosSettingsIconTile(icon: Painter, item: IosSettingsItem) {
-    val colors = IosTheme.colors
-
     Box(contentAlignment = Alignment.TopEnd) {
-        if (item.tintIcon) {
-            Box(
-                modifier = Modifier
-                    .size(IosMetrics.IconTileSize)
-                    .clip(item.iconShape ?: ContinuousRoundedRectangle(IosMetrics.IconTileRadius))
-                    .background(
-                        when {
-                            !item.enabled -> colors.systemGray3
-                            item.isHighlighted -> IosTheme.tint
-                            else -> IosTheme.tint.copy(alpha = 0.9f)
-                        }
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    colorFilter = ColorFilter.tint(Color.White),
-                )
-            }
-        } else {
-            Image(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(IosMetrics.IconTileSize)
-                    .clip(item.iconShape ?: ContinuousRoundedRectangle(IosMetrics.IconTileRadius)),
-                contentScale = ContentScale.Crop,
-            )
-        }
-
+        SettingsGlyph(icon, enabled = item.enabled)
         if (item.showBadge) IosBadge("", Modifier.padding(start = 4.dp))
     }
 }
@@ -198,10 +158,10 @@ data class IosSettingsItem(
     val title: @Composable () -> Unit,
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
+    /** Set on a row that is one of several choices: a tick marks the chosen one, and there is no chevron. */
+    val selected: Boolean? = null,
     val showBadge: Boolean = false,
     val isHighlighted: Boolean = false,
-    val tintIcon: Boolean = true,
-    val iconShape: Shape? = null,
     val enabled: Boolean = true,
     val onClick: (() -> Unit)? = null,
 ) {

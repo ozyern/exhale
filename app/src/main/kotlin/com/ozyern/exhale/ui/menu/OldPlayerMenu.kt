@@ -505,7 +505,7 @@ fun OldPlayerMenu(
                             icon = {
                                 SymbolIcon(symbol = sf("person.2.fill"), contentDescription = null, size = 24.dp)
                             },
-                            onClick = { onDismiss(); navController.navigate("listen_together/party") }
+                            onClick = { onDismiss(); navController.navigate("listen_together/party"); playerBottomSheetState.collapseSoft() }
                         )
                     )
                     if (isListenTogetherGuest) {
@@ -554,6 +554,7 @@ fun OldPlayerMenu(
                             },
                             onClick = {
                                 navController.navigate("settings/equalizer")
+                                playerBottomSheetState.collapseSoft()
                                 onDismiss()
                             }
                         )

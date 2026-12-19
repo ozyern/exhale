@@ -12,7 +12,6 @@ import com.ozyern.exhale.ui.utils.fadingEdge
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.selection.toggleable
 import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -270,9 +269,7 @@ fun Queue(
         inSelectMode = false
         selection.clear()
     }
-    if (inSelectMode) {
-        BackHandler(onBack = onExitSelectionMode)
-    }
+    com.ozyern.exhale.ui.component.SheetBackHandler(inSelectMode, playerBottomSheetState, onExitSelectionMode)
 
     var locked by rememberPreference(QueueEditLockKey, defaultValue = true)
 

@@ -12,7 +12,13 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.util.fastFirstOrNull
 
+/**
+ * Follows a touch without claiming it. With [yieldsToParent] it ends in [onDragCancel] once something
+ * around it takes the movement, as a list does when it starts to scroll. A parent handles an event after
+ * its child, so that only shows in the final pass.
+ */
 suspend fun PointerInputScope.inspectDragGestures(
+    yieldsToParent: Boolean = false,
     onDragStart: (down: PointerInputChange) -> Unit = {},
     onDragEnd: (change: PointerInputChange) -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -29,6 +35,7 @@ suspend fun PointerInputScope.inspectDragGestures(
         val upEvent =
             drag(
                 pointerId = drag.id,
+                yieldsToParent = yieldsToParent,
                 onDrag = { onDrag(it, it.positionChange()) }
             )
         if (upEvent == null) {
@@ -41,6 +48,7 @@ suspend fun PointerInputScope.inspectDragGestures(
 
 private suspend inline fun AwaitPointerEventScope.drag(
     pointerId: PointerId,
+    yieldsToParent: Boolean,
     onDrag: (PointerInputChange) -> Unit
 ): PointerInputChange? {
     val isPointerUp = currentEvent.changes.fastFirstOrNull { it.id == pointerId }?.pressed != true
@@ -55,6 +63,10 @@ private suspend inline fun AwaitPointerEventScope.drag(
         }
         if (change.changedToUpIgnoreConsumed()) {
             return change
+        }
+        if (yieldsToParent) {
+            awaitPointerEvent(PointerEventPass.Final)
+            if (change.isConsumed) return null
         }
         onDrag(change)
         pointer = change.id

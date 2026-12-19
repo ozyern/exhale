@@ -108,6 +108,20 @@ private val DockFlickVelocity = 400.dp
  */
 private val ExpandedTolerance = 1.5.dp
 
+/** The sheet its content is in, for content that keeps its state while the sheet is down. */
+val LocalBottomSheet = androidx.compose.runtime.staticCompositionLocalOf<BottomSheetState?> { null }
+
+/**
+ * Back for something open inside the sheet. A docked sheet stays composed, and so does this, so it
+ * answers only while the sheet is up; registered again as the sheet lands, it comes before the sheet's own.
+ */
+@Composable
+fun SheetBackHandler(enabled: Boolean, sheet: BottomSheetState? = LocalBottomSheet.current, onBack: () -> Unit) {
+    androidx.compose.runtime.key(sheet?.isExpanded) {
+        androidx.activity.compose.BackHandler(enabled && sheet?.takesBack != false, onBack)
+    }
+}
+
 /** Outlines nothing: a layer clipped to it draws nothing and takes no touches. */
 private val PassThroughShape = androidx.compose.foundation.shape.GenericShape { _, _ -> }
 
@@ -279,9 +293,11 @@ fun BottomSheet(
     ) {
         if (handleBack && !state.isCollapsed && !state.isDismissed) {
             // Predictive back previews collapse; release commits and cancellation restores the sheet.
-            androidx.activity.compose.PredictiveBackHandler { events ->
+            // Off once it is on its way down, so a second swipe goes to what is beneath it.
+            androidx.activity.compose.PredictiveBackHandler(enabled = state.takesBack) { events ->
+                val from = state.value
                 try {
-                    events.collect { event -> state.previewBack(event.progress) }
+                    events.collect { event -> state.previewBack(event.progress, from) }
                     state.collapseSoft()
                 } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                     state.expandSoft()
@@ -335,8 +351,9 @@ fun BottomSheet(
                                 Modifier.fillMaxWidth()
                             }
                         ),
-                    content = content,
-                )
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalBottomSheet provides state) { content() }
+                }
             }
         }
 
@@ -441,6 +458,9 @@ class BottomSheetState(
     val isExpanded by derivedStateOf {
         value >= expandedBound - ExpandedTolerance
     }
+
+    /** Open, or opening: back closes it. On its way down, back belongs to the page beneath. */
+    val takesBack by derivedStateOf { !isCollapsed && (targetOpen || isExpanded) }
 
     val progress by derivedStateOf {
         val totalRange = (expandedBound - collapsedBound).value
@@ -552,10 +572,13 @@ class BottomSheetState(
     }
 
     /** Predictive-back preview: [fraction] 0..1 of the gesture moves the sheet up to
-     *  [PREDICTIVE_BACK_TRAVEL] of the way down. Eased so the first pixels are gentle. */
-    fun previewBack(fraction: Float) {
+     *  [PREDICTIVE_BACK_TRAVEL] of the way down, starting [from] wherever it was caught. Eased so
+     *  the first pixels are gentle. */
+    fun previewBack(fraction: Float, from: Dp = expandedBound) {
+        if (!targetOpen) publishTarget(true)
         val eased = 1f - (1f - fraction.coerceIn(0f, 1f)).pow(2)
-        val target = expandedBound - (expandedBound - collapsedBound) * (PREDICTIVE_BACK_TRAVEL * eased)
+        val lowest = expandedBound - (expandedBound - collapsedBound) * PREDICTIVE_BACK_TRAVEL
+        val target = from + (minOf(from, lowest) - from) * eased
         coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             animatable.snapTo(target)
         }

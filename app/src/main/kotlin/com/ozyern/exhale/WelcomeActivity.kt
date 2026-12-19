@@ -19,6 +19,8 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.ozyern.exhale.constants.IsFirstRunKey
+import com.ozyern.exhale.constants.SetupVersion
+import com.ozyern.exhale.constants.SetupVersionKey
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import com.ozyern.exhale.constants.AppThemeKey
@@ -47,14 +49,15 @@ class WelcomeActivity : ComponentActivity() {
         installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
 
-        val isFirstRun = dataStore.get(IsFirstRunKey, true)
+        val setupDue = dataStore.get(IsFirstRunKey, true) || dataStore.get(SetupVersionKey, 0) < SetupVersion
         val forceShow = intent.getBooleanExtra("FORCE_SHOW", false)
 
-        if (!isFirstRun && !forceShow) {
+        if (!setupDue && !forceShow) {
             finishOnboarding()
             return
         }
 
+        val knownName = dataStore.get(ListenerNameKey, "")
         enableEdgeToEdge()
         setContent {
             val (theme) = rememberPreference(AppThemeKey, "")
@@ -66,11 +69,12 @@ class WelcomeActivity : ComponentActivity() {
             LaunchedEffect(dark) { setSystemBarAppearance(window, dark) }
             ExhaleTheme(darkTheme = dark, pureBlack = look.pureBlack, themeColor = Color(accent), doomsday = look.doomsday) {
                 Box(Modifier.fillMaxSize().touchTicks()) {
-                    SetupFlow(look) { name, route ->
+                    SetupFlow(look, knownName) { name, route ->
                         lifecycleScope.launch {
                             dataStore.edit {
                                 if (name.isNotEmpty()) it[ListenerNameKey] = name
                                 it[IsFirstRunKey] = false
+                                it[SetupVersionKey] = SetupVersion
                             }
                             when {
                                 route != null -> openRoute(route, replay = forceShow && !isTaskRoot)

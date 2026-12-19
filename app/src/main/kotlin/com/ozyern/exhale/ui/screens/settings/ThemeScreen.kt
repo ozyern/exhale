@@ -1,5 +1,8 @@
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import androidx.annotation.DrawableRes
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import android.content.res.Configuration
@@ -15,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +25,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -35,9 +36,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
@@ -52,25 +50,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFMoonFill
-import com.composables.sfsymbols.monochrome.SFMoonphaseFirstQuarterInverse
-import com.composables.sfsymbols.monochrome.SFSunMinFill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AppFont
 import com.ozyern.exhale.constants.DarkModeKey
@@ -81,17 +70,14 @@ import com.ozyern.exhale.constants.SelectedThemeColorKey
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Card
 import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import com.ozyern.exhale.ui.ios.compat.ripple
 import com.ozyern.exhale.ui.component.ColorPickerDialog
-import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.theme.DefaultThemeColor
 import com.ozyern.exhale.ui.theme.ExhaleTheme
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import com.materialkolor.PaletteStyle
@@ -285,9 +271,8 @@ private fun FontQuickLink(
 ) {
     Surface(
         onClick = onClick,
-        shape = AppTheme.shapes.large,
-        color = AppTheme.colorScheme.surfaceContainer,
-        modifier = modifier,
+        color = Color.Transparent,
+        modifier = modifier.groupedCard(),
     ) {
         Row(
             modifier = Modifier
@@ -402,10 +387,11 @@ fun ThemeControls(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .groupedCard(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = AppTheme.colorScheme.surfaceContainerHigh
+            containerColor = Color.Transparent
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -449,7 +435,7 @@ fun ThemeControls(
                         onClick = {
                             onDarkModeChange(DarkMode.AUTO)
                         },
-                        icon = SfSymbols.Monochrome.SFMoonphaseFirstQuarterInverse
+                        icon = R.drawable.glyph_contrast
                     )
                     
                     // Vertical divider to separate System from manual modes
@@ -469,7 +455,7 @@ fun ThemeControls(
                         onClick = {
                             onDarkModeChange(DarkMode.OFF)
                         },
-                        icon = SfSymbols.Monochrome.SFSunMinFill
+                        icon = R.drawable.glyph_bright
                     )
 
                     ModeCircle(
@@ -480,7 +466,7 @@ fun ThemeControls(
                         onClick = {
                             onDarkModeChange(DarkMode.ON)
                         },
-                        icon = SfSymbols.Monochrome.SFMoonFill
+                        icon = R.drawable.glyph_moon
                     )
                 }
             }
@@ -524,7 +510,7 @@ fun ModeCircle(
     pureBlack: Boolean,
     targetMode: DarkMode,
     targetPureBlack: Boolean,
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -634,7 +620,7 @@ fun ModeCircle(
             }
             else -> {
                 Icon(
-                    imageVector = icon,
+                    painter = settingsGlyph(icon),
                     contentDescription = null,
                     tint = modeColorScheme.onSurface,
                     modifier = Modifier.size(20.dp)

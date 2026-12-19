@@ -83,8 +83,8 @@ fun DoomsdayBackdrop(
             } else {
                 Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.42f * dim),
-                    0.16f to Color.Black.copy(alpha = 0.55f * dim),
-                    0.72f to Color.Black.copy(alpha = 0.58f * dim),
+                    0.16f to Color.Black.copy(alpha = 0.66f * dim),
+                    0.72f to Color.Black.copy(alpha = 0.62f * dim),
                     1f to Color.Black.copy(alpha = 0.22f * dim),
                 )
             }
@@ -137,8 +137,13 @@ fun DoomsdayGround(pageColor: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun standsOnDoomsday(pageColor: Color): Boolean = LocalDoomsday.current &&
-    (pageColor == AppTheme.colorScheme.background || pageColor == IosTheme.colors.systemGroupedBackground)
+internal fun standsOnDoomsday(pageColor: Color): Boolean {
+    // Read whatever the theme: the scheme is remembered, and the compiler puts no group around a read that
+    // `&&` may skip, so switching theme moved every value the caller had remembered after this one.
+    val plain = AppTheme.colorScheme.background
+    val grouped = IosTheme.colors.systemGroupedBackground
+    return LocalDoomsday.current && (pageColor == plain || pageColor == grouped)
+}
 
 private val SmokeBody = Color(0xFFB07A30)
 
