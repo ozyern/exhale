@@ -1,47 +1,32 @@
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
-import android.content.Intent
-import android.net.Uri
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.core.component.UpdateInfoDialog
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.core.updater.getAutoUpdateCheckSetting
 import com.ozyern.exhale.core.updater.saveAutoUpdateCheckSetting
 import com.ozyern.exhale.core.updater.getUpdateAvailableState
@@ -99,7 +84,7 @@ fun UpdateSettings(
             title = stringResource(R.string.app_updates_title),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.network_update),
+                    icon = settingsGlyph(R.drawable.glyph_update),
                     title = { Text(stringResource(R.string.system_update)) },
                     description = {
                         if (isUpdateAvailable) {
@@ -116,7 +101,7 @@ fun UpdateSettings(
                     }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.info),
+                    icon = settingsGlyph(R.drawable.glyph_info),
                     title = {
                         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
                     },
@@ -128,7 +113,7 @@ fun UpdateSettings(
                 ),
                 
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.update),
+                    icon = settingsGlyph(R.drawable.glyph_sync),
                     title = { Text(stringResource(R.string.auto_update_check)) },
                     description = { Text(if (alertsPaused) stringResource(R.string.app_updates_paused) else stringResource(R.string.auto_update_check_subtitle)) },
                     trailingContent = {
@@ -154,7 +139,7 @@ fun UpdateSettings(
                 ),
 
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.notification),
+                    icon = settingsGlyph(R.drawable.glyph_bell),
                     title = { Text(stringResource(R.string.update_notifications)) },
                     description = { Text(if (alertsPaused) stringResource(R.string.app_updates_paused) else stringResource(R.string.update_notifications_subtitle)) },
                     trailingContent = {
@@ -176,7 +161,7 @@ fun UpdateSettings(
                 ),
 
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.delete),
+                    icon = settingsGlyph(R.drawable.glyph_trash),
                     title = { Text(stringResource(R.string.clear_downloaded_updates)) },
                     description = {
                         if (apkCount == 0) {
@@ -221,13 +206,13 @@ fun UpdateSettings(
             title = stringResource(R.string.changelog),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.history),
+                    icon = settingsGlyph(R.drawable.glyph_whats_new),
                     title = { Text(stringResource(R.string.changelog)) },
                     description = { Text(stringResource(R.string.view_version_history)) },
                     onClick = { navController.navigate("settings/changelog") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.commit),
+                    icon = settingsGlyph(R.drawable.glyph_commit),
                     title = { Text(stringResource(R.string.commits)) },
                     description = { Text(stringResource(R.string.view_commit_history)) },
                     onClick = { navController.navigate("settings/commits") }

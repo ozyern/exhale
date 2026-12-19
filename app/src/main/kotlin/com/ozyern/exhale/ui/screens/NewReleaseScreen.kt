@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.dissolveUnderTopBar
 import com.ozyern.exhale.ui.component.sf
 import dev.chrisbanes.haze.hazeSource
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -145,7 +146,7 @@ fun NewReleaseScreen(
             LazyVerticalGrid(
                 state = lazyGridState,
                 overscrollEffect = heroZoom.listOverscroll(),
-                modifier = Modifier.heroPullZoom(heroZoom).fillMaxSize().hazeSource(hazeState),
+                modifier = Modifier.dissolveUnderTopBar().heroPullZoom(heroZoom).fillMaxSize().hazeSource(hazeState),
                 columns = rememberGridColumns(),
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {

@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.screens.settings.diy
 
+import androidx.compose.foundation.layout.size
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import android.content.Intent
@@ -30,19 +33,17 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.ExtendedFloatingActionButton
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
 import com.ozyern.exhale.ui.ios.compat.Scaffold
+import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +62,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,12 +71,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.PresetCategory
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.player.customize.DiyOrientation
 import com.ozyern.exhale.ui.player.customize.DiyPlayerMockup
 import com.ozyern.exhale.ui.player.customize.rememberDiyLayout
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.preset.PresetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -260,14 +257,14 @@ fun PresetsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showSaveSheet = true },
-                icon = { SymbolIcon(symbol = sf("paintpalette"), contentDescription = null) },
+                icon = { Icon(settingsGlyph(R.drawable.glyph_palette), contentDescription = null, modifier = Modifier.size(22.dp)) },
                 text = { Text(stringResource(R.string.preset_save_current)) },
             )
         },
     ) { padding ->
         if (presets.isEmpty()) {
             Box(
-                Modifier.padding(padding).fillMaxSize().padding(32.dp),
+                chrome.contentModifier().padding(padding).fillMaxSize().padding(32.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -328,7 +325,7 @@ private fun PresetCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                SymbolIcon(symbol = sf("paintpalette"), contentDescription = null, tint = AppTheme.colorScheme.onSurfaceVariant)
+                SettingsGlyph(settingsGlyph(R.drawable.glyph_palette))
             }
         }
         Text(

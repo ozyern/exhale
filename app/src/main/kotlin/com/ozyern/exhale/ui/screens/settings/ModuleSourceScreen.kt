@@ -5,41 +5,33 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,22 +45,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.EnabledModulesKey
 import com.ozyern.exhale.constants.FetchedModulesKey
 import com.ozyern.exhale.constants.ModuleSourcesKey
 import com.ozyern.exhale.ui.component.IconButton
-import com.ozyern.exhale.ui.component.ModernSwitch
-import com.ozyern.exhale.ui.theme.AppleTokens
-import com.ozyern.exhale.ui.utils.backToMain
+import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.dataStore
 import androidx.datastore.preferences.core.edit
@@ -190,8 +178,7 @@ fun ModuleSourceScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(AppleTokens.CardCorner))
-                        .background(AppTheme.colorScheme.surfaceContainer)
+                        .groupedCard()
                 ) {
                     sourceUrls.forEachIndexed { index, url ->
                         if (index > 0) {
@@ -485,8 +472,7 @@ private fun EnabledModulesPriorityList(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(AppleTokens.CardCorner))
-            .background(AppTheme.colorScheme.surfaceContainer)
+            .groupedCard()
     ) {
         order.forEachIndexed { index, moduleId ->
             val module = modulesById[moduleId] ?: return@forEachIndexed
@@ -596,8 +582,7 @@ private fun ModuleItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(AppleTokens.CardCorner))
-            .background(AppTheme.colorScheme.surfaceContainer)
+            .groupedCard()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -659,7 +644,7 @@ private fun ModuleItem(
             }
         }
 
-        ModernSwitch(
+        Switch(
             checked = isEnabled,
             onCheckedChange = { onToggle() },
         )

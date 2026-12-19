@@ -1,12 +1,12 @@
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import org.koin.androidx.compose.koinViewModel
@@ -29,7 +29,7 @@ fun AppleMusicPlaylistImport(
 ) {
     IosSettingsGroup(items = listOf(IosSettingsItem(
         title = { Text(stringResource(R.string.import_from_apple_music)) },
-        icon = painterResource(R.drawable.playlist_add),
+        icon = settingsGlyph(R.drawable.glyph_notes_import),
         onClick = viewModel::open,
     )))
     AppleMusicImportDialogs(navController, viewModel, openOnStart = false, onCloseSheet = {})

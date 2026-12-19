@@ -1,17 +1,16 @@
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,7 +80,7 @@ fun BitPerfectScreen(navController: NavController) {
                             title = { Text(option.label()) },
                             description = { Text(option.description()) },
                             enabled = supported,
-                            trailingContent = { if (option == mode) SettingsCheckMark() else Spacer(Modifier.size(24.dp)) },
+                            selected = option == mode,
                             onClick = {
                                 if (option != mode) {
                                     if (option == BitPerfectMode.OFF) onModeChange(option.name) else confirming = option
@@ -99,7 +98,7 @@ fun BitPerfectScreen(navController: NavController) {
                         items = buildList {
                             add(
                                 IosSettingsItem(
-                                    icon = painterResource(R.drawable.graphic_eq),
+                                    icon = settingsGlyph(R.drawable.glyph_bit_perfect),
                                     title = { Text(status.driver ?: stringResource(if (ready) R.string.bit_perfect_ready else R.string.bit_perfect_no_device)) },
                                     description = { Text(status.summary()) },
                                 ),

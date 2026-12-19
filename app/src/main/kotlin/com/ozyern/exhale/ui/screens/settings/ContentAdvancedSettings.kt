@@ -5,8 +5,8 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.edit
 import com.ozyern.exhale.lyrics.LyricsProviderSettings
@@ -16,7 +16,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
@@ -37,17 +35,14 @@ import com.ozyern.exhale.ui.ios.compat.ExposedDropdownMenuBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -58,23 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
-import com.ozyern.exhale.constants.EnableBetterLyricsKey
-import com.ozyern.exhale.constants.EnableKugouKey
-import com.ozyern.exhale.constants.EnableLrcLibKey
-import com.ozyern.exhale.constants.EnableMusixmatchKey
-import com.ozyern.exhale.constants.EnablePaxsenixKey
-import com.ozyern.exhale.constants.EnableSimpMusicKey
-import com.ozyern.exhale.constants.EnableUnisonKey
-import com.ozyern.exhale.constants.EnableYouLyPlusKey
 import com.ozyern.exhale.constants.IpVersionKey
 import com.ozyern.exhale.constants.LyricsProviderOrderKey
 import com.ozyern.exhale.constants.ProxyEnabledKey
@@ -90,12 +75,9 @@ import com.ozyern.exhale.lyrics.LyricsProviderRegistry
 import com.ozyern.exhale.ui.component.DraggableLyricsProviderItem
 import com.ozyern.exhale.ui.component.DraggableLyricsProviderList
 import com.ozyern.exhale.ui.component.EnumDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.component.PlaybackLogsDialog
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.PlaybackLogManager
 import com.ozyern.exhale.utils.YTPlayerUtils
 import com.ozyern.exhale.utils.YouTubeClientProbe
@@ -299,7 +281,7 @@ fun ContentAdvancedSettings(
         val savedOrder = LyricsProviderRegistry.deserializeProviderOrder(lyricsProviderOrder)
         val normalizedOrder = savedOrder + defaultOrder.filter { it !in savedOrder }
 
-        val lyricsIcon = painterResource(R.drawable.lyrics)
+        val lyricsIcon = settingsGlyph(R.drawable.glyph_lyrics)
         val draggableItems = remember { mutableStateListOf<DraggableLyricsProviderItem>() }
 
         LaunchedEffect(normalizedOrder, enabledStates) {
@@ -356,7 +338,7 @@ fun ContentAdvancedSettings(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        SymbolIcon(symbol = sf("quote.bubble"), contentDescription = null, size = 16.dp, tint = AppTheme.colorScheme.onSecondaryContainer)
+                                        SettingsGlyph(settingsGlyph(R.drawable.glyph_lyrics), Modifier.size(18.dp))
                                         Text(
                                             text = stringResource(R.string.lyrics_provider_priority),
                                             style = AppTheme.typography.labelMedium,
@@ -541,7 +523,7 @@ fun ContentAdvancedSettings(
             title = stringResource(R.string.artist_page_settings),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.slow_motion_video),
+                    icon = settingsGlyph(R.drawable.glyph_motion),
                     title = { Text(stringResource(R.string.show_artist_background_video)) },
                     description = { Text(stringResource(R.string.show_artist_background_video_desc)) },
                     trailingContent = {
@@ -561,7 +543,7 @@ fun ContentAdvancedSettings(
             title = stringResource(R.string.proxy),
             items = buildList {
                 add(IosSettingsItem(
-                    icon = painterResource(R.drawable.network_node),
+                    icon = settingsGlyph(R.drawable.glyph_nodes),
                     title = { Text(stringResource(R.string.network_ip_version)) },
                     description = {
                         Text(
@@ -576,7 +558,7 @@ fun ContentAdvancedSettings(
                 ))
                 add(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.wifi_proxy),
+                        icon = settingsGlyph(R.drawable.glyph_proxy),
                         title = { Text(stringResource(R.string.enable_proxy)) },
                         trailingContent = {
                             Switch(checked = proxyEnabled, onCheckedChange = onProxyEnabledChange)
@@ -587,7 +569,7 @@ fun ContentAdvancedSettings(
                 if (proxyEnabled) {
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.settings),
+                            icon = settingsGlyph(R.drawable.glyph_server),
                             title = { Text(stringResource(R.string.config_proxy)) },
                             onClick = { showProxyConfigurationDialog = true }
                         )
@@ -602,13 +584,13 @@ fun ContentAdvancedSettings(
             title = "Lyrics sources",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_priority),
                     title = { Text(stringResource(R.string.lyrics_provider_priority)) },
                     description = { Text(stringResource(R.string.lyrics_provider_priority_desc)) },
                     onClick = { showProviderPriorityDialog = true },
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.language_korean_latin),
+                    icon = settingsGlyph(R.drawable.glyph_translate),
                     title = { Text(stringResource(R.string.lyrics_romanization)) },
                     onClick = { navController.navigate("settings/content/romanization") }
                 )
@@ -621,13 +603,13 @@ fun ContentAdvancedSettings(
             title = "Home & discovery",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.trending_up),
+                    icon = settingsGlyph(R.drawable.glyph_trend),
                     title = { Text(stringResource(R.string.top_length)) },
                     description = { Text(lengthTop) },
                     onClick = { showTopLengthDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.home_outlined),
+                    icon = settingsGlyph(R.drawable.glyph_home),
                     title = { Text(stringResource(R.string.set_quick_picks)) },
                     description = {
                         Text(
@@ -648,13 +630,13 @@ fun ContentAdvancedSettings(
             title = stringResource(R.string.logs_heading),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.bug_report),
+                    icon = settingsGlyph(R.drawable.glyph_report),
                     title = { Text(stringResource(R.string.playback_logs)) },
                     description = { Text(stringResource(R.string.playback_logs_desc)) },
                     onClick = { showPlaybackLogsDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.bug_report),
+                    icon = settingsGlyph(R.drawable.glyph_pulse),
                     title = { Text(stringResource(R.string.client_probe)) },
                     description = { Text(stringResource(R.string.client_probe_desc)) },
                     onClick = {
@@ -664,7 +646,7 @@ fun ContentAdvancedSettings(
                 ),
             ) + if (com.ozyern.exhale.BuildConfig.DEBUG) listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.slow_motion_video),
+                    icon = settingsGlyph(R.drawable.glyph_slow),
                     title = { Text(stringResource(R.string.debug_slow_animations)) },
                     description = { Text(stringResource(R.string.debug_slow_animations_desc)) },
                     trailingContent = {

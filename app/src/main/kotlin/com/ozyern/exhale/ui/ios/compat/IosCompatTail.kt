@@ -55,9 +55,12 @@ import zone.ien.hig.PresentationStyle
 import zone.ien.hig.rememberCupertinoSheetState
 import zone.ien.hig.CupertinoScaffold
 import zone.ien.hig.CupertinoSegmentedControl
+import zone.ien.hig.CupertinoSegmentedControlDefaults
 import zone.ien.hig.CupertinoSegmentedControlTab
 import com.ozyern.exhale.ui.component.PresentingSheetEffect
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
@@ -219,13 +222,21 @@ fun SingleChoiceSegmentedButtonRow(
     space: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val selectedIndex = remember { mutableIntStateOf(0) }
+    val selectedIndex = remember { mutableIntStateOf(NoSegment) }
     val cursor = remember { SegmentCursor() }
     cursor.next = 0
 
     CupertinoSegmentedControl(
-        selectedTabIndex = selectedIndex.intValue,
+        selectedTabIndex = selectedIndex.intValue.coerceAtLeast(0),
         modifier = modifier,
+        colors = if (LocalDoomsday.current) {
+            CupertinoSegmentedControlDefaults.colors(containerColor = Doomsday.Gunmetal.copy(alpha = 0.72f), indicatorColor = Doomsday.Track)
+        } else {
+            CupertinoSegmentedControlDefaults.colors()
+        }.let {
+            if (selectedIndex.intValue != NoSegment) it
+            else CupertinoSegmentedControlDefaults.colors(containerColor = it.containerColor, indicatorColor = Color.Transparent)
+        },
     ) {
         CompositionLocalProvider(
             LocalSegmentCursor provides cursor,
@@ -239,6 +250,9 @@ fun SingleChoiceSegmentedButtonRow(
         }
     }
 }
+
+/** No segment of the row is chosen, so no pill is drawn under any of them. */
+private const val NoSegment = -1
 
 /** Hands each segment its position in the row as the row composes. */
 private class SegmentCursor {
@@ -264,8 +278,10 @@ fun RowScope.SegmentedButton(
     val selectedSlot = LocalSelectedSegment.current
     val index = remember(cursor) { cursor?.next ?: 0 }
     if (cursor != null) cursor.next = index + 1
-    if (selected && selectedSlot != null) {
-        SideEffect { selectedSlot.intValue = index }
+    if (selectedSlot != null) {
+        SideEffect {
+            if (selected) selectedSlot.intValue = index else if (selectedSlot.intValue == index) selectedSlot.intValue = NoSegment
+        }
     }
 
     CupertinoSegmentedControlTab(

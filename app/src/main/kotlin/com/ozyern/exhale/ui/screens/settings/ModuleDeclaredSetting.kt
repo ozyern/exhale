@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.ozyern.exhale.ui.component.ModernSwitch
+import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.DropdownMenuItem
 import com.ozyern.exhale.ui.ios.compat.ExposedDropdownMenuBox
@@ -47,7 +47,7 @@ internal fun ModuleDeclaredSetting(setting: ModuleSetting, value: String, onChan
             }
             setting.type.lowercase() in setOf("boolean", "switch", "toggle") -> Row {
                 Text(setting.label, modifier = Modifier.weight(1f))
-                ModernSwitch(value == "true", onCheckedChange = { onChange(it.toString()) })
+                Switch(value == "true", onCheckedChange = { onChange(it.toString()) })
             }
             else -> OutlinedTextField(
                 value = value, onValueChange = onChange, singleLine = true,

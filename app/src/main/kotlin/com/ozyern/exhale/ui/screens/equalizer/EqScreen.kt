@@ -1,5 +1,7 @@
 package com.ozyern.exhale.ui.screens.equalizer
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import android.annotation.SuppressLint
@@ -9,9 +11,7 @@ import android.media.session.PlaybackState
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.res.painterResource
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.ListItem
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -52,10 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFPlus
 import com.composables.sfsymbols.monochrome.SFSliderHorizontal3
-import com.composables.sfsymbols.monochrome.SFTrash
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.eq.data.SavedEQProfile
@@ -292,7 +289,7 @@ private fun EqScreenContent(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                SymbolIcon(symbol = sf("slider.vertical.3"), contentDescription = null, size = 48.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                SettingsGlyph(settingsGlyph(R.drawable.glyph_mixer), Modifier.size(48.dp))
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
                                     text = stringResource(R.string.no_profiles),

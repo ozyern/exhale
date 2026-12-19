@@ -5,42 +5,34 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ai.AiDefaults
 import com.ozyern.exhale.ai.AiKeyCheck
@@ -203,15 +195,14 @@ fun AiSettings(
         AlertDialog(
             onDismissRequest = { if (result != null) keyCheck = null },
             icon = {
-                SymbolIcon(
-                    symbol = sf(
+                SettingsGlyph(
+                    settingsGlyph(
                         when (result) {
-                            null -> "key.fill"
-                            is AiKeyCheck.Result.Works -> "checkmark"
-                            is AiKeyCheck.Result.Fails -> "exclamationmark.circle"
+                            null -> R.drawable.glyph_key
+                            is AiKeyCheck.Result.Works -> R.drawable.glyph_approve
+                            is AiKeyCheck.Result.Fails -> R.drawable.glyph_warning
                         }
                     ),
-                    contentDescription = null,
                 )
             },
             title = {
@@ -271,7 +262,7 @@ fun AiSettings(
                     Text(stringResource(android.R.string.ok))
                 }
             },
-            icon = { SymbolIcon(symbol = sf("info.circle"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_info)) },
             title = { Text(stringResource(R.string.ai_provider_help)) },
             text = { 
                 Column {
@@ -297,7 +288,7 @@ fun AiSettings(
                     Text(stringResource(android.R.string.ok))
                 }
             },
-            icon = { SymbolIcon(symbol = sf("info.circle"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_info)) },
             title = { Text(stringResource(R.string.ai_translation_mode)) },
             text = { 
                 Column {
@@ -387,7 +378,7 @@ fun AiSettings(
     if (showApiKeyDialog) {
         TextFieldDialog(
             title = { Text(stringResource(R.string.ai_api_key)) },
-            icon = { SymbolIcon(symbol = sf("key.fill"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_key)) },
             initialTextFieldValue = TextFieldValue(text = keyDraft ?: openRouterApiKey),
             onDone = {
                 showApiKeyDialog = false
@@ -400,7 +391,7 @@ fun AiSettings(
     if (showDeeplApiKeyDialog) {
         TextFieldDialog(
             title = { Text("DeepL ${stringResource(R.string.ai_api_key)}") },
-            icon = { SymbolIcon(symbol = sf("key.fill"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_key)) },
             initialTextFieldValue = TextFieldValue(text = keyDraft ?: deeplApiKey),
             onDone = {
                 showDeeplApiKeyDialog = false
@@ -434,7 +425,7 @@ fun AiSettings(
     if (showBaseUrlDialog && aiProvider == "Custom") {
         TextFieldDialog(
             title = { Text(stringResource(R.string.ai_base_url)) },
-            icon = { SymbolIcon(symbol = sf("link"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_link)) },
             initialTextFieldValue = TextFieldValue(text = openRouterBaseUrl),
             onDone = {
                 openRouterBaseUrl = it
@@ -468,7 +459,7 @@ fun AiSettings(
     if (showCustomModelInput) {
         TextFieldDialog(
             title = { Text(stringResource(R.string.ai_model)) },
-            icon = { SymbolIcon(symbol = sf("slider.horizontal.3"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_sliders)) },
             initialTextFieldValue = TextFieldValue(text = openRouterModel),
             onDone = {
                 openRouterModel = it
@@ -488,7 +479,7 @@ fun AiSettings(
             title = stringResource(R.string.ai_provider),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.explore_outlined),
+                    icon = settingsGlyph(R.drawable.glyph_compass),
                     title = { Text(stringResource(R.string.ai_provider)) },
                     description = { Text(aiProvider) },
                     onClick = { showProviderDialog = true },
@@ -500,7 +491,7 @@ fun AiSettings(
                 ),
                 if (aiProvider == "Custom") {
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.link),
+                        icon = settingsGlyph(R.drawable.glyph_link),
                         title = { Text(stringResource(R.string.ai_base_url)) },
                         description = { Text(openRouterBaseUrl.ifBlank { stringResource(R.string.not_set) }) },
                         onClick = { showBaseUrlDialog = true }
@@ -519,7 +510,7 @@ fun AiSettings(
                 if (aiProvider == "DeepL") {
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.key),
+                            icon = settingsGlyph(R.drawable.glyph_key),
                             title = { Text("DeepL ${stringResource(R.string.ai_api_key)}") },
                             description = { 
                                 Text(
@@ -534,7 +525,7 @@ fun AiSettings(
                     )
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.tune),
+                            icon = settingsGlyph(R.drawable.glyph_sliders),
                             title = { Text(stringResource(R.string.ai_deepl_formality)) },
                             description = { 
                                 Text(
@@ -552,7 +543,7 @@ fun AiSettings(
                 } else {
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.key),
+                            icon = settingsGlyph(R.drawable.glyph_key),
                             title = { Text(stringResource(R.string.ai_api_key)) },
                             description = { 
                                 Text(
@@ -568,7 +559,7 @@ fun AiSettings(
                     if (aiProvider != "Custom") {
                         add(
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.discover_tune),
+                                icon = settingsGlyph(R.drawable.glyph_model),
                                 title = { Text(stringResource(R.string.ai_model)) },
                                 description = { Text(openRouterModel.ifBlank { stringResource(R.string.not_set) }) },
                                 onClick = { showModelDialog = true }
@@ -587,7 +578,7 @@ fun AiSettings(
                 if (aiProvider != "DeepL") {
                     add(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.translate),
+                            icon = settingsGlyph(R.drawable.glyph_translate),
                             title = { Text(stringResource(R.string.ai_translation_mode)) },
                             description = {
                                 Text(
@@ -609,7 +600,7 @@ fun AiSettings(
                 }
                 add(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.language),
+                        icon = settingsGlyph(R.drawable.glyph_target),
                         title = { Text(stringResource(R.string.ai_target_language)) },
                         description = { Text(LanguageCodeToName[translateLanguage] ?: translateLanguage) },
                         onClick = { showLanguageDialog = true }

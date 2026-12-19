@@ -502,7 +502,7 @@ fun PlayerMenu(
                                     }
                                 }
                             },
-                            onClick = { onDismiss(); navController.navigate("listen_together/party") }
+                            onClick = { onDismiss(); navController.navigate("listen_together/party"); playerBottomSheetState.collapseSoft() }
                         )
                     )
                     if (isListenTogetherGuest) {
@@ -549,6 +549,7 @@ fun PlayerMenu(
                                 },
                                 onClick = {
                                     navController.navigate("settings/equalizer")
+                                    playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }
                             )

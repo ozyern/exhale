@@ -5,16 +5,10 @@
 
 package com.ozyern.exhale
 
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -24,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.ozyern.exhale.ui.screens.navigationBuilder
-import com.ozyern.exhale.ui.utils.Motion
-import com.ozyern.exhale.ui.utils.isMorphRoute
 import kotlinx.coroutines.launch
 import com.ozyern.exhale.ui.utils.PageMotion
 
@@ -47,6 +39,7 @@ fun AppNavHost(
     accountName: String,
     onAccountClick: () -> Unit,
 ) {
+    com.ozyern.exhale.ui.utils.TrackBackSwipes()
     // NavHost with animations (Material 3 Expressive style)
     NavHost(
         navController = navController,

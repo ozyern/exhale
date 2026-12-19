@@ -5,6 +5,13 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import androidx.compose.foundation.layout.size
+import androidx.annotation.DrawableRes
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.component.groupedCard
 import android.content.Context
 import android.text.format.Formatter
 import androidx.compose.animation.core.Animatable
@@ -32,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -42,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.composables.sfsymbols.SfSymbol
 import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
@@ -53,7 +58,6 @@ import com.ozyern.exhale.constants.EnabledModulesKey
 import com.ozyern.exhale.constants.PreferArchiveFlacKey
 import com.ozyern.exhale.core.getActiveAudioOutput
 import com.ozyern.exhale.ui.component.OppoSans
-import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.component.glass.touchGlow
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
@@ -61,7 +65,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.player.audioQualityLabel
 import com.ozyern.exhale.ui.player.rememberLiveAudioFormat
-import com.ozyern.exhale.ui.utils.ExhaleMotion
 import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.wear.WatchHandoff
@@ -88,7 +91,7 @@ internal fun AboutBento(navController: NavController, modifier: Modifier = Modif
         BentoRow(2) {
             ConnectTile(Modifier.weight(1f).fillMaxHeight()) { navController.navigate("settings/connected_devices") }
             BentoTile(
-                symbol = "cpu",
+                icon = R.drawable.glyph_model,
                 label = stringResource(R.string.about_tile_architecture),
                 value = BuildConfig.ARCHITECTURE,
                 detail = "Kotlin ${KotlinVersion.CURRENT}, Compose ${BuildConfig.COMPOSE_VERSION}",
@@ -99,7 +102,6 @@ internal fun AboutBento(navController: NavController, modifier: Modifier = Modif
 }
 
 /** The bundled set leaves some of Apple's names out, and `sf` throws on those. */
-private fun symbolOf(name: String) = SfSymbol.named(name) ?: sf("info.circle")
 
 /** Two cards as tall as the taller one, risen into place one row after another the first time. */
 @Composable
@@ -126,7 +128,7 @@ private fun BentoRow(index: Int, content: @Composable androidx.compose.foundatio
 
 @Composable
 private fun BentoTile(
-    symbol: String,
+    @DrawableRes icon: Int,
     label: String,
     value: String,
     detail: String,
@@ -138,12 +140,12 @@ private fun BentoTile(
         modifier
             .bounceClick(onClick = onClick)
             .touchGlow(TileShape, reach = 0.9f)
-            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .groupedCard(TileShape)
             .heightIn(min = 132.dp)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            SymbolIcon(symbolOf(symbol), contentDescription = null, size = 16.dp, tint = IosTheme.colors.secondaryLabel)
+            SettingsGlyph(settingsGlyph(icon), Modifier.size(20.dp))
             Text(
                 label, fontFamily = OppoSans, fontSize = 14.sp, color = IosTheme.colors.secondaryLabel,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -161,7 +163,7 @@ private fun BentoTile(
 
 @Composable
 private fun VersionTile(modifier: Modifier, onClick: () -> Unit) = BentoTile(
-    symbol = "info.circle",
+    icon = R.drawable.glyph_info,
     label = stringResource(R.string.about_tile_version),
     value = BuildConfig.VERSION_NAME,
     detail = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() } + " " + exhaleBuildFlavor.uppercase() + "\n" +
@@ -181,7 +183,7 @@ private fun EngineTile(modifier: Modifier, onClick: () -> Unit) {
     }
     val rate = format?.sampleRate?.takeIf { it > 0 }?.let { "%.1f kHz".format(it / 1000f).replace(".0 ", " ") }
     BentoTile(
-        symbol = "waveform",
+        icon = R.drawable.glyph_wave,
         label = stringResource(R.string.about_tile_engine),
         value = output ?: stringResource(R.string.about_tile_speaker),
         detail = listOfNotNull(quality?.label, rate).joinToString(", ").ifEmpty { stringResource(R.string.about_tile_idle) },
@@ -204,7 +206,7 @@ private fun SourcesTile(modifier: Modifier, onClick: () -> Unit) {
     }
     val count = 1 + (if (saavn) 1 else 0) + (if (archive) 1 else 0) + moduleCount
     BentoTile(
-        symbol = "music.note",
+        icon = R.drawable.glyph_note,
         label = stringResource(R.string.about_tile_sources),
         value = pluralStringResource(R.plurals.about_tile_active, count, count),
         detail = names.distinct().joinToString(", "),
@@ -229,7 +231,7 @@ private fun StorageTile(modifier: Modifier, onClick: () -> Unit) {
     val saved = usage?.saved ?: 0L
     val cached = usage?.cached ?: 0L
     BentoTile(
-        symbol = "internaldrive",
+        icon = R.drawable.glyph_storage,
         label = stringResource(R.string.about_tile_storage),
         value = size(context, saved + cached),
         detail = stringResource(R.string.about_tile_storage_split, size(context, saved), size(context, cached)),
@@ -238,7 +240,7 @@ private fun StorageTile(modifier: Modifier, onClick: () -> Unit) {
             val total = (saved + cached).coerceAtLeast(1L).toFloat()
             Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(IosTheme.colors.tertiaryLabel)) {
                 if (saved > 0) Box(Modifier.weight(saved / total).fillMaxHeight().background(IosTheme.colors.systemBlue))
-                if (cached > 0) Box(Modifier.weight(cached / total).fillMaxHeight().background(IosTheme.colors.systemOrange))
+                if (cached > 0) Box(Modifier.weight(cached / total).fillMaxHeight().background(if (LocalDoomsday.current) Doomsday.Steel else IosTheme.colors.systemOrange))
             }
         },
         onClick = onClick,
@@ -259,5 +261,5 @@ private fun ConnectTile(modifier: Modifier, onClick: () -> Unit) {
         status is ConnectStatus.Searching -> stringResource(R.string.about_tile_connect_none) to stringResource(R.string.about_tile_connect_searching)
         else -> stringResource(R.string.about_tile_connect_none) to stringResource(R.string.about_tile_connect_hint)
     }
-    BentoTile("desktopcomputer", stringResource(R.string.about_tile_connect), value, detail, modifier, onClick = onClick)
+    BentoTile(R.drawable.glyph_devices, stringResource(R.string.about_tile_connect), value, detail, modifier, onClick = onClick)
 }

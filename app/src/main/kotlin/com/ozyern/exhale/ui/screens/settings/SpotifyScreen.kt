@@ -1,7 +1,8 @@
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import androidx.compose.foundation.layout.size
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 
 import android.webkit.CookieManager
@@ -30,16 +31,12 @@ import com.ozyern.exhale.ui.ios.compat.Button
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.LinearProgressIndicator
-import com.ozyern.exhale.ui.ios.compat.ModalBottomSheet
 import com.ozyern.exhale.ui.ios.compat.Surface
-import com.ozyern.exhale.ui.ios.compat.rememberIosModalSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -97,7 +94,7 @@ fun SpotifyScreen(
         navController = navController,
         title = stringResource(R.string.spotify),
         pageColor = AppTheme.colorScheme.background,
-        horizontalPadding = 24.dp,
+        horizontalPadding = 16.dp,
     ) {
         IosSettingsGroup(
             title = stringResource(R.string.spotify_account),
@@ -116,7 +113,7 @@ fun SpotifyScreen(
                                 )
                             }
                         } else null,
-                        icon = if (state.accountAvatarUrl.isNullOrBlank()) painterResource(R.drawable.spotify) else null,
+                        icon = if (state.accountAvatarUrl.isNullOrBlank()) settingsGlyph(R.drawable.glyph_spotify) else null,
                         title = {
                             Text(
                                 text = if (state.accountName.isNotBlank()) state.accountName
@@ -142,7 +139,7 @@ fun SpotifyScreen(
                     IosSettingsItem(
                         title = { Text(stringResource(R.string.spotify_connect)) },
                         description = { Text(if (state.isLoading) "Connecting to Spotify…" else stringResource(R.string.spotify_not_connected)) },
-                        icon = painterResource(R.drawable.spotify),
+                        icon = settingsGlyph(R.drawable.glyph_spotify),
                         enabled = !state.isLoading,
                         onClick = { showSpotifyLogin = true }
                     )
@@ -180,32 +177,18 @@ fun SpotifyScreen(
                             }
                         )
                     },
-                    icon = painterResource(R.drawable.bookmark_star_library),
+                    icon = settingsGlyph(R.drawable.glyph_bookmark),
                     enabled = state.isAuthenticated && totalPlaylists > 0 && !state.isLoading,
                     onClick = { showPlaylistsSheet = true }
                 ),
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.spotify_refresh)) },
                     leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(ContinuousRoundedRectangle(12.dp))
-                                .background(
-                                    AppTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SymbolIcon(symbol = sf("arrow.triangle.2.circlepath"), contentDescription = null, size = 24.dp, modifier = Modifier
-                                    
-                                    .graphicsLayer {
-                                        rotationZ = rotationAngle
-                                    }, tint = if (!refreshEnabled) {
-                                    AppTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                } else {
-                                    AppTheme.colorScheme.primary.copy(alpha = 0.9f)
-                                })
-                        }
+                        SettingsGlyph(
+                            settingsGlyph(R.drawable.glyph_sync),
+                            Modifier.graphicsLayer { rotationZ = rotationAngle },
+                            enabled = refreshEnabled,
+                        )
                     },
                     enabled = refreshEnabled,
                     onClick = {
@@ -220,7 +203,7 @@ fun SpotifyScreen(
             modifier = Modifier.padding(top = 24.dp),
             verticalAlignment = Alignment.Top
         ) {
-            SymbolIcon(symbol = sf("info.circle"), contentDescription = null, modifier = Modifier.padding(end = 8.dp), tint = AppTheme.colorScheme.onSurfaceVariant)
+            SettingsGlyph(settingsGlyph(R.drawable.glyph_info), Modifier.padding(end = 10.dp).size(22.dp))
             Text(
                 text = stringResource(R.string.spotify_import_desc),
                 style = AppTheme.typography.bodyMedium,

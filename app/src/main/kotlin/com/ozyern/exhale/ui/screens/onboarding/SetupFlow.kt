@@ -78,13 +78,14 @@ import com.ozyern.exhale.ui.theme.Doomsday
 import kotlinx.coroutines.launch
 
 /**
- * First launch, in two pages: a welcome that asks for a name, and one page with everything else.
+ * Setup, for a new install and once after an update: a welcome that asks for a name, starting from
+ * [knownName], and one page with everything else.
  * [onFinished] gets the name and, when one was picked, the screen to open next.
  */
 @Composable
-fun SetupFlow(look: SetupLook, onFinished: (name: String, route: String?) -> Unit) {
+fun SetupFlow(look: SetupLook, knownName: String, onFinished: (name: String, route: String?) -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(knownName) }
     var next by rememberSaveable { mutableStateOf<String?>(null) }
     var leaving by remember { mutableStateOf(false) }
     val at = remember { Animatable(page.toFloat()) }

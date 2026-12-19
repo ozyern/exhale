@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.dissolveUnderTopBar
+import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.component.DoomsdayGround
 import com.ozyern.exhale.ui.component.sf
 import dev.chrisbanes.haze.hazeSource
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -19,27 +22,19 @@ import com.ozyern.exhale.ui.utils.rememberHeroZoom
 import com.ozyern.exhale.ui.utils.heroPullZoom
 import com.ozyern.exhale.ui.utils.listOverscroll
 import com.ozyern.exhale.ui.component.rememberHeroSource
-import com.ozyern.exhale.ui.component.rememberHeroTint
 import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.theme.HeroTintedContent
-import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
-import com.ozyern.exhale.ui.component.isGlassAllowed
-import com.ozyern.exhale.ui.component.liquidGlass
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
@@ -52,11 +47,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -68,13 +60,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import com.music.innertube.models.WatchEndpoint
 import com.ozyern.exhale.ui.utils.albumRoute
 import com.ozyern.exhale.ui.utils.artistRoute
-import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.utils.combinedBounceClick
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
@@ -209,7 +199,7 @@ fun StatsScreen(
             emptyList()
         }
 
-    val tint = AppleTokens.BgElevated
+    val tint = if (LocalDoomsday.current) AppTheme.colorScheme.background else AppleTokens.BgElevated
     val onTint = AppleTokens.onColor(tint)
     val heroSource = rememberHeroSource(staticArt = null)
     val heroBackdrop = rememberLayerBackdrop()
@@ -231,9 +221,10 @@ fun StatsScreen(
         val hazeState = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
 
         Box(modifier = Modifier.fillMaxSize()) {
+            DoomsdayGround(tint)
             LazyColumn(
                 overscrollEffect = heroZoom.listOverscroll(),
-                modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                modifier = Modifier.dissolveUnderTopBar().hazeSource(hazeState).heroPullZoom(heroZoom),
                 state = lazyListState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {

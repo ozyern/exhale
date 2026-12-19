@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.component.IosButtonRole
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
@@ -39,8 +40,12 @@ import zone.ien.hig.CupertinoSearchTextField
 import zone.ien.hig.CupertinoSlider
 import zone.ien.hig.rememberCupertinoSearchTextFieldState
 import zone.ien.hig.CupertinoSurface
+import zone.ien.hig.CupertinoLiquidSliderDefaults
 import zone.ien.hig.CupertinoSwitch
+import zone.ien.hig.CupertinoSwitchDefaults
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 /*
  * The container half of the compat layer: surfaces, alerts, fields and the two
@@ -110,9 +115,7 @@ fun IosCard(
 ) {
     val colors = IosTheme.colors
     Column(
-        modifier
-            .clip(shape)
-            .background(if (color.isSpecified) color else colors.secondarySystemGroupedBackground)
+        if (color.isSpecified) modifier.clip(shape).background(color) else modifier.groupedCard(shape)
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.label) { content() }
     }
@@ -187,12 +190,23 @@ fun Switch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: androidx.compose.material3.SwitchColors? = null,
-) = CupertinoSwitch(
-    checked = checked,
-    onCheckedChange = { onCheckedChange?.invoke(it) },
-    modifier = modifier,
-    enabled = enabled && onCheckedChange != null,
-)
+) {
+    val palette = IosTheme.colors
+    val rest = if (LocalDoomsday.current) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
+    CupertinoSwitch(
+        checked = checked,
+        onCheckedChange = { onCheckedChange?.invoke(it) },
+        modifier = modifier,
+        colors = CupertinoSwitchDefaults.colors(
+            thumbColor = if (LocalDoomsday.current) Doomsday.Text else Color.White,
+            checkedTrackColor = palette.systemGreen,
+            uncheckedTrackColor = rest,
+            // Without a callback the switch only reads out its row's state, so it keeps its full colour.
+            disabledCheckedTrackColor = if (enabled) palette.systemGreen else palette.systemGreen.copy(alpha = 0.33f),
+        ),
+        enabled = enabled && onCheckedChange != null,
+    )
+}
 
 /** M3's Slider call shape, drawn as cupertino's iOS slider. Steps mean the same thing. */
 @Composable
@@ -212,6 +226,9 @@ fun Slider(
     enabled = enabled,
     valueRange = valueRange,
     steps = steps,
+    colors = CupertinoLiquidSliderDefaults.colors(
+        inactiveTrackColor = if (LocalDoomsday.current) Doomsday.Track else IosTheme.colors.separator,
+    ),
     backdrop = zone.ien.hig.utils.rememberDefaultBackdrop(),
     onValueChangeFinished = onValueChangeFinished ?: {},
 )

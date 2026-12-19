@@ -5,26 +5,19 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.LinearProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.DownloadService
@@ -48,31 +40,22 @@ import coil3.annotation.DelicateCoilApi
 import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.ozyern.exhale.LocalDatabase
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.MaxImageCacheSizeKey
 import com.ozyern.exhale.constants.MaxSongCacheSizeKey
 import com.ozyern.exhale.extensions.tryOrNull
 import com.ozyern.exhale.ui.component.ActionPromptDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.ui.utils.formatFileSize
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import okio.ByteString.Companion.encodeUtf8
 import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalCoilApi::class, ExperimentalMaterial3Api::class, DelicateCoilApi::class)
 @Composable
@@ -275,14 +258,14 @@ fun StorageSettings(
             title = "Usage",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.storage),
+                    icon = settingsGlyph(R.drawable.glyph_import),
                     title = { Text(stringResource(R.string.downloaded_songs)) },
                     description = {
                         Text(text = formatFileSize(downloadCacheSize))
                     }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = settingsGlyph(R.drawable.glyph_trash),
                     title = { Text(stringResource(R.string.clear_all_downloads)) },
                     onClick = {
                         clearDownloads = true
@@ -295,7 +278,7 @@ fun StorageSettings(
             title = stringResource(R.string.song_cache),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.cached),
+                    icon = settingsGlyph(R.drawable.glyph_album),
                     title = { Text(stringResource(R.string.max_song_cache_size)) },
                     description = {
                         val songCacheValues =
@@ -352,7 +335,7 @@ fun StorageSettings(
                     }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = settingsGlyph(R.drawable.glyph_clear),
                     title = { Text(stringResource(R.string.clear_song_cache)) },
                     onClick = {
                         clearCacheDialog = true
@@ -365,7 +348,7 @@ fun StorageSettings(
             title = stringResource(R.string.image_cache),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.manage_search),
+                    icon = settingsGlyph(R.drawable.glyph_search_image),
                     title = { Text(stringResource(R.string.max_image_cache_size)) },
                     description = {
                         val imageCacheValues =
@@ -413,7 +396,7 @@ fun StorageSettings(
                     }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = settingsGlyph(R.drawable.glyph_clear),
                     title = { Text(stringResource(R.string.clear_image_cache)) },
                     onClick = {
                         clearImageCacheDialog = true

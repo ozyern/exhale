@@ -8,14 +8,7 @@ package com.ozyern.exhale.ui.screens
 import android.app.Activity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.AnimatedVisibilityScope
-import com.ozyern.exhale.ui.utils.Motion
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
@@ -30,7 +23,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
+import androidx.navigation.compose.composable as destination
 import androidx.navigation.compose.dialog
 import androidx.navigation.navArgument
 import com.ozyern.exhale.constants.DarkModeKey
@@ -77,7 +70,6 @@ import com.ozyern.exhale.ui.screens.settings.PlayerThemeScreen
 import com.ozyern.exhale.ui.screens.settings.BackupAndRestore
 import com.ozyern.exhale.ui.screens.settings.CrashLogsSettingsScreen
 import com.ozyern.exhale.ui.screens.settings.SpotifyScreen
-import com.ozyern.exhale.viewmodels.SpotifyImportViewModel
 import com.ozyern.exhale.ui.screens.settings.ContentSettings
 import com.ozyern.exhale.ui.screens.settings.DiscordLoginScreen
 import com.ozyern.exhale.ui.screens.settings.TidalLoginScreen
@@ -115,6 +107,7 @@ import com.ozyern.exhale.ui.screens.equalizer.axion.AxionEqScreen
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.utils.PageMotion
 import com.ozyern.exhale.ui.utils.sharedPageTarget
+import com.ozyern.exhale.ui.utils.backPage
 import com.ozyern.exhale.ui.utils.containerReturnPage
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -251,10 +244,6 @@ fun NavGraphBuilder.navigationBuilder(
                 type = NavType.StringType
             },
         ),
-        enterTransition = { PageMotion.enter(initialState.destination.route, targetState.destination.route) },
-        exitTransition = { PageMotion.exit(initialState.destination.route, targetState.destination.route) },
-        popEnterTransition = { PageMotion.popEnter(initialState.destination.route, targetState.destination.route, initialState.id) },
-        popExitTransition = { PageMotion.popExit(initialState.destination.route, targetState.destination.route, initialState.id) },
     ) {
         com.ozyern.exhale.ui.theme.ForcedDarkScope { OnlineSearchResult(navController) }
     }
@@ -503,19 +492,19 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     sharedComposable("settings/ambient") {
-        AmbientModeSettings(navController, scrollBehavior)
+        AmbientModeSettings(navController)
     }
 
     sharedComposable("settings/appearance/playertheme") {
-        PlayerThemeScreen(navController, scrollBehavior)
+        PlayerThemeScreen(navController)
     }
 
     sharedComposable("settings/appearance/liquidglass") {
-        GlassEffectSettings(navController, scrollBehavior)
+        GlassEffectSettings(navController)
     }
 
     sharedComposable("settings/appearance/liquidglass/advanced") {
-        GlassEffectSettings(navController, scrollBehavior, advanced = true)
+        GlassEffectSettings(navController, advanced = true)
     }
 
     sharedComposable("settings/content") {
@@ -753,6 +742,17 @@ fun NavGraphBuilder.navigationBuilder(
     }
 }
 
+/** A page that is not opened from a tile. Its motion is the host's own; here it only learns to leave. */
+private fun NavGraphBuilder.composable(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) = destination(route = route, arguments = arguments) { entry ->
+    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().backPage(entry.id)) { content(entry) }
+    }
+}
+
 /**
  * A destination that may open from a tile: reference-style "one shot" transition.
  *
@@ -775,7 +775,7 @@ private fun NavGraphBuilder.sharedComposable(
     val detail = isMorphRoute(route)
     val collection = route.startsWith("album/") || route.contains("playlist/")
     val darkRoute = com.ozyern.exhale.ui.theme.isForcedDarkRoute(route)
-    composable(
+    destination(
         route = route,
         arguments = arguments,
         enterTransition = { PageMotion.enter(initialState.destination.route, targetState.destination.route) },
@@ -788,7 +788,7 @@ private fun NavGraphBuilder.sharedComposable(
             LocalMorphArtworkId provides entry.morphArtworkId(),
         ) {
           // The whole page is the large end of the card it grows out of, when a tile was tapped.
-          androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().sharedPageTarget().containerReturnPage(entry.id)) {
+          androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().sharedPageTarget().containerReturnPage(entry.id).backPage(entry.id)) {
             if (collection) {
                 val corner = com.ozyern.exhale.ui.player.rememberScreenCornerRadius()
                 val shape = remember(corner) { ContinuousRoundedRectangle(corner) }

@@ -538,9 +538,17 @@ internal fun AppRootContent(
             val playerAboveBars by remember(playerBottomSheetState) {
                 derivedStateOf { playerBottomSheetState.progress > 0f }
             }
-            val pageCoveredState = remember(playerBottomSheetState) {
+            // Settings pages have no dock, but a player closing over one still has to be drawn until it is down.
+            val settingsDetail = currentRoute?.startsWith("settings/") == true
+            val playerDrawn = if (showRail) {
+                AppRoutePolicy.showsBottomSheetPlayer(currentRoute) && !isSettingsRoute
+            } else {
+                AppRoutePolicy.showsPlayer(currentRoute) && (!settingsDetail || !playerBottomSheetState.isCollapsed)
+            }
+            // An open player covers the page only where it is drawn: skipping the page without it left a black screen.
+            val pageCoveredState = remember(playerBottomSheetState, playerDrawn) {
                 derivedStateOf {
-                    playerBottomSheetState.progress >= 1f && !com.ozyern.exhale.ui.player.PlayerMorph.active
+                    playerDrawn && playerBottomSheetState.progress >= 1f && !com.ozyern.exhale.ui.player.PlayerMorph.active
                 }
             }
             val pageCovered: () -> Boolean = remember(pageCoveredState) { { pageCoveredState.value } }
@@ -1199,7 +1207,7 @@ internal fun AppRootContent(
                         .fillMaxSize()
                         .iosSheetPresentation(playerLayerPresentation, statusBarTop)
                 ) {
-                    if (!showRail && !showSettingDialoge && currentRoute?.startsWith("settings/") != true && AppRoutePolicy.showsPlayer(currentRoute)) {
+                    if (!showRail && !showSettingDialoge && playerDrawn) {
                         Box(Modifier.fillMaxSize()) {
                             // Studio-style progressive scrim
                             if (studioUi && isGlassAllowed()) {
@@ -1253,6 +1261,7 @@ internal fun AppRootContent(
                                 }
                             }
 
+                            if (!settingsDetail) {
                             // Album, artist and playlist routes keep the floating nav bar and its mini player in the dark palette.
                 val darkRouteActive = com.ozyern.exhale.ui.theme.isForcedDarkRoute(currentRoute)
                 // Keep glass chrome outside its captured content to avoid a recursive RenderNode draw.
@@ -1316,9 +1325,10 @@ internal fun AppRootContent(
                                 }
                             }
                             }
+                            }
                         }
                     } else {
-                        if (AppRoutePolicy.showsBottomSheetPlayer(currentRoute) && !isSettingsRoute) {
+                        if (playerDrawn) {
                             ForcedDarkScope {
                                 CompositionLocalProvider(com.ozyern.exhale.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
                                     BottomSheetPlayer(

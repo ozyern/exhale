@@ -5,22 +5,17 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.groupedCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import com.ozyern.exhale.ui.ios.compat.DropdownMenuItem
@@ -31,7 +26,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,14 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.EnabledModulesKey
 import com.ozyern.exhale.constants.ModuleSettingsKey
 import com.ozyern.exhale.constants.FetchedModulesKey
-import com.ozyern.exhale.ui.component.ModernSwitch
-import com.ozyern.exhale.ui.theme.AppleTokens
-import com.ozyern.exhale.ui.utils.backToMain
+import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.utils.rememberPreference
 import org.json.JSONArray
 import org.json.JSONObject
@@ -146,7 +137,7 @@ fun ModuleDetailScreen(
         navController = navController,
         title = stringResource(R.string.module_detail),
         pageColor = AppTheme.colorScheme.background,
-        horizontalPadding = 24.dp,
+        horizontalPadding = 16.dp,
     ) {
         Row(
             modifier = Modifier
@@ -166,7 +157,7 @@ fun ModuleDetailScreen(
                 color = if (isEnabled) AppTheme.colorScheme.onPrimaryContainer
                 else AppTheme.colorScheme.onSurfaceVariant,
             )
-            ModernSwitch(
+            Switch(
                 checked = isEnabled,
                 onCheckedChange = { toggleEnabled() },
             )
@@ -184,8 +175,7 @@ fun ModuleDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(AppleTokens.CardCorner))
-                .background(AppTheme.colorScheme.surfaceContainer)
+                .groupedCard()
                 .padding(16.dp),
         ) {
             module?.let {
@@ -247,8 +237,7 @@ fun ModuleDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(AppleTokens.CardCorner))
-                .background(AppTheme.colorScheme.surfaceContainer)
+                .groupedCard()
                 .padding(16.dp),
         ) {
             Text(

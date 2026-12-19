@@ -5,24 +5,16 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
+import com.ozyern.exhale.ui.component.settingsGlyph
+import androidx.compose.foundation.layout.height
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,15 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.ui.component.IosSettingsGroup
@@ -49,7 +38,6 @@ import com.ozyern.exhale.ui.menu.AddToPlaylistDialogOnline
 import com.ozyern.exhale.ui.menu.CsvColumnMappingDialog
 import com.ozyern.exhale.ui.menu.CsvImportProgressDialog
 import com.ozyern.exhale.ui.menu.LoadingScreen
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.viewmodels.BackupRestoreViewModel
 import com.ozyern.exhale.viewmodels.ConvertedSongLog
 import com.ozyern.exhale.viewmodels.CsvImportState
@@ -132,7 +120,7 @@ fun BackupAndRestore(
             items = listOf(
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.action_backup)) },
-                    icon = painterResource(R.drawable.backup),
+                    icon = settingsGlyph(R.drawable.glyph_export),
                     onClick = {
                         val formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
                         backupLauncher.launch(
@@ -144,34 +132,35 @@ fun BackupAndRestore(
                 ),
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.action_restore)) },
-                    icon = painterResource(R.drawable.restore),
+                    icon = settingsGlyph(R.drawable.glyph_restore),
                     onClick = {
                         restoreLauncher.launch(arrayOf("application/octet-stream"))
                     },
                 ),
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.import_online)) },
-                    icon = painterResource(R.drawable.playlist_add),
+                    icon = settingsGlyph(R.drawable.glyph_csv),
                     onClick = {
                         importM3uLauncherOnline.launch(arrayOf("audio/*"))
                     }
                 ),
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.import_csv)) },
-                    icon = painterResource(R.drawable.playlist_add),
+                    icon = settingsGlyph(R.drawable.glyph_add_to),
                     onClick = {
                         importPlaylistFromCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain"))
                     }
                 ),
                 IosSettingsItem(
                     title = { Text(stringResource(R.string.import_from_spotify)) },
-                    icon = painterResource(R.drawable.spotify),
+                    icon = settingsGlyph(R.drawable.glyph_spotify),
                     onClick = {
                         navController.navigate("settings/spotify")
                     }
                 )
             )
         )
+        Spacer(Modifier.height(16.dp))
         AppleMusicPlaylistImport(navController)
     
     }

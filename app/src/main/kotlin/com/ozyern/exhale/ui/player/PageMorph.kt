@@ -61,6 +61,14 @@ internal object PageMorph {
      */
     fun art(p: Float): Float = p.coerceIn(0f, 1f)
 
+    /** How far a back swipe brings the page towards the player before it is let go. */
+    const val BACK_PREVIEW = 0.78f
+
+    fun backPreview(from: Float, swipe: Float): Float {
+        val left = 1f - swipe.coerceIn(0f, 1f)
+        return lerp(from, minOf(from, BACK_PREVIEW), 1f - left * left)
+    }
+
     /** How much of the hero's dissolving foot is left: all of it at rest, none past [MASK_END]. */
     fun mask(p: Float): Float = 1f - (p / MASK_END).coerceIn(0f, 1f)
 

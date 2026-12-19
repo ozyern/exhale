@@ -520,7 +520,11 @@ private fun CompatCupertinoButton(
             // real colour, and Transparent is that same nothing.
             containerColor = if (background.isSpecified) background else Color.Transparent,
             contentColor = contentColor,
-            disabledContainerColor = if (background.isSpecified) background else Color.Transparent,
+            disabledContainerColor = when {
+                !background.isSpecified -> Color.Transparent
+                background == IosTheme.tint -> IosTheme.colors.secondarySystemFill
+                else -> background
+            },
             disabledContentColor = IosTheme.colors.tertiaryLabel,
         ),
         border = border ?: if (outlined) {
@@ -537,8 +541,15 @@ private fun CompatCupertinoButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val ink = when {
+                !background.isSpecified -> LocalIosContentColor.current
+                enabled -> contentColor
+                else -> IosTheme.colors.tertiaryLabel
+            }
             CompositionLocalProvider(
                 LocalTextStyle provides IosTheme.typography.body,
+                LocalIosContentColor provides ink,
+                LocalContentColor provides ink,
                 content = { content() },
             )
         }

@@ -5,7 +5,8 @@
 
 package com.ozyern.exhale.ui.screens.settings.integrations
 
-import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.ios.compat.Switch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -274,7 +274,7 @@ fun LastFMSettings(
             title = stringResource(R.string.account),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.music_note),
+                    icon = settingsGlyph(R.drawable.glyph_person),
                     title = {
                         Text(
                             text = if (isLoggedIn) lastfmUsername else stringResource(R.string.not_logged_in),
@@ -307,7 +307,7 @@ fun LastFMSettings(
             title = stringResource(R.string.options),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.check),
+                    icon = settingsGlyph(R.drawable.glyph_wave),
                     title = { Text(stringResource(R.string.enable_scrobbling)) },
                     enabled = isLoggedIn,
                     trailingContent = {
@@ -320,7 +320,7 @@ fun LastFMSettings(
                     onClick = { onlastfmScrobblingChange(!lastfmScrobbling) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.play),
+                    icon = settingsGlyph(R.drawable.glyph_play),
                     title = { Text(stringResource(R.string.lastfm_now_playing)) },
                     enabled = isLoggedIn && lastfmScrobbling,
                     trailingContent = {
@@ -333,7 +333,7 @@ fun LastFMSettings(
                     onClick = { onUseNowPlayingChange(!useNowPlaying) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.thumb_up_like),
+                    icon = settingsGlyph(R.drawable.glyph_thumb),
                     title = { Text(stringResource(R.string.last_fm_send_likes)) },
                     description = { Text(stringResource(R.string.last_fm_send_likes_description)) },
                     enabled = isLoggedIn,
@@ -547,19 +547,19 @@ fun LastFMSettings(
             title = stringResource(R.string.scrobbling_configuration),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_duration),
                     title = { Text(stringResource(R.string.scrobble_min_track_duration)) },
                     description = { Text(makeTimeString((minTrackDuration * 1000).toLong())) },
                     onClick = { showMinTrackDurationDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_percent),
                     title = { Text(stringResource(R.string.scrobble_delay_percent)) },
                     description = { Text(stringResource(R.string.sensitivity_percentage, (scrobbleDelayPercent * 100).roundToInt())) },
                     onClick = { showScrobbleDelayPercentDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_timer),
                     title = { Text(stringResource(R.string.scrobble_delay_minutes)) },
                     description = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
                     onClick = { showScrobbleDelaySecondsDialog = true }

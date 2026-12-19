@@ -1,7 +1,9 @@
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.topBarContentPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -40,8 +41,6 @@ import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -112,11 +111,8 @@ import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.liquidGlass
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.component.IconButton as AppIconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,7 +136,6 @@ private fun ColorSwatch(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun GlassEffectSettings(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
     advanced: Boolean = false,
 ) {
     val (vibrancy, onVibrancyChange) = rememberPreference(
@@ -305,13 +300,19 @@ fun GlassEffectSettings(
         intensity = intensity,
     )
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The preview stays put while the sliders under it scroll, so the title is the compact one.
+    SettingsScaffold(
+        navController = navController,
+        title = stringResource(R.string.liquid_glass_settings),
+        titleAlpha = 1f,
+    ) { chrome ->
     Column(
-        Modifier
-            .widthIn(max = 720.dp)
+        chrome.contentModifier()
             .fillMaxSize()
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .padding(horizontal = 16.dp),
+            .windowInsetsPadding(
+                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            )
+            .padding(start = 16.dp, top = topBarContentPadding(), end = 16.dp),
     ) {
         GlassLivePreview(
             config = previewConfig,
@@ -351,35 +352,35 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_effects),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_highlight),
                     title = { Text(stringResource(R.string.liquid_glass_vibrancy)) },
                     description = { Text(stringResource(R.string.liquid_glass_vibrancy_desc)) },
                     onClick = { showVibrancyDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.sliders),
+                    icon = settingsGlyph(R.drawable.glyph_blur),
                     title = { Text(stringResource(R.string.liquid_glass_blur_radius)) },
                     description = { Text(stringResource(R.string.liquid_glass_blur_radius_desc)) },
                     onClick = { showBlurRadiusDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_gem),
                     title = { Text(stringResource(R.string.menu_backdrop_resolution)) },
                     description = { Text(stringResource(R.string.menu_backdrop_resolution_desc)) },
                     onClick = { showMenuResolutionDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_lens),
                     title = { Text(stringResource(R.string.liquid_glass_lens_height)) },
                     onClick = { showLensHeightDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_refract),
                     title = { Text(stringResource(R.string.liquid_glass_lens_amount)) },
                     onClick = { showLensAmountDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_aberration),
                     title = { Text(stringResource(R.string.liquid_glass_chromatic_aberration)) },
                     trailingContent = {
                         Switch(
@@ -390,7 +391,7 @@ fun GlassEffectSettings(
                     onClick = { onChromaticAberrationChange(!chromaticAberration) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_depth),
                     title = { Text(stringResource(R.string.liquid_glass_depth_effect)) },
                     trailingContent = {
                         Switch(
@@ -409,20 +410,20 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_appearance),
             items = listOfNotNull(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_drop),
                     title = { Text(stringResource(R.string.liquid_glass_surface_tint)) },
                     description = { Text(stringResource(R.string.liquid_glass_surface_tint_desc)) },
                     trailingContent = { ColorSwatch(surfaceTintColor) },
                     onClick = { showSurfaceTintDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_opacity),
                     title = { Text(stringResource(R.string.liquid_glass_surface_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_surface_opacity_desc)) },
                     onClick = { showSurfaceOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_glass),
                     title = { Text(stringResource(R.string.liquid_glass_style)) },
                     description = {
                         Text(
@@ -438,31 +439,31 @@ fun GlassEffectSettings(
                     onClick = { showGlassStyleDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_drop),
                     title = { Text(stringResource(R.string.liquid_glass_puck_color)) },
                     description = { Text(stringResource(R.string.liquid_glass_puck_color_desc)) },
                     onClick = { showPuckColorDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_opacity),
                     title = { Text(stringResource(R.string.liquid_glass_puck_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_puck_opacity_desc)) },
                     onClick = { showPuckOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_highlight),
                     title = { Text(stringResource(R.string.liquid_glass_highlight_color)) },
                     description = { Text(stringResource(R.string.liquid_glass_highlight_color_desc)) },
                     onClick = { showHighlightColorDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_bright),
                     title = { Text(stringResource(R.string.liquid_glass_highlight_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_highlight_opacity_desc)) },
                     onClick = { showHighlightOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.contrast),
+                    icon = settingsGlyph(R.drawable.glyph_contrast),
                     title = { Text(stringResource(R.string.liquid_glass_adaptive_contrast)) },
                     description = { Text(stringResource(R.string.liquid_glass_adaptive_contrast_desc)) },
                     trailingContent = {
@@ -479,7 +480,7 @@ fun GlassEffectSettings(
                     null
                 } else {
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_text_color),
                         title = { Text(stringResource(R.string.liquid_glass_text_color)) },
                         description = { Text(stringResource(R.string.liquid_glass_text_color_desc)) },
                         trailingContent = { ColorSwatch(textColor) },
@@ -495,7 +496,7 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_per_component),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.music_note),
+                    icon = settingsGlyph(R.drawable.glyph_mini_player),
                     title = { Text(stringResource(R.string.liquid_glass_mini_player)) },
                     trailingContent = {
                         Switch(
@@ -506,7 +507,7 @@ fun GlassEffectSettings(
                     onClick = { onMiniPlayerEnabledChange(!miniPlayerEnabled) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = settingsGlyph(R.drawable.glyph_nav_bar),
                     title = { Text(stringResource(R.string.liquid_glass_nav_bar)) },
                     trailingContent = {
                         Switch(
@@ -517,7 +518,7 @@ fun GlassEffectSettings(
                     onClick = { onNavBarEnabledChange(!navBarEnabled) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = settingsGlyph(R.drawable.glyph_side_panel),
                     title = { Text(stringResource(R.string.liquid_glass_side_panel)) },
                     description = { Text(stringResource(R.string.liquid_glass_side_panel_desc)) },
                     trailingContent = {
@@ -538,39 +539,39 @@ fun GlassEffectSettings(
                 title = stringResource(R.string.liquid_glass_side_panel_overrides),
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_highlight),
                         title = { Text(stringResource(R.string.liquid_glass_vibrancy)) },
                         onClick = { showSidePanelVibrancyDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.sliders),
+                        icon = settingsGlyph(R.drawable.glyph_blur),
                         title = { Text(stringResource(R.string.liquid_glass_blur_radius)) },
                         onClick = { showSidePanelBlurRadiusDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_lens),
                         title = { Text(stringResource(R.string.liquid_glass_lens_height)) },
                         onClick = { showSidePanelLensHeightDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_refract),
                         title = { Text(stringResource(R.string.liquid_glass_lens_amount)) },
                         onClick = { showSidePanelLensAmountDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_drop),
                         title = { Text(stringResource(R.string.liquid_glass_surface_tint)) },
                         description = { Text(stringResource(R.string.liquid_glass_side_panel_surface_tint_desc)) },
                         trailingContent = { ColorSwatch(sidePanelTintColor) },
                         onClick = { showSidePanelColorDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_opacity),
                         title = { Text(stringResource(R.string.liquid_glass_surface_opacity)) },
                         onClick = { showSidePanelSurfaceOpacityDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_text_color),
                         title = { Text(stringResource(R.string.liquid_glass_text_color)) },
                         description = { Text(stringResource(R.string.liquid_glass_side_panel_text_color_desc)) },
                         trailingContent = { ColorSwatch(sidePanelTextColor) },
@@ -594,7 +595,7 @@ fun GlassEffectSettings(
                 title = "More controls",
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_advanced),
                         title = { Text("Advanced glass settings") },
                         description = { Text("Style, color, highlights and per-component effects") },
                         onClick = { navController.navigate("settings/appearance/liquidglass/advanced") },
@@ -995,19 +996,6 @@ fun GlassEffectSettings(
     }
 
     }
-
-    TopAppBar(
-            windowInsets = appTopBarWindowInsets(),
-        title = { Text(stringResource(R.string.liquid_glass_settings)) },
-        navigationIcon = {
-            AppIconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                SymbolIcon(symbol = sf("arrow.left"), contentDescription = null)
-            }
-        }
-    )
 }
 
 /**

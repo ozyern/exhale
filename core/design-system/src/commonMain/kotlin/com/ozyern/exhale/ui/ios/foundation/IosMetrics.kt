@@ -19,12 +19,12 @@ object IosMetrics {
     val ListRowInset: Dp = ExhaleDesignTokens.Metrics.ListRowInset
     val SectionSpacing: Dp = 35.dp
     val SeparatorThickness: Dp = 0.33.dp
-    val GroupedCornerRadius: Dp = 26.dp
+    val GroupedCornerRadius: Dp = 24.dp
     val SheetCornerRadius: Dp = 38.dp
     val TabBarHeight: Dp = 56.dp
     val TabBarMargin: Dp = 12.dp
     val MenuCornerRadius: Dp = 14.dp
     val ButtonCornerRadius: Dp = 12.dp
-    val IconTileSize: Dp = 29.dp
+    val IconTileSize: Dp = 28.dp
     val IconTileRadius: Dp = 7.dp
 }

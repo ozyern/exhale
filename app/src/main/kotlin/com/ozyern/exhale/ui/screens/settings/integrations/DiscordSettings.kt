@@ -5,9 +5,9 @@
 
 package com.ozyern.exhale.ui.screens.settings.integrations
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.groupedCard
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -17,18 +17,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +38,6 @@ import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +65,6 @@ import androidx.core.net.toUri
 import androidx.media3.common.Player.STATE_READY
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.DiscordActivityNameKey
@@ -92,12 +84,10 @@ import com.ozyern.exhale.constants.DiscordUsernameKey
 import com.ozyern.exhale.constants.EnableDiscordRPCKey
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.ui.component.EnumDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.InfoLabel
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.component.TextFieldDialog
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.DiscordRPC
 import com.ozyern.exhale.utils.SuperProperties
 import com.ozyern.exhale.utils.dataStore
@@ -221,7 +211,7 @@ fun DiscordSettings(
 
         TextFieldDialog(
             onDismiss = { showTokenDialog = false },
-            icon = { Icon(painterResource(R.drawable.token), null) },
+            icon = { Icon(settingsGlyph(R.drawable.glyph_key), null) },
             autoDismiss = false,
             onDone = { token ->
                 isVerifying = true
@@ -367,19 +357,17 @@ fun DiscordSettings(
     ) {
         // Warning Card
         AnimatedVisibility(visible = !infoDismissed) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = AppTheme.colorScheme.surfaceContainerHighest,
-                ),
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 16.dp)
+                    .groupedCard(),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    SymbolIcon(symbol = sf("exclamationmark.triangle.fill"), contentDescription = null, size = 24.dp, tint = AppTheme.colorScheme.onSurface)
+                    SettingsGlyph(settingsGlyph(R.drawable.glyph_warning))
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -400,14 +388,11 @@ fun DiscordSettings(
         }
 
         // Profile Card (fully rounded)
-        Card(
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = AppTheme.colorScheme.surfaceContainerHigh,
-            ),
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .padding(bottom = 16.dp)
+                .groupedCard(),
         ) {
             Row(
                 modifier = Modifier
@@ -428,7 +413,7 @@ fun DiscordSettings(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(R.drawable.discord),
+                            painter = settingsGlyph(R.drawable.glyph_discord),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(36.dp)
@@ -514,7 +499,7 @@ fun DiscordSettings(
                         onClick = { showTokenDialog = true },
                     ) {
                         Icon(
-                            painterResource(R.drawable.token),
+                            settingsGlyph(R.drawable.glyph_key),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -682,7 +667,7 @@ fun DiscordSettings(
                         modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SymbolIcon(symbol = sf("info.circle"), contentDescription = null, size = 20.dp, tint = AppTheme.colorScheme.onSecondaryContainer)
+                        SettingsGlyph(settingsGlyph(R.drawable.glyph_info), Modifier.size(22.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.discord_button_text_variables),
@@ -702,8 +687,8 @@ fun DiscordSettings(
         Text(
             text = stringResource(R.string.discord_rpc_preview),
             style = AppTheme.typography.labelLarge,
-            color = AppTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp, top = 8.dp),
+            color = AppTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp),
         )
 
         RichPresence(
@@ -744,12 +729,7 @@ fun RichPresence(
         else -> stringResource(R.string.listening_to_exhale)
     }
 
-    Surface(
-        color = AppTheme.colorScheme.surfaceContainer,
-        shape = AppTheme.shapes.medium,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    Box(Modifier.fillMaxWidth().groupedCard()) {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -873,6 +853,8 @@ fun RichPresence(
                     Text(resolvedButton1)
                 }
             }
+
+            if (button1Visible && button2Visible) Spacer(Modifier.height(8.dp))
 
             if (button2Visible) {
                 val resolvedButton2 = if (song != null) {

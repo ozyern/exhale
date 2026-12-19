@@ -9,7 +9,6 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -33,19 +32,17 @@ import com.ozyern.exhale.ui.ios.foundation.IosTypography
  * `secondarySystemGroupedBackground` say what they are. This exists so the existing
  * screens could stop being Material without being rewritten first.
  */
+/**
+ * The accessors remember nothing. Read behind a `&&` they are skipped without a group around them, and a
+ * remembered value there shifted every one the caller held after it: switching theme crashed the page.
+ * The roles are thin views compared by what they wrap, so a fresh one costs nothing and changes nothing.
+ */
 object AppTheme {
     val colorScheme: AppColorRoles
-        @Composable get() {
-            val colors = IosTheme.colors
-            val tint = IosTheme.tint
-            return remember(colors, tint) { AppColorRoles(colors, tint) }
-        }
+        @Composable get() = AppColorRoles(IosTheme.colors, IosTheme.tint)
 
     val typography: AppTextRoles
-        @Composable get() {
-            val type = IosTheme.typography
-            return remember(type) { AppTextRoles(type) }
-        }
+        @Composable get() = AppTextRoles(IosTheme.typography)
 
     val shapes: AppShapeRoles get() = AppShapeRoles
 
@@ -77,7 +74,7 @@ object AppMotion {
  * [surfaceColorAtElevation] ignores its argument rather than pretending depth exists.
  */
 @Immutable
-class AppColorRoles(private val c: IosColors, private val tint: Color) {
+data class AppColorRoles(private val c: IosColors, private val tint: Color) {
     val primary: Color get() = tint
     val onPrimary: Color get() = c.onAccent
     val primaryContainer: Color get() = tint.copy(alpha = 0.15f)
@@ -130,7 +127,7 @@ class AppColorRoles(private val c: IosColors, private val tint: Color) {
 
 /** Material's type roles resolved to the iOS text styles. */
 @Immutable
-class AppTextRoles(private val t: IosTypography) {
+data class AppTextRoles(private val t: IosTypography) {
     val displayLarge: TextStyle get() = t.largeTitle
     val displayMedium: TextStyle get() = t.largeTitle
     val displaySmall: TextStyle get() = t.title

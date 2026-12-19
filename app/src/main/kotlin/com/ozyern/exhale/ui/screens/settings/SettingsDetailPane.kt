@@ -46,6 +46,7 @@ internal fun SettingsDetailPane(
         LocalSettingsPane provides true,
         LocalHideScreenBack provides atRoot,
     ) {
+        com.ozyern.exhale.ui.utils.TrackBackSwipes()
         NavHost(
             navController = paneNav,
             startDestination = startRoute,

@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.groupedCard
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -134,8 +137,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
     Column(
         modifier
             .fillMaxWidth()
-            .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-            .background(IosTheme.colors.secondarySystemGroupedBackground),
+            .groupedCard(),
         content = content,
     )
 }
@@ -176,12 +178,7 @@ private fun Banner(text: String, onDismiss: () -> Unit) {
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SymbolIcon(
-            symbol = sf("exclamationmark.circle.fill"),
-            contentDescription = null,
-            size = 20.dp,
-            tint = IosTheme.colors.systemOrange,
-        )
+        SettingsGlyph(settingsGlyph(R.drawable.glyph_warning), Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Text(text, style = IosTheme.typography.subheadline, color = IosTheme.colors.label, modifier = Modifier.weight(1f))
         Box(
@@ -492,7 +489,7 @@ private fun InParty(session: JamSession, activity: List<PartyActivity>, viewMode
                 .padding(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            SymbolIcon(symbol = sf("exclamationmark.circle.fill"), contentDescription = null, size = 22.dp, tint = IosTheme.colors.systemOrange)
+            SettingsGlyph(settingsGlyph(R.drawable.glyph_warning), Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(stringResource(R.string.jam_locked_title), style = IosTheme.typography.headline, color = IosTheme.colors.label)

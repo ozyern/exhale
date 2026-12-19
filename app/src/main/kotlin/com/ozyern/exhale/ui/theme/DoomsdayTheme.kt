@@ -28,6 +28,8 @@ object Doomsday {
     val GunmetalLight = Color(0xFF282F2E)
     val Steel = Color(0xFF8E9A97)
 
+    val Track = Color(0xFF39423F)
+
     val Text = Color(0xFFF2F6F4)
     val TextSecondary = Color(0xFF9AA6A1)
     /** On an emerald fill, where white falls short of a readable contrast. */
@@ -68,7 +70,17 @@ fun doomsdayColors(pureBlack: Boolean): IosColors {
         secondarySystemFill = Doomsday.Steel.copy(alpha = 0.24f),
         tertiarySystemFill = Doomsday.Steel.copy(alpha = 0.18f),
         quaternarySystemFill = Doomsday.Steel.copy(alpha = 0.12f),
+        systemGreen = Doomsday.Emerald,
+        systemMint = Doomsday.Emerald,
+        systemTeal = Doomsday.Emerald,
+        systemCyan = Doomsday.Emerald,
+        systemBlue = Doomsday.Emerald,
         systemIndigo = Doomsday.Steel,
+        systemPurple = Doomsday.Steel,
+        systemPink = Doomsday.Steel,
+        systemGray = Doomsday.Steel,
+        // The tracks of switches and sliders at rest.
+        systemGray5 = Doomsday.Track,
         separator = Doomsday.Steel.copy(alpha = 0.22f),
         opaqueSeparator = Doomsday.GunmetalLight,
         systemBackground = canvas,

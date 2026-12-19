@@ -44,7 +44,7 @@ import com.ozyern.exhale.ui.utils.backToMain
  * with every other pushed screen in the app. These three exist only so a settings
  * page does not repeat the same four arguments forty times.
  */
-private fun settingsLargeTitle(title: String, pagePadding: Dp): @Composable () -> Unit = {
+internal fun settingsLargeTitle(title: String, pagePadding: Dp): @Composable () -> Unit = {
     Text(
         text = title,
         style = IosTheme.typography.largeTitle,

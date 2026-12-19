@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.ozyern.exhale.R
-import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
@@ -129,7 +127,7 @@ fun LocalMusicPermissionPrompt(
 ) {
     val context = LocalContext.current
     PromptLayout(
-        icon = R.drawable.library_music,
+        icon = R.drawable.glyph_note,
         title = stringResource(R.string.local_permission_title),
         body = stringResource(
             if (permission.blocked) R.string.local_permission_blocked_body else R.string.local_permission_body,
@@ -213,6 +211,6 @@ private fun PromptAction(label: String, onClick: () -> Unit) {
             .background(IosTheme.tint).iosRowPress(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold, (-0.43).sp), color = Color.White)
+        Text(label, style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold, (-0.43).sp), color = IosTheme.colors.onAccent)
     }
 }

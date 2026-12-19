@@ -17,6 +17,12 @@ import java.time.ZoneOffset
 import com.music.innertube.models.IpVersion
 
 val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
+
+/** The [SetupVersion] this install last went through; nothing stored means a build from before it was counted. */
+val SetupVersionKey = intPreferencesKey("setupVersion")
+
+/** Raise it when setup has something new to offer, and everyone who updates is taken through it once. */
+const val SetupVersion = 1
 /** Set once, the first time the app ever runs — gates the donation prompt on "used for
  *  a while" rather than showing it to a brand new install. */
 val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
