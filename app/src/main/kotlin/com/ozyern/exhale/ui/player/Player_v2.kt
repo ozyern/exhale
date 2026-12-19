@@ -1383,12 +1383,7 @@ private fun PlayerV2Content(
                                     CompositingStrategy.Auto
                                 }
                                 // The dock-to-player flight carries its own copy of the cover meanwhile.
-                                val morphAlpha = when {
-                                    !PlayerMorph.active -> 1f
-                                    !onPage -> 0f
-                                    isHeroLook -> 1f
-                                    else -> 0f
-                                }
+                                val morphAlpha = if (PlayerMorph.active) 0f else 1f
                                 alpha = morphAlpha * androidx.compose.ui.util.lerp(1f, pageHeaderShown.value, travel)
                             }
                             .drawWithContent {
@@ -1632,6 +1627,25 @@ private fun PlayerV2Content(
                         }
                     }
 
+                    val pageHeaderTop = if (isHeroLook) systemBarsTopPadding + 51.dp else 24.dp
+                    // Where the header's cover flies to the dock from, and back to. It stands apart
+                    // from the header because that leaves the screen while the lyrics are read.
+                    if (onPage) {
+                        Box(
+                            Modifier
+                                .padding(top = pageHeaderTop, start = 30.dp)
+                                .size(60.dp)
+                                .fullArtworkMorphTarget(
+                                    cornerRadiusPx = thumbCornerPx,
+                                    shadowPx = with(density) {
+                                        if (showPlayerThumbnailShadow) (playerThumbnailShadowElevation / 2f).dp.toPx() else 0f
+                                    },
+                                    fadeEndpoints = !heroSelected,
+                                    shown = remember { { pageHeaderShown.value } },
+                                ),
+                        )
+                    }
+
                     // The lyrics and queue header, and the slot under it.
                     Column(Modifier.fillMaxSize()) {
                         AnimatedVisibility(
@@ -1647,7 +1661,7 @@ private fun PlayerV2Content(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(
-                                        top = if (isHeroLook) systemBarsTopPadding + 51.dp else 24.dp,
+                                        top = pageHeaderTop,
                                         start = 30.dp,
                                         end = 30.dp,
                                         bottom = 8.dp,
@@ -1660,18 +1674,7 @@ private fun PlayerV2Content(
                                         .size(60.dp)
                                         .onGloballyPositioned { coordinates ->
                                             anchors.boundsOf(coordinates)?.let { anchors.thumb = it }
-                                        }
-                                        .then(
-                                            if (onPage && !isHeroLook) Modifier.fullArtworkMorphTarget(
-                                                cornerRadiusPx = thumbCornerPx,
-                                                travels = true,
-                                                shadowPx = with(density) {
-                                                    if (showPlayerThumbnailShadow) (playerThumbnailShadowElevation / 2f).dp.toPx() else 0f
-                                                },
-                                                videoPoster = true,
-                                                fadeEndpoints = !heroSelected,
-                                            ) else Modifier
-                                        ),
+                                        },
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Box(

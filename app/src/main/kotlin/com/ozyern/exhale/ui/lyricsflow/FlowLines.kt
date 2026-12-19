@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.ozyern.exhale.lyrics.LyricsEntry
 import com.ozyern.exhale.lyrics.LyricsUtils
+import com.ozyern.exhale.lyrics.OpeningCredits
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -68,7 +69,8 @@ internal fun toFlowLines(lyrics: String): List<LyricLine> {
     if (lyrics == LYRICS_NOT_FOUND) return emptyList()
     if (!lyrics.trimStart().startsWith("[")) {
         // Unsynced: every line at 0, shown as a plain, still page.
-        return lyrics.lines().filter { it.isNotBlank() }.map { LyricLine(0L, it.trim()) }
+        val plain = lyrics.lines().filter { it.isNotBlank() }
+        return plain.drop(OpeningCredits.count(plain)).map { LyricLine(0L, it.trim()) }
     }
     val entries: List<LyricsEntry> = LyricsUtils.parseLyrics(lyrics)
     val timed = entries.filter { it.time >= 0 && !it.isBackground }

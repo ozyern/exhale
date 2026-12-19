@@ -70,7 +70,11 @@ internal data class MorphArtTarget(
     val videoPoster: Boolean = true,
     val fadeEndpoints: Boolean = false,
     val fadeOnly: Boolean = false,
+    /** How much of this cover the page itself is showing; the flight brings the rest in as it leaves. */
+    val shown: () -> Float = FullyShown,
 )
+
+private val FullyShown: () -> Float = { 1f }
 
 /**
  * A registration slot several live elements can report into (bar inline + expanded
@@ -140,6 +144,7 @@ fun Modifier.fullArtworkMorphTarget(
     videoPoster: Boolean = true,
     fadeEndpoints: Boolean = false,
     fadeOnly: Boolean = false,
+    shown: () -> Float = FullyShown,
 ): Modifier {
     val owner = remember { Any() }
     DisposableEffect(owner) { onDispose { fullArtworkSlot.release(owner) } }
@@ -151,7 +156,7 @@ fun Modifier.fullArtworkMorphTarget(
             if (!it.isAttached || it.boundsInWindow().isEmpty) return@onGloballyPositioned
             fullArtworkSlot.report(
                 owner,
-                MorphArtTarget(it.boundsInRoot(), cornerRadiusPx, travels, heroMask, shadowPx, pauseShrinks, videoPoster, fadeEndpoints, fadeOnly),
+                MorphArtTarget(it.boundsInRoot(), cornerRadiusPx, travels, heroMask, shadowPx, pauseShrinks, videoPoster, fadeEndpoints, fadeOnly, shown),
             )
         }
         .graphicsLayer {
@@ -269,7 +274,11 @@ fun PlayerArtworkMorphOverlay(
                 } else {
                     target
                 }
-                alpha = if (full.fadeEndpoints && !rise) flyingArtworkEndpointAlpha(fraction) else 1f
+                alpha = if (full.fadeEndpoints && !rise) {
+                    flyingArtworkEndpointAlpha(fraction)
+                } else {
+                    lerp(artworkEndpointEase((1f - fraction) / HIDDEN_COVER_ARRIVAL), 1f, full.shown())
+                }
                 val window = if (rise) {
                     Rect(
                         lerp(dock.left, aim.left, grow),
@@ -376,6 +385,9 @@ internal fun MorphArtworkPlaceholder(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The share of a flight over which a cover the page had hidden comes into view. */
+private const val HIDDEN_COVER_ARRIVAL = 0.2f
 
 internal val MorphPlaceholderFill = Color(0xFF2C2C2E)
 

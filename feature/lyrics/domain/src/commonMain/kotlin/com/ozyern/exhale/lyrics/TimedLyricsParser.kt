@@ -37,7 +37,8 @@ object TimedLyricsParser {
         val isRichSync = lines.any { line ->
             richSyncLineRegex.matches(line.trim()) && richSyncWordRegex.containsMatchIn(line)
         }
-        return if (isRichSync) parseRichSyncLyrics(lines) else parseStandardLyrics(lines)
+        val entries = if (isRichSync) parseRichSyncLyrics(lines) else parseStandardLyrics(lines)
+        return entries.drop(OpeningCredits.count(entries.map { it.text }))
     }
 
     /**
