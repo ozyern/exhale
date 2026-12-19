@@ -25,20 +25,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.window.Dialog
 import com.ozyern.exhale.ui.component.shapes.ContinuousCapsule
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.IosTextField
 import com.ozyern.exhale.ui.ios.compat.SegmentedButton
 import com.ozyern.exhale.ui.ios.compat.SingleChoiceSegmentedButtonRow
 import com.ozyern.exhale.ui.ios.component.IosSlider
 import com.ozyern.exhale.ui.ios.component.IosText
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
 
@@ -194,12 +188,10 @@ fun ColorPickerDialog(
 
     val iosColors = IosTheme.colors
 
-    Dialog(onDismissRequest = onDismiss) {
+    GlassDialog(onDismissRequest = onDismiss, width = 340.dp) {
         Column(
             modifier = Modifier
-                .width(340.dp)
-                .clip(ContinuousRoundedRectangle(30.dp))
-                .background(iosColors.systemBackground)
+                .fillMaxWidth()
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {

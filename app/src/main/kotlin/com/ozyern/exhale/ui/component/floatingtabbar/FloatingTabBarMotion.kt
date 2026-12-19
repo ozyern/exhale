@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import com.ozyern.exhale.ui.component.backdrop.catalog.utils.InteractiveHighlight
-import com.ozyern.exhale.ui.component.shapes.shadowShape
+import com.ozyern.exhale.ui.component.shapes.circularEnds
 import com.ozyern.exhale.ui.player.PlayerMorph
 import kotlinx.coroutines.flow.drop
 
@@ -101,7 +101,7 @@ internal fun Modifier.landingEcho(): Modifier = graphicsLayer {
  */
 internal fun Modifier.pillShadow(shape: Shape, elevation: Dp): Modifier = graphicsLayer {
     shadowElevation = elevation.toPx() * com.ozyern.exhale.ui.player.PlayerMorph.pillShadow.value
-    this.shape = shape.shadowShape
+    this.shape = shape.circularEnds
     // No clip: the mini's G2 capsule is a path, and a path clip is a CPU mask uploaded every
     // frame its glass re-renders. Fill and glass follow the outline themselves.
     clip = false

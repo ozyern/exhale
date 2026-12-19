@@ -11,6 +11,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -112,6 +115,27 @@ class InteractiveHighlight(
             onDragCancel = { release() },
         ) { change, _ ->
             animationScope.launch { positionAnimation.snapTo(change.position) }
+        }
+    }
+
+    /** [gestureModifier] for a whole panel: it keeps the light on while the rows under it take the touch. */
+    val watchModifier: Modifier = Modifier.pointerInput(animationScope) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            startPosition = down.position
+            animationScope.launch {
+                launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
+                launch { positionAnimation.snapTo(startPosition) }
+            }
+            try {
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed) break
+                    animationScope.launch { positionAnimation.snapTo(change.position) }
+                }
+            } finally {
+                release()
+            }
         }
     }
 

@@ -1,9 +1,8 @@
 // The classic dock, kept as it was before the 2.0.4 dock port so it stays selectable in
 // Settings > Appearance > Dock style. Only the package moved.
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Ported from Convx (github.com/cosmictaserdev-creator/Convx), GPL-3.0: the folding tab bar
  * and its fold geometry from 2.0.4, the fold and search morph timing and the gooey merge from
@@ -21,7 +20,6 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -80,6 +78,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -100,9 +99,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.ozyern.exhale.ui.utils.ExhaleMotion
 import com.ozyern.exhale.ui.component.backdrop.Backdrop
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
-import com.ozyern.exhale.ui.component.backdrop.backdrops.LayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.drawBackdrop
@@ -112,7 +111,6 @@ import com.ozyern.exhale.ui.component.backdrop.effects.lens
 import com.ozyern.exhale.ui.component.backdrop.effects.vibrancy
 import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
 import com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle
-import com.ozyern.exhale.ui.component.backdrop.shadow.InnerShadow
 import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import kotlinx.coroutines.Job
@@ -446,11 +444,11 @@ fun FoldingDock(
         launch {
             // Typing, the field that rides the keyboard takes over once this one has widened.
             if (visual == DockVisual.Typing) {
-                launch { typingGlyph.animateTo(1f, tween(120, easing = LinearEasing)) }
+                launch { typingGlyph.animateTo(1f, ExhaleMotion.crisp()) }
                 handOver.animateTo(0f, tween(180, delayMillis = 260, easing = LinearEasing))
             } else {
-                launch { typingGlyph.animateTo(0f, tween(120, easing = LinearEasing)) }
-                handOver.animateTo(1f, tween(120, easing = LinearEasing))
+                launch { typingGlyph.animateTo(0f, ExhaleMotion.crisp()) }
+                handOver.animateTo(1f, ExhaleMotion.crisp())
             }
         }
         // No gooey melt any more. Its blur ran over the fading tabs, glass and all, and the
@@ -729,6 +727,7 @@ private fun FoldingTabGroup(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         val dragAnimation = remember(animationScope, tabsCount) {
             DockDragAnimation(
                 animationScope = animationScope,
@@ -747,10 +746,12 @@ private fun FoldingTabGroup(
                     animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
                 },
                 onDrag = { _, dragAmount ->
+                    val from = targetValue.fastRoundToInt()
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth() * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat()),
                     )
+                    if (targetValue.fastRoundToInt() != from) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
                 },
             )
@@ -813,7 +814,7 @@ private fun FoldingTabGroup(
 
         val indicatorAlpha by animateFloatAsState(
             targetValue = if (indicatorVisible) 1f else 0f,
-            animationSpec = tween(220),
+            animationSpec = ExhaleMotion.crisp(),
             label = "dockIndicatorAlpha",
         )
         val slotPlacement = Modifier
@@ -840,7 +841,7 @@ private fun FoldingTabGroup(
         val slotLens: BackdropEffectScope.() -> Unit = {
             val progress = dragAnimation.pressProgress
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
+                lens(14.dp.toPx() * progress, 22.dp.toPx() * progress, depthEffect = true, chromaticAberration = true)
             }
         }
         // While pressed the slot also refracts the bar's own surface, faded in so release doesn't pop.
@@ -884,12 +885,8 @@ private fun FoldingTabGroup(
                         blur(8.dp.toPx() * (1f - dragAnimation.pressProgress.coerceIn(0f, 1f)))
                         slotLens()
                     },
-                    highlight = { Highlight.Default.copy(alpha = dragAnimation.pressProgress) },
+                    highlight = { Highlight(width = 0.8.dp, blurRadius = 0.6.dp, alpha = 0.6f * dragAnimation.pressProgress) },
                     shadow = { Shadow(alpha = dragAnimation.pressProgress) },
-                    innerShadow = {
-                        val progress = dragAnimation.pressProgress
-                        InnerShadow(radius = 8.dp * progress, alpha = progress)
-                    },
                     onDrawSurface = {
                         val progress = dragAnimation.pressProgress
                         drawRect(

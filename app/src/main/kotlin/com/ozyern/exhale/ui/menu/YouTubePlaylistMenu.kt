@@ -7,36 +7,23 @@ package com.ozyern.exhale.ui.menu
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.ListItem
-import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +51,6 @@ import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.ListThumbnailSize
-import com.ozyern.exhale.constants.ThumbnailCornerRadius
 import com.ozyern.exhale.constants.ThumbnailRoundedShape
 import com.ozyern.exhale.db.entities.SpeedDialItem
 import com.ozyern.exhale.db.entities.PlaylistEntity
@@ -76,10 +62,12 @@ import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.LikeRow
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
-import com.ozyern.exhale.ui.component.YouTubeListItem
 import com.ozyern.exhale.ui.utils.resize
 import com.ozyern.exhale.utils.joinByBullet
 import com.ozyern.exhale.utils.makeTimeString
@@ -146,58 +134,6 @@ fun YouTubePlaylistMenu(
         onDismiss = { showChoosePlaylistDialog = false },
     )
 
-    YouTubeListItem(
-        item = playlist,
-        trailingContent = {
-            if (playlist.id != "LM" && !playlist.isEditable) {
-                IconButton(
-                    onClick = {
-                        if (currentPlaylist == null) {
-                            database.transaction {
-                                val playlistEntity = PlaylistEntity(
-                                    name = playlist.title,
-                                    browseId = playlist.id,
-                                    thumbnailUrl = playlist.thumbnail,
-                                    isEditable = playlist.isEditable,
-                                    remoteSongCount = playlist.songCountText?.let {
-                                        Regex("""\d+""").find(it)?.value?.toIntOrNull()
-                                    },
-                                    playEndpointParams = playlist.playEndpoint?.params,
-                                    shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                    radioEndpointParams = playlist.radioEndpoint?.params
-                                ).toggleLike()
-                                insert(playlistEntity)
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    songs.ifEmpty {
-                                        YouTube.playlist(playlist.id).completed()
-                                            .getOrNull()?.songs.orEmpty()
-                                    }.map { it.toMediaMetadata() }
-                                        .onEach(::insert)
-                                        .mapIndexed { index, song ->
-                                            PlaylistSongMap(
-                                                songId = song.id,
-                                                playlistId = playlistEntity.id,
-                                                position = index,
-                                                setVideoId = song.setVideoId
-                                            )
-                                        }
-                                        .forEach(::insert)
-                                }
-                            }
-                        } else {
-                            database.transaction {
-                                update(currentPlaylist, playlist)
-                                update(currentPlaylist.toggleLike())
-                            }
-                        }
-                    }
-                ) {
-                    SymbolIcon(symbol = if (isPlaylistLiked) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (isPlaylistLiked) AppTheme.colorScheme.error else LocalContentColor.current)
-                }
-            }
-        }
-    )
-    HorizontalDivider()
 
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadState = remember(songs, downloads) {
@@ -310,14 +246,52 @@ fun YouTubePlaylistMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
+        item {
+            LikeRow(
+                liked = isPlaylistLiked,
+                onClick = {
+                    if (currentPlaylist == null) {
+                        database.transaction {
+                            val playlistEntity = PlaylistEntity(
+                                name = playlist.title,
+                                browseId = playlist.id,
+                                thumbnailUrl = playlist.thumbnail,
+                                isEditable = playlist.isEditable,
+                                remoteSongCount = playlist.songCountText?.let {
+                                    Regex("""\d+""").find(it)?.value?.toIntOrNull()
+                                },
+                                playEndpointParams = playlist.playEndpoint?.params,
+                                shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                radioEndpointParams = playlist.radioEndpoint?.params
+                            ).toggleLike()
+                            insert(playlistEntity)
+                            coroutineScope.launch(Dispatchers.IO) {
+                                songs.ifEmpty {
+                                    YouTube.playlist(playlist.id).completed()
+                                        .getOrNull()?.songs.orEmpty()
+                                }.map { it.toMediaMetadata() }
+                                    .onEach(::insert)
+                                    .mapIndexed { index, song ->
+                                        PlaylistSongMap(
+                                            songId = song.id,
+                                            playlistId = playlistEntity.id,
+                                            position = index,
+                                            setVideoId = song.setVideoId
+                                        )
+                                    }
+                                    .forEach(::insert)
+                            }
+                        }
+                    } else {
+                        database.transaction {
+                            update(currentPlaylist, playlist)
+                            update(currentPlaylist.toggleLike())
+                        }
+                    }
+                },
+            )
+        }
         item {
             NewActionGrid(
                 actions = buildList {
@@ -329,6 +303,7 @@ fun YouTubePlaylistMenu(
                                         SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                                     },
                                     text = stringResource(R.string.play),
+                                    place = MenuPlace.Play,
                                     onClick = {
                                         playerConnection.playQueue(YouTubeQueue(playEndpoint))
                                         onDismiss()
@@ -343,6 +318,7 @@ fun YouTubePlaylistMenu(
                                         SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                                     },
                                     text = stringResource(R.string.shuffle),
+                                    place = MenuPlace.Shuffle,
                                     onClick = {
                                         playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
                                         onDismiss()
@@ -376,6 +352,7 @@ fun YouTubePlaylistMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.play_next)) },
+                            place = MenuPlace.PlayNext,
                             description = { Text(text = stringResource(R.string.play_next_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
@@ -406,6 +383,7 @@ fun YouTubePlaylistMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
                             description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -432,6 +410,7 @@ fun YouTubePlaylistMenu(
                     } else null,
                     IosMenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                        place = MenuPlace.Playlist,
                         description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },
                         icon = {
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
@@ -464,7 +443,6 @@ fun YouTubePlaylistMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -527,6 +505,7 @@ fun YouTubePlaylistMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.share)) },
+                            place = MenuPlace.Share,
                             description = { Text(text = stringResource(R.string.share_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null)

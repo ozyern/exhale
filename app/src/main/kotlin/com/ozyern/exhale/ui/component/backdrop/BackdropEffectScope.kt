@@ -51,6 +51,8 @@ data class PoolLens(
     val refractionHeight: Float,
     val refractionAmount: Float,
     val depthEffect: Boolean,
+    /** How hard glare (positive, dark glass) or shade (negative, light glass) is pulled in, -1..1. */
+    val legibility: Float,
 )
 
 internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeShaderCache {

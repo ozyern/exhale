@@ -22,6 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -48,13 +52,16 @@ fun <T> AppleScopePills(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
         pills.forEach { (value, label) ->
             val on = value == selected
+            val intoView = remember { BringIntoViewRequester() }
+            LaunchedEffect(on) { if (on) intoView.bringIntoView() }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .bringIntoViewRequester(intoView)
                     .height(32.dp)
                     .clip(CircleShape)
                     .background(if (on) IosTheme.tint else Color(0xFF767680).copy(alpha = 0.12f))

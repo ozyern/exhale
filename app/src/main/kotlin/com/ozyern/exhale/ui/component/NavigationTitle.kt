@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
+import com.ozyern.exhale.ui.utils.bounceClick
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -132,12 +136,12 @@ fun NavigationTitle(
             }
         }
 
-        val action = onPlayAllClick ?: onClick.takeUnless { chevron }
-        if (action != null) {
+        val action = onClick.takeUnless { chevron }
+        if (onPlayAllClick != null) {
+            PlayAllPill(contentColor, onPlayAllClick)
+        } else if (action != null) {
             Text(
-                text = stringResource(
-                    if (onPlayAllClick != null) R.string.play_all else R.string.see_all
-                ),
+                text = stringResource(R.string.see_all),
                 fontSize = AppleTokens.ItemTitle,
                 lineHeight = AppleTokens.ItemTitleLineHeight,
                 fontWeight = FontWeight.Normal,
@@ -146,5 +150,30 @@ fun NavigationTitle(
                 modifier = Modifier.clickable(onClick = action),
             )
         }
+    }
+}
+
+/** A section's "Play all": a small capsule that sinks under the finger. */
+@Composable
+private fun PlayAllPill(ink: Color, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier
+            .bounceClick(onClick = onClick)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(ink.copy(alpha = 0.10f))
+            .padding(start = 11.dp, end = 13.dp, top = 6.dp, bottom = 6.dp),
+    ) {
+        SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 10.dp, tint = ink.copy(alpha = 0.85f))
+        Text(
+            text = stringResource(R.string.play_all),
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.1).sp,
+            color = ink.copy(alpha = 0.85f),
+            maxLines = 1,
+        )
     }
 }

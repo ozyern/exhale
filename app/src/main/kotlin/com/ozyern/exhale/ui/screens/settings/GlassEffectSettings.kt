@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,14 +38,12 @@ import com.ozyern.exhale.ui.ios.compat.AppTheme
 import androidx.compose.foundation.clickable
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -150,7 +147,11 @@ fun GlassEffectSettings(
         LiquidGlassVibrancyKey, defaultValue = 2.0f
     )
     val (blurRadius, onBlurRadiusChange) = rememberPreference(
-        LiquidGlassBlurRadiusKey, defaultValue = 3f
+        LiquidGlassBlurRadiusKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.blurRadius
+    )
+    val (intensity, onIntensityChange) = rememberPreference(
+        com.ozyern.exhale.constants.LiquidGlassIntensityKey,
+        defaultValue = com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.DefaultIntensity,
     )
     val (menuResolution, onMenuResolutionChange) = rememberPreference(
         MenuBackdropResolutionKey, defaultValue = 1f
@@ -199,7 +200,7 @@ fun GlassEffectSettings(
         Color(surfaceTintColorInt)
     }
     val (surfaceOpacity, onSurfaceOpacityChange) = rememberPreference(
-        LiquidGlassSurfaceOpacityKey, defaultValue = 0.5f
+        LiquidGlassSurfaceOpacityKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.surfaceOpacity
     )
     // 0 marks the theme-adaptive default text color (see MainActivity); the picker
     // then shows the color the current theme resolves to.
@@ -301,6 +302,7 @@ fun GlassEffectSettings(
         puckColor = if (puckColorInt == 0) Color.Unspecified else Color(puckColorInt),
         puckOpacity = puckOpacity,
         textColor = textColor,
+        intensity = intensity,
     )
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -321,26 +323,11 @@ fun GlassEffectSettings(
                 .animateContentSize(),
         )
 
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Blur strength",
-                    style = AppTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${blurRadius.roundToInt()}%",
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colorScheme.secondary,
-                )
-            }
-            Slider(
-                value = blurRadius.coerceIn(0f, 100f),
-                onValueChange = onBlurRadiusChange,
-                valueRange = 0f..100f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        GlassIntensitySlider(
+            value = intensity,
+            onValueChange = onIntensityChange,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
 
         Column(
             Modifier
@@ -626,7 +613,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = vibrancy; showVibrancyDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 2.0f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = vibrancy; showVibrancyDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onVibrancyChange(tempValue); showVibrancyDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -645,7 +631,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = blurRadius; showBlurRadiusDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 3f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = blurRadius; showBlurRadiusDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onBlurRadiusChange(tempValue); showBlurRadiusDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -664,7 +649,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = menuResolution; showMenuResolutionDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 1f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = menuResolution; showMenuResolutionDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onMenuResolutionChange(tempValue); showMenuResolutionDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -683,7 +667,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = lensHeight; showLensHeightDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.60f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = lensHeight; showLensHeightDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onLensHeightChange(tempValue); showLensHeightDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -705,7 +688,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = lensAmount; showLensAmountDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.69f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = lensAmount; showLensAmountDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onLensAmountChange(tempValue); showLensAmountDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -725,7 +707,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelVibrancy; showSidePanelVibrancyDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 1.2f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelVibrancy; showSidePanelVibrancyDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelVibrancyChange(tempValue); showSidePanelVibrancyDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -744,7 +725,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelBlurRadius; showSidePanelBlurRadiusDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 2f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelBlurRadius; showSidePanelBlurRadiusDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelBlurRadiusChange(tempValue); showSidePanelBlurRadiusDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -763,7 +743,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelLensHeight; showSidePanelLensHeightDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.4f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelLensHeight; showSidePanelLensHeightDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelLensHeightChange(tempValue); showSidePanelLensHeightDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -785,7 +764,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelLensAmount; showSidePanelLensAmountDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.6f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelLensAmount; showSidePanelLensAmountDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelLensAmountChange(tempValue); showSidePanelLensAmountDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -805,7 +783,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelSurfaceOpacity; showSidePanelSurfaceOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.5f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelSurfaceOpacity; showSidePanelSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelSurfaceOpacityChange(tempValue); showSidePanelSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -853,7 +830,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = surfaceOpacity; showSurfaceOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultSurfaceOpacityDark else GlassTintTokens.DefaultSurfaceOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = surfaceOpacity; showSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSurfaceOpacityChange(tempValue); showSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -870,7 +846,6 @@ fun GlassEffectSettings(
         DefaultDialog(
             onDismiss = { showGlassStyleDialog = false },
             buttons = {
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { showGlassStyleDialog = false }) { Text(stringResource(android.R.string.cancel)) }
             }
         ) {
@@ -939,7 +914,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = puckOpacity; showPuckOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultPuckOpacityDark else GlassTintTokens.DefaultPuckOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = puckOpacity; showPuckOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onPuckOpacityChange(tempValue); showPuckOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -978,7 +952,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = highlightOpacity; showHighlightOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultHighlightOpacityDark else GlassTintTokens.DefaultHighlightOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = highlightOpacity; showHighlightOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onHighlightOpacityChange(tempValue); showHighlightOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -1045,7 +1018,7 @@ fun GlassEffectSettings(
  * into `RenderNode::prepareTreeImpl`, crashing the renderer.
  */
 @Composable
-private fun GlassLivePreview(
+internal fun GlassLivePreview(
     config: GlassEffectConfig,
     modifier: Modifier = Modifier,
 ) {
@@ -1219,5 +1192,51 @@ private fun Modifier.bleedHorizontally(amount: Dp) = this.layout { measurable, c
     )
     layout(placeable.width - extra, placeable.height) {
         placeable.place(-bleedPx, 0)
+    }
+}
+
+/**
+ * Settings › Liquid glass's main control, as DrizL Music and iOS present it: one slider from Clear
+ * (sharp, refractive, brightly rimmed) to Tinted (frosted and darker, for contrast), moving every
+ * glass surface along [com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.intensity].
+ */
+@Composable
+fun GlassIntensitySlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_title),
+                style = AppTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${(value * 100f).roundToInt()}%",
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colorScheme.secondary,
+            )
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_clear),
+                style = AppTheme.typography.labelMedium,
+                color = AppTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_tinted),
+                style = AppTheme.typography.labelMedium,
+                color = AppTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

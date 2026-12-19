@@ -1,11 +1,18 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history and NOTICE for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.lyricsflow
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.ozyern.exhale.ui.component.OppoSans
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.pageChromeGlass
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.utils.ExhaleMotion
+import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.player.controls.CHROME_FULL_ALPHA
 import com.ozyern.exhale.ui.player.controls.LocalPlayerChrome
 import com.ozyern.exhale.ui.player.controls.PlayerIcons
@@ -2591,20 +2598,44 @@ internal fun LyricsPanel(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = browsingByDrag && !picking && isSynced,
-            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            enter = fadeIn(ExhaleMotion.crisp()) + scaleIn(ExhaleMotion.fluid(), initialScale = 0.7f) + slideInVertically(ExhaleMotion.settle()) { it / 2 },
+            exit = fadeOut(ExhaleMotion.crisp()) + scaleOut(ExhaleMotion.settle(), targetScale = 0.8f) + slideOutVertically(ExhaleMotion.settle()) { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
         ) {
-            androidx.compose.material3.FilledTonalButton(onClick = { browsingByDrag = false }) {
-                com.ozyern.exhale.ui.component.SymbolIcon(
-                    symbol = com.ozyern.exhale.ui.component.sf("arrow.triangle.2.circlepath"),
-                    contentDescription = androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll),
-                    size = 20.dp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll))
-            }
+            val sungAbove by remember(listState, scrollLine) { derivedStateOf { scrollLine < listState.firstVisibleItemIndex } }
+            BackToSungLine(above = sungAbove, onClick = { browsingByDrag = false })
         }
+    }
+}
+
+/** A glass capsule that takes the reading back to the line being sung, its arrow pointing the way there. */
+@Composable
+private fun BackToSungLine(above: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(if (above) 180f else 0f, ExhaleMotion.settle(), label = "backToSungLine")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .height(44.dp)
+            .bounceClick(onClick = onClick)
+            .pageChromeGlass(CircleShape)
+            .clip(CircleShape)
+            .padding(start = 15.dp, end = 19.dp),
+    ) {
+        SymbolIcon(
+            symbol = sf("arrow.down"),
+            contentDescription = null,
+            size = 15.dp,
+            tint = Color.White,
+            modifier = Modifier.graphicsLayer { rotationZ = turn },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll),
+            fontFamily = OppoSans,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+        )
     }
 }
 

@@ -6,7 +6,6 @@ package com.ozyern.exhale.ui.utils
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -98,18 +97,15 @@ object Motion {
     /**
      * Icon swap in place: play <-> pause. Single source of truth for every
      * small symbolic swap so all of them share one clock. Kept deliberately
-     * snappy (200 in / 160 out) with a 0.3 scale pop: at 0.85 the scale delta
+     * snappy, with a 0.3 scale pop: at 0.85 the scale delta
      * is indistinguishable from a cut and the swap reads as a different button
      * appearing rather than this one changing its mind.
      */
-    const val SwapEnterMillis = 200
-    const val SwapExitMillis = 160
-    val SwapEasing: Easing = FastOutSlowInEasing
     const val SwapInitialScale = 0.3f
 
-    fun <T> swapEnter(): FiniteAnimationSpec<T> = tween(SwapEnterMillis, easing = SwapEasing)
+    fun <T> swapEnter(): FiniteAnimationSpec<T> = ExhaleMotion.settle()
 
-    fun <T> swapExit(): FiniteAnimationSpec<T> = tween(SwapExitMillis, easing = SwapEasing)
+    fun <T> swapExit(): FiniteAnimationSpec<T> = ExhaleMotion.crisp()
 
     /**
      * Event-driven reduce-motion gate: the single place that decides whether an

@@ -5,9 +5,19 @@
 
 package com.ozyern.exhale.ui.screens.search
 
+import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.theme.LocalDoomsday
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.Alignment
+import com.ozyern.exhale.db.entities.Song
+import com.ozyern.exhale.extensions.toMediaItem
+import com.ozyern.exhale.playback.queues.ListQueue
+import com.ozyern.exhale.ui.component.SongListItem
+import com.ozyern.exhale.ui.ios.compat.TextButton
+import com.ozyern.exhale.ui.menu.SongMenu
+import com.ozyern.exhale.viewmodels.SearchScope
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import androidx.compose.ui.res.painterResource
 import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,16 +40,13 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import androidx.compose.ui.graphics.Brush
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -59,13 +66,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
-import com.composables.sfsymbols.SfSymbols
-import com.music.innertube.SearchFilter.Companion.FILTER_ALBUM
-import com.music.innertube.SearchFilter.Companion.FILTER_ARTIST
-import com.music.innertube.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
-import com.music.innertube.SearchFilter.Companion.FILTER_FEATURED_PLAYLIST
-import com.music.innertube.SearchFilter.Companion.FILTER_SONG
-import com.music.innertube.SearchFilter.Companion.FILTER_VIDEO
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -74,7 +74,6 @@ import com.music.innertube.models.YTItem
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.utils.combinedBounceClick
 import com.ozyern.exhale.ui.utils.albumRoute
 import com.ozyern.exhale.ui.utils.artistRoute
@@ -87,7 +86,6 @@ import com.ozyern.exhale.constants.NavigationBarHeight
 import com.ozyern.exhale.playback.queues.searchResultQueue
 import com.ozyern.exhale.playback.queues.SearchQueueMode
 import com.ozyern.exhale.constants.SearchQueueModeKey
-import com.ozyern.exhale.ui.component.ChipsRow
 import com.ozyern.exhale.ui.component.EmptyPlaceholder
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.LocalNavSearchState
@@ -100,7 +98,6 @@ import com.ozyern.exhale.ui.component.rememberHeroTint
 import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.theme.HeroTintedContent
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
-import androidx.compose.ui.text.font.FontWeight
 import com.ozyern.exhale.ui.component.shimmer.ListItemPlaceHolder
 import com.ozyern.exhale.ui.component.shimmer.ShimmerHost
 import com.ozyern.exhale.ui.menu.YouTubeAlbumMenu
@@ -158,19 +155,14 @@ fun OnlineSearchResult(
         }
     }
 
-    val searchFilter by viewModel.filter.collectAsStateWithLifecycle()
-    val searchSummary = viewModel.summaryPage
-    val itemsPage by remember(searchFilter) {
-        derivedStateOf {
-            searchFilter?.value?.let {
-                viewModel.viewStateMap[it]
-            }
-        }
-    }
-    val isLoadingResults = if (searchFilter == null) {
-        searchSummary == null
-    } else {
-        itemsPage == null
+    val scope by viewModel.scope.collectAsStateWithLifecycle()
+    val results = viewModel.results
+    val page = viewModel.pages[scope]
+    val failed = viewModel.failed[scope] == true
+    val isLoadingResults = !failed && when (scope) {
+        SearchScope.ALL -> results == null
+        SearchScope.LIBRARY -> false
+        else -> page == null
     }
 
     LaunchedEffect(lazyListState) {
@@ -185,9 +177,7 @@ fun OnlineSearchResult(
     // Sibling results let a song tap queue this result set instead of starting one-song radio.
     val searchedSongsTitle = stringResource(R.string.queue_searched_songs)
     val searchQueueMode by com.ozyern.exhale.utils.rememberEnumPreference(SearchQueueModeKey, SearchQueueMode.SONG_MIX)
-    val ytItemContent: @Composable LazyItemScope.(YTItem, Int, List<YTItem>) -> Unit = { item: YTItem, index: Int, siblings: List<YTItem> ->
-        val size = siblings.size
-        val longClick = {
+    val showMenu: (YTItem) -> Unit = { item ->
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             menuState.show {
                 when (item) {
@@ -219,7 +209,23 @@ fun OnlineSearchResult(
                         )
                 }
             }
+    }
+    val open: (YTItem, List<YTItem>) -> Unit = { item, siblings ->
+        when (item) {
+            is SongItem -> {
+                if (item.id == mediaMetadata?.id) {
+                    playerConnection.togglePlayPause()
+                } else {
+                    playerConnection.playQueue(searchResultQueue(item, siblings, searchedSongsTitle, searchQueueMode))
+                }
+            }
+
+            is AlbumItem -> navController.navigate(albumRoute(item.id, item.thumbnail))
+            is ArtistItem -> navController.navigate(artistRoute(item.id, item.thumbnail))
+            is PlaylistItem -> navController.navigate(onlinePlaylistRoute(item.id, item.title, item.thumbnail))
         }
+    }
+    val ytItemContent: @Composable LazyItemScope.(YTItem, Int, List<YTItem>) -> Unit = { item: YTItem, index: Int, siblings: List<YTItem> ->
         YouTubeListItem(
             item = item,
             isActive = when (item) {
@@ -229,10 +235,10 @@ fun OnlineSearchResult(
             },
             isPlaying = isPlaying,
             flat = true,
-            shape = listItemShape(index, size),
+            shape = listItemShape(index, siblings.size),
             trailingContent = {
                 IconButton(
-                    onClick = longClick,
+                    onClick = { showMenu(item) },
                 ) {
                     SymbolIcon(symbol = sf("ellipsis"), contentDescription = null)
                 }
@@ -240,34 +246,17 @@ fun OnlineSearchResult(
             modifier =
             Modifier
                 .combinedBounceClick(
-                    onClick = {
-                        when (item) {
-                            is SongItem -> {
-                                if (item.id == mediaMetadata?.id) {
-                                    playerConnection.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(searchResultQueue(item, siblings, searchedSongsTitle, searchQueueMode))
-                                }
-                            }
-
-                            is AlbumItem -> navController.navigate(albumRoute(item.id, item.thumbnail))
-                            is ArtistItem -> navController.navigate(artistRoute(item.id, item.thumbnail))
-                            is PlaylistItem -> navController.navigate(onlinePlaylistRoute(item.id, item.title, item.thumbnail))
-                        }
-                    },
-                    onLongClick = longClick,
+                    onClick = { open(item, siblings) },
+                    onLongClick = { showMenu(item) },
                 )
                 .animateItem(),
         )
     }
 
-    val heroUrl = remember(searchSummary, itemsPage) {
-        if (searchFilter == null) {
-            searchSummary?.summaries?.firstOrNull()?.items?.firstOrNull()?.thumbnail
-        } else {
-            itemsPage?.items?.firstOrNull()?.thumbnail
-        }
-    }
+    // A scope still loading, or one without artwork, keeps the page the colour it was.
+    val lead = if (scope == SearchScope.ALL) results?.top?.thumbnail else page?.items?.firstOrNull()?.thumbnail
+    var heroUrl by remember { mutableStateOf(lead) }
+    LaunchedEffect(lead) { if (lead != null) heroUrl = lead }
     val tint = rememberHeroTint(heroUrl)
     val onTint = AppleTokens.onColor(tint)
 
@@ -291,8 +280,10 @@ fun OnlineSearchResult(
             // auto-generated hero blur, once a custom background is set.
             HomeImageBackground(withGradient = true)
         } else {
-            // Blurred hero artwork background with smooth unified tone
-            if (heroUrl != null) {
+            // Blurred hero artwork background with smooth unified tone, or Doomsday's own ground
+            if (LocalDoomsday.current) {
+                DoomsdayGround(AppTheme.colorScheme.background)
+            } else if (heroUrl != null) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(heroUrl)
@@ -312,7 +303,7 @@ fun OnlineSearchResult(
                 )
             }
             // Smooth uniform dark overlay for clean contrast across entire screen
-            Box(
+            if (!LocalDoomsday.current) Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.45f))
@@ -335,26 +326,32 @@ fun OnlineSearchResult(
                     // the screen's own blurred hero backdrop, tinted to match.
                     AppleScopePills(
                         pills = listOf(
-                            null to stringResource(R.string.filter_all),
-                            FILTER_SONG to stringResource(R.string.filter_songs),
-                            FILTER_VIDEO to stringResource(R.string.filter_videos),
-                            FILTER_ALBUM to stringResource(R.string.filter_albums),
-                            FILTER_ARTIST to stringResource(R.string.filter_artists),
-                            FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
-                            FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists),
+                            SearchScope.ALL to stringResource(R.string.filter_all),
+                            SearchScope.SONGS to stringResource(R.string.filter_songs),
+                            SearchScope.ALBUMS to stringResource(R.string.filter_albums),
+                            SearchScope.ARTISTS to stringResource(R.string.filter_artists),
+                            SearchScope.PLAYLISTS to stringResource(R.string.filter_playlists),
+                            SearchScope.LIBRARY to stringResource(R.string.filter_library),
+                            SearchScope.VIDEOS to stringResource(R.string.filter_videos),
                         ),
-                        selected = searchFilter,
+                        selected = scope,
                         onSelect = {
-                            if (viewModel.filter.value != it) {
-                                viewModel.filter.value = it
-                            }
+                            viewModel.scope.value = it
                             coroutineScope.launch {
                                 lazyListState.animateScrollToItem(0)
                             }
                         },
                     )
 
-                    LazyColumn(
+                    if (scope == SearchScope.LIBRARY) {
+                        LocalSearchScreen(
+                            query = viewModel.query,
+                            navController = navController,
+                            onDismiss = {},
+                            pureBlack = pureBlack,
+                            embedded = true,
+                        )
+                    } else LazyColumn(
                         state = lazyListState,
                         overscrollEffect = heroZoom.listOverscroll(),
                         contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues(),
@@ -362,45 +359,53 @@ fun OnlineSearchResult(
                             .fillMaxWidth()
                             .heroPullZoom(heroZoom)
                     ) {
-                        if (searchFilter == null) {
-                            searchSummary?.summaries?.forEach { summary ->
-                                item {
-                                    NavigationTitle(
-                                        title = summary.title
-                                    )
+                        if (scope == SearchScope.ALL) {
+                            results?.let { found ->
+                                found.top?.let { top ->
+                                    item(key = "top_result", contentType = "top_result") {
+                                        Column(Modifier.animateItem()) {
+                                            NavigationTitle(title = stringResource(R.string.top_result))
+                                            SearchTopResult(
+                                                item = top,
+                                                playing = isPlaying && top.id == mediaMetadata?.id,
+                                                onOpen = { open(top, listOf(top) + found.songs) },
+                                                onMenu = { showMenu(top) },
+                                            )
+                                        }
+                                    }
                                 }
-
-                                itemsIndexed(
-                                    items = summary.items,
-                                    key = { index, item -> "${summary.title}/${item.id}/$index" },
-                                    contentType = { _, _ -> "yt_item_row" },
-                                ) { index, item ->
-                                    ytItemContent(item, index, summary.items)
-                                }
-                            }
-
-                            if (searchSummary?.summaries?.isEmpty() == true) {
-                                item {
-                                    EmptyPlaceholder(
-                                        icon = R.drawable.search,
-                                        text = stringResource(R.string.no_results_found),
-                                        modifier = Modifier.padding(top = 100.dp)
-                                    )
+                                librarySongs(found.library, navController, isPlaying, mediaMetadata?.id)
+                                listOf(
+                                    R.string.filter_songs to found.songs,
+                                    R.string.filter_artists to found.artists,
+                                    R.string.filter_albums to found.albums,
+                                    R.string.filter_playlists to found.playlists,
+                                    R.string.filter_videos to found.videos,
+                                ).forEach { (title, items) ->
+                                    if (items.isEmpty()) return@forEach
+                                    item(key = "title_$title", contentType = "title") {
+                                        NavigationTitle(title = stringResource(title), modifier = Modifier.animateItem())
+                                    }
+                                    itemsIndexed(
+                                        items = items,
+                                        key = { _, item -> "${title}_${item.id}" },
+                                        contentType = { _, _ -> "yt_item_row" },
+                                    ) { index, item ->
+                                        ytItemContent(item, index, items)
+                                    }
                                 }
                             }
                         } else {
-                            // Was recomputed inside every row for the count argument,
-                            // i.e. a full distinctBy pass per row.
-                            val distinctItems = itemsPage?.items.orEmpty().distinctBy { it.id }
+                            val items = page?.items.orEmpty()
                             itemsIndexed(
-                                items = distinctItems,
+                                items = items,
                                 key = { _, it -> "filtered_${it.id}" },
                                 contentType = { _, _ -> "yt_item_row" },
                             ) { index, item ->
-                                ytItemContent(item, index, distinctItems)
+                                ytItemContent(item, index, items)
                             }
 
-                            if (itemsPage?.continuation != null) {
+                            if (page?.continuation != null) {
                                 item(key = "loading") {
                                     ShimmerHost {
                                         repeat(3) {
@@ -409,14 +414,22 @@ fun OnlineSearchResult(
                                     }
                                 }
                             }
+                        }
 
-                            if (itemsPage?.items?.isEmpty() == true) {
-                                item {
+                        val nothing = if (scope == SearchScope.ALL) results?.isEmpty == true else page?.items?.isEmpty() == true
+                        if (failed || nothing) {
+                            item(key = "empty") {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 100.dp),
+                                ) {
                                     EmptyPlaceholder(
                                         icon = R.drawable.search,
-                                        text = stringResource(R.string.no_results_found),
-                                        modifier = Modifier.padding(top = 100.dp)
+                                        text = stringResource(if (failed) R.string.search_unreachable else R.string.no_results_found),
                                     )
+                                    if (failed) {
+                                        TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry)) }
+                                    }
                                 }
                             }
                         }
@@ -461,3 +474,46 @@ fun OnlineSearchResult(
     }
 }
 
+
+/** The user's own copies of what was searched for. */
+private fun LazyListScope.librarySongs(
+    songs: List<Song>,
+    navController: NavController,
+    isPlaying: Boolean,
+    playingId: String?,
+) {
+    if (songs.isEmpty()) return
+    item(key = "title_library", contentType = "title") {
+        NavigationTitle(title = stringResource(R.string.from_your_library), modifier = Modifier.animateItem())
+    }
+    itemsIndexed(songs, key = { _, song -> "library_${song.id}" }, contentType = { _, _ -> "library_row" }) { index, song ->
+        val menuState = LocalMenuState.current
+        val playerConnection = LocalPlayerConnection.current
+        val queueTitle = stringResource(R.string.from_your_library)
+        val showMenu = {
+            menuState.show { SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss) }
+        }
+        SongListItem(
+            song = song,
+            isActive = song.id == playingId,
+            isPlaying = isPlaying,
+            flat = true,
+            shape = listItemShape(index, songs.size),
+            trailingContent = {
+                IconButton(onClick = showMenu) { SymbolIcon(symbol = sf("ellipsis"), contentDescription = stringResource(R.string.more_options)) }
+            },
+            modifier = Modifier
+                .combinedBounceClick(
+                    onClick = {
+                        if (song.id == playingId) {
+                            playerConnection?.togglePlayPause()
+                        } else {
+                            playerConnection?.playQueue(ListQueue(title = queueTitle, items = songs.map { it.toMediaItem() }, startIndex = index))
+                        }
+                    },
+                    onLongClick = showMenu,
+                )
+                .animateItem(),
+        )
+    }
+}

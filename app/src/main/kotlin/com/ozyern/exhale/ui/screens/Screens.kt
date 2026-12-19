@@ -37,7 +37,7 @@ sealed class Screens(
     object Home : Screens(
         titleId = R.string.home,
         route = "home",
-        icon = R.drawable.accord_home,
+        icon = R.drawable.tab_home,
     )
 
     object Search : Screens(

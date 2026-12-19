@@ -278,14 +278,14 @@
 
         <!-- App-icon variants. Exactly one is enabled; see utils/AppIcon.kt. Alias names are
              what launchers pin shortcuts to, so .LauncherWhite keeps its name for the gold icon. -->
-        <!-- Default: the Fruitcake icon. -->
+        <!-- Default: the Doomsday icon. -->
         <activity-alias
-            android:name=".LauncherFruitcake"
+            android:name=".LauncherDoomsday"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_fruitcake"
+            android:icon="@mipmap/ic_launcher_doomsday"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_fruitcake"
+            android:roundIcon="@mipmap/ic_launcher_doomsday"
             android:targetActivity=".WelcomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -293,7 +293,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- The GTA VI celebration icon, the default before Fruitcake. -->
+        <!-- The GTA VI celebration icon, the default before Doomsday. -->
         <activity-alias
             android:name=".LauncherGtavi"
             android:enabled="false"

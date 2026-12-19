@@ -39,6 +39,15 @@ internal class AppIntentRouter(
     private val partyManagerProvider: ValueProvider<com.ozyern.exhale.jam.JamManager>,
 ) {
 
+    companion object {
+        /** A screen to open, for in-app launches (setup's "pair after setup"); only [OpenableRoutes]. */
+        const val EXTRA_OPEN_ROUTE = "open_route"
+        const val ROUTE_CONNECTED_DEVICES = "settings/connected_devices"
+        const val ROUTE_SPOTIFY = "settings/spotify"
+        const val ROUTE_BACKUP = "settings/backup_restore"
+        private val OpenableRoutes = setOf(ROUTE_CONNECTED_DEVICES, ROUTE_SPOTIFY, ROUTE_BACKUP)
+    }
+
     private val allowedIdPattern = Regex("^[A-Za-z0-9_\\-]+$")
 
     // Keep shared IDs from injecting extra route segments.
@@ -55,6 +64,13 @@ internal class AppIntentRouter(
             intent.removeExtra("open_update")
             navController.navigate("update") { launchSingleTop = true }
             return
+        }
+        intent.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
+            intent.removeExtra(EXTRA_OPEN_ROUTE)
+            if (route in OpenableRoutes) {
+                navController.navigate(route) { launchSingleTop = true }
+                return
+            }
         }
         if (handleDebugIntent(intent, navController)) return
 
@@ -150,7 +166,9 @@ internal class AppIntentRouter(
 
     private fun openSearch(uri: Uri, navController: NavHostController) {
         val query = uri.getQueryParameter("q")?.takeIf { it.isNotBlank() }?.take(200) ?: return
-        navController.openSearchResults(query) { launchSingleTop = true }
+        navController.openSearchResults(query) {
+            popUpTo("search/{query}") { inclusive = true }
+        }
     }
 
     private fun openYouTubeLink(uri: Uri) {

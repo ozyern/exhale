@@ -32,6 +32,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
 import com.ozyern.exhale.constants.AudioQuality
 import com.ozyern.exhale.constants.AudioQualityKey
 import com.ozyern.exhale.db.MusicDatabase
@@ -195,9 +196,13 @@ class DownloadUtil(
             if (upgrade) pendingUpgrades[videoId] = formatEntity(videoId, playbackData)
             else saveResolvedMetadata(mediaId, playbackData)
             val streamUrl = downloadStreamUrl(playbackData)
+            val length = playbackData.format.contentLength
+            val foreign = playerCache.dropForeignPart(mediaId, length) or downloadCache.dropForeignPart(mediaId, length)
 
             songUrlCache[mediaId] =
                 streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
+            // The download manager tries again, from the first byte this time.
+            if (foreign && dataSpec.position > 0) throw java.io.IOException("The partial download was of another stream")
             dataSpec.withStream(streamUrl)
         }
 
@@ -349,6 +354,9 @@ class DownloadUtil(
             ),
         ).apply {
             maxParallelDownloads = 3
+            // Nearly full storage holds the queue rather than failing it song by song.
+            requirements = Requirements(Requirements.NETWORK or Requirements.DEVICE_STORAGE_NOT_LOW)
+            addListener(ExoDownloadService.StorageWarning(context))
             addListener(
                 ExoDownloadService.TerminalStateNotificationHelper(
                     context,
@@ -438,7 +446,15 @@ class DownloadUtil(
             result.values
                 .filter { it.state == Download.STATE_COMPLETED && it.request.storageKey() == it.request.id }
                 .forEach { registerDuplicate(it.request.id) }
+            resumeUnfinished()
         }
+    }
+
+    /** Picks the queue up where a killed process left it. Needs the app in front, so the activity asks again. */
+    fun resumeUnfinished() {
+        if (_downloads.value.values.none { it.state in UNFINISHED }) return
+        runCatching { DownloadService.start(appContext, ExoDownloadService::class.java) }
+            .onFailure { Timber.d("Downloads wait for the app to open: ${it.message}") }
     }
 
     /** The storage key a song plays from: its own id unless its download shares another song's file. */
@@ -528,3 +544,5 @@ class DownloadUtil(
 
 /** Cache key suffix for a quality-upgrade copy of a download. */
 const val UPGRADE_SUFFIX = "#hq"
+
+private val UNFINISHED = setOf(Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_RESTARTING)

@@ -17,6 +17,9 @@ class UpdateStore {
     var lastAttempt: Long
         get() = prefs.decodeLong("last_attempt")
         set(value) { prefs.encode("last_attempt", value) }
+    var includePrereleases: Boolean
+        get() = prefs.decodeBool("include_prereleases")
+        set(value) { prefs.encode("include_prereleases", value) }
     var workId: String?
         get() = prefs.decodeString("work_id")
         set(value) { prefs.encode("work_id", value) }

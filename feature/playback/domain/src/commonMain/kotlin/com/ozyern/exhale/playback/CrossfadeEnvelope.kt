@@ -3,12 +3,19 @@ package com.ozyern.exhale.playback
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Equal-power gains and duration rules shared by platform audio engines. */
 object CrossfadeEnvelope {
     fun incomingGain(progress: Float): Float = sin(safeProgress(progress) * PI.toFloat() / 2f)
 
     fun outgoingGain(progress: Float): Float = cos(safeProgress(progress) * PI.toFloat() / 2f)
+
+    /**
+     * Turns both songs down a little while they overlap. Equal-power gains add up to 1.41 halfway, so
+     * two loud masters peaking together would clip in the phone's mixer; this holds them to 1.19.
+     */
+    fun headroom(progress: Float): Float = 1f / sqrt(incomingGain(progress) + outgoingGain(progress)).coerceAtLeast(1f)
 
     fun progress(elapsedMs: Long, durationMs: Long): Float {
         if (durationMs <= 0L) return 1f

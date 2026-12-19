@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.screens.settings
@@ -84,7 +83,7 @@ data class SabrinaLook(
 
 /**
  * Her looks, each from something of hers: her favourite colours first, then the Short n' Sweet
- * sky, Espresso's coffee and cream, and fruitcake's Christmas.
+ * sky, and Espresso's coffee and cream.
  */
 val SabrinaLooks: List<SabrinaLook> = listOf(
     SabrinaLook(
@@ -119,19 +118,6 @@ val SabrinaLooks: List<SabrinaLook> = listOf(
         ),
         swatches = listOf(Color(0xFFF6EBDD), Color(0xFFC89B6D), Color(0xFF7A4B2A)),
     ),
-    SabrinaLook(
-        id = "fruitcake",
-        name = "fruitcake",
-        description = "Her Christmas: holly red and cream on a winter green night",
-        mark = "❄",
-        settings = SabrinaThemeSettings(
-            accent = Color(0xFFE0474C),
-            background = Color(0xFF10241A),
-            text = Color(0xFFFFF4E4),
-            darkMode = DarkMode.ON,
-        ),
-        swatches = listOf(Color(0xFF2E5A3F), Color(0xFFFFF4E4), Color(0xFFE0474C)),
-    ),
 )
 
 /** The look whose settings match what is applied now, if any. */
@@ -157,6 +143,7 @@ fun SabrinaThemeCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(shape)
+            .background(page)
             .background(
                 Brush.linearGradient(
                     listOf(page, look.swatches[1].copy(alpha = 0.40f), look.swatches[0].copy(alpha = 0.40f)),
@@ -207,11 +194,14 @@ fun SabrinaThemeCard(
 
 private fun Color.luminanceOf(): Float = luminance()
 
-/** The themes section of Theme settings: its title and a card for each of her looks. */
+/** The themes section of Theme settings: its title, Doomsday, then a card for each of her looks. */
 @Composable
 fun ThemePresetsSection(
     selectedLookId: String?,
     onApply: (SabrinaLook) -> Unit,
+    doomsday: Boolean,
+    onDoomsday: () -> Unit,
+    onDefault: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -221,6 +211,7 @@ fun ThemePresetsSection(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        ThemeChoice(doomsday = doomsday, default = !doomsday && selectedLookId == null, onDefault = onDefault, onDoomsday = onDoomsday)
         SabrinaLooks.forEach { look ->
             SabrinaThemeCard(
                 look = look,

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.player
@@ -205,10 +204,13 @@ fun AudioQualityFlyout(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                val sampleRateFormatted = state.sampleRate?.let { "${it / 1000.0} kHz".removeSuffix(".0 kHz").plus(" kHz") } ?: "44.1 kHz"
-                val bitDepthFormatted = state.bitDepth?.let { "$it-bit" } ?: "16-bit"
-                val formatString = "FLAC · $bitDepthFormatted / $sampleRateFormatted"
-                val source = state.sourceLabel ?: "Sabrina's Basement"
+                // Only what mpv reported for the stream playing; nothing filled in.
+                val resolution = listOfNotNull(
+                    state.bitDepth?.let { "$it-bit" },
+                    state.sampleRate?.let { "${it / 1000.0}".removeSuffix(".0") + " kHz" },
+                ).joinToString(" / ")
+                val formatString = listOfNotNull(state.codec, resolution.takeIf { it.isNotEmpty() }).joinToString(" · ")
+                val source = state.sourceLabel ?: "YouTube Music"
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Format", fontSize = 11.sp, color = Color.White.copy(alpha = 0.5f))

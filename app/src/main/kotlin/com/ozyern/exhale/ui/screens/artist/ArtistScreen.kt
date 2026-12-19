@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.ui.screens.artist
 
-import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
@@ -1141,7 +1140,10 @@ fun ArtistScreen(
                                     ),
                                 ) {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp).plusStart(sideInset),
+                                    // The tiles carry half their gap on each side, so the cover lands on the page margin.
+                                    contentPadding = PaddingValues(
+                                        horizontal = (20.dp - com.ozyern.exhale.ui.utils.rememberGridSpacing() / 2).coerceAtLeast(0.dp),
+                                    ).plusStart(sideInset),
                                     modifier = Modifier.bleedStart(sideInset),
                                 ) {
                                     items(
@@ -1474,7 +1476,7 @@ private fun ArtistActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        ArtistControlCircle(size = 50.dp, fill = controlFill, glass = true, onClick = onInfo) {
+        ArtistControlCircle(size = 50.dp, fill = controlFill, onClick = onInfo) {
             SymbolIcon(symbol = sf("SFInfo"), contentDescription = stringResource(R.string.about), size = 22.dp, tint = accent)
         }
         ArtistControlCircle(size = 73.dp, fill = accent, onClick = onPlay) {
@@ -1484,7 +1486,7 @@ private fun ArtistActionRow(
                 size = 36.dp,
             )
         }
-        ArtistControlCircle(size = 50.dp, fill = controlFill, glass = true, onClick = onSubscribe) {
+        ArtistControlCircle(size = 50.dp, fill = controlFill, onClick = onSubscribe) {
             SymbolIcon(symbol = if (isSubscribed) sf("SFStarFill") else sf("SFStar"), contentDescription = stringResource(R.string.favorite), size = 24.dp, tint = accent)
         }
     }
@@ -1494,8 +1496,6 @@ private fun ArtistActionRow(
 private fun ArtistControlCircle(
     size: Dp,
     fill: Color,
-    /** The side buttons are glass; play stays a solid fill. */
-    glass: Boolean = false,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -1503,14 +1503,8 @@ private fun ArtistControlCircle(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
-            .then(
-                if (glass) Modifier.exhaleGlass(
-                    shape = CircleShape,
-                    role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
-                    backdrop = com.ozyern.exhale.ui.component.LocalAppBackdrop.current,
-                ) else Modifier.clip(CircleShape).background(fill)
-            )
             .clip(CircleShape)
+            .background(fill)
             .bounceClick(onClick = onClick),
     ) {
         content()
@@ -1537,23 +1531,9 @@ private fun FeaturedReleaseCard(
         modifier = sourceModifier
             .fillMaxWidth()
             .height(114.dp)
-            .then(
-                // The shared glass, as the info and star circles have it; the measured wash where
-                // glass can't render.
-                if (com.ozyern.exhale.ui.component.isGlassAllowed()) {
-                    Modifier.exhaleGlass(
-                        shape = shape,
-                        role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
-                        backdrop = com.ozyern.exhale.ui.component.LocalAppBackdrop.current,
-                        name = "featured-release",
-                    ).clip(shape)
-                } else {
-                    Modifier
-                        .clip(shape)
-                        .background(Color.White.copy(alpha = AppleColors.cardFillAlpha(pageBgRgb)))
-                        .border(0.33.dp, Color.White.copy(alpha = 0.10f), shape)
-                }
-            )
+            .clip(shape)
+            .background(Color.White.copy(alpha = AppleColors.cardFillAlpha(pageBgRgb)))
+            .border(0.33.dp, Color.White.copy(alpha = 0.10f), shape)
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {

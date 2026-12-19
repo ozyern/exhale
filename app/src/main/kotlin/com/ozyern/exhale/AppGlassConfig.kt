@@ -21,6 +21,7 @@ import com.ozyern.exhale.constants.LiquidGlassDepthEffectKey
 import com.ozyern.exhale.constants.LiquidGlassGlobalEnabledKey
 import com.ozyern.exhale.constants.LiquidGlassHighlightColorKey
 import com.ozyern.exhale.constants.LiquidGlassHighlightOpacityKey
+import com.ozyern.exhale.constants.LiquidGlassIntensityKey
 import com.ozyern.exhale.constants.LiquidGlassLensAmountKey
 import com.ozyern.exhale.constants.LiquidGlassLensHeightKey
 import com.ozyern.exhale.constants.LiquidGlassMiniPlayerEnabledKey
@@ -64,8 +65,10 @@ class GlassConfigState(
 )
 @Composable
 fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
+    val metal = if (com.ozyern.exhale.ui.theme.LocalDoomsday.current) com.ozyern.exhale.ui.theme.Doomsday.Glass else null
     val (liquidGlassGlobalEnabled) = rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
     val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.vibrancy)
+    val (liquidGlassIntensity) = rememberPreference(LiquidGlassIntensityKey, defaultValue = com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.DefaultIntensity)
     val (liquidGlassBlurRadius) = rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.blurRadius)
     val (liquidGlassLensHeight) = rememberPreference(LiquidGlassLensHeightKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.lensHeight)
     val (liquidGlassLensAmount) = rememberPreference(LiquidGlassLensAmountKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.lensAmount)
@@ -154,12 +157,14 @@ fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
         liquidGlassSidePanelVibrancy, liquidGlassSidePanelBlurRadius,
         liquidGlassSidePanelLensHeight, liquidGlassSidePanelLensAmount,
         liquidGlassSidePanelColorInt, liquidGlassSidePanelSurfaceOpacity, liquidGlassSidePanelTextColorInt,
-        adaptiveGlassTextColor, adaptiveSidePanelTextColor, artworkChromeDark,
+        adaptiveGlassTextColor, adaptiveSidePanelTextColor, artworkChromeDark, liquidGlassIntensity, metal,
     ) {
         // The UI toggle seeds these settings once; sliders remain authoritative.
         GlassEffectConfig(
             globalEnabled = liquidGlassGlobalEnabled,
-            vibrancy = liquidGlassVibrancy,
+            // Metal greys what is behind it; at full vibrancy a dark green page turned the dock green.
+            vibrancy = if (metal == null || liquidGlassVibrancy <= 1f) liquidGlassVibrancy
+                else 1f + (liquidGlassVibrancy - 1f) * metal.vibrancy,
             blurRadius = liquidGlassBlurRadius,
             lensHeight = liquidGlassLensHeight,
             lensAmount = liquidGlassLensAmount,
@@ -190,6 +195,8 @@ fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
             customTint = liquidGlassSurfaceTintColorInt != 0,
             customHighlight = liquidGlassHighlightColorInt != 0,
             customPuck = liquidGlassPuckColorInt != 0,
+            metal = metal,
+            intensity = liquidGlassIntensity.coerceIn(0f, 1f),
         )
     }
     val reduceTransparency = !liquidGlassGlobalEnabled || liquidGlassStyle == GlassStyle.TRANSPARENT

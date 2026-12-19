@@ -7,6 +7,7 @@ package com.ozyern.exhale.ui.screens.settings
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
@@ -49,7 +50,6 @@ import com.ozyern.exhale.R
 import com.ozyern.exhale.utils.rememberAppIcon
 import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.core.updater.UpdateUiState
-import com.ozyern.exhale.ui.component.ColorOsVersionText
 import com.ozyern.exhale.ui.component.ExhaleGlowWordmark
 import com.ozyern.exhale.ui.component.OppoSans
 import com.ozyern.exhale.ui.component.frostedGlass
@@ -77,8 +77,9 @@ import kotlinx.coroutines.delay
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.utils.bounceClick
+import com.ozyern.exhale.ui.utils.UpdateMorphId
 import com.ozyern.exhale.ui.utils.safeOpenUri
+import com.ozyern.exhale.ui.utils.sharedArtworkSource
 import com.ozyern.exhale.viewmodels.UpdateViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
@@ -91,6 +92,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.ozyern.exhale.ui.component.ExhaleBreathingEgg
@@ -145,21 +147,34 @@ fun AboutScreen(
             onClick = { navController.navigate("update") },
             onSecretUnlocked = { showEasterEgg = true },
             aspectRatio = if (inPane) AboutBannerAspect else 1f,
-            modifier = if (inPane) Modifier.fillMaxWidth()
-                else Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally),
+            modifier = (if (inPane) Modifier.fillMaxWidth()
+                else Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally))
+                .sharedArtworkSource(UpdateMorphId, UpdateMorphId),
         )
+        Spacer(Modifier.height(16.dp))
+
+        AboutBento(navController)
         Spacer(Modifier.height(16.dp))
 
         IosSettingsGroup(
             items = listOf(
                 IosSettingsItem(
-                    title = { AboutRowTitle(stringResource(R.string.exhale_about_installed)) },
-                    trailingContent = { AboutRowValue(BuildConfig.VERSION_NAME) },
-                    onClick = { navController.navigate("update") },
-                ),
-                IosSettingsItem(
                     title = { AboutRowTitle(stringResource(R.string.exhale_about_view_changelog)) },
                     onClick = { navController.navigate("settings/changelog") },
+                ),
+                IosSettingsItem(
+                    title = { AboutRowTitle(stringResource(R.string.about_debug_logs)) },
+                    onClick = { navController.navigate("settings/content/advanced") },
+                ),
+                IosSettingsItem(
+                    title = { AboutRowTitle(stringResource(R.string.setup_replay)) },
+                    description = { AboutRowSubtitle(stringResource(R.string.setup_replay_desc)) },
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, com.ozyern.exhale.WelcomeActivity::class.java)
+                                .putExtra("FORCE_SHOW", true),
+                        )
+                    },
                 ),
             ),
         )
@@ -171,7 +186,6 @@ fun AboutScreen(
                     title = { AboutRowTitle("Exhale") },
                     description = { AboutRowSubtitle(buildLine) },
                 ),
-                IosSettingsItem(title = { AboutSpec(stringResource(R.string.exhale_about_architecture), "${BuildConfig.ARCHITECTURE} · $exhaleBuildFlavor") }),
                 IosSettingsItem(title = { AboutSpec(stringResource(R.string.exhale_about_package), context.packageName) }),
                 IosSettingsItem(title = { AboutSpec(stringResource(R.string.exhale_about_android), android) }),
                 IosSettingsItem(title = { AboutSpec(stringResource(R.string.exhale_about_device), device) }),
@@ -225,10 +239,6 @@ private fun AboutRowTitle(text: String) =
 @Composable
 private fun AboutRowSubtitle(text: String, maxLines: Int = 1) =
     Text(text, fontFamily = OppoSans, fontSize = 14.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
-
-@Composable
-private fun AboutRowValue(text: String) =
-    Text(text, fontFamily = OppoSans, fontSize = 15.sp, maxLines = 1)
 
 /** A spec line: the label small and grey, the value under it in bold. */
 @Composable
@@ -340,8 +350,12 @@ private fun AboutHero(
 @Composable
 private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(30.dp)
-    val reveal = remember { Animatable(0f) }
+    // Once per visit: coming back from Software update the card lands already lit.
+    var revealed by rememberSaveable { mutableStateOf(false) }
+    val reveal = remember { Animatable(if (revealed) 1f else 0f) }
     LaunchedEffect(Unit) {
+        if (revealed) return@LaunchedEffect
+        revealed = true
         delay(120)
         reveal.animateTo(1f, tween(durationMillis = 1500, easing = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)))
     }
@@ -397,9 +411,8 @@ private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
         ) {
-            Spacer(Modifier.weight(1f))
-            ExhaleGlowWordmark(fontSize = 58.sp)
-            ColorOsVersionText(BuildConfig.VERSION_NAME, fontSize = 19.sp, modifier = Modifier.padding(top = 10.dp))
+            // Over the artwork's emblem rather than across it.
+            ExhaleGlowWordmark(fontSize = 40.sp)
             Spacer(Modifier.weight(1f))
             val pillShape = RoundedCornerShape(50)
             AnimatedContent(

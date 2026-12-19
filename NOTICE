@@ -44,6 +44,12 @@ See the repository LICENSE for the license text.
 Official music video matching is adapted from Square
 (https://github.com/Lelonio/Square), licensed under GPL-3.0.
 
+## Home tab icon
+
+app/src/main/res/drawable/tab_home.xml is the Home glyph from BitChord
+(https://github.com/kushagrasinghx/BitChord), Copyright its contributors, licensed under
+GPL-3.0. See LICENSE.
+
 ## Network storage
 
 SMB transport retry behavior in network-storage is adapted from BitChord
@@ -59,6 +65,13 @@ from BitChord (https://github.com/kushagrasinghx/BitChord), Copyright its
 contributors, licensed under GPL-3.0. See LICENSE. Exhale's source files carry
 no third-party names; this file is where that attribution lives.
 
+## Top Picks for You
+
+Home's Top Picks row (TopPicksArt.kt and TopPicksShelf.kt in app/.../ui/screens, and
+app/.../viewmodels/TopPicks.kt) is adapted from BitChord
+(https://github.com/kushagrasinghx/BitChord), Copyright its contributors, licensed under GPL-3.0.
+See LICENSE.
+
 ## Base project
 
 Convx was originally built on an open-source GPL-3.0 music player and has since diverged
@@ -67,6 +80,16 @@ completely. It remains licensed under the GNU General Public License v3.0 (see L
 ## Now Playing page transition
 
 The cover-to-lyrics transition in app/.../ui/player/Player_v2.kt (single-ease collapse,
-offscreen-prewarmed lyrics layer revealed after landing) is adapted from BitChord
+offscreen-prewarmed lyrics layer revealed after landing), the mini player to Now Playing docking
+(PlayerContainerMorph.kt, PlayerArtworkMorph.kt, the pull in FloatingMiniPlayer.kt and BottomSheet.kt) and
+the haptic vocabulary and its timing gates (ui/theme/OHaptics.kt, TouchTicks.kt) are adapted from BitChord
 (https://github.com/kushagrasinghx/BitChord), Copyright its contributors, licensed under GPL-3.0.
 See LICENSE.
+
+Bit-perfect output
+------------------
+playback/audio/bitperfect and cpp/bitperfect are adapted from BitChord
+(https://github.com/kushagrasinghx/BitChord, GPL-3.0; some files Apache-2.0 as
+marked), whose USB and exclusive transports are in turn adapted from Mornye
+(LGPL-3.0). They are linked with Oboe 1.11.0 (Apache-2.0, Google) and
+libusb 1.0.27 (LGPL-2.1), both built from their unmodified releases.

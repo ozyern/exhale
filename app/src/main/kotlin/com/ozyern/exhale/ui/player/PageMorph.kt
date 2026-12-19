@@ -16,11 +16,12 @@ import androidx.compose.ui.util.lerp
  * or interrupted change retraces exactly the frames it came through.
  */
 internal object PageMorph {
-    /** Duration of the whole change, on FastOutSlowIn. */
-    const val DURATION_MS = 420
+    /** Lands in about 420 ms without passing its mark, and keeps its speed when a tap turns it round. */
+    private const val STIFFNESS = 260f
 
-    /** [DURATION_MS] with the debug slow-motion factor applied (Settings > Debug > Slow animations). */
-    val durationMs: Int get() = (DURATION_MS * MotionDebug.slowFactor).toInt()
+    /** The change's spring, slowed by the debug factor (Settings > Debug > Slow animations). */
+    fun <T> motion(): androidx.compose.animation.core.SpringSpec<T> =
+        androidx.compose.animation.core.spring(1f, STIFFNESS / (MotionDebug.slowFactor * MotionDebug.slowFactor))
 
     /** By here the hero's dissolving foot has gone and the artwork is a clean card. */
     const val MASK_END = 0.4f
@@ -53,7 +54,7 @@ internal object PageMorph {
     const val HEADER_TITLE_SCALE = 17f / 20f
 
     /**
-     * Artwork travel. The progress value is already eased (FastOutSlowIn over [DURATION_MS]), so
+     * Artwork travel. The progress value is already sprung, so
      * the artwork follows it as is: it travels for the whole change. Easing it a second time and
      * landing it early (it used to land at p = 0.8 on a further ease-out) packed nearly all of
      * the shrink into the first ~200 ms.

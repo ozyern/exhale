@@ -36,18 +36,29 @@ import androidx.compose.ui.unit.IntSize
 import com.ozyern.exhale.ui.component.backdrop.backdrops.LayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 
-/** Fraction of screen size the shared blur is computed at; the blur hides the upscale. */
-// Lowered from 0.5 after scrolling profiles showed fewer janky frames.
-// Recheck lens edge sharpness if changing it.
-const val GlassPoolScale = 0.35f
+/**
+ * Fraction of screen size the shared glass is computed at for a blur of [blurPx]. Clear glass is
+ * sampled pixel for pixel, or the content bent through it looks soft instead of wet; as frost hides
+ * the detail the capture shrinks with it, so deep frost costs no more than a light one.
+ */
+fun glassPoolScale(blurPx: Float): Float =
+    if (blurPx <= 0f) 1f else (PoolBlurPx / blurPx).coerceIn(0.2f, 1f)
+
+/** The blur, in the capture's own pixels, below which the upscale starts to show. */
+private const val PoolBlurPx = 4f
 
 /**
  * Requests refraction from the shared pool instead of chaining a per-surface lens. The pool
  * applies it for every sampler in one pass; this surface's own layer then carries no effect.
  */
-fun BackdropEffectScope.poolLens(refractionHeight: Float, refractionAmount: Float, depthEffect: Boolean) {
+fun BackdropEffectScope.poolLens(
+    refractionHeight: Float,
+    refractionAmount: Float,
+    depthEffect: Boolean,
+    legibility: Float = 0f,
+) {
     if (refractionHeight <= 0f || refractionAmount <= 0f) return
-    poolLens = PoolLens(refractionHeight, refractionAmount, depthEffect)
+    poolLens = PoolLens(refractionHeight, refractionAmount, depthEffect, legibility)
 }
 
 /** Kept around every sampler's rect in the pool capture: covers the blur's reach and press stretch. */
@@ -195,6 +206,7 @@ private class GlassPoolNode(
             lens[o] = t.lens.refractionHeight * scale
             lens[o + 1] = -t.lens.refractionAmount * scale
             lens[o + 2] = if (t.lens.depthEffect) 1f else 0f
+            lens[o + 3] = t.lens.legibility
             n++
         }
         val shader = effectScope.obtainRuntimeShader("MultiRefraction", MultiRefractionShaderString)

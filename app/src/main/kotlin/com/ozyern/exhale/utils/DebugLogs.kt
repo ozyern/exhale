@@ -122,7 +122,7 @@ object DebugLogs {
     }
 
     fun share(context: Context, playbackLogs: List<PlaybackLogEntry> = emptyList()) {
-        val body = buildBody(context, playbackLogs)
+        val body = LogScrubber.scrub(buildBody(context, playbackLogs))
         try {
             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val shareFile = File(context.cacheDir, "exhale_log_$ts.txt")

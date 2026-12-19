@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.utils.rememberGridSpacing
 import com.ozyern.exhale.ui.utils.sharedTitleSource
 import com.ozyern.exhale.ui.utils.sharedArtworkImageListener
 import com.ozyern.exhale.ui.utils.sharedArtworkSource
@@ -233,8 +234,8 @@ internal fun LazyListScope.shelfVideoRow(key: String, deps: HomeSectionDeps, ite
         val prefs = LocalItemPrefs.current
         CompositionLocalProvider(LocalItemPrefs provides prefs.copy(gridCardHeightOverrideDp = HomeVideoCardHeightDp)) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
-                horizontalArrangement = Arrangement.spacedBy(HomeShelfCardSpacing),
+                contentPadding = PaddingValues(horizontal = AppPage.Gutter - rememberGridSpacing() / 2).plusStart(deps.sideInset),
+                horizontalArrangement = Arrangement.spacedBy((HomeShelfCardSpacing - rememberGridSpacing()).coerceAtLeast(0.dp)),
                 modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
             ) {
                 items(items, key = { it.id }, contentType = { "video_card" }) { item ->

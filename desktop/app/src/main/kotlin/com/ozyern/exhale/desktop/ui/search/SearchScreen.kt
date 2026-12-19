@@ -1,13 +1,16 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.search
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.rememberCoroutineScope
+import com.ozyern.exhale.desktop.player.SaavnStreams
+import com.ozyern.exhale.desktop.player.JioSaavn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.ui.graphics.StrokeCap
@@ -190,6 +193,7 @@ enum class SearchTab(val label: String, val filter: YouTube.SearchFilter?) {
 enum class SearchScope(val label: String, val placeholder: String) {
     // The Music app's field says what it can find, not where it looks; the scope buttons say that.
     Catalog("YouTube Music", "Artists, Songs, Lyrics, and More"),
+    Saavn("JioSaavn", "Songs, Albums and Artists on JioSaavn"),
     Library("Library", "Search Your Library"),
 }
 
@@ -233,8 +237,8 @@ class SearchModel(private val scope: CoroutineScope) {
         query = value
         suggestJob?.cancel()
         val q = value.trim()
-        // The library is searched locally, on every keystroke, with nothing to ask YouTube.
-        if (q.isEmpty() || where == SearchScope.Library) {
+        // The library is searched locally and JioSaavn by its own results, with nothing to ask YouTube.
+        if (q.isEmpty() || where != SearchScope.Catalog) {
             suggestions = emptyList()
             return
         }
@@ -255,7 +259,7 @@ class SearchModel(private val scope: CoroutineScope) {
         val q = text.trim()
         if (q.isEmpty()) return
         query = text
-        if (where == SearchScope.Library) {
+        if (where != SearchScope.Catalog) {
             DesktopPrefs.recordSearch(q)
             return
         }
@@ -459,7 +463,7 @@ class SearchModel(private val scope: CoroutineScope) {
     }
 }
 
-private enum class SearchMode { Recent, Suggest, Results, Library }
+private enum class SearchMode { Recent, Suggest, Results, Library, Saavn }
 
 /**
  * The Search tab, laid out across the whole width: recent searches as pills, suggestions in columns,
@@ -477,6 +481,7 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
     LaunchedEffect(showField) { if (showField) runCatching { focus.requestFocus() } }
     val start = insets.start + 20.dp
     val library = model.where == SearchScope.Library
+    val saavn = model.where == SearchScope.Saavn
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(start = start, end = 28.dp, top = 6.dp)) {
@@ -492,6 +497,7 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
 
         val mode = when {
             library -> SearchMode.Library
+            saavn -> SearchMode.Saavn
             model.showingResults -> SearchMode.Results
             model.query.isNotBlank() -> SearchMode.Suggest
             else -> SearchMode.Recent
@@ -528,6 +534,7 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
             val bottom = PaddingValues(bottom = insets.bottom + 16.dp)
             when {
                 target == SearchMode.Library.name -> LibraryResults(model.query, player, state, bottom)
+                target == SearchMode.Saavn.name -> SaavnResults(model.query, player, state, bottom)
                 target == SearchMode.Recent.name -> BrowseCategories(bottom)
                 target == SearchMode.Suggest.name -> Suggestions(model.suggestions, model.query, bottom, onPick = { model.search(it) })
                 // Live results keep the last ones up while the next arrive; a spinner only when there are none.
@@ -672,6 +679,106 @@ private fun LibraryResults(query: String, player: DesktopPlayer, state: PlayerSt
         item(key = "library-h") { ResultsHeader(if (q.isEmpty()) "Your Library" else "Songs") }
         itemsIndexed(songs, key = { _, song -> "library:${song.id}" }) { i, song ->
             SongRow(song, isActive = song.id == state.current?.id, onClick = { player.play(songs, i) }, player = player)
+        }
+    }
+}
+
+/**
+ * Searching JioSaavn: its songs play from JioSaavn itself (`saavn:` ids), and an album, playlist or
+ * artist plays its songs from the top. Asked once typing pauses; a failed search says so and keeps the
+ * last results.
+ */
+@Composable
+private fun SaavnResults(query: String, player: DesktopPlayer, state: PlayerState, padding: PaddingValues) {
+    val q = query.trim()
+    var results by remember { mutableStateOf<JioSaavn.SearchResults?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(q) {
+        if (q.length < 2) {
+            results = null
+            return@LaunchedEffect
+        }
+        delay(300)
+        loading = true
+        runCatching { JioSaavn.search(q) }
+            .onSuccess { results = it; failed = null }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; failed = "JioSaavn didn't answer. Check your connection and try again." }
+        loading = false
+    }
+    val found = results
+    when {
+        q.length < 2 -> { Hint("Search JioSaavn's catalogue. Its songs stream at up to 320 kbps AAC."); return }
+        found == null && loading -> { Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }; return }
+        found == null -> { Hint(failed ?: "Nothing on JioSaavn matches “$q”."); return }
+    }
+    val songs = remember(found) { found!!.songs.filter { !(DesktopPrefs.hideExplicit && it.explicit) }.map(SaavnStreams::songFor) }
+    fun playCollection(load: suspend () -> List<JioSaavn.Song>) {
+        scope.launch {
+            runCatching { load() }
+                .onSuccess { list -> list.map(SaavnStreams::songFor).takeIf { it.isNotEmpty() }?.let { player.play(it, 0) } }
+                .onFailure { println("Exhale saavn: couldn't open that (${it.message})") }
+        }
+    }
+    LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+        failed?.let { item(key = "saavn-error") { Hint(it) } }
+        if (songs.isNotEmpty()) {
+            item(key = "saavn-songs-h") { ResultsHeader("Songs") }
+            itemsIndexed(songs, key = { _, song -> "saavn:${song.id}" }) { i, song ->
+                SongRow(song, isActive = song.id == state.current?.id, onClick = { player.play(songs, i) }, player = player)
+            }
+        }
+        val albums = found!!.albums
+        if (albums.isNotEmpty()) {
+            item(key = "saavn-albums-h") { ResultsHeader("Albums") }
+            items(albums, key = { "saavn-album:${it.id}" }) { album ->
+                SaavnRow(album.title, listOfNotNull(album.artists, album.year).joinToString(" · "), album.image) {
+                    playCollection { JioSaavn.album(album.id)?.songs.orEmpty() }
+                }
+            }
+        }
+        if (found.playlists.isNotEmpty()) {
+            item(key = "saavn-playlists-h") { ResultsHeader("Playlists") }
+            items(found.playlists, key = { "saavn-playlist:${it.id}" }) { list ->
+                SaavnRow(list.title, list.subtitle, list.image) { playCollection { JioSaavn.playlist(list.id)?.songs.orEmpty() } }
+            }
+        }
+        if (found.artists.isNotEmpty()) {
+            item(key = "saavn-artists-h") { ResultsHeader("Artists") }
+            items(found.artists, key = { "saavn-artist:${it.id}" }) { artist ->
+                SaavnRow(artist.name, "Top songs", artist.image, round = true) { playCollection { JioSaavn.artistTopSongs(artist.id) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaavnRow(title: String, subtitle: String, image: String?, round: Boolean = false, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = if (hovered) 0.06f else 0f))
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(44.dp).clip(if (round) CircleShape else RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -1179,7 +1286,7 @@ private fun SearchField(
             .height(ToolbarHeight - 4.dp)
             .then(if (ring > 0.01f) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f * ring), shape) else Modifier)
             .padding(if (ring > 0.01f) 2.dp else 0.dp)
-            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop) else Modifier.glassPlate(shape))
+            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop, tintAlpha = 0.3f, blurRadius = 32.dp) else Modifier.glassPlate(shape))
             .border(0.75.dp, ink.copy(alpha = rim), shape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null) { runCatching { focus.requestFocus() } }

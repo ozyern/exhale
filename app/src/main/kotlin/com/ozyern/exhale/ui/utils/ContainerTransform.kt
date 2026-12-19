@@ -1,9 +1,8 @@
 @file:OptIn(ExperimentalSharedTransitionApi::class)
 
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.utils
@@ -142,7 +141,7 @@ fun Modifier.containerReturnPage(entryId: String): Modifier {
     else if (!transition.isRunning || !popping) held[0] = false
     if (!held[0]) return this
     val progress = transition.animateFloat(
-        transitionSpec = { tween(ContainerMillis, easing = androidx.compose.animation.core.FastOutSlowInEasing) },
+        transitionSpec = { ExhaleMotion.crisp(0.001f) },
         label = "containerReturn",
     ) { if (it == androidx.compose.animation.EnterExitState.PostExit) 1f else 0f }
     val screenCorner = com.ozyern.exhale.ui.player.rememberScreenCornerRadius().coerceAtLeast(24.dp)

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.onboarding
@@ -383,7 +382,7 @@ private fun ArtistSearchField(query: String, onQueryChange: (String) -> Unit, on
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .height(52.dp)
-            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop) else Modifier.glassPlate(shape))
+            .then(if (backdrop != null) Modifier.liquidGlass(shape, backdrop, tintAlpha = 0.42f, blurRadius = 56.dp) else Modifier.glassPlate(shape))
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

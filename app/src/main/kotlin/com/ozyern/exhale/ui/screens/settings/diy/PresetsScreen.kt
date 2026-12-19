@@ -256,6 +256,7 @@ fun PresetsScreen(
         },
     ) { chrome ->
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showSaveSheet = true },

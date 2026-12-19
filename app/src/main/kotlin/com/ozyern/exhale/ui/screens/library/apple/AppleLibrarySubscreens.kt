@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.library.apple
 
+import com.ozyern.exhale.ui.component.DoomsdayGround
 import com.ozyern.exhale.ui.utils.sharedArtworkSource
 
 import com.ozyern.exhale.ui.component.sf
@@ -12,8 +13,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -43,21 +42,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.ozyern.exhale.ui.component.pageChromeGlass
+import com.ozyern.exhale.ui.utils.bounceClick
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import com.composables.sfsymbols.SfSymbol
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,22 +63,13 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFArrowDownToLine
 import com.composables.sfsymbols.monochrome.SFChevronLeft
 import com.composables.sfsymbols.monochrome.SFMusicNoteList
-import com.composables.sfsymbols.monochrome.SFMusicMicrophone
 import com.composables.sfsymbols.monochrome.SFMusicNoteHouse
 import com.composables.sfsymbols.monochrome.SFPlayFill
 import com.composables.sfsymbols.monochrome.SFPlus
 import com.composables.sfsymbols.monochrome.SFShuffle
-import com.composables.sfsymbols.monochrome.SFSquareAndArrowUp
-import com.composables.sfsymbols.monochrome.SFSquareStack
-import com.composables.sfsymbols.monochrome.SFStar
-import com.composables.sfsymbols.monochrome.SFStarFill
-import com.composables.sfsymbols.monochrome.SFTextBadgePlus
-import com.composables.sfsymbols.monochrome.SFTextLineFirstAndArrowtriangleForward
-import com.composables.sfsymbols.monochrome.SFTextLineLastAndArrowtriangleForward
 import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalDownloadUtil
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
@@ -125,11 +110,10 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.component.AppleContextMenu
 import com.ozyern.exhale.ui.ios.component.IosCheckmark
 import com.ozyern.exhale.ui.ios.component.IosGlyph
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.ios.component.IosMenuItem
 import com.ozyern.exhale.ui.ios.component.IosMenuSection
-import com.ozyern.exhale.ui.ios.foundation.IosMenuMaterial
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
-import com.ozyern.exhale.ui.ios.foundation.iosGlass
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.iosRowPress
 import com.ozyern.exhale.ui.menu.AddToPlaylistDialog
@@ -138,14 +122,10 @@ import com.ozyern.exhale.ui.utils.artistRoute
 import com.ozyern.exhale.ui.utils.localPlaylistRoute
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
-import com.ozyern.exhale.viewmodels.LibraryAlbumsViewModel
-import com.ozyern.exhale.viewmodels.LibraryArtistsViewModel
 import com.ozyern.exhale.viewmodels.LibraryPlaylistsViewModel
-import com.ozyern.exhale.viewmodels.LibrarySongsViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
-import kotlinx.coroutines.launch
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 // Shared subpage header: the large title scrolls beneath the toolbar and fades into its
@@ -168,7 +148,7 @@ internal fun AppleSubpage(
     val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val sideInset = LocalPlayerAwareWindowInsets.current.asPaddingValues()
         .calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)
-    val titleGutter = if (sideInset > 0.dp) 22.dp else 16.dp
+    val titleGutter = if (sideInset > 0.dp) 22.dp else 20.dp
     val collapse = rememberTitleCollapseProgressState(state, titleItemKey = LargeTitleKey)
     // Sample this page's list instead of the app root. The toolbar sits inside the root's
     // captured layer, so sampling the root would recurse through the toolbar and crash RenderNode.
@@ -182,6 +162,7 @@ internal fun AppleSubpage(
             .fillMaxSize()
             .background(colors.systemBackground),
     ) {
+        DoomsdayGround(colors.systemBackground)
         LazyColumn(
             state = state,
             modifier = Modifier
@@ -203,7 +184,7 @@ internal fun AppleSubpage(
                     style = SfStyle(34.sp, 41.sp, FontWeight.Bold, (-0.6).sp),
                     color = colors.label,
                     maxLines = 1,
-                    modifier = Modifier.padding(start = titleGutter, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = titleGutter, end = 20.dp, top = 10.dp, bottom = 10.dp),
                 )
             }
             content()
@@ -218,16 +199,19 @@ internal fun AppleSubpage(
             heightOverride = statusTop + com.ozyern.exhale.ui.component.TopBarContentHeight + 8.dp,
         )
 
-        androidx.compose.runtime.CompositionLocalProvider(com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop provides pageBackdrop) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop provides pageBackdrop,
+            com.ozyern.exhale.ui.component.LocalAppBackdrop provides pageBackdrop,
+        ) {
         com.ozyern.exhale.ui.component.FrostedTopBar(
             title = title,
             titleAlphaProvider = { collapse.value },
             titleColor = colors.label,
             leadingInset = sideInset + titleGutter,
             leading = {
-                ToolbarCapsule(onClick = onBack, clearBackdrop = true) {
+                ToolbarCapsule(onClick = onBack) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp, end = 14.dp)) {
-                        IosGlyph(sf("SFChevronLeft"), ToolbarGlyphColor(), 18.dp)
+                        com.ozyern.exhale.ui.component.SymbolIcon(sf("SFChevronLeft"), contentDescription = null, size = 18.dp, tint = ToolbarGlyphColor())
                         Spacer(Modifier.width(3.dp))
                         Text(backLabel, style = SfStyle(17.sp, 22.sp, FontWeight.Medium), color = ToolbarGlyphColor(), maxLines = 1)
                     }
@@ -250,25 +234,14 @@ private fun ToolbarGlyphColor(): Color = if (IosTheme.colors.isDark) Color(0xFFE
 private fun ToolbarCapsule(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    clearBackdrop: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colors = IosTheme.colors
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .height(44.dp)
-            .iosGlass(
-                shape = CircleShape,
-                spec = if (clearBackdrop) {
-                    com.ozyern.exhale.ui.ios.foundation.IosGlassSpec.Control.copy(blurRadius = 0.dp)
-                } else {
-                    com.ozyern.exhale.ui.ios.foundation.IosGlassSpec.Control
-                },
-                interactive = true,
-                wash = if (clearBackdrop) colors.systemBackground.copy(alpha = 0.62f) else Color.Transparent,
-            )
-            .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.bounceClick(onClick = onClick) else Modifier)
+            .pageChromeGlass(CircleShape),
     ) { content() }
 }
 
@@ -286,7 +259,7 @@ private fun ToolbarButton(icon: SfSymbol, menu: (@Composable (dismiss: () -> Uni
                 else Modifier.clickable(interactionSource = null, indication = null) { onClick?.invoke() },
             ),
     ) {
-        IosGlyph(icon, ToolbarGlyphColor(), 20.dp)
+        com.ozyern.exhale.ui.component.SymbolIcon(icon, contentDescription = null, size = 20.dp, tint = ToolbarGlyphColor())
         if (menu != null) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
         }
@@ -342,7 +315,7 @@ private fun ArtRow(
             .fillMaxWidth()
             .height(rowHeight)
             .then(if (onClick != null) Modifier.iosRowPress(onClick = onClick) else Modifier)
-            .padding(start = 16.dp),
+            .padding(start = 20.dp),
     ) {
         val shape = if (circle) CircleShape else ContinuousRoundedRectangle(radius)
         AsyncImage(
@@ -473,7 +446,7 @@ private fun LazyListScope.gridItems(list: List<LocalItem>, tile: @Composable (Lo
     items(list.chunked(2), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
         ) {
             pair.forEach { Box(Modifier.weight(1f)) { tile(it) } }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -485,7 +458,7 @@ private fun LazyListScope.playlistGridItems(list: List<PlaylistSummary>, tile: @
     items(list.chunked(2), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
         ) {
             pair.forEach { Box(Modifier.weight(1f)) { tile(it) } }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -789,7 +762,7 @@ private fun AppleSongList(
         if (header != null) item(key = "folders", contentType = "folders") { header() }
         // Keep play and shuffle actions together above the song list.
         item(key = "buttons", contentType = "buttons") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
                 PlayButton(sf("SFPlayFill"), stringResource(R.string.play), Modifier.weight(1f)) { play(0) }
                 PlayButton(sf("SFShuffle"), stringResource(R.string.shuffle), Modifier.weight(1f)) { play(0, shuffle = true) }
             }
@@ -837,7 +810,7 @@ private fun PlayButton(icon: SfSymbol, label: String, modifier: Modifier, onClic
 @Composable
 private fun LetterHeader(letter: String) {
     val colors = IosTheme.colors
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp)) {
         Text(letter, style = SfStyle(15.sp, 20.sp, FontWeight.SemiBold), color = colors.secondaryLabel)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(IosMetrics.SeparatorThickness).background(colors.separator))
@@ -919,10 +892,11 @@ internal fun songMenu(song: Song, navController: NavController): SongMenuEntries
             downloadSongs(context, listOf(DownloadTarget(song.id, song.song.title)), downloadUtil.downloads.value)
         },
         IosMenuItem(
-            stringResource(R.string.favorite),
-            icon = glyph(if (song.song.liked) sf("SFStarFill") else sf("SFStar")),
+            stringResource(if (song.song.liked) R.string.liked else R.string.action_like),
+            icon = glyph(sf(if (song.song.liked) "heart.fill" else "heart")),
+            place = MenuPlace.Like,
         ) { database.query { update(song.song.toggleLike()) } },
-        if (isLocal) null else IosMenuItem(stringResource(R.string.share), icon = glyph(sf("SFSquareAndArrowUp"))) {
+        if (isLocal) null else IosMenuItem(stringResource(R.string.share), place = MenuPlace.Share) {
             context.startActivity(
                 Intent.createChooser(
                     Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.ozyern.exhale.utils.ShareUtils.songUrl(song.id)),
@@ -934,28 +908,28 @@ internal fun songMenu(song: Song, navController: NavController): SongMenuEntries
     val sections = listOf(
         IosMenuSection(
             listOf(
-                IosMenuItem(stringResource(R.string.play_next), icon = glyph(sf("SFTextLineFirstAndArrowtriangleForward"))) {
+                IosMenuItem(stringResource(R.string.play_next), place = MenuPlace.PlayNext) {
                     playerConnection?.playNext(listOf(song.toMediaItem()))
                 },
-                IosMenuItem(stringResource(R.string.play_last), icon = glyph(sf("SFTextLineLastAndArrowtriangleForward"))) {
+                IosMenuItem(stringResource(R.string.add_to_queue), place = MenuPlace.Queue) {
                     playerConnection?.addToQueue(listOf(song.toMediaItem()))
                 },
             ),
         ),
         IosMenuSection(
             listOf(
-                IosMenuItem(stringResource(R.string.add_to_playlist_ellipsis), icon = glyph(sf("SFTextBadgePlus"))) { addToPlaylist.value = true },
+                IosMenuItem(stringResource(R.string.add_to_playlist), place = MenuPlace.Playlist) { addToPlaylist.value = true },
             ),
         ),
         IosMenuSection(
             listOfNotNull(
                 song.song.albumId?.let { albumId ->
-                    IosMenuItem(stringResource(R.string.apple_go_to_album), icon = glyph(sf("SFSquareStack"))) {
+                    IosMenuItem(stringResource(R.string.view_album), place = MenuPlace.Album) {
                         navController.navigate(albumRoute(albumId, song.song.thumbnailUrl))
                     }
                 },
                 song.artists.firstOrNull()?.let { artist ->
-                    IosMenuItem(stringResource(R.string.apple_go_to_artist), icon = glyph(sf("microphone.dynamic.on.stand"))) {
+                    IosMenuItem(stringResource(R.string.view_artist), place = MenuPlace.Artist) {
                         navController.navigate(artistRoute(artist.id, artist.thumbnailUrl))
                     }
                 },

@@ -27,7 +27,7 @@ internal fun NowPlayingSeekBar(
     durationMs: Long,
     showTotalDuration: Boolean,
     /** The artwork palette's accent; the fill runs from white into it. */
-    accent: Color?,
+    accent: com.ozyern.exhale.ui.player.controls.BarGradient?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     onOpenQualitySettings: () -> Unit,

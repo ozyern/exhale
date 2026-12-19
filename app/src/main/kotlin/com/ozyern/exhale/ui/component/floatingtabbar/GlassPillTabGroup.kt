@@ -842,7 +842,7 @@ internal fun GlassSelectionPill(
             highlight = {
                 val alpha = (motion.material * rimOf(motion.glassPresence) * rimScale).coerceIn(0f, 1f)
                 if (alpha > 0f) {
-                    Highlight.Default.copy(alpha = alpha, style = HighlightStyle.Default(color = rimColor, angle = light()))
+                    Highlight.Default.copy(alpha = alpha, style = HighlightStyle.Default(color = rimColor, angle = light(), shade = look.metal?.shade))
                 } else null
             },
             shadow = {

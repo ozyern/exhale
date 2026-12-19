@@ -6,21 +6,14 @@
 
 package com.ozyern.exhale.ui.player
 
-import com.ozyern.exhale.ui.component.glass.glassPlate
-import androidx.compose.material.icons.filled.MoreHoriz
+import com.ozyern.exhale.ui.theme.holdTouches
 import androidx.lifecycle.repeatOnLifecycle
 
+import com.ozyern.exhale.ui.component.addPull
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.component.heroSideLiveBlur
-import com.ozyern.exhale.ui.utils.VibrantChromeInk
-import com.ozyern.exhale.ui.utils.vibrantChrome
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFAirplayAudio
-import com.composables.sfsymbols.monochrome.SFHeadphones
-import com.composables.sfsymbols.monochrome.SFSpeakerFill
-import com.composables.sfsymbols.monochrome.SFSpeakerWave3Fill
 
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -36,16 +29,11 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,13 +81,9 @@ import com.ozyern.exhale.constants.EnableGoogleCastKey
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.DjReadout
-import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
-import com.ozyern.exhale.ui.component.liquidGlass
-import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import com.ozyern.exhale.ui.component.LocalPooledGlass
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
-import androidx.compose.runtime.saveable.rememberSaveable
 import com.ozyern.exhale.ui.component.heroFootLiveBlur
 import com.ozyern.exhale.ui.component.PlayerSliderTrack
 import com.ozyern.exhale.ui.theme.PlayerSliderColors
@@ -132,19 +116,14 @@ import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.utils.ShowMediaInfo
 import com.ozyern.exhale.ui.utils.ShowOffsetDialog
 import com.ozyern.exhale.ui.utils.resize
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Size as CoilSize
 import com.ozyern.exhale.core.AudioDeviceMenu
-import com.ozyern.exhale.core.AudioDeviceType
-import com.ozyern.exhale.core.audioDeviceSymbol
 import com.ozyern.exhale.core.ActiveAudioOutput
 import com.ozyern.exhale.core.getActiveAudioOutput
-import com.ozyern.exhale.ui.component.CastButton
-import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.R
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.constants.CompactPlayerInTabViewKey
@@ -210,7 +189,6 @@ fun PlayerV2(
         // is drawn above both, never into them, so glass never blurs other glass. The content
         // stays recorded all the while the player is open, so a menu's first frame is not empty.
         val overlayBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop()
-        val overlaySlot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
         val glassPlates = remember { com.ozyern.exhale.ui.component.glass.GlassPlates() }
         val pageBackdrop = com.ozyern.exhale.ui.ios.foundation.currentIosBackdrop()
         val glassBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberCombinedBackdrop(
@@ -219,7 +197,6 @@ fun PlayerV2(
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides
                 androidx.compose.ui.unit.Density(deviceDensity.density * scale, deviceDensity.fontScale),
-            LocalV2Overlay provides overlaySlot,
             com.ozyern.exhale.ui.component.glass.LocalGlassPlates provides glassPlates,
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -231,7 +208,6 @@ fun PlayerV2(
                     com.ozyern.exhale.ui.component.glass.LocalGlassPalette provides glassPlates.palette,
                 ) {
                     com.ozyern.exhale.ui.component.glass.GlassPlatesHost(glassPlates, glassBackdrop)
-                    V2OverlayHost(overlaySlot, glassBackdrop)
                 }
             }
         }
@@ -358,10 +334,6 @@ private fun PlayerV2Content(
     // Where the finger opened the ⋯ pop-out. "More…" opens the full menu from there, so it unfolds
     // where the pop-out was; grown from the "More…" row itself, at the pop-out's left, it was
     // pinned against the left edge of the screen.
-    var optionsAnchor by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    LaunchedEffect(showV2Options) {
-        if (showV2Options) optionsAnchor = com.ozyern.exhale.ui.component.MenuAnchor.lastDown
-    }
     var showRoutePopover by remember { mutableStateOf(false) }
     // Same condition as LyricsMenu's "Translate with AI" entry.
     val lyricsAiProvider by rememberPreference(com.ozyern.exhale.constants.AiProviderKey, com.ozyern.exhale.ai.AiDefaults.PROVIDER)
@@ -520,8 +492,10 @@ private fun PlayerV2Content(
     val maxSystemVolume = remember { audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() }
 
     var systemVolume by remember { mutableFloatStateOf(audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maxSystemVolume) }
+    // Direct USB output answers to the DAC's volume, not the phone's.
+    val dacLevel by com.ozyern.exhale.playback.audio.bitperfect.DacVolume.level.collectAsStateWithLifecycle()
     val animatedVolume by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = systemVolume,
+        targetValue = dacLevel ?: systemVolume,
         animationSpec = androidx.compose.animation.core.tween(
             durationMillis = 150,
             easing = androidx.compose.animation.core.FastOutLinearInEasing
@@ -563,18 +537,12 @@ private fun PlayerV2Content(
     val isHeroLook = playerLook == PlayerLook.HERO
     // Full bleed chosen, whether or not lyrics or the queue have the hero squared away right now.
     val heroSelected = selectedLook == PlayerLook.HERO
-    androidx.compose.runtime.DisposableEffect(heroSelected) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
         PlayerMorph.stayInPlace = false
-        // Full bleed docks as the reference design's player does: the sheet slides up out of the dock fading in,
-        // and the mini player's cover flies into the hero (see PlayerMorph.rise). Square artwork
-        // keeps the classic card. Keyed on the choice, not on what is on screen: left on lyrics or the
-        // queue, the player still rises out of the dock with the cover flying into the page's
-        // header, instead of falling back to the card and opening as a bare fade.
-        PlayerMorph.rise = heroSelected
-        onDispose {
-            PlayerMorph.stayInPlace = false
-            PlayerMorph.rise = false
-        }
+        // Whatever it shows -- full bleed, the square cover, lyrics or the queue -- the sheet slides up
+        // out of the dock fading in, and the mini player's cover flies to where the page has it.
+        PlayerMorph.rise = true
+        onDispose { PlayerMorph.rise = false }
     }
     val heroVideoFrame = remember(canvasVideo) { mutableIntStateOf(0) }
     val selectedBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.GRADIENT)
@@ -703,12 +671,6 @@ private fun PlayerV2Content(
         artworkMetadata?.thumbnailUrl?.takeIf { referenceBackground }, isHeroLook,
         CanvasVideoLooks.forMedia(artworkMetadata?.id).takeIf { videoActive && referenceBackground },
     )
-    // Avoid color dodge on nearly black artwork, where it produces no visible contrast.
-    // Chrome stays on while the gradient is still loading; waiting for it dropped the seek bar to plain
-    // white for a second every time the controls came back.
-    val vibrantTimeline = additiveChrome && (!referenceBackground || (referenceGradient?.let {
-        Color(it.top).luminance() > 0.025f && Color(it.bottom).luminance() > 0.008f
-    } ?: true))
     val adaptiveSecondary by animateColorAsState(
         targetValue = when (playerBackground) {
             PlayerBackgroundStyle.DEFAULT -> AppTheme.colorScheme.onSurfaceVariant
@@ -741,8 +703,29 @@ private fun PlayerV2Content(
         referenceGradient?.takeIf { isHeroLook && additiveChrome }?.let { nowPlayingAccent(it.top) }
             ?: adaptivePrimary.copy(alpha = 0.62f)
     }
-    // The seek bar's fill runs from white into the cover's colour, as the background is tinted.
-    val scrubberAccent = remember(referenceGradient) { referenceGradient?.let { nowPlayingAccent(it.top) } }
+    // The seek and volume bars run through the cover's own colours, whatever the theme.
+    // From the still cover even while a moving one plays, whose first frame is often black.
+    val openFullMenu = {
+        menuState.show(large = true) {
+            PlayerMenu(
+                mediaMetadata = mediaMetadata,
+                navController = navController,
+                playerBottomSheetState = state,
+                onShowDetailsDialog = {
+                    mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
+                },
+                onDismiss = menuState::dismiss,
+            )
+        }
+    }
+    // The controls step back under an open menu; its glass still samples them, so they glow through it.
+    val underMenu = androidx.compose.animation.core.animateFloatAsState(
+        if (menuState.isVisible || bottomSheetPageState.isVisible) 0.5f else 1f,
+        com.ozyern.exhale.ui.utils.ExhaleMotion.crisp(),
+        label = "controlsUnderMenu",
+    )
+    val coverColours by rememberNowPlayingGradient(mediaMetadata?.thumbnailUrl, isHeroLook)
+    val coverBar = remember(coverColours) { coverColours?.let(::coverBarGradient) }
     // The hero's title and artist, larger (the reference design's size); the square keeps the reference design's 17.
     val trackMetaStyle = AppTheme.typography.bodyLarge.copy(
         fontSize = if (isHeroLook) 22.sp else 17.sp,
@@ -817,7 +800,7 @@ private fun PlayerV2Content(
         pageOpening = open
         pageProgress.animateTo(
             if (open) 1f else 0f,
-            tween(PageMorph.durationMs, easing = FastOutSlowInEasing),
+            PageMorph.motion(),
         )
     }
     // Flips once per change, so the few things that cannot be drawn half-way recompose once.
@@ -825,13 +808,13 @@ private fun PlayerV2Content(
     // Lyrics to the queue and back with the header already up: a short crossfade, no travel.
     val queueSwap = animateFloatAsState(
         targetValue = if (pagePanel == PlayerInternalState.QUEUE) 1f else 0f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = com.ozyern.exhale.ui.utils.ExhaleMotion.crisp(),
         label = "queueSwap",
     )
     // The header hides with the controls while reading lyrics; the artwork and title in it too.
     val pageHeaderShown = animateFloatAsState(
         targetValue = if (pagePanel != PlayerInternalState.LYRICS || controlsShown) 1f else 0f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        animationSpec = com.ozyern.exhale.ui.utils.ExhaleMotion.crisp(),
         label = "pageHeaderShown",
     )
 
@@ -928,44 +911,45 @@ private fun PlayerV2Content(
                 com.ozyern.exhale.ui.component.glass.LocalGlassFade provides
                     remember { { PageMorph.playerChrome(pageProgress.value) } },
             ) {
-            // The menu circle alone: liking a song lives in its menu (Favourite), not beside the title.
+            LikeGlyphSwap(shownLike) { liked, songId ->
+                com.ozyern.exhale.ui.player.controls.TitleGlyph(
+                    icon = if (liked) com.ozyern.exhale.ui.player.controls.PlayerIcons.StarFilled
+                    else com.ozyern.exhale.ui.player.controls.PlayerIcons.Star,
+                    contentDescription = stringResource(if (liked) R.string.liked else R.string.action_like),
+                    size = 32.dp,
+                    onClick = playerConnection::toggleLike,
+                    glyphModifier = Modifier.likePop(liked, songId),
+                )
+            }
             Box {
                 mediaMetadata?.let {
                     V2OptionsMenuHost(
                         expanded = showV2Options,
                         onDismiss = { showV2Options = false },
                         mediaMetadata = it,
-                        isLiked = shownLike?.second == true,
-                        playerConnection = playerConnection,
                         navController = navController,
                         playerBottomSheetState = state,
-                        onViewCredits = {
-                            bottomSheetPageState.showFloating { ShowMediaInfo(it.id) }
-                        },
-                        onShareLyrics = { playerState = PlayerInternalState.LYRICS },
+                        onMore = openFullMenu,
                         sleepTimerLabel = { sleepTimer.menuLabel },
                         onOpenSleepTimer = { sleepTimer.showDialog.value = true },
-                        onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
-                        onMore = {
-                            com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
-                            menuState.show(large = true) {
-                                PlayerMenu(
-                                    mediaMetadata = mediaMetadata,
-                                    navController = navController,
-                                    playerBottomSheetState = state,
-                                    onShowDetailsDialog = {
-                                        mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
-                                    },
-                                    onDismiss = menuState::dismiss
-                                )
+                        watchingVideo = watchVideo,
+                        onToggleVideo = if (canWatchVideo) {
+                            {
+                                val selected = !watchVideo
+                                if (selected && videoLookup is com.ozyern.exhale.playback.VideoStreamLookup.Unavailable) {
+                                    mediaMetadata?.id?.let(playerConnection::requestVideoStream)
+                                }
+                                selectVideo(selected)
                             }
-                        },
+                        } else null,
                     )
                 }
-                com.ozyern.exhale.ui.player.controls.CircleGlyph(
-                    icon = androidx.compose.material.icons.Icons.Filled.MoreHoriz,
-                    contentDescription = "More",
+                com.ozyern.exhale.ui.player.controls.TitleGlyph(
+                    icon = com.ozyern.exhale.ui.player.controls.PlayerIcons.Ellipsis,
+                    contentDescription = stringResource(R.string.more_options),
+                    size = 24.dp,
                     onClick = { showV2Options = true },
+                    onLongClick = openFullMenu,
                 )
             }
             }
@@ -974,14 +958,7 @@ private fun PlayerV2Content(
         // The lyrics and queue header's menu button: the lyrics menu, or with the queue up the song's options.
         val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
                                         IconButton(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .then(
-                                                    Modifier.glassPlate(
-                                                        androidx.compose.foundation.shape.CircleShape,
-                                                        com.ozyern.exhale.designsystem.glass.GlassRole.Chip,
-                                                    )
-                                                ),
+                                            modifier = Modifier.size(40.dp),
                                             onClick = {
                                                 if (isQueue) {
                                                     showV2Options = true
@@ -1018,31 +995,21 @@ private fun PlayerV2Content(
                                                     expanded = showV2Options,
                                                     onDismiss = { showV2Options = false },
                                                     mediaMetadata = it,
-                                                    isLiked = shownLike?.second == true,
-                                                    playerConnection = playerConnection,
                                                     navController = navController,
                                                     playerBottomSheetState = state,
-                                                    onViewCredits = {
-                                                        bottomSheetPageState.showFloating { ShowMediaInfo(it.id) }
-                                                    },
-                                                    onShareLyrics = { playerState = PlayerInternalState.LYRICS },
-                        sleepTimerLabel = { sleepTimer.menuLabel },
-                        onOpenSleepTimer = { sleepTimer.showDialog.value = true },
-                        onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
-                                                    onMore = {
-                                                        com.ozyern.exhale.ui.component.MenuAnchor.lastDown = optionsAnchor
-                                                        menuState.show(large = true) {
-                                                            PlayerMenu(
-                                                                mediaMetadata = mediaMetadata,
-                                                                navController = navController,
-                                                                playerBottomSheetState = state,
-                                                                onShowDetailsDialog = {
-                                                                    mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
-                                                                },
-                                                                onDismiss = menuState::dismiss
-                                                            )
+                                                    onMore = openFullMenu,
+                                                    sleepTimerLabel = { sleepTimer.menuLabel },
+                                                    onOpenSleepTimer = { sleepTimer.showDialog.value = true },
+                                                    watchingVideo = watchVideo,
+                                                    onToggleVideo = if (canWatchVideo) {
+                                                        {
+                                                            val selected = !watchVideo
+                                                            if (selected && videoLookup is com.ozyern.exhale.playback.VideoStreamLookup.Unavailable) {
+                                                                mediaMetadata?.id?.let(playerConnection::requestVideoStream)
+                                                            }
+                                                            selectVideo(selected)
                                                         }
-                                                    },
+                                                    } else null,
                                                 )
                                             }
                                         }
@@ -1112,7 +1079,8 @@ private fun PlayerV2Content(
         val plates = com.ozyern.exhale.ui.component.glass.LocalGlassPlates.current
         androidx.compose.runtime.SideEffect { plates?.palette = glassPalette }
         androidx.compose.runtime.CompositionLocalProvider(
-            com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides vibrantTimeline,
+            // Neutral white over every cover: blended, the glyphs took a warm cover's yellow.
+            com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides false,
             com.ozyern.exhale.ui.player.controls.LocalChromeSoftened provides false,
             com.ozyern.exhale.ui.component.glass.LocalGlassPalette provides glassPalette,
             com.ozyern.exhale.ui.component.glass.LocalGlassFade provides remember { { controlsGlassFade.value } },
@@ -1146,6 +1114,14 @@ private fun PlayerV2Content(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(
+                        // White words over the cover's top edge: shaded just enough for a bright one.
+                        if (isHeroLook && !videoActive) Modifier.drawBehind {
+                            val depth = size.height + 40.dp.toPx()
+                            PlayerMorph.heroShadeDepth = depth
+                            heroTopShade(top = 0f, depth = depth, strength = PageMorph.playerChrome(pageProgress.value))
+                        } else Modifier,
+                    )
                     .padding(top = if (isHeroLook && !videoActive) systemBarsTopPadding + 16.dp else 16.dp, bottom = 8.dp),
             ) {
                 if (showVideoSwitch) androidx.compose.runtime.CompositionLocalProvider(
@@ -1407,13 +1383,7 @@ private fun PlayerV2Content(
                                     CompositingStrategy.Auto
                                 }
                                 // The dock-to-player flight carries its own copy of the cover meanwhile.
-                                val morphAlpha = when {
-                                    !PlayerMorph.active || PlayerMorph.pageCard -> 1f
-                                    !onPage -> 0f
-                                    isHeroLook -> 1f
-                                    !heroSelected -> fullArtworkEndpointAlpha(PlayerMorph.progress)
-                                    else -> 0f
-                                }
+                                val morphAlpha = if (PlayerMorph.active) 0f else 1f
                                 alpha = morphAlpha * androidx.compose.ui.util.lerp(1f, pageHeaderShown.value, travel)
                             }
                             .drawWithContent {
@@ -1517,7 +1487,7 @@ private fun PlayerV2Content(
                                             val overlap = (constraints.maxWidth * 33f / 393f).roundToInt()
                                             val artworkHeight = minOf(
                                                 (constraints.maxWidth * HERO_COVER_ASPECT).roundToInt(),
-                                                (constraints.maxHeight - (24.dp + 44.dp * fontScale).roundToPx() + overlap).coerceAtLeast(1),
+                                                (constraints.maxHeight - (24.dp + CreditsHeight * fontScale).roundToPx() + overlap).coerceAtLeast(1),
                                             )
                                             val cover = measurable.measure(
                                                 constraints.copy(minHeight = artworkHeight, maxHeight = artworkHeight),
@@ -1657,6 +1627,25 @@ private fun PlayerV2Content(
                         }
                     }
 
+                    val pageHeaderTop = if (isHeroLook) systemBarsTopPadding + 51.dp else 24.dp
+                    // Where the header's cover flies to the dock from, and back to. It stands apart
+                    // from the header because that leaves the screen while the lyrics are read.
+                    if (onPage) {
+                        Box(
+                            Modifier
+                                .padding(top = pageHeaderTop, start = 30.dp)
+                                .size(60.dp)
+                                .fullArtworkMorphTarget(
+                                    cornerRadiusPx = thumbCornerPx,
+                                    shadowPx = with(density) {
+                                        if (showPlayerThumbnailShadow) (playerThumbnailShadowElevation / 2f).dp.toPx() else 0f
+                                    },
+                                    fadeEndpoints = !heroSelected,
+                                    shown = remember { { pageHeaderShown.value } },
+                                ),
+                        )
+                    }
+
                     // The lyrics and queue header, and the slot under it.
                     Column(Modifier.fillMaxSize()) {
                         AnimatedVisibility(
@@ -1672,7 +1661,7 @@ private fun PlayerV2Content(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(
-                                        top = if (isHeroLook) systemBarsTopPadding + 51.dp else 24.dp,
+                                        top = pageHeaderTop,
                                         start = 30.dp,
                                         end = 30.dp,
                                         bottom = 8.dp,
@@ -1685,18 +1674,7 @@ private fun PlayerV2Content(
                                         .size(60.dp)
                                         .onGloballyPositioned { coordinates ->
                                             anchors.boundsOf(coordinates)?.let { anchors.thumb = it }
-                                        }
-                                        .then(
-                                            if (onPage && !isHeroLook) Modifier.fullArtworkMorphTarget(
-                                                cornerRadiusPx = thumbCornerPx,
-                                                travels = true,
-                                                shadowPx = with(density) {
-                                                    if (showPlayerThumbnailShadow) (playerThumbnailShadowElevation / 2f).dp.toPx() else 0f
-                                                },
-                                                videoPoster = true,
-                                                fadeEndpoints = !heroSelected,
-                                            ) else Modifier
-                                        ),
+                                        },
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Box(
@@ -1926,7 +1904,7 @@ private fun PlayerV2Content(
                                                     // Taller than square, as the reference's hero: the cover owns the
                                                     // top of the screen, short only of the title row on a short one.
                                                     (constraints.maxWidth * HERO_COVER_ASPECT).roundToInt(),
-                                                    (constraints.maxHeight - (24.dp + 44.dp * fontScale).roundToPx() + overlap).coerceAtLeast(1),
+                                                    (constraints.maxHeight - (24.dp + CreditsHeight * fontScale).roundToPx() + overlap).coerceAtLeast(1),
                                                 )
                                                 val cover = measurable.measure(constraints.copy(
                                                     minHeight = artworkHeight,
@@ -2555,11 +2533,7 @@ private fun PlayerV2Content(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
+                            .holdTouches()
                             .padding(horizontal = 32.dp)
                     ) {
                     // Above the scrubber: the line being sung on the cover page, opening the lyrics
@@ -2599,7 +2573,7 @@ private fun PlayerV2Content(
                         },
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
-                        accent = scrubberAccent,
+                        accent = coverBar,
                         onScrub = { fraction ->
                             if (!isListenTogetherGuest) sliderPosition = (fraction * duration).toLong()
                         },
@@ -2629,6 +2603,7 @@ private fun PlayerV2Content(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // The reference design's transport. A Listen Together guest's middle button mutes, as before.
+                    Box(Modifier.graphicsLayer { alpha = underMenu.value }) {
                     com.ozyern.exhale.ui.player.controls.TransportRow(
                         isPlaying = if (isListenTogetherGuest) !isMuted else glyphPlaying,
                         isLoading = false,
@@ -2641,19 +2616,15 @@ private fun PlayerV2Content(
                         },
                         onNext = { playerConnection.requestSkip(forward = true) },
                     )
+                    }
 
                     Spacer(modifier = Modifier.height(23.dp)) // Leave room for the volume control's touch target.
 
-                    // Fade the volume slider behind menus without removing its layout space.
-                    val volumeCovered = menuState.isVisible || bottomSheetPageState.isVisible
-                    val volumeAlpha by androidx.compose.animation.core.animateFloatAsState(
-                        if (volumeCovered) 0f else 1f, label = "volumeCovered",
-                    )
                     // The reference design's volume bar.
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .graphicsLayer { alpha = volumeAlpha }
+                            .graphicsLayer { alpha = underMenu.value }
                             // Keep the row's layout space when hidden so DIY stickers do not jump.
                             .alpha(if (hideVolumeBar) 0f else 1f)
                             .then(if (hideVolumeBar) Modifier.clearAndSetSemantics {} else Modifier),
@@ -2661,7 +2632,9 @@ private fun PlayerV2Content(
                         com.ozyern.exhale.ui.player.controls.VolumeRow(
                             value = { animatedVolume },
                             onValueChange = { newValue ->
-                                if (!hideVolumeBar) {
+                                if (dacLevel != null) {
+                                    com.ozyern.exhale.playback.audio.bitperfect.DacVolume.set(newValue)
+                                } else if (!hideVolumeBar) {
                                     systemVolume = newValue
                                     audioManager.setStreamVolume(
                                         android.media.AudioManager.STREAM_MUSIC,
@@ -2671,6 +2644,7 @@ private fun PlayerV2Content(
                                 }
                             },
                             onValueChangeFinished = {},
+                            accent = coverBar,
                         )
                     }
                     }
@@ -2701,20 +2675,16 @@ private fun PlayerV2Content(
                 val isQueueActive = playerState == PlayerInternalState.QUEUE
                 // The output line below the row takes the bottom inset in its place.
                 val showOutputLabel = !isWidePlayerLayout
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = underMenu.value }) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        )
+                        .holdTouches()
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp, bottom = if (showOutputLabel) 2.dp else bottomBarPad),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (showRoutePopover) V2RoutePopover(
+                    if (showRoutePopover) ExhaleSoundOutputPopup(
                         onDismiss = { showRoutePopover = false },
                         title = textMetadata?.title.orEmpty(),
                         artist = com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
@@ -2741,9 +2711,8 @@ private fun PlayerV2Content(
                         onOpenListenTogetherMembers = {},
                         eightDEnabled = eightD,
                         onToggleEightD = { eightD = !eightD },
-                        // No routed device is the phone's own speaker: a speaker, not the AirPlay glyph.
                         outputSymbol = rememberRemoteOutputSymbol()
-                            ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "speaker.wave.2.fill",
+                            ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "airplayaudio",
                     )
                 }
                 if (showOutputLabel) {
@@ -3224,7 +3193,8 @@ private fun rememberDragToQueueModifier(
                 },
                 onVerticalDrag = { change, dragAmount ->
                     dragged += dragAmount
-                    velocityTracker.addPointerInputChange(change)
+                    // By distance pulled: the cover moves with the sheet, so positions inside it stand still.
+                    velocityTracker.addPull(change, dragged)
                     if (!closing && dragged > 0f) {
                         closing = true
                         state.onDragStart(fromMiniPlayer = false)
@@ -3450,7 +3420,7 @@ private fun FadeSwapText(
             fontWeight = fontWeight,
             maxLines = 1,
             modifier = Modifier.basicMarquee(
-                iterations = if (scroll) Int.MAX_VALUE else 0,
+                iterations = if (scroll) TitlePasses else 0,
                 initialDelayMillis = 1200,
             ),
         )
@@ -3506,6 +3476,9 @@ private const val PAGE_COLLAPSE_MS = 420
 /** The hero cover's height for its width: the reference's 524 × 393, where the bleed's seam is (heroSeamPx). */
 private const val HERO_COVER_ASPECT = 524f / 393f
 
+/** Room the hero cover leaves for the title and artist: two 20sp lines in the app's tallest font. */
+private val CreditsHeight = 52.dp
+
 /** The lyrics and queue header thumbnail's corner radius. */
 private val HeaderArtworkCorner = 7.dp
 
@@ -3550,7 +3523,7 @@ private fun androidx.compose.animation.SharedTransitionScope.pageTextMorph(
  * shrink letting go, and the title, artist and buttons moving beside it all ride this single
  * ease, so the artwork and its credits travel as one block and land on the same frame.
  */
-private fun <T> pageMotion(): FiniteAnimationSpec<T> = tween(PAGE_COLLAPSE_MS, easing = FastOutSlowInEasing)
+private fun <T> pageMotion(): FiniteAnimationSpec<T> = PageMorph.motion()
 
 /** How open the player still is (0 to 1) when its lyrics have faded out while swiping it down. */
 private const val LYRICS_SHEET_FADE_FROM = 0.5f

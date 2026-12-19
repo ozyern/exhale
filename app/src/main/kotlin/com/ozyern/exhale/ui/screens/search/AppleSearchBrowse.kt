@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -139,8 +140,8 @@ fun AppleSearchBrowse(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = startInset + 16.dp,
-                end = 16.dp,
+                start = startInset + 20.dp,
+                end = 20.dp,
                 top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding(),
             ),
@@ -195,10 +196,15 @@ internal fun CategoryTile(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .fillMaxWidth(0.72f)
+                    .fillMaxWidth(0.8f)
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.Offscreen
                         blendMode = BlendMode.Multiply
+                    }
+                    // White multiplies to nothing, so the photo melts into the tile at its near edge.
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.horizontalGradient(0f to Color.White, 0.5f to Color.White.copy(alpha = 0f)))
                     },
             )
             // Lifts the duotone's highlights back toward the tile colour.

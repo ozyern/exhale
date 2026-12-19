@@ -7,6 +7,7 @@ package com.ozyern.exhale.ui.ios.foundation
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
 
 /**
@@ -72,8 +73,11 @@ data class IosColors(
     val accent: Color,
 ) {
     /** The colour a filled control should draw its label in, over [accent]. */
-    val onAccent: Color get() = Color.White
+    val onAccent: Color get() = if (accent.luminance() > BrightAccent) Color(0xFF07130C) else Color.White
 }
+
+/** Past this luminance white on the accent drops under 2.2:1, so its labels turn dark. */
+private const val BrightAccent = 0.45f
 
 fun lightIosColors(accent: Color = ExhaleDesignTokens.Colors.AccentRed): IosColors = IosColors(
     isDark = false,

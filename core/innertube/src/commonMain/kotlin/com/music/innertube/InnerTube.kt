@@ -120,7 +120,7 @@ class InnerTube {
         }
     }
 
-    private fun HttpRequestBuilder.ytClient(client: YouTubeClient, setLogin: Boolean = false) {
+    private fun HttpRequestBuilder.ytClient(client: YouTubeClient, setLogin: Boolean = false, anonymous: Boolean = false) {
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
@@ -128,8 +128,8 @@ class InnerTube {
             append("X-YouTube-Client-Version", client.clientVersion)
             append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
             append("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
-            visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            if (setLogin && client.loginSupported) {
+            visitorData?.takeUnless { anonymous }?.let { append("X-Goog-Visitor-Id", it) }
+            if (setLogin && !anonymous && client.loginSupported) {
                 cookie?.let { cookie ->
                     append("cookie", cookie)
                     val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
@@ -203,15 +203,16 @@ class InnerTube {
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
+        anonymous: Boolean = false,
     ) = withRetry {
         httpClient.post("search") {
-            ytClient(client, setLogin = useLoginForBrowse)
+            ytClient(client, setLogin = useLoginForBrowse, anonymous = anonymous)
             setBody(
                 SearchBody(
                     context = client.toContext(
                         locale,
-                        visitorData,
-                        if (useLoginForBrowse) dataSyncId else null
+                        visitorData.takeUnless { anonymous },
+                        if (useLoginForBrowse && !anonymous) dataSyncId else null
                     ),
                     query = query,
                     params = params

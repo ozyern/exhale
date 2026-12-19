@@ -53,14 +53,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
@@ -283,11 +276,8 @@ private fun AppleContextMenuOverlay(
     val padPx = with(density) { CardPadding.toPx() }
     val menuFadePx = with(density) { 120.dp.toPx() }
 
-    Popup(
-        popupPositionProvider = WindowOrigin,
-        properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
-        onDismissRequest = menu::close,
-    ) {
+    com.ozyern.exhale.ui.component.RootOverlay {
+        androidx.activity.compose.BackHandler(onBack = menu::close)
         Box(Modifier.fillMaxSize()) {
             // The page behind: a slight dim only (no blur).
             Box(
@@ -411,12 +401,3 @@ private const val LandFade = 0.3f
 /** Scale used while the menu item is pressed. */
 private const val PressScale = 0.96f
 private val CardPadding = 10.dp
-
-private object WindowOrigin : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset = IntOffset.Zero
-}

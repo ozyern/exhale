@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Convx Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -13,126 +13,127 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.music.innertube.SearchFilter.Companion.FILTER_ALBUM
+import com.music.innertube.SearchFilter.Companion.FILTER_ARTIST
+import com.music.innertube.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
+import com.music.innertube.SearchFilter.Companion.FILTER_FEATURED_PLAYLIST
+import com.music.innertube.SearchFilter.Companion.FILTER_SONG
+import com.music.innertube.SearchFilter.Companion.FILTER_VIDEO
 import com.music.innertube.SearchFilter
 import com.music.innertube.YouTube
-import com.music.innertube.models.filterExplicit
-import com.music.innertube.models.filterVideoSongs
-import com.music.innertube.models.filterYoutubeShorts
-import com.music.innertube.pages.SearchSummaryPage
-import com.ozyern.exhale.constants.HideExplicitKey
-import com.ozyern.exhale.constants.HideVideoSongsKey
-import com.ozyern.exhale.constants.DataSaverEnabledKey
-import com.ozyern.exhale.constants.HideYoutubeShortsKey
 import com.ozyern.exhale.models.ItemsPage
-import com.ozyern.exhale.utils.dataStore
-import com.ozyern.exhale.utils.get
+import com.ozyern.exhale.search.CatalogueResults
+import com.ozyern.exhale.search.CatalogueSearch
+import com.ozyern.exhale.search.ContentFilters
+import com.ozyern.exhale.utils.AppleArt
+import com.ozyern.exhale.utils.PageCaches
 import com.ozyern.exhale.utils.reportException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.net.URLDecoder
-import com.ozyern.exhale.utils.PageCaches
+
+/** The chips over the results. [filters] are the catalogue lists behind one, the first leading. */
+enum class SearchScope(val filters: List<SearchFilter> = emptyList()) {
+    ALL,
+    SONGS(listOf(FILTER_SONG)),
+    ALBUMS(listOf(FILTER_ALBUM)),
+    ARTISTS(listOf(FILTER_ARTIST)),
+    PLAYLISTS(listOf(FILTER_FEATURED_PLAYLIST, FILTER_COMMUNITY_PLAYLIST)),
+    VIDEOS(listOf(FILTER_VIDEO)),
+    LIBRARY,
+}
 
 class OnlineSearchViewModel(
-    val context: Context,
+    private val context: Context,
+    private val catalogue: CatalogueSearch,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val query = try {
-        URLDecoder.decode(requireNotNull(savedStateHandle.get<String>("query")) { "Missing query" }, "UTF-8")
-    } catch (e: IllegalArgumentException) {
-        requireNotNull(savedStateHandle.get<String>("query")) { "Missing query" }
+    val query: String = requireNotNull(savedStateHandle.get<String>("query")) { "Missing query" }.let { encoded ->
+        try {
+            URLDecoder.decode(encoded, "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            encoded
+        }
     }
-    val filter = MutableStateFlow<SearchFilter?>(null)
-    var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
-    val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
+    val scope = MutableStateFlow(SearchScope.ALL)
+    var results by mutableStateOf<CatalogueResults?>(null)
+        private set
+    val pages = mutableStateMapOf<SearchScope, ItemsPage>()
+
+    /** The scopes whose last load got no answer, as opposed to no results. */
+    val failed = mutableStateMapOf<SearchScope, Boolean>()
+    private var more: Job? = null
 
     init {
-        viewModelScope.launch {
-            // Only fetches what isn't cached yet — switching filters back and forth
-            // must not re-hit the network. refresh() drops the cache entry first.
-            filter.collect { load(it) }
+        viewModelScope.launch { scope.collectLatest(::load) }
+    }
+
+    private suspend fun load(scope: SearchScope) {
+        when (scope) {
+            SearchScope.LIBRARY -> return
+            SearchScope.ALL -> if (results != null) return
+            else -> if (pages[scope] != null) return
+        }
+        failed.remove(scope)
+        try {
+            if (scope == SearchScope.ALL) {
+                catalogue.search(query).collect { found ->
+                    AppleArt.prefetchArtistIds(listOfNotNull(found.top) + found.artists)
+                    results = found
+                }
+            } else {
+                pages[scope] = page(scope)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            reportException(e)
+            failed[scope] = true
         }
     }
 
-    private suspend fun load(filter: SearchFilter?) {
-        if (filter == null) {
-            if (summaryPage != null) return
-            PageCaches.searchSummaries
-                .get(query) { YouTube.searchSummary(query).onFailure { reportException(it) }.getOrNull() }
-                ?.let {
-                    com.ozyern.exhale.utils.AppleArt.prefetchArtistIds(it.summaries.flatMap { summary -> summary.items })
-                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
-                    val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-                    val filtered = it.filterExplicit(
-                        hideExplicit,
-                    ).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
-                    // A clean edit no longer leads when the explicit song is on the page.
-                    summaryPage = if (hideExplicit) filtered else com.ozyern.exhale.search.ExplicitSearch.preferExplicit(filtered)
-                }
-        } else {
-            if (viewStateMap[filter.value] != null) return
-            PageCaches.searchResults
-                .get("$query|${filter.value}") { YouTube.search(query, filter).onFailure { reportException(it) }.getOrNull() }
-                ?.let { result ->
-                    com.ozyern.exhale.utils.AppleArt.prefetchArtistIds(result.items)
-                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
-                    val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-                    viewStateMap[filter.value] =
-                        ItemsPage(
-                            result.items
-                                .distinctBy { it.id }
-                                .filterExplicit(
-                                    hideExplicit,
-                                )
-                                .filterVideoSongs(hideVideoSongs)
-                                .filterYoutubeShorts(hideYoutubeShorts),
-                            result.continuation,
-                        )
-                }
-        }
+    private suspend fun page(scope: SearchScope): ItemsPage = coroutineScope {
+        val filters = ContentFilters.read(context)
+        val answers = scope.filters.map { filter ->
+            async { PageCaches.searchResults.get("$query|${filter.value}") { YouTube.search(query, filter, anonymous = filter == FILTER_SONG).getOrNull() } }
+        }.awaitAll()
+        if (answers.all { it == null }) throw CatalogueSearch.Unavailable()
+        val items = filters.apply(answers.flatMap { it?.items.orEmpty() })
+        AppleArt.prefetchArtistIds(items)
+        ItemsPage(
+            if (scope == SearchScope.SONGS) CatalogueSearch.rank(query, items) else CatalogueSearch.fold(items),
+            answers.last()?.continuation,
+        )
     }
 
-    /**
-     * Re-runs the current query. Bound to the pull-to-refresh gesture.
-     *
-     * Clears this filter's cached page first, otherwise [load] short-circuits on
-     * it — and calls [load] directly rather than re-setting [filter], since a
-     * StateFlow drops a write of the value it already holds.
-     */
+    /** Runs the current scope again, past the cache. */
     fun refresh() {
-        val current = filter.value
-        if (current == null) {
-            summaryPage = null
-            PageCaches.searchSummaries.remove(query)
+        val current = scope.value
+        if (current == SearchScope.ALL) {
+            results = null
+            PageCaches.forgetSearch(query)
         } else {
-            viewStateMap.remove(current.value)
-            PageCaches.searchResults.remove("$query|${current.value}")
+            pages.remove(current)
+            current.filters.forEach { PageCaches.searchResults.remove("$query|${it.value}") }
         }
         viewModelScope.launch { load(current) }
     }
 
     fun loadMore() {
-        val filter = filter.value?.value
-        viewModelScope.launch {
-            if (filter == null) return@launch
-            val viewState = viewStateMap[filter] ?: return@launch
-            val continuation = viewState.continuation
-            if (continuation != null) {
-                val searchResult =
-                    YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
-                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-                val newItems = searchResult.items
-                    .filterExplicit(hideExplicit)
-                    .filterVideoSongs(hideVideoSongs)
-                    .filterYoutubeShorts(hideYoutubeShorts)
-                viewStateMap[filter] = ItemsPage(
-                    (viewState.items + newItems).distinctBy { it.id },
-                    searchResult.continuation
-                )
-            }
+        val current = scope.value
+        val shown = pages[current] ?: return
+        val continuation = shown.continuation ?: return
+        if (more?.isActive == true) return
+        more = viewModelScope.launch {
+            val next = YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
+            val items = ContentFilters.read(context).apply(next.items)
+            pages[current] = ItemsPage(CatalogueSearch.fold(shown.items + items), next.continuation)
         }
     }
 }

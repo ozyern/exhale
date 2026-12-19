@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.ui.component
 
-import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -26,12 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -44,7 +40,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.constants.ReduceDynamicBlurKey
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.utils.rememberPreference
 import com.composables.sfsymbols.SfWeight
@@ -163,7 +157,7 @@ fun FrostedTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(if (largeTitle) 44.dp else TopBarContentHeight),
+                .height(if (largeTitle) AccountButtonSize else TopBarContentHeight),
         ) {
             Text(
                 text = title,
@@ -194,7 +188,7 @@ fun FrostedTopBar(
                     onClick = onBack,
                     onLongClick = onBackLongClick,
                     modifier = Modifier.align(Alignment.CenterStart)
-                        .padding(start = if (sideInset > 0.dp) sideInset + 16.dp else 8.dp),
+                        .padding(start = sideInset + 16.dp),
                     size = 36.dp,
                 ) {
                     // Apple's proportion: a semibold chevron a little under half the button, not two thirds.
@@ -215,7 +209,7 @@ fun FrostedTopBar(
                 Row(
                     modifier = Modifier
                         .align(if (largeTitle) Alignment.TopEnd else Alignment.CenterEnd)
-                        .padding(end = 16.dp),
+                        .padding(end = if (largeTitle) 20.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     actions()

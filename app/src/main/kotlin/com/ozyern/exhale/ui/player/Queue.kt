@@ -5,8 +5,7 @@
 
 package com.ozyern.exhale.ui.player
 
-import com.ozyern.exhale.ui.component.glass.glassPlate
-import com.ozyern.exhale.ui.utils.vibrantChrome
+import com.ozyern.exhale.ui.player.controls.PlayerIcons
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.utils.fadingEdge
@@ -14,15 +13,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.selection.toggleable
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -61,16 +57,12 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Slider
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.SnackbarDuration
@@ -81,7 +73,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -142,7 +133,6 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.playback.PlaybackRepeatMode
 import com.ozyern.exhale.playback.PlaybackController
 import com.ozyern.exhale.playback.PlaybackQueueController
-import com.ozyern.exhale.ui.component.ActionPromptDialog
 import com.ozyern.exhale.ui.component.BottomSheet
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
@@ -158,8 +148,6 @@ import com.ozyern.exhale.ui.utils.ShowMediaInfo
 import com.ozyern.exhale.utils.listItemShape
 import com.ozyern.exhale.utils.makeTimeString
 import com.ozyern.exhale.utils.rememberPreference
-import androidx.compose.material.icons.Icons
-import android.bluetooth.BluetoothDevice
 import com.ozyern.exhale.core.rememberHeadphoneConnected
 import com.ozyern.exhale.core.AudioDeviceMenu
 import kotlinx.coroutines.Job
@@ -168,14 +156,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import android.widget.Toast
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.ozyern.exhale.ui.utils.additiveChrome
 import coil3.size.Size as CoilSize
 import kotlinx.coroutines.coroutineScope
-import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @SuppressLint("UnrememberedMutableState")
@@ -505,8 +491,8 @@ fun Queue(
                     Box(
                         modifier = Modifier
                             .size(buttonSize)
-                            .glassPlate(CircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
                             .clip(CircleShape)
+                            .background(chromePillActive)
                             .clickable {
                                 menuState.show {
                                     PlayerMenu(
@@ -556,9 +542,8 @@ fun Queue(
                         ) {
                             com.ozyern.exhale.ui.player.customize.PlayerGlyph(
                                 slot = com.ozyern.exhale.ui.player.customize.PlayerIconSlot.V2_QUEUE,
-                                fallbackSymbol = sf("list.bullet"),
+                                fallbackVector = PlayerIcons.Queue,
                                 size = 28.dp,
-                                bounce = true,
                                 contentDescription = stringResource(R.string.queue),
                                 modifier = Modifier.additiveChrome(chromeAdditive)
                                     .graphicsLayer { if (chromeAdditive) alpha = AdditiveChromeContentAlpha },
@@ -655,9 +640,8 @@ fun Queue(
                         ) {
                             com.ozyern.exhale.ui.player.customize.PlayerGlyph(
                                 slot = com.ozyern.exhale.ui.player.customize.PlayerIconSlot.V2_LYRICS,
-                                fallbackSymbol = sf("quote.bubble"),
+                                fallbackVector = PlayerIcons.LyricsQuote,
                                 size = 28.dp,
-                                bounce = true,
                                 contentDescription = stringResource(R.string.lyrics),
                                 modifier = Modifier.additiveChrome(chromeAdditive)
                                     .graphicsLayer { if (chromeAdditive) alpha = AdditiveChromeContentAlpha },
@@ -669,7 +653,7 @@ fun Queue(
                 }
             }
             if (showRoutePopover) {
-                V2RoutePopover(
+                ExhaleSoundOutputPopup(
                     onDismiss = { showRoutePopover = false },
                     title = mediaMetadata?.title.orEmpty(),
                     artist = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
@@ -682,65 +666,7 @@ fun Queue(
             }
 
             if (showSleepTimerDialog) {
-                ActionPromptDialog(
-                    titleBar = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sleep_timer),
-                                overflow = TextOverflow.Ellipsis,
-                                maxLines = 1,
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                        }
-                    },
-                    onDismiss = { showSleepTimerDialog = false },
-                    onConfirm = {
-                        showSleepTimerDialog = false
-                        playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
-                    },
-                    onCancel = {
-                        showSleepTimerDialog = false
-                    },
-                    onReset = {
-                        sleepTimerValue = 30f // Default value
-                    },
-                    content = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.minute,
-                                    sleepTimerValue.roundToInt(),
-                                    sleepTimerValue.roundToInt()
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-
-                            Spacer(Modifier.height(16.dp))
-
-                            Slider(
-                                value = sleepTimerValue,
-                                onValueChange = { sleepTimerValue = it },
-                                valueRange = 5f..120f,
-                                steps = (120 - 5) / 5 - 1,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(Modifier.height(8.dp))
-
-                            OutlinedButton(
-                                onClick = {
-                                    showSleepTimerDialog = false
-                                    playerConnection.service.sleepTimer.start(-1)
-                                }
-                            ) {
-                                Text(stringResource(R.string.end_of_song))
-                            }
-                        }
-                    }
-                )
+                SleepTimerDialog(playerConnection.service.sleepTimer, onDismiss = { showSleepTimerDialog = false })
             }
         },
     ) {
@@ -1592,9 +1518,8 @@ private fun PlayerQueueButton(
             if (iconSlot != null) {
                 com.ozyern.exhale.ui.player.customize.PlayerGlyph(
                     slot = iconSlot,
-                    fallbackSymbol = sf(if (iconSlot == com.ozyern.exhale.ui.player.customize.PlayerIconSlot.V2_QUEUE) "list.bullet" else "quote.bubble"),
+                    fallbackVector = if (iconSlot == com.ozyern.exhale.ui.player.customize.PlayerIconSlot.V2_QUEUE) PlayerIcons.Queue else PlayerIcons.LyricsQuote,
                     size = iconSize,
-                    bounce = true,
                     contentDescription = stringResource(if (iconSlot == com.ozyern.exhale.ui.player.customize.PlayerIconSlot.V2_QUEUE) R.string.queue else R.string.lyrics),
                     modifier = Modifier.additiveChrome(true).graphicsLayer { alpha = chromeContentAlpha },
                     tint = finalTint,
@@ -1627,16 +1552,9 @@ private fun FlowRowScope.QueuePill(
         modifier = Modifier
             .weight(1f)
             .height(34.dp)
-            // Off, the pill is glass; on, a solid white pill with the glyph knocked out of it.
-            .then(
-                if (!checked) Modifier.glassPlate(
-                    ContinuousRoundedRectangle(percent = 50),
-                    com.ozyern.exhale.designsystem.glass.GlassRole.Pill,
-                ) else Modifier
-            )
             .clip(ContinuousRoundedRectangle(percent = 50))
             .graphicsLayer { if (checked) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .then(if (checked) Modifier.background(QueuePillActiveFill) else Modifier)
+            .background(if (checked) QueuePillActiveFill else QueuePillFill)
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -1658,4 +1576,5 @@ private fun FlowRowScope.QueuePill(
 
 /** Secondary color for additive labels such as "Clear" and "From". */
 private val QueueVibrantSecondary = Color(0x4DEBEBF5)
+private val QueuePillFill = Color(0x3D787880)
 private val QueuePillActiveFill = Color(0xF2FFFFFF)

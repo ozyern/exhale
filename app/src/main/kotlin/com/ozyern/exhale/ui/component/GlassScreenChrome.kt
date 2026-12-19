@@ -6,12 +6,18 @@
 package com.ozyern.exhale.ui.component
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
 import com.ozyern.exhale.ui.component.backdrop.backdrops.LayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberBackdropFreeze
@@ -24,6 +30,9 @@ import dev.chrisbanes.haze.hazeSource
 class GlassScreenChrome internal constructor(
     val backdrop: LayerBackdrop,
     val hazeState: HazeState,
+    /** Holds the moving ground under the content, for a theme that has one. */
+    val ground: LayerBackdrop,
+    private val contentTop: MutableFloatState,
     private val freeze: com.ozyern.exhale.ui.component.backdrop.backdrops.BackdropFreeze,
 ) {
     // Reuse the scrolling content's frozen state to avoid re-running its effects on every scroll frame.
@@ -36,6 +45,7 @@ class GlassScreenChrome internal constructor(
     /** Apply to the screen's scrolling root (LazyColumn/Column/etc). */
     fun contentModifier(): Modifier = Modifier
         .nestedScroll(freeze.connection)
+        .onPlaced { contentTop.floatValue = it.positionInWindow().y }
         // Isolate sibling redraws and flatten list content for the backdrop capture.
         .graphicsLayer()
         .layerBackdrop(backdrop, frozen = freeze.frozen)
@@ -45,16 +55,26 @@ class GlassScreenChrome internal constructor(
 @Composable
 fun rememberGlassScreenChrome(background: Color): GlassScreenChrome {
     val freeze = rememberBackdropFreeze()
+    val ground = rememberLayerBackdrop()
+    val moving = standsOnDoomsday(background)
+    val contentTop = remember { mutableFloatStateOf(0f) }
     val backdrop = rememberLayerBackdrop(
         // Fills the screen background into the capture BEFORE content, same
         // reason MainActivity's appBackdrop does: without it the list records
         // onto a transparent canvas and the blur reads as part-transparent /
         // ghosted instead of solid frosted content.
-        onDraw = remember(background) {
-            val bg = background
-            { drawRect(bg); drawContent() }
+        onDraw = remember(background, moving, ground) {
+            {
+                drawRect(background)
+                if (moving) {
+                    // Where the content starts lower than the page, the ground still starts at the page's top.
+                    val shift = ground.layerCoordinates?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f
+                    translate(top = shift - contentTop.floatValue) { drawLayer(ground.graphicsLayer) }
+                }
+                drawContent()
+            }
         }
     )
     val hazeState = remember { HazeState() }
-    return remember(backdrop, hazeState, freeze) { GlassScreenChrome(backdrop, hazeState, freeze) }
+    return remember(backdrop, hazeState, ground, freeze) { GlassScreenChrome(backdrop, hazeState, ground, contentTop, freeze) }
 }

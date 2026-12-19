@@ -19,16 +19,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFDotRadiowavesLeftAndRight
 import com.composables.sfsymbols.monochrome.SFEllipsis
-import com.composables.sfsymbols.monochrome.SFMusicMicrophone
-import com.composables.sfsymbols.monochrome.SFPlay
-import com.composables.sfsymbols.monochrome.SFShuffle
-import com.composables.sfsymbols.monochrome.SFSquareAndArrowUp
-import com.composables.sfsymbols.monochrome.SFSquareStack
-import com.composables.sfsymbols.monochrome.SFTextLineFirstAndArrowtriangleForward
-import com.composables.sfsymbols.monochrome.SFTextLineLastAndArrowtriangleForward
 import com.ozyern.exhale.R
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.models.toMediaMetadata
@@ -38,6 +30,7 @@ import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.component.AppleContextMenu
 import com.ozyern.exhale.ui.ios.component.IosGlyph
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.ios.component.IosMenuItem
 import com.ozyern.exhale.ui.ios.component.IosMenuSection
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
@@ -62,7 +55,7 @@ internal fun ytItemMenu(
 
     val shareUrl = item.shareLink
     val quick = listOf(
-        IosMenuItem(stringResource(R.string.share), icon = glyph(sf("SFSquareAndArrowUp"))) {
+        IosMenuItem(stringResource(R.string.share), place = MenuPlace.Share) {
             context.startActivity(
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareUrl), null),
             )
@@ -70,10 +63,10 @@ internal fun ytItemMenu(
     )
     val playing = when (item) {
         is SongItem -> listOf(
-            IosMenuItem(stringResource(R.string.play_next), icon = glyph(sf("SFTextLineFirstAndArrowtriangleForward"))) {
+            IosMenuItem(stringResource(R.string.play_next), place = MenuPlace.PlayNext) {
                 player.playNext(item.toMediaMetadata().toMediaItem())
             },
-            IosMenuItem(stringResource(R.string.play_last), icon = glyph(sf("SFTextLineLastAndArrowtriangleForward"))) {
+            IosMenuItem(stringResource(R.string.add_to_queue), place = MenuPlace.Queue) {
                 player.addToQueue(item.toMediaMetadata().toMediaItem())
             },
             IosMenuItem(stringResource(R.string.start_radio), icon = glyph(sf("SFDotRadiowavesLeftAndRight"))) {
@@ -87,15 +80,15 @@ internal fun ytItemMenu(
         )
         is PlaylistItem -> listOfNotNull(
             item.playEndpoint?.let { ep ->
-                IosMenuItem(stringResource(R.string.play), icon = glyph(sf("SFPlay"))) { player.playQueue(YouTubeQueue(ep)) }
+                IosMenuItem(stringResource(R.string.play), place = MenuPlace.Play) { player.playQueue(YouTubeQueue(ep)) }
             },
             item.shuffleEndpoint?.let { ep ->
-                IosMenuItem(stringResource(R.string.shuffle), icon = glyph(sf("SFShuffle"))) { player.playQueue(YouTubeQueue(ep)) }
+                IosMenuItem(stringResource(R.string.shuffle), place = MenuPlace.Shuffle) { player.playQueue(YouTubeQueue(ep)) }
             },
         )
         is ArtistItem -> listOfNotNull(
             item.shuffleEndpoint?.let { ep ->
-                IosMenuItem(stringResource(R.string.shuffle), icon = glyph(sf("SFShuffle"))) { player.playQueue(YouTubeQueue(ep)) }
+                IosMenuItem(stringResource(R.string.shuffle), place = MenuPlace.Shuffle) { player.playQueue(YouTubeQueue(ep)) }
             },
             item.radioEndpoint?.let { ep ->
                 IosMenuItem(stringResource(R.string.start_radio), icon = glyph(sf("SFDotRadiowavesLeftAndRight"))) { player.playQueue(YouTubeQueue(ep)) }
@@ -105,19 +98,19 @@ internal fun ytItemMenu(
     val going = when (item) {
         is SongItem -> listOfNotNull(
             item.album?.let { album ->
-                IosMenuItem(stringResource(R.string.apple_go_to_album), icon = glyph(sf("SFSquareStack"))) {
+                IosMenuItem(stringResource(R.string.view_album), place = MenuPlace.Album) {
                     navController.navigate(albumRoute(album.id, item.thumbnail))
                 }
             },
             item.artists.firstOrNull()?.id?.let { id ->
-                IosMenuItem(stringResource(R.string.apple_go_to_artist), icon = glyph(sf("microphone.dynamic.on.stand"))) {
+                IosMenuItem(stringResource(R.string.view_artist), place = MenuPlace.Artist) {
                     navController.navigate(artistRoute(id, null))
                 }
             },
         )
         is AlbumItem -> listOfNotNull(
             item.artists?.firstOrNull()?.id?.let { id ->
-                IosMenuItem(stringResource(R.string.apple_go_to_artist), icon = glyph(sf("microphone.dynamic.on.stand"))) {
+                IosMenuItem(stringResource(R.string.view_artist), place = MenuPlace.Artist) {
                     navController.navigate(artistRoute(id, null))
                 }
             },

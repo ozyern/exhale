@@ -102,6 +102,7 @@ val androidAppDependenciesModule = module {
         DataStorePendingPlaylistDeletionRepository(androidContext())
     }
     single<SearchHistoryRepository> { RoomSearchHistoryRepository(get()) }
+    single { com.ozyern.exhale.search.CatalogueSearch(androidContext(), get()) }
     single<SearchHistorySettingsRepository> {
         DataStoreSearchHistorySettingsRepository(androidContext())
     }

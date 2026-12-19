@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
@@ -77,6 +76,9 @@ object ChromeNav {
 
     /** Where the sidebar's pane ends, so the back button sits beside it rather than on it. */
     var sidebarEnd by mutableStateOf(0.dp)
+
+    /** A light page under the caption (first-run setup in light mode): dark glyphs, no shade. */
+    var lightCaption by mutableStateOf(false)
 }
 
 /**
@@ -86,6 +88,31 @@ object ChromeNav {
  */
 object WindowChrome {
     val nativeSupported: Boolean by lazy { runCatching { JBR.isWindowDecorationsSupported() }.getOrDefault(false) }
+
+    /**
+     * Minimise, maximise or restore [frame] the way Windows' own caption buttons do: by posting the
+     * window its system command. Setting the state directly (AWT's setExtendedState, which Compose's
+     * WindowState uses) changes the window with no animation; the system command plays Windows' own
+     * minimise and maximise animations. False if it couldn't be sent, so the caller falls back.
+     */
+    fun sysCommand(frame: Frame, command: Int): Boolean = runCatching {
+        val hwnd = com.sun.jna.Native.getComponentID(frame)
+        if (hwnd == 0L) return false
+        User32.lib?.PostMessageW(com.sun.jna.Pointer(hwnd), WmSysCommand, com.sun.jna.Pointer(command.toLong()), com.sun.jna.Pointer.NULL) == true
+    }.getOrDefault(false)
+
+    const val ScMinimize = 0xF020
+    const val ScMaximize = 0xF030
+    const val ScRestore = 0xF120
+    private const val WmSysCommand = 0x0112
+
+    private interface User32 : com.sun.jna.Library {
+        fun PostMessageW(hWnd: com.sun.jna.Pointer, msg: Int, wParam: com.sun.jna.Pointer, lParam: com.sun.jna.Pointer?): Boolean
+
+        companion object {
+            val lib: User32? by lazy { runCatching { com.sun.jna.Native.load("user32", User32::class.java) }.getOrNull() }
+        }
+    }
 
     fun install(frame: Frame, heightPx: Float): WindowDecorations.CustomTitleBar? {
         if (!nativeSupported) return null
@@ -107,12 +134,21 @@ object WindowChrome {
 @Composable
 fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?, windowState: WindowState, onClose: () -> Unit) {
     val focused = LocalWindowInfo.current.isWindowFocused
-    val glyph = Color.White.copy(alpha = if (focused) 0.9f else 0.42f)
+    val ink = if (ChromeNav.lightCaption) Color.Black else Color.White
+    val glyph = ink.copy(alpha = if (focused) 0.9f else 0.42f)
     val back = ChromeNav.back
     val maximized = windowState.placement == WindowPlacement.Maximized
 
+    // Through Windows' own system commands, so minimise and maximise animate as any window's do;
+    // straight to the state only where the command can't be sent.
     fun toggleMaximize() {
+        if (WindowChrome.sysCommand(window, if (maximized) WindowChrome.ScRestore else WindowChrome.ScMaximize)) return
         windowState.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+    }
+
+    fun minimize() {
+        if (WindowChrome.sysCommand(window, WindowChrome.ScMinimize)) return
+        windowState.isMinimized = true
     }
 
     Box(
@@ -121,6 +157,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
             .height(TitleBarHeight)
             // The shade that keeps the caption glyphs legible stops at the sidebar, whose glass needs none.
             .drawBehind {
+                if (ChromeNav.lightCaption) return@drawBehind
                 val from = ChromeNav.sidebarEnd.toPx()
                 drawRect(
                     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)),
@@ -166,7 +203,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 CaptionButton(nativeBar, onClick = back, width = 40.dp, glyphColor = glyph, glyphSize = 12.dp, plate = true) { color -> drawBack(color) }
             }
             DragRegion(Modifier.weight(1f).fillMaxHeight())
-            CaptionButton(nativeBar, onClick = { windowState.isMinimized = true }, glyphColor = glyph) { color -> drawMinimize(color) }
+            CaptionButton(nativeBar, onClick = ::minimize, glyphColor = glyph) { color -> drawMinimize(color) }
             CaptionButton(nativeBar, onClick = ::toggleMaximize, glyphColor = glyph) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
             CaptionButton(nativeBar, onClick = onClose, danger = true, glyphColor = glyph) { color -> drawClose(color) }
         }
@@ -192,8 +229,8 @@ private fun CaptionButton(
         when {
             danger && pressed -> Color(0xFF9B2217)
             danger && hovered -> Color(0xFFC42B1C)
-            pressed -> Color.White.copy(alpha = 0.06f)
-            hovered -> Color.White.copy(alpha = 0.10f)
+            pressed -> (if (ChromeNav.lightCaption) Color.Black else Color.White).copy(alpha = 0.06f)
+            hovered -> (if (ChromeNav.lightCaption) Color.Black else Color.White).copy(alpha = 0.10f)
             else -> Color.Transparent
         },
         tween(90),

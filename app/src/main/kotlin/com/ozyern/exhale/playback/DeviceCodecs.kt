@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history and NOTICE for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.playback
@@ -48,7 +47,10 @@ object DeviceCodecs {
 
     /** Whether an E-AC-3 (JOC) stream finds a decoder here. Cached: the codec list can't change. */
     val playsDolbyAtmos: Boolean
-        get() = forced ?: probed ?: probe().also { probed = it }
+        get() = forced ?: (!com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput.ready.value && decodesDolbyAtmos)
+
+    private val decodesDolbyAtmos: Boolean
+        get() = probed ?: probe().also { probed = it }
 
     /** Whether a decoded stream of [mime] is Dolby's to render rather than Exhale's effects'. */
     fun isDolbyRendered(mime: String?): Boolean = mime?.lowercase(Locale.ROOT) in DOLBY_RENDERED

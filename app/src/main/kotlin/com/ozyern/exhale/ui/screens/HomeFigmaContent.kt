@@ -7,28 +7,20 @@ package com.ozyern.exhale.ui.screens
 
 import com.ozyern.exhale.ui.utils.plusStart
 import com.ozyern.exhale.ui.utils.bleedStart
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -42,7 +34,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,10 +42,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFMusicNote
-import com.composables.sfsymbols.monochrome.SFXmark
-import com.ozyern.exhale.R
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.ArtworkBlurMesh
 import com.ozyern.exhale.ui.component.LocalItemPrefs
@@ -62,11 +49,7 @@ import com.ozyern.exhale.ui.component.NavigationTitle
 import com.ozyern.exhale.ui.component.YouTubeGridItem
 import com.ozyern.exhale.ui.component.flipAndMultiply
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.screens.library.apple.Cover
 import com.ozyern.exhale.ui.theme.LocalPageMetrics
 import com.ozyern.exhale.ui.utils.rememberGridSpacing
 import com.ozyern.exhale.ui.utils.sharedArtworkSource
@@ -74,7 +57,11 @@ import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
+import com.ozyern.exhale.extensions.toMediaItem
+import com.ozyern.exhale.models.toMediaMetadata
+import com.ozyern.exhale.playback.queues.ListQueue
 import com.music.innertube.models.YTItem
+import com.ozyern.exhale.viewmodels.TopPick
 
 /** Builds the home feed with its header and music recommendation rails. */
 internal fun LazyListScope.figmaHomeContent(
@@ -83,12 +70,16 @@ internal fun LazyListScope.figmaHomeContent(
     isPlaying: State<Boolean>,
     topPicks: List<YTItem>,
     topPicksTitle: String,
+    picks: List<TopPick>,
+    listenerName: String?,
+    onPlayPick: (TopPick, String) -> Unit,
     newReleaseAlbums: List<AlbumItem>,
     newReleaseTitle: String,
     trending: List<YTItem>,
     trendingTitle: String,
 ) {
-    figmaRail(
+    if (picks.isNotEmpty()) topPicksShelf(deps, topPicksTitle, picks, listenerName, onPlayPick)
+    else figmaRail(
         deps = deps,
         mediaMetadata = mediaMetadata,
         isPlaying = isPlaying,
@@ -138,6 +129,14 @@ internal fun LazyListScope.figmaRail(
                 title = title,
                 modifier = Modifier.animateItem(),
                 onClick = { deps.navController.navigate(route) },
+                onPlayAllClick = {
+                    deps.playerConnection.playQueue(
+                        ListQueue(
+                            title = title,
+                            items = items.filterIsInstance<SongItem>().map { it.toMediaMetadata().toMediaItem() },
+                        ),
+                    )
+                },
             )
         }
         shelfList(key = "${key}_list", deps = deps, entries = items.map { it.toShelfEntry(deps) })
@@ -161,7 +160,7 @@ internal fun LazyListScope.figmaRail(
         if (hero) {
             // Keep the hero title close to the cards without regular section spacing.
             CompositionLocalProvider(
-                LocalPageMetrics provides LocalPageMetrics.current.copy(gutter = 16.dp, headerTop = 0.dp, headerBottom = 4.dp),
+                LocalPageMetrics provides LocalPageMetrics.current.copy(gutter = 20.dp, headerTop = 0.dp, headerBottom = 4.dp),
             ) {
                 NavigationTitle(
                     title = title,
@@ -174,7 +173,7 @@ internal fun LazyListScope.figmaRail(
             LazyRow(
                 state = railState,
                 contentPadding = PaddingValues(
-                    horizontal = if (hero) 16.dp else (20.dp - gs / 2).coerceAtLeast(0.dp),
+                    horizontal = if (hero) 20.dp else (20.dp - gs / 2).coerceAtLeast(0.dp),
                 ).plusStart(deps.sideInset),
                 horizontalArrangement = Arrangement.spacedBy(if (hero) 10.dp else (14.dp - gs).coerceAtLeast(0.dp)),
                 modifier = Modifier.fillMaxWidth().bleedStart(deps.sideInset),
@@ -202,68 +201,6 @@ internal fun LazyListScope.figmaRail(
                 }
             }
         }
-        }
-    }
-}
-
-/**
- * The reference Home's "Transfer music" card: 16dp from the edges, 20dp continuous
- * corners on secondarySystemBackground, red glyph + 15sp body, a 24dp grey close
- * disc top-right and a full-width tinted "Get Started" capsule underneath.
- */
-@Composable
-internal fun HomeSignInCard(onGetStarted: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = IosTheme.colors
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(ContinuousRoundedRectangle(20.dp))
-            .background(colors.secondarySystemBackground)
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            SymbolIcon(symbol = sf("SFMusicNote"), contentDescription = null, size = 44.dp, modifier = Modifier.padding(top = 8.dp).padding(6.dp), tint = colors.systemRed)
-            Text(
-                text = stringResource(R.string.home_sign_in_card_body),
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                letterSpacing = (-0.23).sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.label,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, top = 8.dp, end = 8.dp),
-            )
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(colors.tertiarySystemFill)
-                    .clickable(onClick = onDismiss),
-            ) {
-                SymbolIcon(symbol = sf("SFXmark"), contentDescription = stringResource(R.string.dismiss), size = 10.dp, tint = colors.secondaryLabel)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .padding(end = 4.dp)
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(ContinuousRoundedRectangle(12.dp))
-                .background(colors.accent.copy(alpha = 0.12f))
-                .clickable(onClick = onGetStarted),
-        ) {
-            Text(
-                text = stringResource(R.string.get_started),
-                fontSize = 15.sp,
-                letterSpacing = (-0.23).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.accent,
-            )
         }
     }
 }

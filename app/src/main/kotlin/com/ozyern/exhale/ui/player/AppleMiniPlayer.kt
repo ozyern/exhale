@@ -6,6 +6,8 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.player.controls.PlayerIcons
+import com.ozyern.exhale.ui.component.AnimatedPlayPauseIcon
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import android.content.res.Configuration
@@ -17,7 +19,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.*
@@ -40,15 +40,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFAirplayAudio
-import com.composables.sfsymbols.monochrome.SFArrowCounterclockwise
-import com.composables.sfsymbols.monochrome.SFForwardFill
-import com.composables.sfsymbols.monochrome.SFPauseFill
-import com.composables.sfsymbols.monochrome.SFPlayFill
-import com.composables.sfsymbols.monochrome.SFSpeakerSlashFill
-import com.composables.sfsymbols.monochrome.SFSpeakerWave2Fill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,15 +53,10 @@ import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.*
-import com.ozyern.exhale.listentogether.ListenTogetherManager
-import com.ozyern.exhale.models.MediaMetadata
-import com.ozyern.exhale.playback.CastConnectionHandler
-import com.ozyern.exhale.playback.PlayerConnection
 import com.ozyern.exhale.ui.screens.settings.DarkMode
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import com.ozyern.exhale.ui.component.Icon as MIcon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -360,12 +346,11 @@ fun AppleMiniPlayer(
                     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
                     val isMuted by playerConnection.isMuted.collectAsStateWithLifecycle()
 
-                    SymbolIcon(symbol = when {
-                            isListenTogetherGuest -> if (isMuted) sf("SFSpeakerSlashFill") else sf("SFSpeakerWave2Fill")
-                            playbackState == Player.STATE_ENDED -> sf("SFArrowCounterclockwise")
-                            effectiveIsPlaying -> sf("SFPauseFill")
-                            else -> sf("SFPlayFill")
-                        }, contentDescription = null, size = 17.dp, tint = onSurfaceColor)
+                    when {
+                        isListenTogetherGuest -> SymbolIcon(sf(if (isMuted) "SFSpeakerSlashFill" else "SFSpeakerWave2Fill"), contentDescription = null, size = 17.dp, tint = onSurfaceColor)
+                        playbackState == Player.STATE_ENDED -> SymbolIcon(sf("SFArrowCounterclockwise"), contentDescription = null, size = 17.dp, tint = onSurfaceColor)
+                        else -> AnimatedPlayPauseIcon(isPlaying = effectiveIsPlaying, tint = onSurfaceColor, size = 24.dp)
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))
@@ -379,7 +364,7 @@ fun AppleMiniPlayer(
                             playerConnection.seekToNext()
                         }
                 ) {
-                    SymbolIcon(symbol = sf("SFForwardFill"), contentDescription = "Next", size = 17.dp, tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.3f))
+                    Icon(PlayerIcons.TransportNext, contentDescription = stringResource(R.string.next), modifier = Modifier.size(25.dp), tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.3f))
                 }
             }
         }

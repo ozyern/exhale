@@ -539,8 +539,14 @@ class CrossfadeController(
         val elapsedMs = (incomingPlayer.currentPosition - incomingCueTimeMs).coerceAtLeast(0L)
         val fadeProgress = CrossfadeEnvelope.progress(elapsedMs, fadeDurationMs)
 
-        incomingPlayer.volume = riseGain(fadeProgress)
-        outgoingPlayer.volume = if (djEngine?.holdsTail == true) 1f else fallGain(fadeProgress)
+        if (djEngine?.holdsTail == true) {
+            incomingPlayer.volume = riseGain(fadeProgress)
+            outgoingPlayer.volume = 1f
+        } else {
+            val headroom = CrossfadeEnvelope.headroom(fadeProgress)
+            incomingPlayer.volume = riseGain(fadeProgress) * headroom
+            outgoingPlayer.volume = fallGain(fadeProgress) * headroom
+        }
         rideFilters(fadeProgress)
         djEngine?.driveTransitionEffects(outgoingPlayer, incomingPlayer, fadeProgress)
         recoverTempo(incomingPlayer, fadeProgress)

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.playlist
 
+import com.ozyern.exhale.ui.component.GlassDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +21,6 @@ import com.ozyern.exhale.ui.ios.compat.Button
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
-import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ai.AiPlaylistModifier
@@ -59,7 +57,8 @@ fun AiModifyPlaylistDialog(
     var logs by remember { mutableStateOf("") }
     var isProcessing by remember { mutableStateOf(false) }
 
-    Dialog(
+    GlassDialog(
+        width = 340.dp,
         onDismissRequest = {
             if (!isProcessing) {
                 onDismiss()
@@ -67,14 +66,7 @@ fun AiModifyPlaylistDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.9f)
-                .wrapContentHeight(),
-            shape = RoundedCornerShape(24.dp),
-            color = AppTheme.colorScheme.surface,
-            tonalElevation = 6.dp
-        ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

@@ -1,5 +1,6 @@
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.GlassDialog
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -8,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +19,6 @@ import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
-import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.*
@@ -32,13 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 import coil3.compose.AsyncImage
@@ -89,7 +86,8 @@ fun SettingDialoge(
     }
     val albumCount by albumCountFlow.collectAsState(initial = 0)
 
-    Dialog(
+    GlassDialog(
+        width = 344.dp,
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -98,18 +96,7 @@ fun SettingDialoge(
         val secondaryColor = AppTheme.colorScheme.secondaryContainer
         val onSecondaryColor = AppTheme.colorScheme.onSecondaryContainer
 
-        Surface(
-            modifier = Modifier
-                .padding(24.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = primaryColor,
-            // No elevation tint ladder in this app's design language (flat iOS
-            // surfaces, see AppColorRoles.surfaceColorAtElevation) — a non-zero
-            // tonalElevation blends in Material's own surfaceTint here, which
-            // reads as a lighter, off-theme surface instead of the flat colour.
-            tonalElevation = 0.dp
-        ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

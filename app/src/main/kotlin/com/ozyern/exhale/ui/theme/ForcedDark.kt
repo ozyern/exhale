@@ -36,7 +36,10 @@ fun ForcedDarkScope(enabled: Boolean = true, content: @Composable () -> Unit) {
         return
     }
     val accent = IosTheme.tint
-    val colors = remember(accent) { darkIosColors(accent) }
+    // Doomsday is dark already, and keeps its own palette here.
+    val forged = LocalDoomsday.current
+    val current = IosTheme.colors
+    val colors = remember(accent, forged, current) { if (forged) current else darkIosColors(accent) }
     val darkGlass = LocalDarkGlassEffectConfig.current
     CompositionLocalProvider(
         LocalForcedDark provides true,
@@ -44,8 +47,8 @@ fun ForcedDarkScope(enabled: Boolean = true, content: @Composable () -> Unit) {
         com.ozyern.exhale.ui.component.LocalGlassEffectConfig provides
             (darkGlass ?: com.ozyern.exhale.ui.component.LocalGlassEffectConfig.current),
     ) {
-        IosTheme(darkTheme = true, accent = accent) {
-            MaterialTheme(colorScheme = iosColorScheme(colors)) {
+        IosTheme(darkTheme = true, accent = accent, palette = colors.takeIf { forged }) {
+            MaterialTheme(colorScheme = iosColorScheme(colors).let { if (forged) it.forged() else it }) {
                 // Icons and text that take their colour from the surrounding content colour
                 // (search bar glyphs, menu icons) follow the dark palette too.
                 CompositionLocalProvider(

@@ -7,11 +7,15 @@ object TimedLyricsParser {
 
     private val richSyncLineRegex = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.+)".toRegex()
     private val richSyncWordRegex =
-        Regex("<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})(?:\\|(\\d{1,2}):(\\d{2})\\.(\\d{2,3}))?>\\s*([^<]+)")
+        Regex("<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})(?:\\|(\\d{1,2}):(\\d{2})\\.(\\d{2,3}))?>(\\s*)([^<]+)")
     private val richSyncTimestampTagRegex =
         Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}(?:\\|\\d{1,2}:\\d{2}\\.\\d{2,3})?>\\s*")
     private val agentRegex = "\\{agent:([^}]+)\\}".toRegex()
     private val backgroundRegex = "^\\{bg\\}".toRegex()
+    private val backingRowRegex = "\\[bg:(.+)\\]".toRegex()
+    // After the line's time and, word-timed, its first word's: "[00:12.00]<00:12.00>v1: ".
+    private val singerRegex =
+        "((?:\\[\\d{1,2}:\\d{2}\\.\\d{2,3}\\] ?)+)((?:<\\d{1,2}:\\d{2}\\.\\d{2,3}>)?)\\s*(?:\\[(?=[^\\]]+\\]))?(v\\d{1,4}|[MFDmfd]|both)(?::|\\])\\s*(.*)".toRegex()
     private val hexEntityRegex = "&#x([0-9a-fA-F]+);".toRegex()
     private val decimalEntityRegex = "&#(\\d+);".toRegex()
 
@@ -27,12 +31,38 @@ object TimedLyricsParser {
         val decodedLyrics = decodeHtmlEntities(unescapedLyrics)
         val lines = decodedLyrics.lineSequence()
             .filter { it.isNotBlank() && !it.trim().startsWith("[offset:") }
+            .mapNotNull(::normalizeRow)
             .toList()
 
         val isRichSync = lines.any { line ->
             richSyncLineRegex.matches(line.trim()) && richSyncWordRegex.containsMatchIn(line)
         }
-        return if (isRichSync) parseRichSyncLyrics(lines) else parseStandardLyrics(lines)
+        val entries = if (isRichSync) parseRichSyncLyrics(lines) else parseStandardLyrics(lines)
+        return entries.drop(OpeningCredits.count(entries.map { it.text }))
+    }
+
+    /**
+     * Enhanced LRC's own marks in Exhale's terms: a `[bg:<time>words]` row is a backing vocal starting
+     * at its first word, and a `v1:`, `F:` or `[v2]` before the words names who sings and isn't sung.
+     */
+    private fun normalizeRow(row: String): String? {
+        val line = row.trim()
+        backingRowRegex.matchEntire(line)?.let { match ->
+            val words = match.groupValues[1].trim()
+            val start = richSyncWordRegex.find(words) ?: return null
+            val (minutes, seconds, fraction) = start.destructured
+            return "[${minutes.padStart(2, '0')}:$seconds.$fraction]{bg}$words"
+        }
+        val match = singerRegex.matchEntire(line) ?: return row
+        val (times, lead, name, words) = match.destructured
+        if (words.isBlank()) return null
+        val agent = when (val singer = name.lowercase()) {
+            "m" -> "v1"
+            "f" -> "v2"
+            "d", "both" -> "v1000"
+            else -> singer
+        }
+        return "$times{agent:$agent}$lead$words"
     }
 
     private fun decodeHtmlEntities(text: String): String = text
@@ -101,10 +131,11 @@ object TimedLyricsParser {
         val matches = richSyncWordRegex.findAll(content).toList()
         if (matches.isEmpty()) return null
 
+        val syllables = continuations(matches)
         val timings = mutableListOf<WordTimestamp>()
         matches.forEachIndexed { index, match ->
             val startTime = parseRichSyncTime(match)
-            val wordText = match.groupValues[7].trim()
+            val wordText = match.groupValues[8].trim()
             val declaredEnd = if (match.groupValues[4].isNotEmpty()) parseRichSyncTime(match, 4) else null
             val nextWordStart = if (index < matches.lastIndex) {
                 parseRichSyncTime(matches[index + 1])
@@ -118,9 +149,20 @@ object TimedLyricsParser {
                 else -> startTime + 0.5
             }.coerceAtLeast(startTime + 0.02)
 
-            if (wordText.isNotBlank()) timings += WordTimestamp(wordText, startTime, endTime)
+            if (wordText.isNotBlank()) timings += WordTimestamp(wordText, startTime, endTime, joinsNext = index in syllables)
         }
         return timings.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * The entries whose word goes on in the next one, read from the spaces around the tags. A line
+     * with no spaces at all says nothing about where its words end, so none are joined.
+     */
+    private fun continuations(matches: List<MatchResult>): Set<Int> {
+        val touching = (0 until matches.lastIndex).filterTo(mutableSetOf()) { index ->
+            !matches[index].groupValues[8].last().isWhitespace() && matches[index + 1].groupValues[7].isEmpty()
+        }
+        return if (touching.size == matches.lastIndex) emptySet() else touching
     }
 
     private fun parseRichSyncTime(match: MatchResult, groupOffset: Int = 1): Double {

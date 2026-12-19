@@ -26,7 +26,7 @@ val AppIconKey = stringPreferencesKey("appIcon")
 
 /**
  * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
- * One switch for the whole app -- see OverlayMenu, which shares MenuState with
+ * One switch for the whole app -- see ExhaleGlassMoreMenu, which shares MenuState with
  * BottomSheetMenu so no call site knows which is in use.
  */
 val OverlayMenuStyleKey = booleanPreferencesKey("overlayMenuStyle")
@@ -221,6 +221,10 @@ val AudioOffload = booleanPreferencesKey("enableOffload")
  *  decoded samples reach the sink unmodified, and forces audio offload on. Master
  *  switch — wins over those other settings' own toggles while it's active. */
 val BitPerfectKey = booleanPreferencesKey("bitPerfect")
+val BitPerfectModeKey = stringPreferencesKey("bitPerfectMode")
+val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
+val UsbAllowFixedVolumeKey = booleanPreferencesKey("usbAllowFixedVolume")
+val ConvertForLimitedDacKey = booleanPreferencesKey("convertForLimitedDac")
 
 /** Spatial audio: stereo widening + cross-feed inside the player's own processor
  *  chain ([com.ozyern.exhale.playback.audio.SpatialAudioProcessor]). Bypassed while
@@ -439,7 +443,6 @@ val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 val QueueEditLockKey = booleanPreferencesKey("queueEditLock")
 val ShowWrappedCardKey = booleanPreferencesKey("show_wrapped_card")
 val WrappedSeenKey = booleanPreferencesKey("wrapped_seen")
-val HomeSignInCardDismissedKey = booleanPreferencesKey("home_sign_in_card_dismissed")
 val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
 val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
@@ -715,6 +718,8 @@ val LiquidGlassHighlightColorKey = intPreferencesKey("liquidGlassHighlightColor"
 /** Specular rim opacity, 0..1. */
 val LiquidGlassHighlightOpacityKey = floatPreferencesKey("liquidGlassHighlightOpacity")
 val LiquidGlassVibrancyKey = floatPreferencesKey("liquidGlassVibrancy")
+/** Clear (0) to Tinted (1): moves frost, tint, lens and rim of every glass surface together. */
+val LiquidGlassIntensityKey = floatPreferencesKey("liquidGlassIntensity")
 val LiquidGlassBlurRadiusKey = floatPreferencesKey("liquidGlassBlurRadius")
 /** 0.3..1 backdrop resolution of the long-press menu glass. 1 = full resolution. */
 val MenuBackdropResolutionKey = floatPreferencesKey("menuBackdropResolution")
@@ -808,8 +813,10 @@ val HomeBackgroundEnabledKey = booleanPreferencesKey("homeBackgroundEnabled")
 
 /** Exhale master's live background behind Home: the playing song's artwork, moving slowly. */
 val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
-/** Home's winter scene (snow, fairy lights) while nothing is playing. */
-val HomeFestiveBackdropKey = booleanPreferencesKey("homeFestiveBackdrop")
+/** The whole-app theme in use, by id ([com.ozyern.exhale.ui.theme.Doomsday.Id]); empty for Exhale's own. */
+val AppThemeKey = stringPreferencesKey("appTheme")
+/** The slow embers behind Home and the player in the Doomsday theme. */
+val DoomsdayEmbersKey = booleanPreferencesKey("doomsdayEmbers")
 
 /** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
@@ -960,6 +967,9 @@ val VisitorDataKey = stringPreferencesKey("visitorData")
 val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
 val AccountNameKey = stringPreferencesKey("accountName")
+
+/** What setup was asked to call the listener; used while no account is signed in. */
+val ListenerNameKey = stringPreferencesKey("listenerName")
 val AccountEmailKey = stringPreferencesKey("accountEmail")
 val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")

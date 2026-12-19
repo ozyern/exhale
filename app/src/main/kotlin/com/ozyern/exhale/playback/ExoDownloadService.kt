@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
+import androidx.media3.exoplayer.scheduler.Requirements
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.ozyern.exhale.R
 import org.koin.android.ext.android.inject
@@ -99,7 +100,36 @@ class ExoDownloadService : DownloadService(
         }
     }
 
+    /** Says why the downloads stopped when the phone runs out of room, and goes once there is some again. */
+    class StorageWarning(private val context: Context) : DownloadManager.Listener {
+        override fun onRequirementsStateChanged(
+            downloadManager: DownloadManager,
+            requirements: Requirements,
+            notMetRequirements: Int,
+        ) = update(downloadManager, notMetRequirements)
+
+
+
+        private fun update(downloadManager: DownloadManager, notMet: Int) {
+            val waiting = downloadManager.currentDownloads.size
+            val full = notMet and Requirements.DEVICE_STORAGE_NOT_LOW != 0 && waiting > 0
+            val notification = if (!full) null else androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.error)
+                .setContentTitle(context.getString(R.string.downloads_storage_full))
+                .setContentText(context.resources.getQuantityString(R.plurals.downloads_storage_waiting, waiting, waiting))
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context, 0, Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS), PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+                .setAutoCancel(true)
+                .build()
+            NotificationUtil.setNotification(context, STORAGE_NOTIFICATION_ID, notification)
+        }
+    }
+
     companion object {
+        private const val STORAGE_NOTIFICATION_ID = 90_001
         const val CHANNEL_ID = "download"
         const val NOTIFICATION_ID = 1
         const val JOB_ID = 1

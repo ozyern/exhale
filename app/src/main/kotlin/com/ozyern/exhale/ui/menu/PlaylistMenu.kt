@@ -7,26 +7,14 @@ package com.ozyern.exhale.ui.menu
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
-import com.ozyern.exhale.utils.reportException
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
-import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
 import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
-import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
@@ -50,7 +38,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import com.ozyern.exhale.ui.ios.compat.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.ui.Alignment
@@ -90,11 +77,13 @@ import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.LikeRow
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.rememberPlaylistCoverPicker
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
-import com.ozyern.exhale.ui.component.PlaylistListItem
 import com.ozyern.exhale.ui.component.TextFieldDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -334,40 +323,25 @@ fun PlaylistMenu(
         )
     }
 
-    PlaylistListItem(
-        playlist = currentPlaylist,
-        trailingContent = {
-            if (!currentPlaylist.isEditable) {
-                IconButton(
-                    onClick = {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            playlistCommands.toggleBookmark(playlist.id)?.let { isBookmarked ->
-                                currentPlaylist.browseId?.let { YouTube.likePlaylist(it, isBookmarked) }
-                            }
-                        }
-                    }
-                ) {
-                    SymbolIcon(symbol = if (currentPlaylist.isBookmarked) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (currentPlaylist.isBookmarked) AppTheme.colorScheme.error else LocalContentColor.current)
-                }
-            }
-        },
-    )
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
+        item {
+            if (!currentPlaylist.isEditable) {
+            LikeRow(
+                liked = currentPlaylist.isBookmarked,
+                onClick = {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        playlistCommands.toggleBookmark(playlist.id)?.let { isBookmarked ->
+                            currentPlaylist.browseId?.let { YouTube.likePlaylist(it, isBookmarked) }
+                        }
+                    }
+                },
+            )
+            }
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(
@@ -377,6 +351,7 @@ fun PlaylistMenu(
                                 SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.play),
+                            place = MenuPlace.Play,
                             onClick = {
                                 onDismiss()
                                 if (songs.isNotEmpty()) {
@@ -394,6 +369,7 @@ fun PlaylistMenu(
                                 SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.shuffle),
+                            place = MenuPlace.Shuffle,
                             onClick = {
                                 onDismiss()
                                 if (songs.isNotEmpty()) {
@@ -412,6 +388,7 @@ fun PlaylistMenu(
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             onDismiss()
                             val intent = Intent().apply {
@@ -460,6 +437,7 @@ fun PlaylistMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.play_next)) },
+                                place = MenuPlace.PlayNext,
                                 description = { Text(text = stringResource(R.string.play_next_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
@@ -477,6 +455,7 @@ fun PlaylistMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                place = MenuPlace.Queue,
                                 description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -492,7 +471,6 @@ fun PlaylistMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -731,6 +709,7 @@ fun PlaylistMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.share)) },
+                                place = MenuPlace.Share,
                                 description = { Text(text = stringResource(R.string.share_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null)

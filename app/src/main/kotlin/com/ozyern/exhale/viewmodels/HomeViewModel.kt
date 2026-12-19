@@ -29,6 +29,7 @@ import com.music.innertube.pages.HomePage
 import com.music.innertube.utils.completed
 import com.ozyern.exhale.constants.HideExplicitKey
 import com.ozyern.exhale.constants.HideVideoSongsKey
+import com.ozyern.exhale.constants.ListenerNameKey
 import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.constants.HideYoutubeShortsKey
 import com.ozyern.exhale.constants.PreferredArtistsKey
@@ -82,6 +83,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
 import kotlin.random.Random
@@ -266,6 +268,8 @@ class HomeViewModel(
     val topSongs = MutableStateFlow<List<Song>?>(null)
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
     val pickedFeed = MutableStateFlow<PickedArtistFeed?>(null)
+    val topPicks = MutableStateFlow<List<TopPick>>(emptyList())
+    private val topPicksBuild = kotlinx.coroutines.sync.Mutex()
     val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
     val homePage = MutableStateFlow<HomePage?>(null)
     val explorePage = MutableStateFlow<ExplorePage?>(null)
@@ -496,7 +500,7 @@ class HomeViewModel(
                         }
                     }
             } else {
-                accountName.value = "Guest"
+                accountName.value = context.dataStore.get(ListenerNameKey, "").ifBlank { "Guest" }
                 accountImageUrl.value = null
                 accountPlaylists.value = null
             }
@@ -881,6 +885,44 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * The row is stored with the hour it was built in, so Home paints it at once and asks for a new one
+     * only when the hour has turned, the account has changed or the listener pulled to refresh.
+     */
+    private suspend fun loadTopPicks(force: Boolean) = topPicksBuild.withLock {
+        val file = java.io.File(context.filesDir, "top_picks.json")
+        val stored = TopPicks.read(file)
+        val listener = YouTube.cookie?.hashCode()?.toString()
+        val mine = stored?.takeIf { it.listener == listener }
+        if (mine != null && topPicks.value.isEmpty()) topPicks.value = mine.picks
+        val now = java.time.LocalDateTime.now()
+        if (!force && mine != null && mine.picks.size > 2 && mine.hour == TopPicks.hourOf(now)) return@withLock
+        val since = System.currentTimeMillis() - 86400000L * 30
+        val played = database.mostPlayedArtists(since, limit = 25).first()
+            .filter { it.artist.isYouTubeArtist }.map { TopPicks.SeedName(it.id, it.artist.name) }
+        val languages = context.dataStore.data.first()[PreferredAudioLanguagesKey].orEmpty().split(",")
+            .map { it.trim() }.filter { it.isNotEmpty() }
+            .map { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH).lowercase() }
+        val taste = TopPicks.LocalTaste(
+            artists = played.ifEmpty { seedArtists(limit = MaxPickedArtists).map { TopPicks.SeedName(it.id, it.name) } },
+            songIds = database.mostPlayedSongs(since, limit = 10).first().map { it.id },
+            hints = languages,
+        )
+        val built = TopPicks.build(homePage.value, taste, mine, listener, now)
+        // Offline only the mood card survives; the last full row is worth more than that.
+        if (built.picks.size <= 2 && mine != null && mine.picks.size > built.picks.size) return@withLock
+        topPicks.value = built.picks
+        TopPicks.write(file, built)
+    }
+
+    /** The songs behind a station card, within the listener's own content filters. */
+    suspend fun topPickSongs(pick: TopPick): List<SongItem> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        TopPicks.queue(pick)
+            .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+            .filterVideoSongs(context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false))
+            .distinctBy { it.id }
+    }
+
     private suspend fun loadNetworkDataPhase() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
@@ -893,6 +935,7 @@ class HomeViewModel(
             launch(Dispatchers.IO) { loadPickedFeed() }
             launch(Dispatchers.IO) {
                 loadHomeAndNewReleases(hideExplicit, hideVideoSongs, hideYoutubeShorts)
+                loadTopPicks(force = isRefreshing.value)
             }
             launch(Dispatchers.IO) {
                 YouTube.explore().onSuccess { page ->

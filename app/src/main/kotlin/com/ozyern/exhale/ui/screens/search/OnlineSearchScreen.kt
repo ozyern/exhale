@@ -7,7 +7,6 @@ package com.ozyern.exhale.ui.screens.search
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.ozyern.exhale.ui.utils.bounceClick
@@ -16,7 +15,6 @@ import com.ozyern.exhale.ui.utils.albumRoute
 import com.ozyern.exhale.ui.utils.artistRoute
 import com.ozyern.exhale.ui.utils.onlinePlaylistRoute
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,14 +34,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.composables.sfsymbols.SfSymbols
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -86,16 +81,12 @@ import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.YouTubeListItem
 import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.utils.listItemShape
-import com.ozyern.exhale.ui.ios.compat.Surface
-import com.music.innertube.utils.YouTubeUrlParser
 import com.ozyern.exhale.ui.menu.YouTubeAlbumMenu
 import com.ozyern.exhale.ui.menu.YouTubeArtistMenu
 import com.ozyern.exhale.ui.menu.YouTubePlaylistMenu
 import com.ozyern.exhale.ui.menu.YouTubeSongMenu
 import com.ozyern.exhale.viewmodels.OnlineSearchSuggestionViewModel
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, FlowPreview::class)
@@ -139,16 +130,7 @@ fun OnlineSearchScreen(
             }
     }
 
-    LaunchedEffect(query) {
-        snapshotFlow { query }.collectLatest {
-            if (YouTubeUrlParser.isYouTubeUrl(it)) {
-                viewModel.query.value = it
-            } else {
-                kotlinx.coroutines.delay(300L)
-                viewModel.query.value = it
-            }
-        }
-    }
+    LaunchedEffect(query) { viewModel.query.value = query }
 
     LazyColumn(
         state = lazyListState,
@@ -171,7 +153,7 @@ fun OnlineSearchScreen(
                     if (viewState.history.isNotEmpty()) {
                         Text(text = stringResource(R.string.clear_recent_searches),
                             style = SfStyle(17.sp, 22.sp, tracking = (-0.51).sp),
-                            color = Color(0xFFFA233A),
+                            color = AppTheme.colorScheme.primary,
                             modifier = Modifier.iosRowPress(onClick = {
                                 viewModel.clearHistory()
                             }))
@@ -185,7 +167,7 @@ fun OnlineSearchScreen(
                     style = AppTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = contentColor,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).animateItem()
+                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp).animateItem()
                 )
             }
         }
@@ -223,7 +205,7 @@ fun OnlineSearchScreen(
                     style = AppTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = contentColor,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp).animateItem()
+                    modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp).animateItem()
                 )
             }
         }
@@ -257,7 +239,7 @@ fun OnlineSearchScreen(
                     style = AppTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = contentColor,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp).animateItem()
+                    modifier = Modifier.padding(start = 20.dp, top = 8.dp).animateItem()
                 )
             }
             item(key = "search_divider_spacer") {

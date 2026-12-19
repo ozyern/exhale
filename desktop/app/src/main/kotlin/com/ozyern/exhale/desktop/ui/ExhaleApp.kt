@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -334,9 +333,13 @@ fun ExhaleApp(player: DesktopPlayer) {
     }
 
     LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { com.ozyern.exhale.desktop.StartupTrace.mark("app shell first frame") }
+    }
+    LaunchedEffect(Unit) {
         // The saved session is checked before Home asks for anything with it: a dead one would fail
         // the whole page.
-        AccountSession.verifySaved()
+        com.ozyern.exhale.desktop.StartupTrace.timed("verify saved session") { AccountSession.verifySaved() }
+        com.ozyern.exhale.desktop.StartupTrace.mark("home feed requested")
         if (DesktopPrefs.onboardingCompleted) reloadHome(force = false)
     }
 
@@ -351,6 +354,29 @@ fun ExhaleApp(player: DesktopPlayer) {
     }
 
     if (discordLogin) DiscordLoginWindow(onClose = { discordLogin = false })
+
+    val setupOpen by com.ozyern.exhale.desktop.ui.setup.SetupLaunch.open.collectAsState()
+    if (setupOpen) {
+        SideEffect {
+            ChromeNav.back = null
+            ChromeNav.sidebarToggle = null
+            ChromeNav.sidebarEnd = 0.dp
+        }
+        // Under the caption too: the setup's ground runs to the top of the window, as Windows' own does.
+        Box(Modifier.fillMaxSize()) {
+            com.ozyern.exhale.desktop.ui.setup.SetupScreen(
+                player = player,
+                // What every source needs before its first request: YouTube's visitor id and language.
+                warmUp = { withContext(Dispatchers.IO) { ContentLocale.ensureVisitorData() } },
+                onDone = {
+                    ChromeNav.lightCaption = false
+                    com.ozyern.exhale.desktop.ui.setup.SetupLaunch.close()
+                    if (DesktopPrefs.onboardingCompleted) reloadHome(force = true)
+                },
+            )
+        }
+        return
+    }
 
     if (onboarding || editingTaste) {
         SideEffect {
@@ -513,6 +539,19 @@ fun ExhaleApp(player: DesktopPlayer) {
                 else -> PlayerPanel.None
             },
         )
+    }
+
+    // Development aid: EXHALE_AUTOPLAY=1 starts the restored queue on launch, and EXHALE_AUTOSKIP=<seconds>
+    // then moves on a song at that interval. Measures playback and memory across track changes without
+    // pressing media keys, which would reach every other player on the PC too.
+    LaunchedEffect(Unit) {
+        if (System.getenv("EXHALE_AUTOPLAY") != "1") return@LaunchedEffect
+        player.togglePlayPause()
+        val every = System.getenv("EXHALE_AUTOSKIP")?.toLongOrNull()?.takeIf { it > 0 } ?: return@LaunchedEffect
+        while (true) {
+            delay(every * 1_000)
+            player.next()
+        }
     }
 
     BenchRunner(

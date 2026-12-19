@@ -1,7 +1,6 @@
 package com.ozyern.exhale.ui.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,14 +13,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,7 +36,6 @@ import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.LyricsProviderViewModel
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 @Composable
 fun LyricsProviderSelector(
@@ -52,28 +49,26 @@ fun LyricsProviderSelector(
         ?.provider
         ?.takeUnless { it == "Unknown" }
 
-    Row(
-        modifier = modifier
-            .clip(ContinuousRoundedRectangle(24.dp))
-            .background(AppTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f))
-            .clickable(onClick = onOpenMenu)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SymbolIcon(symbol = sf("quote.bubble"), contentDescription = null, size = 18.dp)
-        Text(
-            current?.let(LyricsProviderRegistry::getDisplayName)
-                ?: stringResource(R.string.lyrics_choose_provider),
-            style = AppTheme.typography.labelLarge,
-        )
-        SymbolIcon(
-            symbol = sf("chevron.right"),
-            contentDescription = stringResource(R.string.lyrics_choose_provider),
-            size = 16.dp,
-        )
-    }
+    MoreMenuRow(
+        onClick = onOpenMenu,
+        modifier = modifier,
+        icon = { SymbolIcon(symbol = sf("quote.bubble"), contentDescription = null) },
+        trailing = {
+            SymbolIcon(
+                symbol = sf("chevron.right"),
+                contentDescription = null,
+                size = 13.dp,
+                modifier = Modifier.alpha(0.5f),
+            )
+        },
+        label = {
+            Text(
+                current?.let(LyricsProviderRegistry::getDisplayName)
+                    ?: stringResource(R.string.lyrics_choose_provider),
+                maxLines = 2,
+            )
+        },
+    )
 }
 
 @Composable

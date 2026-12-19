@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.settings
@@ -393,6 +392,31 @@ private fun categories(
                         "When one of your sources has the song, play its copy instead of YouTube's stream.",
                         s.preferLossless,
                     ) { v -> update { it.copy(preferLossless = v) } }.withIcon(NavIcons.HighQuality, "prefer_lossless"),
+                    SwitchItem(
+                        "JioSaavn",
+                        "Play JioSaavn's copy of a song when it has one, at up to the bitrate below.",
+                        s.saavnStreaming,
+                    ) { v -> update { it.copy(saavnStreaming = v) } }.withIcon(NavIcons.HighQuality, "saavn_streaming"),
+                    ChoiceItem(
+                        "JioSaavn quality", "The highest bitrate asked for. 320 kbps where the song has it.",
+                        listOf("320" to "320 kbps", "160" to "160 kbps", "96" to "96 kbps"),
+                        s.saavnMaxKbps.toString(),
+                    ) { v -> update { it.copy(saavnMaxKbps = v.toInt()) } }.withIcon(NavIcons.HighQuality, "saavn_max_kbps"),
+                    SwitchItem(
+                        "YouTube when JioSaavn hasn't got it",
+                        "Off: a song JioSaavn doesn't have won't play from YouTube instead.",
+                        s.saavnFallbackToYouTube,
+                    ) { v -> update { it.copy(saavnFallbackToYouTube = v) } }.withIcon(NavIcons.HighQuality, "saavn_fallback_youtube"),
+                    ChoiceItem(
+                        "Source order", "Where a song is looked for first.",
+                        listOf(
+                            "LOSSLESS,SAAVN,YOUTUBE" to "Lossless → JioSaavn → YouTube",
+                            "SAAVN,LOSSLESS,YOUTUBE" to "JioSaavn → Lossless → YouTube",
+                            "LOSSLESS,YOUTUBE,SAAVN" to "Lossless → YouTube → JioSaavn",
+                            "YOUTUBE,LOSSLESS,SAAVN" to "YouTube → Lossless → JioSaavn",
+                        ),
+                        s.sourceOrder,
+                    ) { v -> update { it.copy(sourceOrder = v) } }.withIcon(NavIcons.HighQuality, "source_order"),
                 ),
             ),
             Group(
@@ -519,6 +543,9 @@ private fun categories(
                 "Your music",
                 listOf(
                     ActionItem("Your Music Taste", "${DesktopPrefs.languages.size} languages · ${DesktopPrefs.artists.value.size} artists", "Edit", onClick = onEditTaste).withIcon(NavIcons.Taste),
+                    ActionItem("Run setup again", "Sources, sound, look and Exhale Connect, as on first start", "Open") {
+                        com.ozyern.exhale.desktop.ui.setup.SetupLaunch.reopen()
+                    }.withIcon(NavIcons.Taste),
                     ChoiceItem("Content language", "What YouTube is told you speak.", listOf("AUTO" to "Match Your Music Taste") + ContentLanguages, s.contentLanguage) { v ->
                         update { it.copy(contentLanguage = v) }
                         ContentLocale.apply()

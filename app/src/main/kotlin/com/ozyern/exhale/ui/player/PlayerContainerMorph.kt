@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -25,12 +26,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
-import com.ozyern.exhale.ui.component.PLAYER_CONTENT_APPEAR_END
 import com.ozyern.exhale.ui.component.PLAYER_CONTENT_APPEAR_START
-import com.ozyern.exhale.ui.component.PLAYER_LAYER_HANDOFF_PROGRESS
 import com.ozyern.exhale.ui.component.PLAYER_MINI_FADE_END
 
 /**
@@ -130,13 +127,12 @@ fun PlayerContainerMorphOverlay(
             .drawWithCache {
                 val clipPath = Path()
                 val shadowLayer = obtainGraphicsLayer()
+                val playerFade = Paint()
                 // Both pill-side rects frozen for the flight, like the artwork's ends: the
                 // pill's own stretch and the bar's inline/expanded resize move the live rect
                 // mid-gesture, which walked the card's source edge away from the flying cover.
                 var flightMini: Rect? = null
                 var flightControls: Rect? = null
-                var flightMiniArt: MorphArtTarget? = null
-                var flightPageArt: Rect? = null
                 // The sheet's first draw marks it ready; avoid forcing repeated full-frame redraws.
                 onDrawBehind {
                     val fraction = progress().coerceIn(0f, 1f)
@@ -145,15 +141,11 @@ fun PlayerContainerMorphOverlay(
                     if ((fraction <= 0f && !landing) || fraction >= 1f || !PlayerMorph.sharedLayersReady) {
                         flightMini = null
                         flightControls = null
-                        flightMiniArt = null
-                        flightPageArt = null
                         return@onDrawBehind
                     }
                     if (flightMini == null) {
                         flightMini = miniContainerSlot.value
                         flightControls = miniPlayerControlsRect
-                        flightMiniArt = miniArtworkSlot.value
-                        flightPageArt = fullArtworkSlot.value?.rect
                     }
                     // Opening: the frozen source (the pill stretches under the finger). Closing:
                     // the LIVE pill, so the card lands exactly on the size the pill has now -- a
@@ -173,24 +165,6 @@ fun PlayerContainerMorphOverlay(
                     // overlay's own size. Nothing to register at that end, nothing to go
                     // stale.
                     val full = Rect(0f, 0f, size.width, size.height)
-                    if (PlayerMorph.pageCard && !landing) {
-                        val miniArt = (if (PlayerMorph.targetOpen) flightMiniArt else miniArtworkSlot.value ?: flightMiniArt)
-                        val pageArt = flightPageArt
-                        if (miniArt != null && pageArt != null && drawPageCard(
-                                fraction = fraction,
-                                mini = mini,
-                                miniArt = miniArt,
-                                pageArt = pageArt,
-                                miniLayer = miniLayer,
-                                fullBackgroundLayer = fullBackgroundLayer,
-                                fullContentLayer = fullContentLayer,
-                                expandedRadiusPx = expandedCornerRadius.toPx(),
-                                clipPath = clipPath,
-                            )
-                        ) {
-                            return@onDrawBehind
-                        }
-                    }
                     if (PlayerMorph.rise && !landing) {
                         drawRise(
                             fraction = fraction,
@@ -198,6 +172,7 @@ fun PlayerContainerMorphOverlay(
                             miniLayer = miniLayer,
                             fullBackgroundLayer = fullBackgroundLayer,
                             fullContentLayer = fullContentLayer,
+                            fade = playerFade,
                         )
                         return@onDrawBehind
                     }
@@ -324,17 +299,21 @@ internal fun riseSheetTop(screenHeight: Float, fraction: Float): Float =
     screenHeight * (1f - sanitizedProgress(fraction))
 
 /**
- * The player's opacity while it docks: the whole of it, ground and all, gets out of the way a
- * little ahead of the artwork, so the cover lands on the bar rather than on a ghost of the player.
+ * The whole player's opacity while it docks, ground and controls as one. It runs a little ahead of the
+ * cover, so the cover lands on the bar rather than on a ghost of the player.
  */
 internal fun riseAlpha(fraction: Float): Float =
     ((sanitizedProgress(fraction) - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f)
 
 private const val DOCK_FADE_LEAD = 0.15f
 
+/** The dim over the page behind a fully open player; as deep as the player is open. */
+private const val DOCK_SCRIM = 0.32f
+
 /**
- * The dock: the mini player stays where it is, whole, under the sheet; the player slides up over it
- * at its own size, fading in; the artwork travels on its own above both ([PlayerArtworkMorphOverlay]).
+ * The dock: the mini player stays in its place under the sheet, giving a little under the finger that
+ * pulls it; the player slides over it at its own size, fading as one; the artwork travels on its own
+ * above both ([PlayerArtworkMorphOverlay]).
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     fraction: Float,
@@ -342,20 +321,23 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     miniLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     fullBackgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     fullContentLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    fade: Paint,
 ) {
-    // The bar, as it is: its glass and its words. Its cover stands aside for the travelling one.
-    drawDockedMini(mini, miniLayer)
-    // Ground and all, as the reference does: the whole player clears out of the way a little ahead
-    // of the artwork, so the cover lands on the bar rather than on a ghost of the player.
+    drawDockedMini(mini.translate(0f, -PlayerMorph.pullLift), miniLayer)
+    drawRect(Color.Black, alpha = DOCK_SCRIM * fraction)
     val alpha = riseAlpha(fraction)
     if (alpha <= 0f) return
+    fullBackgroundLayer.alpha = 1f
+    fullBackgroundLayer.renderEffect = null
+    fullContentLayer.alpha = 1f
+    fullContentLayer.renderEffect = null
     translate(top = riseSheetTop(size.height, fraction)) {
-        fullBackgroundLayer.alpha = alpha
-        fullBackgroundLayer.renderEffect = null
+        val canvas = drawContext.canvas
+        fade.alpha = alpha
+        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), fade)
         drawLayer(fullBackgroundLayer)
-        fullContentLayer.alpha = alpha
-        fullContentLayer.renderEffect = null
         drawLayer(fullContentLayer)
+        canvas.restore()
     }
 }
 
@@ -376,63 +358,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDockedMini(
             drawLayer(miniLayer)
         }
     }
-}
-
-/**
- * Lyrics or queue ([PlayerMorph.pageCard]): the whole page, ground and all, travels as one card
- * between the mini player's cover and its resting place. It is scaled about its top-left corner so
- * that the page's own header artwork ([pageArt]) sits exactly on the mini cover ([miniArt]) at the
- * closed end. The card reaches its full size ahead of its position, so on the way down it slides
- * away first and only shrinks into the cover at the end, and it fades by the same curve so it
- * dissolves into the cover rather than covering it. Returns false when the ends cannot be used,
- * and the caller falls back to the usual morph.
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPageCard(
-    fraction: Float,
-    mini: Rect,
-    miniArt: MorphArtTarget,
-    pageArt: Rect,
-    miniLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
-    fullBackgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
-    fullContentLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
-    expandedRadiusPx: Float,
-    clipPath: Path,
-): Boolean {
-    val from = miniArt.rect
-    if (from.width <= 0f || from.height <= 0f || pageArt.width <= 0f || pageArt.height <= 0f) return false
-    val t = sanitizedProgress(fraction)
-    val grow = pageCardGrow(t)
-
-    drawDockedMini(mini, miniLayer)
-    if (grow <= 0f) return true
-
-    val scale = lerp(from.width / pageArt.width, 1f, grow)
-    val left = lerp(from.left, pageArt.left, t) - pageArt.left * scale
-    val top = lerp(from.top, pageArt.top, t) - pageArt.top * scale
-    val card = Rect(left, top, left + size.width * scale, top + size.height * scale)
-    val radius = lerp(miniArt.radiusPx, expandedRadiusPx, grow)
-
-    clipPath.reset()
-    clipPath.addRoundRect(RoundRect(card, CornerRadius(radius, radius)))
-    clipPath(clipPath) {
-        translate(left = left, top = top) {
-            scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero) {
-                fullBackgroundLayer.alpha = grow
-                fullBackgroundLayer.renderEffect = null
-                drawLayer(fullBackgroundLayer)
-                fullContentLayer.alpha = grow
-                fullContentLayer.renderEffect = null
-                drawLayer(fullContentLayer)
-            }
-        }
-    }
-    return true
-}
-
-/** How far the page card has grown out of the mini cover at progress [t]: ease-out, 0..1. */
-internal fun pageCardGrow(t: Float): Float {
-    val rest = 1f - t.coerceIn(0f, 1f)
-    return 1f - rest * rest
 }
 
 /** How much the landing pill flattens at the bottom of its dip, and widens with it. */

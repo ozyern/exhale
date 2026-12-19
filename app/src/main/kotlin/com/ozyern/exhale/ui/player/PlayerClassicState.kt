@@ -9,14 +9,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.MutableFloatState
 import com.ozyern.exhale.playback.PlayerConnection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +44,8 @@ class SleepTimerState(
     val enabled: Boolean,
     val timeLeft: State<Long>,
     val showDialog: MutableState<Boolean>,
-    val value: MutableFloatState,
+    /** Songs still to finish, when the timer counts songs; 0 otherwise. */
+    val songsLeft: Int,
 )
 
 @Composable
@@ -75,33 +74,19 @@ fun rememberSleepTimerState(playerConnection: PlayerConnection): SleepTimerState
     }
 
     val showDialog = remember { mutableStateOf(false) }
-    val value = remember { mutableFloatStateOf(30f) }
-    return SleepTimerState(sleepTimerEnabled, timeLeft, showDialog, value)
+    return SleepTimerState(sleepTimerEnabled, timeLeft, showDialog, playerConnection.service.sleepTimer.songsLeft)
 }
 
 /** Time left to show beside the "Sleep timer" menu row, or null while no timer runs. */
 val SleepTimerState.menuLabel: String?
-    get() = if (enabled) com.ozyern.exhale.utils.makeTimeString(timeLeft.value.coerceAtLeast(0)) else null
+    get() = if (enabled && songsLeft > 1) songsLeft.toString() else if (enabled) com.ozyern.exhale.utils.makeTimeString(timeLeft.value.coerceAtLeast(0)) else null
 
 /** The dialog that starts a sleep timer; renders nothing while [SleepTimerState.showDialog] is false. */
 @Composable
 fun SleepTimerDialogHost(playerConnection: PlayerConnection, state: SleepTimerState) {
     var showSleepTimerDialog by state.showDialog
-    var sleepTimerValue by state.value
     if (showSleepTimerDialog) {
-        SleepTimerDialog(
-            sleepTimerValue = sleepTimerValue,
-            onSleepTimerValueChange = { sleepTimerValue = it },
-            onConfirm = { minutes ->
-                showSleepTimerDialog = false
-                playerConnection.service.sleepTimer.start(minutes)
-            },
-            onEndOfSong = {
-                showSleepTimerDialog = false
-                playerConnection.service.sleepTimer.start(-1)
-            },
-            onDismiss = { showSleepTimerDialog = false },
-        )
+        SleepTimerDialog(playerConnection.service.sleepTimer, onDismiss = { showSleepTimerDialog = false })
     }
 }
 

@@ -31,10 +31,13 @@ fun IosTheme(
     accent: Color = Color.Unspecified,
     typography: IosTypography = iosTypography(),
     backdrop: Backdrop? = LocalIosBackdrop.current,
+    /** A theme's whole palette, in place of the one [darkTheme] and [accent] make. */
+    palette: IosColors? = null,
     content: @Composable () -> Unit,
 ) {
-    val colors = remember(darkTheme, accent) {
+    val colors = remember(darkTheme, accent, palette) {
         when {
+            palette != null -> palette
             darkTheme && accent != Color.Unspecified -> darkIosColors(accent)
             darkTheme -> darkIosColors()
             accent != Color.Unspecified -> lightIosColors(accent)

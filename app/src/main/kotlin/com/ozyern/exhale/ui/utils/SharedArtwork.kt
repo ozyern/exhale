@@ -255,8 +255,12 @@ fun youtubeBrowseRoute(browseId: String, params: String?): String = buildString 
     params?.let { append("?params=").append(Uri.encode(it)) }
 }
 
+/** About's release card and the Software update page it opens into. */
+const val UpdateMorphId = "exhale-release"
+
 private val MorphRoutePrefixes =
     listOf(
+        "update",
         "album/",
         "artist/",
         "online_playlist/",

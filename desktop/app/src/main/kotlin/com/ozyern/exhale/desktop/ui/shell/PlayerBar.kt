@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
@@ -111,7 +110,7 @@ fun PlayerBar(
             .volumeWheel(player)
             // Frosted as the Music app's capsule is: covers passing under it smear to their colours. At 56 dp
             // (14 of real blur) they showed through nearly sharp.
-            .liquidGlass(shape, backdrop, role = com.ozyern.exhale.designsystem.glass.GlassRole.Sheet)
+            .liquidGlass(shape, backdrop, tintAlpha = 0.34f, blurRadius = 128.dp)
             // The same hairline rim as the sidebar's glass, so the two read as one material.
             .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))), shape)
             .padding(horizontal = 12.dp),

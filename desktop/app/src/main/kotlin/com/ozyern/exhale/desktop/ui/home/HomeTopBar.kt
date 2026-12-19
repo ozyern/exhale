@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.home
@@ -105,7 +104,7 @@ fun GlassIconButton(
                 scaleY = scale
             }
             .then(
-                if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, role = com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
+                if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, tintAlpha = 0.42f, blurRadius = 56.dp)
                 else Modifier.glassPlate(CircleShape, base = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)),
             )
             .clip(CircleShape)

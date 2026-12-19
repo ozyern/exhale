@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.component.glass.specularRim
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -155,7 +156,7 @@ fun GlassCircleButton(
     )
 
     val backgroundModifier = if (useGlass) {
-        Modifier.pageChromeGlass(GlassCircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
+        Modifier.pageChromeGlass(GlassCircleShape, glow = false)
     } else if (!forceFlat && hazeState != null) {
         Modifier
             .clip(GlassCircleShape)
@@ -193,8 +194,7 @@ fun GlassCircleButton(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 role = Role.Button,
-                // No Material ripple: the elastic stretch and its glow are the press feedback.
-                indication = null,
+                indication = ripple(bounded = false, radius = size / 2),
                 interactionSource = interactionSource,
             )
             .then(elasticStretch.modifier)
@@ -247,27 +247,16 @@ fun ContrastCircleButton(
         modifier = modifier
             .graphicsLayer(elasticStretchLayerBlock(elasticStretch))
             .size(size)
-            .then(
-                // Unfilled, the shared liquid glass (lens, tilt-lit rim, bevel) over the page's own
-                // colour; the flat veil only where glass can't render.
-                if (!filled && isGlassAllowed()) {
-                    Modifier.pageChromeGlass(GlassCircleShape, com.ozyern.exhale.designsystem.glass.GlassRole.Chip)
-                        .clip(GlassCircleShape)
-                } else {
-                    Modifier
-                        .chromeShadow(GlassCircleShape)
-                        .clip(GlassCircleShape)
-                        .background(bg)
-                        .then(if (filled) Modifier else Modifier.border(1.dp, onTint.copy(alpha = 0.10f), GlassCircleShape))
-                }
-            )
+            .chromeShadow(GlassCircleShape)
+            .clip(GlassCircleShape)
+            .background(bg)
+            .then(if (filled) Modifier else Modifier.specularRim(GlassCircleShape, strength = 0.35f))
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
                 onLongClick = onLongClick,
                 role = Role.Button,
-                // No Material ripple: the elastic stretch and its glow are the press feedback.
-                indication = null,
+                indication = ripple(bounded = false, radius = size / 2),
                 interactionSource = interactionSource,
             )
             .then(elasticStretch.modifier)

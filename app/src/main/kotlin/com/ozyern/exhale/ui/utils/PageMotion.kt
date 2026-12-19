@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.utils
@@ -35,7 +34,7 @@ object PageMotion {
         isTabSwap(from, to) -> EnterTransition.None
         // The card brings the page in itself.
         grows(to) -> EnterTransition.None
-        else -> fadeIn(tween(FadeMillis))
+        else -> fadeIn(ExhaleMotion.crisp())
     }
 
     fun exit(from: String?, to: String?): ExitTransition {
@@ -48,7 +47,7 @@ object PageMotion {
         isTabSwap(from, to) -> ExitTransition.None
         // The page the card grows over dims behind it.
         grows(to) -> fadeOut(tween(ContainerMillis), targetAlpha = ContainerDim)
-        else -> fadeOut(tween(FadeMillis))
+        else -> fadeOut(ExhaleMotion.crisp())
     }
 
     /** [closing] is the back-stack id of the page being popped. */
@@ -56,7 +55,7 @@ object PageMotion {
         isTabSwap(from, to) -> EnterTransition.None
         isMorphRoute(from) && ContainerReturn.targetFor(closing) != null -> fadeIn(tween(ContainerMillis), initialAlpha = ContainerDim)
         grows(from) -> fadeIn(tween(ContainerMillis), initialAlpha = ContainerDim)
-        else -> fadeIn(tween(FadeMillis))
+        else -> fadeIn(ExhaleMotion.crisp())
     }
 
     /**
@@ -71,7 +70,7 @@ object PageMotion {
             ContainerReturn.closingEntry = closing
             fadeOut(tween(ContainerMillis), targetAlpha = 0.999f)
         }
-        else -> fadeOut(tween(FadeMillis))
+        else -> fadeOut(ExhaleMotion.crisp())
     }
 
     /** How dark the page under a growing card gets; the blur behind it does the rest (ContainerTransform). */

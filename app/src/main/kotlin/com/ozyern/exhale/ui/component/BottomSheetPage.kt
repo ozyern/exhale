@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.ui.component
 
-import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseIn
@@ -146,12 +145,12 @@ fun BottomSheetPage(
                                 .fillMaxHeight(0.88f)
                                 .then(
                                     if (isGlassAllowed()) {
-                                        // The shared material: light tint, rim, adaptive labels, tiers.
-                                        Modifier.exhaleGlass(
+                                        val config = LocalGlassEffectConfig.current
+                                        Modifier.liquidGlass(
+                                            config = config,
                                             shape = ContinuousRoundedRectangle(28.dp),
-                                            role = com.ozyern.exhale.designsystem.glass.GlassRole.Sheet,
-                                            backdrop = LocalAppBackdrop.current,
-                                            name = "bottom-sheet-page",
+                                            blurRadiusDp = if (liquidGlassPlayerMode) 12f else config.blurRadius,
+                                            highlightAlpha = 0.16f,
                                         )
                                     } else {
                                         Modifier.background(resolvedContainerColor, ContinuousRoundedRectangle(28.dp))

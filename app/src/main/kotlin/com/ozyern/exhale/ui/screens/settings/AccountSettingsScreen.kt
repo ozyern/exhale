@@ -9,9 +9,7 @@ import com.ozyern.exhale.ui.ios.compat.AppTheme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -392,48 +390,20 @@ fun AccountSettingsScreen(
                 onDismiss = { showLogoutDialog = false },
                 title = { Text(stringResource(R.string.logout_dialog_title)) },
                 buttons = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
-                        ToggleButton(
-                            checked = false,
-                            onCheckedChange = { showLogoutDialog = false },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
-
-                        ToggleButton(
-                            checked = false,
-                            onCheckedChange = {
-                                accountSettingsViewModel.logoutAndClearSyncedContent(context, onInnerTubeCookieChange)
-                                showLogoutDialog = false
-                            },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                            colors = ToggleButtonDefaults.toggleButtonColors(
-                                contentColor = AppTheme.colorScheme.error
-                            )
-                        ) {
-                            Text(stringResource(R.string.logout_clear_data))
-                        }
-
-                        // Keep Data button (Primary OK)
-                        ToggleButton(
-                            checked = true,
-                            onCheckedChange = {
-                                accountSettingsViewModel.logoutKeepData(context, onInnerTubeCookieChange)
-                                showLogoutDialog = false
-                                navController.navigateUp()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        ) {
-                            Text(stringResource(R.string.logout_keep_data))
-                        }
-                    }
+                    TextButton(onClick = { showLogoutDialog = false }) { Text(stringResource(android.R.string.cancel)) }
+                    TextButton(
+                        onClick = {
+                            accountSettingsViewModel.logoutAndClearSyncedContent(context, onInnerTubeCookieChange)
+                            showLogoutDialog = false
+                        },
+                    ) { Text(stringResource(R.string.logout_clear_data)) }
+                    TextButton(
+                        onClick = {
+                            accountSettingsViewModel.logoutKeepData(context, onInnerTubeCookieChange)
+                            showLogoutDialog = false
+                            navController.navigateUp()
+                        },
+                    ) { Text(stringResource(R.string.logout_keep_data)) }
                 }
             ) {
                 Text(

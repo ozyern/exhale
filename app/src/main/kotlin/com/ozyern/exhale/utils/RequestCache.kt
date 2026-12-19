@@ -67,14 +67,27 @@ class RequestCache<T : Any>(private val maxSize: Int, private val ttlMs: Long) {
 
 /** Process-wide caches for pages that are slow to fetch and often revisited. */
 object PageCaches {
-    fun prefetchSearch(query: String) = searchSummaries.prefetch(query) {
-        com.music.innertube.YouTube.searchSummary(query).getOrNull()
+    /** The two lists every search opens on. */
+    fun prefetchSearch(query: String) {
+        searchSummaries.prefetch(query) { com.music.innertube.YouTube.searchSummary(query).getOrNull() }
+        searchResults.prefetch(songsKey(query)) {
+            com.music.innertube.YouTube.search(query, com.music.innertube.SearchFilter.FILTER_SONG, anonymous = true).getOrNull()
+        }
     }
+
+    fun forgetSearch(query: String) {
+        searchSummaries.remove(query)
+        searchResults.remove(songsKey(query))
+        saavnSongs.remove(query)
+    }
+
+    fun songsKey(query: String) = "$query|${com.music.innertube.SearchFilter.FILTER_SONG.value}"
 
     private const val TtlMs = 10 * 60 * 1000L
     val artistPages = RequestCache<com.music.innertube.pages.ArtistPage>(maxSize = 16, ttlMs = TtlMs)
     val searchSummaries = RequestCache<com.music.innertube.pages.SearchSummaryPage>(maxSize = 16, ttlMs = TtlMs)
     val searchResults = RequestCache<com.music.innertube.pages.SearchResult>(maxSize = 32, ttlMs = TtlMs)
+    val saavnSongs = RequestCache<List<com.music.jiosaavn.RawSongItem>>(maxSize = 16, ttlMs = TtlMs)
 }
 
 /** Opens online search results, starting the request before the screen exists. */

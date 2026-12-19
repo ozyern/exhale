@@ -25,7 +25,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TopAppBar
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.ozyern.exhale.ui.component.LocalAppBackdrop
+import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
+import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,156 +101,160 @@ fun LoginScreen(
 
     // Keep Chromium's hardware surface out of Haze captures; repeated capture can blank or
     // flicker the sign-in page.
-    Column(
-        modifier = Modifier.fillMaxSize().background(AppTheme.colorScheme.background),
-    ) {
-        FrostedTopBar(
-            title = stringResource(R.string.login),
-            titleAlpha = 1f,
-            onBack = navController::navigateUp,
-            onBackLongClick = navController::backToMain,
-        )
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
-            factory = { webViewContext ->
-                WebView(webViewContext).apply {
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-                            loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
+    // The bar's glass reads this plain sheet and not the app's own capture: that one comes back on
+    // while this page is still sliding out, with the bar inside it, and a layer that contains
+    // itself overflows the render thread.
+    val sheet = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize().layerBackdrop(sheet).background(AppTheme.colorScheme.background))
+    CompositionLocalProvider(LocalAppBackdrop provides sheet) {
+        Column(Modifier.fillMaxSize()) {
+            FrostedTopBar(
+                title = stringResource(R.string.login),
+                titleAlpha = 1f,
+                onBack = navController::navigateUp,
+                onBackLongClick = navController::backToMain,
+            )
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+                factory = { webViewContext ->
+                    WebView(webViewContext).apply {
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String?) {
+                                loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
+                                loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
 
-                            if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
-                                val cookie = CookieManager.getInstance().getCookie(url) ?: return
-                                // Guest pages can set visitor cookies, so require an authenticated account.
-                                if (!cookie.hasYouTubeAccountSession()) return
-                                hasCompletedLogin = true
+                                if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
+                                    val cookie = CookieManager.getInstance().getCookie(url) ?: return
+                                    // Guest pages can set visitor cookies, so require an authenticated account.
+                                    if (!cookie.hasYouTubeAccountSession()) return
+                                    hasCompletedLogin = true
 
-                                coroutineScope.launch {
-                                    // Wait for bridge values instead of a fixed delay; missing values break later requests.
-                                    var waitedMs = 0
-                                    while (liveVisitorData.get().isBlank() && waitedMs < 5000) {
-                                        delay(100)
-                                        waitedMs += 100
-                                    }
-                                    val newVisitorData = liveVisitorData.get()
-                                    if (newVisitorData.isBlank()) {
-                                        Timber.e("Login: visitorData never arrived — aborting instead of storing a blank session")
-                                        hasCompletedLogin = false
-                                        return@launch
-                                    }
+                                    coroutineScope.launch {
+                                        // Wait for bridge values instead of a fixed delay; missing values break later requests.
+                                        var waitedMs = 0
+                                        while (liveVisitorData.get().isBlank() && waitedMs < 5000) {
+                                            delay(100)
+                                            waitedMs += 100
+                                        }
+                                        val newVisitorData = liveVisitorData.get()
+                                        if (newVisitorData.isBlank()) {
+                                            Timber.e("Login: visitorData never arrived — aborting instead of storing a blank session")
+                                            hasCompletedLogin = false
+                                            return@launch
+                                        }
 
-                                    innerTubeCookie = cookie
+                                        innerTubeCookie = cookie
 
-                                    YouTube.cookie = cookie
-                                    YouTube.dataSyncId = liveDataSyncId.get().ifBlank { null }
-                                    YouTube.visitorData = newVisitorData
+                                        YouTube.cookie = cookie
+                                        YouTube.dataSyncId = liveDataSyncId.get().ifBlank { null }
+                                        YouTube.visitorData = newVisitorData
 
-                                    Timber.d("Login: YouTube object initialized, validating...")
+                                        Timber.d("Login: YouTube object initialized, validating...")
 
-                                    // Use channel lookup because some accounts lack accountInfo's required renderer.
-                                    // An empty channel list is valid; only a request or parse failure rejects login.
-                                    YouTube.getAccountChannels().mapCatching { raw ->
-                                        raw.mapNotNull { c ->
-                                            c.dataSyncId?.let { id ->
-                                                SavedAccount(id, c.name, c.channelHandle, c.thumbnailUrl)
+                                        // Use channel lookup because some accounts lack accountInfo's required renderer.
+                                        // An empty channel list is valid; only a request or parse failure rejects login.
+                                        YouTube.getAccountChannels().mapCatching { raw ->
+                                            raw.mapNotNull { c ->
+                                                c.dataSyncId?.let { id ->
+                                                    SavedAccount(id, c.name, c.channelHandle, c.thumbnailUrl)
+                                                }
                                             }
-                                        }
-                                    }.onSuccess { channels ->
-                                        webViewRef.value?.apply {
-                                            stopLoading()
-                                            clearHistory()
-                                            clearCache(true)
-                                            clearFormData()
-                                        }
-
-                                        if (channels.size > 1) {
-                                            Timber.d("Login: ${channels.size} channels on this account, showing picker")
-                                            PendingChannelLogin.cookie = cookie
-                                            PendingChannelLogin.visitorData = newVisitorData
-                                            PendingChannelLogin.channels = channels
-                                            navController.navigate("channel_picker") {
-                                                popUpTo("login") { inclusive = true }
+                                        }.onSuccess { channels ->
+                                            webViewRef.value?.apply {
+                                                stopLoading()
+                                                clearHistory()
+                                                clearCache(true)
+                                                clearFormData()
                                             }
-                                        } else {
-                                            Timber.d("Login: single channel, restarting app...")
-                                            // Prefer the login-page identity; use endpoint data only if it is blank.
-                                            accountSettingsViewModel.applyChannelAndRestart(
-                                                context = context,
-                                                cookie = cookie,
-                                                visitorData = newVisitorData,
-                                                chosenDataSyncId = liveDataSyncId.get()
-                                                    .ifBlank { channels.firstOrNull()?.dataSyncId.orEmpty() },
-                                                allChannels = channels,
-                                            )
-                                        }
-                                    }.onFailure {
-                                        Timber.e(it, "Login: Authentication validation failed")
-                                        hasCompletedLogin = false // Allow retry
-                                        reportException(it)
-                                        // Resetting this flag won't rerun onPageFinished; reload to retry validation.
-                                        val attempt = validationAttempts.incrementAndGet()
-                                        if (attempt <= 3) {
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                context.getString(R.string.login_validation_failed_retrying),
-                                                android.widget.Toast.LENGTH_SHORT
-                                            ).show()
-                                            webViewRef.value?.reload()
-                                        } else {
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                context.getString(R.string.login_validation_failed_final),
-                                                android.widget.Toast.LENGTH_LONG
-                                            ).show()
+
+                                            if (channels.size > 1) {
+                                                Timber.d("Login: ${channels.size} channels on this account, showing picker")
+                                                PendingChannelLogin.cookie = cookie
+                                                PendingChannelLogin.visitorData = newVisitorData
+                                                PendingChannelLogin.channels = channels
+                                                navController.navigate("channel_picker") {
+                                                    popUpTo("login") { inclusive = true }
+                                                }
+                                            } else {
+                                                Timber.d("Login: single channel, restarting app...")
+                                                // Prefer the login-page identity; use endpoint data only if it is blank.
+                                                accountSettingsViewModel.applyChannelAndRestart(
+                                                    context = context,
+                                                    cookie = cookie,
+                                                    visitorData = newVisitorData,
+                                                    chosenDataSyncId = liveDataSyncId.get()
+                                                        .ifBlank { channels.firstOrNull()?.dataSyncId.orEmpty() },
+                                                    allChannels = channels,
+                                                )
+                                            }
+                                        }.onFailure {
+                                            Timber.e(it, "Login: Authentication validation failed")
+                                            hasCompletedLogin = false // Allow retry
+                                            reportException(it)
+                                            // Resetting this flag won't rerun onPageFinished; reload to retry validation.
+                                            val attempt = validationAttempts.incrementAndGet()
+                                            if (attempt <= 3) {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.login_validation_failed_retrying),
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                                webViewRef.value?.reload()
+                                            } else {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.login_validation_failed_final),
+                                                    android.widget.Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    settings.apply {
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        setSupportZoom(true)
-                        builtInZoomControls = true
-                        displayZoomControls = false
-                        // Remove WebView identifiers used by Google sign-in checks.
-                        userAgentString = userAgentString.replace("; wv", "")
-                    }
-                    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-                        // Empty allow-list: no origin (accounts.google.com included) gets the
-                        // X-Requested-With header at all.
-                        WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
-                    }
-                    addJavascriptInterface(object {
-                        @JavascriptInterface
-                        fun onRetrieveVisitorData(newVisitorData: String?) {
-                            if (!newVisitorData.isNullOrBlank() && newVisitorData != "null") {
-                                // Decode bridge values before sending them in authenticated requests.
-                                val decoded = android.net.Uri.decode(newVisitorData)
-                                liveVisitorData.set(decoded)
-                                visitorData = decoded
-                            }
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            setSupportZoom(true)
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            // Remove WebView identifiers used by Google sign-in checks.
+                            userAgentString = userAgentString.replace("; wv", "")
                         }
-                        @JavascriptInterface
-                        fun onRetrieveDataSyncId(newDataSyncId: String?) {
-                            // Preserve the `||` suffix because it identifies alternate channels.
-                            if (!newDataSyncId.isNullOrBlank() && newDataSyncId != "null") {
-                                val decoded = android.net.Uri.decode(newDataSyncId)
-                                liveDataSyncId.set(decoded)
-                                dataSyncId = decoded
-                            }
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                            // Empty allow-list: no origin (accounts.google.com included) gets the
+                            // X-Requested-With header at all.
+                            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
                         }
-                    }, "Android")
-                    webViewRef.value = this
-                    loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
+                        addJavascriptInterface(object {
+                            @JavascriptInterface
+                            fun onRetrieveVisitorData(newVisitorData: String?) {
+                                if (!newVisitorData.isNullOrBlank() && newVisitorData != "null") {
+                                    // Decode bridge values before sending them in authenticated requests.
+                                    val decoded = android.net.Uri.decode(newVisitorData)
+                                    liveVisitorData.set(decoded)
+                                    visitorData = decoded
+                                }
+                            }
+                            @JavascriptInterface
+                            fun onRetrieveDataSyncId(newDataSyncId: String?) {
+                                // Preserve the `||` suffix because it identifies alternate channels.
+                                if (!newDataSyncId.isNullOrBlank() && newDataSyncId != "null") {
+                                    val decoded = android.net.Uri.decode(newDataSyncId)
+                                    liveDataSyncId.set(decoded)
+                                    dataSyncId = decoded
+                                }
+                            }
+                        }, "Android")
+                        webViewRef.value = this
+                        loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
+                    }
                 }
-            }
-        )
-
+            )
+        }
     }
 
     BackHandler(enabled = webViewRef.value?.canGoBack() == true) {

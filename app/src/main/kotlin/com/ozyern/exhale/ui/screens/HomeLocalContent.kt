@@ -283,7 +283,7 @@ internal fun LazyListScope.localSongShelf(
     }
     item(key = key, contentType = "hero_rail") {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp).plusStart(deps.sideInset),
+            contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
         ) {

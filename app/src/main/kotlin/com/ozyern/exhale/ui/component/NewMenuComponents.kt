@@ -6,8 +6,6 @@
 package com.ozyern.exhale.ui.component
 
 import com.ozyern.exhale.ui.utils.MenuItemChrome
-import com.ozyern.exhale.ui.utils.MenuIconChrome
-import com.ozyern.exhale.ui.utils.additiveChrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -72,33 +70,25 @@ fun NewActionGrid(
     compact: Boolean = false,
 ) {
     if (actions.isEmpty()) return
+    if (LocalInMenuPanel.current) {
+        // On the floating menu an action is a row like any other; the grid's own padding goes too.
+        actions.forEach { ActionRow(it) }
+        return
+    }
     val colors = IosTheme.colors
-    // Inside the menu panel the quick actions sit bare on the panel (iOS 27 clip).
-    val inPanel = LocalInMenuPanel.current
-    // The panel drops the hairline, so the gap itself has to separate the icons.
-    val gap = if (inPanel) 12.dp else 0.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        // The floating menu panel is ~250dp inside: at the sheet's 120dp minimum only one action
-        // fits per row and they stack, so the panel takes three across.
-        val minCell = when {
-            compact -> MenuActionCompactCellWidth
-            inPanel -> MenuActionPanelCellWidth
-            else -> MenuActionMinCellWidth
-        }
-        val columnCount = menuActionColumnCount(maxWidth, minCell, gap, columns)
-        Column(verticalArrangement = Arrangement.spacedBy(if (inPanel) 12.dp else 8.dp)) {
+        val minCell = if (compact) MenuActionCompactCellWidth else MenuActionMinCellWidth
+        val columnCount = menuActionColumnCount(maxWidth, minCell, 0.dp, columns)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             actions.chunked(columnCount).forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().then(
-                        if (inPanel) Modifier else Modifier.clip(ContinuousCapsule())
-                            .background(colors.secondarySystemGroupedBackground),
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    modifier = Modifier.fillMaxWidth().clip(ContinuousCapsule())
+                        .background(colors.secondarySystemGroupedBackground),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     row.forEachIndexed { index, action ->
-                        if (index > 0 && !inPanel) {
+                        if (index > 0) {
                             Box(Modifier.width(IosMetrics.SeparatorThickness).height(36.dp).background(colors.separator))
                         }
                         ActionSegment(action, Modifier.weight(1f), compact)
@@ -112,9 +102,6 @@ fun NewActionGrid(
 
 /** Narrowest action cell that still fits a two-line caption such as "Add to playlist". */
 internal val MenuActionMinCellWidth = 120.dp
-
-/** A cell in the floating menu panel: three across its ~250dp, captions wrapping to two lines. */
-internal val MenuActionPanelCellWidth = 72.dp
 
 /** A compact cell: a glyph over a one-word caption such as "Radio". */
 internal val MenuActionCompactCellWidth = 64.dp
@@ -133,11 +120,27 @@ internal fun menuActionColumnCount(width: Dp, minCell: Dp, gap: Dp, requestedCol
 }
 
 @Composable
+private fun ActionRow(action: NewAction) {
+    // NewAction.onClick is composable (it may open a dialog), so a tap runs it from composition.
+    var performAction by remember { mutableStateOf(false) }
+    if (performAction) {
+        action.onClick()
+        LaunchedEffect(Unit) { performAction = false }
+    }
+    MoreMenuRow(
+        onClick = { performAction = true },
+        enabled = action.enabled,
+        icon = action.icon,
+        place = action.place,
+        label = { androidx.compose.material3.Text(action.text, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+    )
+}
+
+@Composable
 private fun ActionSegment(action: NewAction, modifier: Modifier, compact: Boolean = false) {
     val colors = IosTheme.colors
     val contentColor = when {
         action.contentColor.isSpecified -> action.contentColor
-        LocalInMenuPanel.current -> com.ozyern.exhale.ui.ios.foundation.IosMenuMaterial.colors.label
         else -> IosTheme.tint
     }
 
@@ -185,6 +188,7 @@ data class NewAction(
     val enabled: Boolean = true,
     val backgroundColor: Color = Color.Unspecified,
     val contentColor: Color = Color.Unspecified,
+    val place: MenuPlace? = null,
 )
 
 /** A standalone tinted action tile: rounded rect, icon over label. */

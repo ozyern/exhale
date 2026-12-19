@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.ui.component.backdrop.Backdrop
 import com.ozyern.exhale.ui.component.backdrop.catalog.utils.InteractiveHighlight
 import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
-import com.ozyern.exhale.ui.component.shapes.shadowShape
+import com.ozyern.exhale.ui.component.shapes.circularEnds
 
 @Composable
 internal fun SharedTransitionScope.InlineBar(
@@ -146,7 +146,7 @@ internal fun SharedTransitionScope.InlineTab(
             // unaffected, and no overlay clipping can cut the stretch.
             .graphicsLayer(elasticStretchLayerBlock(glow))
             .shadow(
-                shape = shapes.tabBarShape.shadowShape,
+                shape = shapes.tabBarShape.circularEnds,
                 elevation = elevations.inlineElevation
             )
             .background(
@@ -428,7 +428,7 @@ internal fun SharedTransitionScope.SearchExpandedBar(
                     )
                     .then(searchStretch.gestureModifier)
                     // clip = false: see ExpandedTabs -- no per-frame CPU path mask.
-                    .shadow(shape = shapes.tabBarShape.shadowShape, elevation = elevations.expandedElevation, clip = false)
+                    .shadow(shape = shapes.tabBarShape.circularEnds, elevation = elevations.expandedElevation, clip = false)
                     .background(color = colors.backgroundColor, shape = shapes.tabBarShape)
                     // No clip: the background above already draws the pill, and
                     // any clip here would cut the outer elastic stretch to bounds.

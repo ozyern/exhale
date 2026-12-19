@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -306,7 +305,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                     // mpv_event_end_file { int reason; int error; ... }
                     val data = event.getPointer(16)
                     when (data?.getInt(0)) {
-                        END_REASON_EOF -> listener.onEndOfFile()
+                        // Only the file playing now: an older entry's end would skip the song just loaded.
+                        END_REASON_EOF -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onEndOfFile()
                         END_REASON_ERROR -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data!!.getInt(4))}")
                     }
                 }

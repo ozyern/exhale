@@ -109,7 +109,9 @@ internal const val MultiRefractionMaxShapes = 8
  * [RoundedRectRefractionShaderString] for up to [MultiRefractionMaxShapes] rounded rects in ONE
  * pass over the shared glass pool, so each bar surface no longer needs its own offscreen layer
  * plus its own lens pass. Same per-pixel math as the single-shape shader; `lens` packs
- * (refractionHeight, refractionAmount (negative = inward), depthEffect, unused).
+ * (refractionHeight, refractionAmount (negative = inward), depthEffect, legibility). Legibility pulls
+ * only what would fight a label towards the glass: bright content on dark glass (positive), dark
+ * content on light glass (negative); colour in between passes through untouched.
  */
 @Language("AGSL")
 internal val MultiRefractionShaderString = """
@@ -126,6 +128,12 @@ float circleMap(float x) {
     return 1.0 - sqrt(1.0 - x * x);
 }
 
+half4 settle(half4 c, float pull) {
+    float l = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
+    if (pull >= 0.0) return half4(c.rgb * half(1.0 - pull * smoothstep(0.3, 0.9, l)), c.a);
+    return half4(mix(c.rgb, half3(c.a), half(-pull * (1.0 - smoothstep(0.15, 0.75, l)))), c.a);
+}
+
 half4 main(float2 coord) {
     for (int i = 0; i < $MultiRefractionMaxShapes; i++) {
         if (i >= count) break;
@@ -137,7 +145,7 @@ half4 main(float2 coord) {
             float refractionHeight = lens[i].x;
             float sd = sdRoundedRect(centeredCoord, halfSize, radius);
             if (-sd >= refractionHeight) {
-                return content.eval(coord);
+                return settle(content.eval(coord), lens[i].w);
             }
             sd = min(sd, 0.0);
             float d = circleMap(1.0 - -sd / refractionHeight) * lens[i].y;
@@ -146,7 +154,7 @@ half4 main(float2 coord) {
             if (lens[i].z > 0.5) {
                 grad = normalize(grad + normalize(centeredCoord));
             }
-            return content.eval(coord + d * grad);
+            return settle(content.eval(coord + d * grad), lens[i].w);
         }
     }
     return content.eval(coord);
@@ -211,6 +219,7 @@ uniform float2 halfSize;
 uniform float minHalf;
 uniform float4 cornerRadii;
 layout(color) uniform half4 color;
+layout(color) uniform half4 shade;
 uniform float2 lightDir;
 uniform float falloff;
 
@@ -224,7 +233,8 @@ half4 main(float2 coord) {
     float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
     float d = dot(grad, lightDir);
     float intensity = pow(abs(d), falloff);
-    return color * intensity;
+    // The light comes from the top left, where the edge's normal faces away from lightDir.
+    return mix(color, shade, half(smoothstep(-0.35, 0.35, d))) * intensity;
 }"""
 
 @Language("AGSL")

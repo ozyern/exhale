@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 data class PlaybackSleepTimerState(
     val triggerTimeMs: Long = -1L,
     val pauseWhenTrackEnds: Boolean = false,
+    /** Songs still to finish, the one playing included, while [pauseWhenTrackEnds]. */
+    val tracksLeft: Int = if (pauseWhenTrackEnds) 1 else 0,
 ) {
     val isActive: Boolean get() = triggerTimeMs >= 0L || pauseWhenTrackEnds
 
@@ -73,6 +75,17 @@ class PlaybackSleepTimer(
         }
     }
 
+    /** Pauses once [tracks] songs have finished, counting the one playing. */
+    fun startAfterTracks(tracks: Int) {
+        require(tracks > 0) { "Sleep timer needs at least one track." }
+        synchronized(lock) {
+            generation += 1L
+            timerJob?.cancel()
+            timerJob = null
+            mutableState.value = PlaybackSleepTimerState(pauseWhenTrackEnds = true, tracksLeft = tracks)
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             generation += 1L
@@ -85,7 +98,11 @@ class PlaybackSleepTimer(
     /** Returns true when a pause-at-track-end timer consumed this transition. */
     fun onTrackEnded(): Boolean {
         val shouldPause = synchronized(lock) {
-            if (!mutableState.value.pauseWhenTrackEnds) {
+            val current = mutableState.value
+            if (!current.pauseWhenTrackEnds) {
+                false
+            } else if (current.tracksLeft > 1) {
+                mutableState.value = current.copy(tracksLeft = current.tracksLeft - 1)
                 false
             } else {
                 generation += 1L

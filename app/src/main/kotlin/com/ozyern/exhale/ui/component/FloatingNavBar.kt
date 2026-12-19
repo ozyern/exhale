@@ -7,14 +7,9 @@
 
 package com.ozyern.exhale.ui.component
 
-import com.ozyern.exhale.ui.component.glass.glassLabelGlow
-import com.ozyern.exhale.ui.component.glass.exhaleGlass
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.utils.MenuIconChrome
 import com.composables.sfsymbols.SfRenderingMode
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.BackHandler
-import com.ozyern.exhale.LocalAmbientBackgroundColor
 import com.ozyern.exhale.constants.AppBackgroundColorKey
 import com.ozyern.exhale.constants.AppTextColorKey
 import com.ozyern.exhale.ui.theme.isHueless
@@ -25,6 +20,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.ozyern.exhale.ui.utils.Motion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -49,7 +48,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
-import com.ozyern.exhale.ui.utils.Motion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,11 +68,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.dualtone.SFSquareGrid2x2Fill
-import com.composables.sfsymbols.monochrome.SFHouseFill
-import com.composables.sfsymbols.monochrome.SFMusicNoteSquareStackFill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +94,6 @@ import com.ozyern.exhale.ui.component.floatingtabbar.clipWhilePressed
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.utils.additiveChrome
-import com.ozyern.exhale.ui.utils.vibrantChrome
 import kotlinx.coroutines.delay
 import com.ozyern.exhale.constants.DockStyle
 import com.ozyern.exhale.constants.DockStyleKey
@@ -221,7 +213,7 @@ private fun AppFloatingNavBarChrome(
 
     val glassConfig = LocalGlassEffectConfig.current
     val useGlass = glassConfig.isEnabledFor(GlassComponent.NAV_BAR) && isGlassAllowed()
-    val studioUi = LocalStudioUi.current
+    val appleMusicUi = LocalStudioUi.current
 
     val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, 0)
     val (appTextColorInt) = rememberPreference(AppTextColorKey, 0)
@@ -239,43 +231,33 @@ private fun AppFloatingNavBarChrome(
     val selectedIconColor = IosTheme.tint
     val selectedLabelColor = selectedIconColor
     // Keep every tab readable, including after restoring an older theme backup.
-    val unselectedIconColor = (if (useGlass) com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Dock).label else AppTheme.colorScheme.onSurface).copy(alpha = 0.65f) // inactive tabs
+    val unselectedIconColor = AppTheme.colorScheme.onSurface.copy(alpha = 0.82f)
     val unselectedLabelColor = unselectedIconColor
+
+    val targetRimColor = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckColor(isDark, ambientColor, glassConfig.highlightColor)
+    val rimTintColor by animateColorAsState(
+        targetValue = targetRimColor,
+        animationSpec = androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "navBarRimTint",
+    )
+    val navHighlightAlpha = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckOpacity(isDark, ambientColor.isSpecified && !ambientColor.isHueless())
 
     val backdropFrozen = LocalAppBackdropFrozen.current
     val combinedBackdropFrozen: () -> Boolean = remember(backdropFrozen) {
         { com.ozyern.exhale.ui.player.PlayerMorph.glassFrozen || backdropFrozen() }
     }
-    // The dock and the mini player over it are one family: the shared material's dock role,
-    // sampling the live page as it scrolls under them (blurred, saturated, bent at the rounded ends),
-    // a light tint (white over dark pages, the palette over colourful content), a bright rim.
     val tabBarContentModifier = if (useGlass) {
-        Modifier.exhaleGlass(
+        Modifier.liquidGlass(
+            config = glassConfig,
             shape = NavBarShape,
-            role = com.ozyern.exhale.designsystem.glass.GlassRole.Dock,
-            backdrop = LocalAppBackdrop.current,
+            highlightAlpha = navHighlightAlpha,
             frozen = combinedBackdropFrozen,
-            // Each dock surface draws the backdrop's soft default shadow.
-            shadow = true,
-            name = "dock-bar",
+            rimTintColor = rimTintColor,
+            outerShadow = false,
         )
     } else {
         Modifier
     }
-    val accessoryGlassModifier = if (useGlass) {
-        Modifier.exhaleGlass(
-            shape = NavBarShape,
-            role = com.ozyern.exhale.designsystem.glass.GlassRole.Dock,
-            backdrop = LocalAppBackdrop.current,
-            frozen = combinedBackdropFrozen,
-            // Each dock surface draws the backdrop's soft default shadow.
-            shadow = true,
-            name = "mini-player",
-        )
-    } else {
-        Modifier
-    }
-    val dockLook = com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Dock)
 
     val searchScreen = navigationItems.firstOrNull { it == Screens.Search }
     val tabScreens = remember(navigationItems) { navigationItems.filter { it != Screens.Search } }
@@ -285,8 +267,7 @@ private fun AppFloatingNavBarChrome(
 
     val accessoryContentColor = when {
         appTextColorInt != 0 -> Color(appTextColorInt)
-        // The glass picks it: dark on light glass, white on dark.
-        useGlass -> dockLook.label
+        useGlass -> IosTheme.colors.label
         pureBlack -> Color.White
         else -> AppTheme.colorScheme.onSurface
     }
@@ -301,8 +282,7 @@ private fun AppFloatingNavBarChrome(
                     onLyricsClick = onAccessoryLyricsClick,
                     onQueueClick = onAccessoryQueueClick,
                     onLongClick = onAccessoryLongClick,
-                    modifier = accessoryModifier.then(accessoryGlassModifier)
-                        .then(if (useGlass) Modifier.glassLabelGlow(dockLook.contrast) else Modifier),
+                    modifier = accessoryModifier.then(tabBarContentModifier),
                 )
             }
         } else {
@@ -329,7 +309,7 @@ private fun AppFloatingNavBarChrome(
             FoldingDockTab(
                 key = screen.route,
                 title = stringResource(screen.titleId),
-                icon = screen.icon(studioUi),
+                icon = screen.icon(appleMusicUi),
                 glyphSize = if (screen == Screens.Search) 36.dp else 32.dp,
                 onClick = {
                     when {
@@ -417,20 +397,25 @@ private fun AppFloatingNavBarChrome(
             )
         },
         expandedTabs = { tabs, surfaceBackdrop ->
-            // The tab group and selection pill (see GlassPillTabGroup), with our cells.
-            com.ozyern.exhale.ui.component.floatingtabbar.GlassPillTabGroup(
-                selectedTabIndex = tabs.indexOfFirst { it.key == selectedTabKey },
+            val selectedIndex = tabs.indexOfFirst { it.key == selectedTabKey }.coerceAtLeast(0)
+            val selectedIndexState = androidx.compose.runtime.rememberUpdatedState(selectedIndex)
+            FoldingTabGroup(
+                selectedTabIndex = { selectedIndexState.value },
                 onTabSelected = { index -> tabs.getOrNull(index)?.onClick?.invoke() },
-                pageBackdrop = if (useGlass) appBackdrop else surfaceBackdrop,
-                barGlass = surfaceBackdrop,
+                backdrop = if (useGlass) appBackdrop else surfaceBackdrop,
+                surfaceBackdrop = surfaceBackdrop,
                 tabsCount = tabs.size,
+                accentColor = selectedIconColor,
+                containerColor = Color.Transparent,
                 height = NavBarRowHeight,
-                // The glass indicator colour: a white lift, 14% on dark glass and 50% on light.
-                restFill = if (com.ozyern.exhale.ui.component.glassUsesDarkAppearance()) Color.White.copy(alpha = 0.14f)
-                    else Color.White.copy(alpha = 0.5f),
+                indicatorVisible = tabs.any { it.key == selectedTabKey },
+                covered = searchModeActive,
             ) {
-                tabs.forEach { tab ->
-                    FoldingTabCell(onClick = tab.onClick, onLongClick = tab.onLongClick) {
+                val pickTab = com.ozyern.exhale.ui.component.floatingtabbar.LocalTabPicker.current
+                tabs.forEachIndexed { index, tab ->
+                    // Search opens over the bar rather than taking the drop.
+                    val pick = pickTab.takeIf { tab.key != Screens.Search.route }
+                    FoldingTabCell(onClick = { pick?.invoke(index) ?: tab.onClick() }, onLongClick = tab.onLongClick) {
                         tab.icon()
                         tab.title()
                     }
@@ -459,7 +444,7 @@ private fun AppFloatingNavBarChrome(
                     )
                 },
                 icon = {
-                    val name = screen.navSymbol()
+                    val name = screen.navSymbol().takeIf { screen != Screens.Home }
                     val tint = if (isSelected) {
                         androidx.compose.ui.graphics.lerp(
                             unselectedIconColor, selectedIconColor,
@@ -468,7 +453,7 @@ private fun AppFloatingNavBarChrome(
                     } else unselectedIconColor
                     if (name != null) {
                         // Headroom: the bounce scales the glyph up, so it is drawn at 80% inside the slot.
-                        Box(Modifier.size(screen.glyphSize()), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(TabGlyphSlot), contentAlignment = Alignment.Center) {
                             SymbolIcon(
                                 symbol = sf(name),
                                 contentDescription = stringResource(screen.titleId),
@@ -483,12 +468,16 @@ private fun AppFloatingNavBarChrome(
                             )
                         }
                     } else {
-                        Icon(
-                            painter = painterResource(screen.icon(studioUi)),
-                            contentDescription = stringResource(screen.titleId),
-                            tint = tint,
-                            modifier = Modifier.size(screen.glyphSize()),
-                        )
+                        Box(Modifier.size(TabGlyphSlot), contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(screen.icon(appleMusicUi)),
+                                contentDescription = stringResource(screen.titleId),
+                                tint = tint,
+                                modifier = Modifier
+                                    .size(screen.glyphSize())
+                                    .tabGlyphBounce(selected = isSelected, replayOn = scrollConnection.isInline),
+                            )
+                        }
                     }
                 },
                 onClick = {
@@ -507,9 +496,32 @@ private fun AppFloatingNavBarChrome(
 private val NavInactiveGreyDark = Color(0xFF8E8E93)
 private val NavInactiveGreyLight = Color(0xFF6C6C70)
 
+/** Every tab's icon takes the same box, so the labels under them share a line. */
+private val TabGlyphSlot = 32.dp
+
+/** The symbols' own selection bounce, for a tab drawn from a vector: a dip and a spring back. */
+@Composable
+private fun Modifier.tabGlyphBounce(selected: Boolean, replayOn: Any): Modifier {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var seen by remember { androidx.compose.runtime.mutableStateOf(selected to replayOn) }
+    androidx.compose.runtime.LaunchedEffect(selected, replayOn) {
+        val picked = selected && !seen.first
+        val folded = replayOn != seen.second
+        seen = selected to replayOn
+        if (!picked && !folded) return@LaunchedEffect
+        scale.animateTo(0.84f, androidx.compose.animation.core.tween(90))
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 420f))
+    }
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
 /** Glyphs that fill their whole viewbox are drawn smaller so every tab reads the same size. */
 private fun Screens.glyphSize() = when (this) {
     Screens.Explore, Screens.Search -> 28.dp
+    Screens.Home -> 29.dp
     else -> 32.dp
 }
 
@@ -615,7 +627,7 @@ fun NavBarSearchInputBar(
     // On glass, take the adaptive glass content colour rather than a flat white —
     // the search field is the one piece of chrome the user is actively reading.
     val onTint = when {
-        useGlass -> com.ozyern.exhale.ui.component.glass.rememberGlassLook(com.ozyern.exhale.designsystem.glass.GlassRole.Dock).label
+        useGlass -> IosTheme.colors.label
         pureBlack -> Color.White
         else -> AppTheme.colorScheme.onSurface
     }
@@ -624,6 +636,8 @@ fun NavBarSearchInputBar(
         useGlass && ambientColor.isSpecified -> ambientColor.asSoftIconTint()
         else -> onTint
     }
+    val searchRimTint = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckColor(isDark, ambientColor)
+    val searchHighlightAlpha = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckOpacity(isDark, ambientColor.isSpecified && !ambientColor.isHueless())
     val pillShape = ContinuousRoundedRectangle(percent = 50)
     val coroutineScope = rememberCoroutineScope()
     // Finger-tracking glow, same as the nav bar puck's InteractiveHighlight: a
@@ -663,11 +677,13 @@ fun NavBarSearchInputBar(
             .clip(pillShape)
             .then(
                 if (useGlass) {
-                    Modifier.exhaleGlass(
+                    Modifier.liquidGlass(
+                        config = glassConfig.copy(
+                            surfaceOpacity = if (ambientColor.isSpecified) 0.36f else 0.12f,
+                        ),
                         shape = pillShape,
-                        role = com.ozyern.exhale.designsystem.glass.GlassRole.Dock,
-                        backdrop = LocalAppBackdrop.current,
-                        name = "dock-search",
+                        highlightAlpha = searchHighlightAlpha,
+                        rimTintColor = searchRimTint,
                     )
                 } else {
                     Modifier.background(onTint.copy(alpha = 0.15f))
@@ -729,14 +745,18 @@ fun NavBarSearchInputBar(
                     }
             )
         }
-        if (state.query.text.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = state.query.text.isNotEmpty(),
+            enter = fadeIn(Motion.appear()) + scaleIn(Motion.appear(), initialScale = 0.6f),
+            exit = fadeOut(Motion.appearExit()) + scaleOut(Motion.appearExit(), targetScale = 0.6f),
+        ) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .bounceClick { state.onQueryChange(TextFieldValue("")) }
                     .padding(12.dp)
             ) {
-                SymbolIcon(bounceOnEnter = true, symbol = sf("xmark"), contentDescription = null, modifier = Modifier.fillMaxSize().additiveChrome(useGlass && isDark), tint = searchIconTint)
+                SymbolIcon(symbol = sf("xmark"), contentDescription = null, modifier = Modifier.fillMaxSize().additiveChrome(useGlass && isDark), tint = searchIconTint)
             }
         }
         if (state.canToggleSource) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.R
 import com.ozyern.exhale.utils.SongBundle
@@ -65,11 +63,9 @@ fun CoverSearchDialog(
         loading = false
     }
 
-    Dialog(onDismissRequest = { if (!applying) onDismiss() }) {
+    GlassDialog(width = 340.dp, onDismissRequest = { if (!applying) onDismiss() }) {
         Column(
             Modifier
-                .clip(ContinuousRoundedRectangle(24.dp))
-                .background(MaterialTheme.colorScheme.surface)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -85,7 +81,7 @@ fun CoverSearchDialog(
                         Modifier
                             .fillMaxWidth()
                             .clip(ContinuousRoundedRectangle(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         if (query.isEmpty()) {

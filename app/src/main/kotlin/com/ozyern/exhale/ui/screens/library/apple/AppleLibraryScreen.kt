@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.library.apple
 
+import com.ozyern.exhale.ui.component.DoomsdayGround
 import com.ozyern.exhale.ui.component.sf
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -56,10 +57,8 @@ import org.koin.compose.koinInject
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFArrowDownCircle
 import com.composables.sfsymbols.monochrome.SFArrowDownToLine
-import com.composables.sfsymbols.monochrome.SFMusicMicrophone
 import com.composables.sfsymbols.monochrome.SFMusicNote
 import com.composables.sfsymbols.monochrome.SFIphone
 import com.composables.sfsymbols.monochrome.SFHeart
@@ -69,15 +68,9 @@ import com.composables.sfsymbols.monochrome.SFIcloudAndArrowUp
 import com.composables.sfsymbols.monochrome.SFClock
 import com.composables.sfsymbols.monochrome.SFMusicNoteList
 import com.composables.sfsymbols.monochrome.SFPin
-import com.composables.sfsymbols.monochrome.SFPlay
-import com.composables.sfsymbols.monochrome.SFShuffle
-import com.composables.sfsymbols.monochrome.SFSquareAndArrowUp
 import com.composables.sfsymbols.monochrome.SFSquareStack
 import com.composables.sfsymbols.monochrome.SFStar
 import com.composables.sfsymbols.monochrome.SFStarFill
-import com.composables.sfsymbols.monochrome.SFTextBadgePlus
-import com.composables.sfsymbols.monochrome.SFTextLineFirstAndArrowtriangleForward
-import com.composables.sfsymbols.monochrome.SFTextLineLastAndArrowtriangleForward
 import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.LocalDownloadUtil
 import com.ozyern.exhale.LocalPlayerAwareWindowInsets
@@ -112,18 +105,11 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import sh.calvin.reorderable.ReorderableItem
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import sh.calvin.reorderable.rememberReorderableLazyGridState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.zIndex
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import com.ozyern.exhale.ui.ios.component.IosGlyph
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.ios.component.IosMenuItem
 import com.ozyern.exhale.ui.ios.component.IosMenuSection
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
@@ -180,11 +166,11 @@ fun AppleLibraryScreen(
     }
     val libraryListState = androidx.compose.foundation.lazy.rememberLazyListState()
     com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { libraryListState.animateScrollToItem(0) }
+    Box(Modifier.fillMaxSize().background(colors.systemBackground)) {
+    DoomsdayGround(colors.systemBackground)
     LazyColumn(
         state = libraryListState,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.systemBackground),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = pageInsets,
     ) {
         // Reference: 13pt between the large title and the first row.
@@ -213,13 +199,13 @@ fun AppleLibraryScreen(
                     text = stringResource(R.string.recently_added),
                     style = SfStyle(22.sp, 28.sp, FontWeight.Bold, (-0.26).sp),
                     color = colors.label,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
                 )
             }
             items(recent.chunked(2), key = { "recent_" + it.first().id }, contentType = { "recent_row" }) { pair ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
                 ) {
                     pair.forEach { item ->
                         LibraryItemMenu(item, onOpen = { open(item) }, modifier = Modifier.weight(1f)) {
@@ -234,6 +220,7 @@ fun AppleLibraryScreen(
                 com.ozyern.exhale.ui.component.LocalMusicEmptyState(onScan = viewModel::scanDevice)
             }
         }
+    }
     }
 }
 
@@ -275,7 +262,7 @@ private fun CategoryRow(label: String, icon: SfSymbol, onClick: () -> Unit) {
             .height(52.dp)
             .iosRowPress(onClick = onClick),
     ) {
-        Box(Modifier.padding(start = 16.dp, end = 8.dp).width(28.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(start = 20.dp, end = 8.dp).width(28.dp), contentAlignment = Alignment.Center) {
             IosGlyph(icon, tint = IosTheme.tint, box = 23.dp, enterOnly = true)
         }
         Box(
@@ -380,7 +367,7 @@ private fun PinnedGrid(
         order = order.toMutableList().apply { add(to.index, removeAt(from.index)) }
     }
 
-    BoxWithConstraints(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) {
+    BoxWithConstraints(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
         // Not scrollable, and sized to all its rows: it lives inside the page's list.
         val tileW = (maxWidth - gap * (columns - 1)) / columns
         val rows = (order.size + columns - 1) / columns
@@ -671,7 +658,7 @@ private fun LibraryItemMenu(
             ) { toggleFavourite() }
         },
         item.shareUrl?.let { url ->
-            IosMenuItem(stringResource(R.string.share), icon = glyph(sf("SFSquareAndArrowUp"))) {
+            IosMenuItem(stringResource(R.string.share), place = MenuPlace.Share) {
                 context.startActivity(
                     Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null),
                 )
@@ -687,10 +674,10 @@ private fun LibraryItemMenu(
     val sections = listOf(
         IosMenuSection(
             listOf(
-                IosMenuItem(stringResource(R.string.play), icon = glyph(sf("SFPlay"))) {
+                IosMenuItem(stringResource(R.string.play), place = MenuPlace.Play) {
                     withSongs { songs -> playerConnection?.playQueue(ListQueue(title = item.title, items = songs.map(Song::toMediaItem))) }
                 },
-                IosMenuItem(stringResource(R.string.shuffle), icon = glyph(sf("SFShuffle"))) {
+                IosMenuItem(stringResource(R.string.shuffle), place = MenuPlace.Shuffle) {
                     withSongs { songs -> playerConnection?.playQueue(ListQueue(title = item.title, items = songs.shuffled().map(Song::toMediaItem))) }
                 },
             ),
@@ -698,17 +685,17 @@ private fun LibraryItemMenu(
         IosMenuSection(
             listOfNotNull(
                 pinAction,
-                IosMenuItem(stringResource(R.string.add_to_playlist_ellipsis), icon = glyph(sf("SFTextBadgePlus"))) {
+                IosMenuItem(stringResource(R.string.add_to_playlist), place = MenuPlace.Playlist) {
                     addToPlaylist = true
                 },
             ),
         ),
         IosMenuSection(
             listOf(
-                IosMenuItem(stringResource(R.string.play_next), icon = glyph(sf("SFTextLineFirstAndArrowtriangleForward"))) {
+                IosMenuItem(stringResource(R.string.play_next), place = MenuPlace.PlayNext) {
                     withSongs { songs -> playerConnection?.playNext(songs.map(Song::toMediaItem)) }
                 },
-                IosMenuItem(stringResource(R.string.play_last), icon = glyph(sf("SFTextLineLastAndArrowtriangleForward"))) {
+                IosMenuItem(stringResource(R.string.add_to_queue), place = MenuPlace.Queue) {
                     withSongs { songs -> playerConnection?.addToQueue(songs.map(Song::toMediaItem)) }
                 },
             ),

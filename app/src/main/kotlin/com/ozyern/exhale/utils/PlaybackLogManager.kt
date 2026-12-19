@@ -36,7 +36,7 @@ object PlaybackLogManager {
 
     fun log(level: PlaybackLogLevel, message: String, details: String? = null) {
         val timestamp = LocalDateTime.now().format(timeFormatter)
-        val entry = PlaybackLogEntry(timestamp, level, message, details)
+        val entry = PlaybackLogEntry(timestamp, level, LogScrubber.scrub(message), details?.let(LogScrubber::scrub))
 
         _logs.update { currentLogs ->
             val updatedLogs = currentLogs + entry

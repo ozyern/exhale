@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -10,6 +9,7 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.ListeningLog
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
@@ -58,6 +58,8 @@ data class PlayerState(
     val bitDepth: Int? = null,
     val sampleRate: Int? = null,
     val sourceLabel: String? = null,
+    /** The decoder mpv opened for the playing stream ("FLAC", "Opus"), once it has opened it. */
+    val codec: String? = null,
     /** The immersive format the music itself is in — Dolby Atmos, TrueHD… — or null for ordinary stereo. */
     val immersive: ImmersiveFormat? = null,
     /** True while a Dolby track goes out to the receiver as it is, decoded there rather than here. */
@@ -126,14 +128,23 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     private var appliedResampler: String? = null
     private var probeJob: Job? = null
 
+    /** The song whose lossless copy has had its one retry; the next failure plays YouTube's stream. */
+    @Volatile private var losslessRetriedSongId: String? = null
+
     /** The song already given one fresh-URL retry after mpv failed on it; see onError. */
     @Volatile private var retriedSongId: String? = null
 
     /** The copy playing came from a lossless source, so YouTube's stream is there to fall back on. */
     @Volatile private var playingFromLibrary = false
 
+    /** What [load] last handed mpv, until mpv has said what it really is; see verifyQuality. */
+    @Volatile private var loadedStream: ResolvedStream? = null
+
     /** The stream playing is lossless at all: a FLAC-page song, a library copy, or YouTube's own FLAC. */
     @Volatile private var playingLossless = false
+
+    /** Playing JioSaavn's copy of a YouTube Music song, which YouTube's stream can stand in for. */
+    @Volatile private var playingSaavn = false
 
     /** The song [load] last started, so moving on from it gives its rejected copy another chance. */
     private var lastStartedSongId: String? = null
@@ -172,7 +183,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
         override fun onEndOfFile() {
             flushListen()
-            scope.launch { onTrackEnded() }
+            scope.launch {
+                // A server that closes the connection partway (archive.org's item servers do, on long
+                // FLAC files) reads to mpv as the end of the song, and the queue moved on: lossless
+                // songs were skipped mid-way. Short of the song's length, it's a failure to recover
+                // from at the same place — the copy again, or YouTube's stream — not the end.
+                val duration = _state.value.durationSeconds
+                val at = _position.value
+                val early = if (duration > 0) at < duration - EarlyEndSeconds else at < 1.0
+                if (early && recover("stream ended at ${at.toInt()} s of ${duration.toInt()} s")) return@launch
+                onTrackEnded()
+            }
         }
 
         override fun onError(message: String) {
@@ -250,7 +271,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         scope.launch {
             state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { song ->
                 _videoAvailable.value = false
-                if (song == null || OpenFlacSongs.isFlacId(song.id)) return@collect
+                if (song == null || OpenFlacSongs.isFlacId(song.id) || SaavnStreams.isSaavnId(song.id)) return@collect
                 val answer = runCatching { MusicVideoMatch.videoIdFor(song) != null }.getOrDefault(false)
                 if (_state.value.current?.id == song.id) _videoAvailable.value = answer
             }
@@ -271,7 +292,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         restoreQueue()
         // The first song after launch pays for everything the rest are spared — YouTube's player script,
         // the client that works — so the restored song is worked out now, while the window is still coming up.
-        _state.value.current?.takeUnless { OpenFlacSongs.isFlacId(it.id) }?.let { song -> scope.launch { runCatching { StreamResolver.warm(song.id) } } }
+        _state.value.current?.takeUnless { OpenFlacSongs.isFlacId(it.id) || SaavnStreams.isSaavnId(it.id) }?.let { song -> scope.launch { runCatching { StreamResolver.warm(song.id) } } }
     }
 
     /** Settings that act on the audio engine itself. */
@@ -368,6 +389,59 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             withContext(Dispatchers.IO) { mpv.getProperty("audio-out-params/format") }?.startsWith("spdif") == true
         _state.update { it.copy(immersive = source?.format, passthrough = passthrough) }
         applyEngineSettings(AppSettings.current)
+        loadedStream?.let { verifyQuality(it, source) }
+    }
+
+    /**
+     * The badge, from what mpv actually decodes rather than what the source said it would send. A
+     * source's word is a guess at best (Tidal's "HI_RES" was taken as 24-bit/96 kHz, whatever arrived),
+     * and a copy that turned out to be AAC was still shown as lossless. FLAC decodes to 16-bit samples
+     * or to 32-bit ones holding 24, so a 32-bit file keeps the depth its source gave, or 24.
+     */
+    private suspend fun verifyQuality(stream: ResolvedStream, source: SourceAudio?) {
+        // audio-params exist once the decoder has produced its first frame, a moment after the file opens.
+        var rate: Int? = null
+        var format: String? = null
+        for (attempt in 1..QualityProbeAttempts) {
+            if (loadedStream !== stream) return
+            withContext(Dispatchers.IO) {
+                rate = mpv.getProperty("audio-params/samplerate")?.toIntOrNull()
+                format = mpv.getProperty("audio-params/format")
+            }
+            if (rate != null && format != null) break
+            delay(QualityProbeIntervalMs)
+        }
+        if (loadedStream !== stream) return
+        val codec = source?.codec
+        val lossless = codec != null && LosslessCodecs.any { codec.startsWith(it) }
+        val depth = when {
+            !lossless -> null
+            format == null -> stream.bitDepth
+            format.startsWith("s16") -> 16
+            format.startsWith("s32") -> stream.bitDepth?.takeIf { it > 16 } ?: 24
+            format.startsWith("u8") -> 8
+            else -> stream.bitDepth
+        }
+        if (stream.lossless && !lossless) {
+            println("Exhale quality: ${stream.sourceLabel ?: stream.clientName} promised lossless, mpv is decoding ${codec ?: "nothing it can name"}")
+        }
+        val verified = stream.copy(
+            mimeType = if (stream.lossless != lossless && codec != null) "audio/$codec" else stream.mimeType,
+            sampleRate = rate ?: stream.sampleRate,
+            bitDepth = depth,
+            lossless = lossless,
+        )
+        println("Exhale quality: ${verified.describe()} (${format ?: "?"} from mpv)")
+        _state.update {
+            it.copy(
+                streamInfo = verified.describe(),
+                isLossless = lossless,
+                isHiRes = lossless && ((rate ?: 0) > 48_000 || (depth ?: 0) > 16),
+                bitDepth = depth,
+                sampleRate = rate,
+                codec = codec?.uppercase(Locale.US),
+            )
+        }
     }
 
     /** Reads back what the audio device actually opened with — Settings and the player badge show it. */
@@ -424,16 +498,37 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         // If a direct server was at fault, the next try asks archive.org where the file is.
         OpenFlac.forgetServerFor(song.id.removePrefix("flac:"))
         playingOriginalUrl?.let(OpenFlac::forgetServerFor)
+        // And the range reader races the servers afresh rather than staying on the one that failed.
+        playingOriginalUrl?.let(LosslessRangeProxy::forget)
         if (playingFromLibrary && LosslessLibrary.retryArchiveCopy(song.id, playingOriginalUrl)) {
             // First failure of an archive copy: once more through archive.org, which knows where the
             // file is now, before the song is given up to YouTube's stream.
             println("Exhale: archive copy of ${song.id} failed, retrying through archive.org — $reason")
+            losslessRetriedSongId = song.id
+            load(_state.value.index, at)
+            return true
+        }
+        if (playingFromLibrary && losslessRetriedSongId != song.id) {
+            // Any other source gets the same one clean retry: looked up afresh (a signed URL may simply
+            // have expired) and read from whichever of its servers answers best now.
+            println("Exhale: lossless copy of ${song.id} failed, looking it up again — $reason")
+            losslessRetriedSongId = song.id
+            LosslessLibrary.refresh(song.id)
             load(_state.value.index, at)
             return true
         }
         if (playingFromLibrary) {
-            println("Exhale: lossless copy of ${song.id} dropped, playing YouTube's — $reason")
+            println(
+                "Exhale fallback: song=${song.id} from=\"${_state.value.sourceLabel ?: "lossless"}\" to=YouTube " +
+                    "at=${at?.toInt() ?: 0}s reason=\"$reason\"",
+            )
             LosslessLibrary.reject(song.id)
+            load(_state.value.index, at)
+            return true
+        }
+        if (playingSaavn && !SaavnStreams.isSaavnId(song.id)) {
+            println("Exhale fallback: song=${song.id} from=\"JioSaavn\" to=next source at=${at?.toInt() ?: 0}s reason=\"$reason\"")
+            SaavnStreams.reject(song.id)
             load(_state.value.index, at)
             return true
         }
@@ -479,22 +574,36 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
      * seconds to find a copy before the song starts on the best YouTube has. A search still running
      * then carries on, and its answer is ready the next time the song plays.
      */
+    /**
+     * Where [song] plays from: each source in the listener's order (Settings, or first-run setup), all
+     * asked at once so a later choice is ready the moment an earlier one comes up empty.
+     */
     private suspend fun chooseStream(song: SongItem): Result<ResolvedStream> = coroutineScope {
-        val lookup = if (AppSettings.current.preferLossless) LosslessLibrary.lookup(song) else null
+        val settings = AppSettings.current
+        val lookup = if (settings.preferLossless) LosslessLibrary.lookup(song) else null
+        val saavn = if (settings.saavnStreaming) async { runCatching { SaavnStreams.match(song) }.getOrNull() } else null
         val youtube = async { StreamResolver.resolve(song.id) }
-        if (lookup == null) return@coroutineScope youtube.await()
+        // Saavn-or-nothing: a song JioSaavn hasn't got isn't swapped for YouTube's audio.
+        val youtubeAllowed = saavn == null || settings.saavnFallbackToYouTube
 
-        val flac = withTimeoutOrNull(LosslessLookupMs) {
-            lookup.await() ?: youtube.await().getOrNull()?.takeIf { it.lossless }
+        for (source in StreamSource.order(settings.sourceOrder)) {
+            val chosen = when (source) {
+                StreamSource.LOSSLESS -> lookup?.let {
+                    withTimeoutOrNull(LosslessLookupMs) { it.await() ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
+                }
+                StreamSource.SAAVN -> saavn?.await()
+                StreamSource.YOUTUBE -> if (youtubeAllowed) youtube.await().getOrNull() else null
+            }
+            if (chosen != null) {
+                if (source != StreamSource.YOUTUBE) youtube.cancel()
+                saavn?.cancel()
+                return@coroutineScope Result.success(chosen)
+            }
         }
-        if (flac != null) {
-            youtube.cancel()
-            return@coroutineScope Result.success(flac)
-        }
-        val fromYouTube = youtube.await()
-        if (fromYouTube.isSuccess) return@coroutineScope fromYouTube
-        // YouTube has nothing to play: a copy that turns up late is still better than no song at all.
-        withTimeoutOrNull(LosslessLookupMs) { lookup.await() }?.let { Result.success(it) } ?: fromYouTube
+        // Nothing in order had it: a copy that turns up late is still better than no song at all.
+        lookup?.let { withTimeoutOrNull(LosslessLookupMs) { it.await() } }?.let { return@coroutineScope Result.success(it) }
+        if (!youtubeAllowed) return@coroutineScope Result.failure(IllegalStateException("Not on JioSaavn, and YouTube is turned off for it"))
+        youtube.await()
     }
 
     /** Starts [index] of [queue]. With shuffle on, everything after the chosen song is shuffled. */
@@ -550,6 +659,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 bitDepth = null,
                 sampleRate = null,
                 sourceLabel = null,
+                codec = null,
                 immersive = null,
                 passthrough = false,
                 error = null,
@@ -625,6 +735,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             source.command(ConnectAction.PAUSE, null)
         }
         if (song.id != retriedSongId) retriedSongId = null
+        if (song.id != losslessRetriedSongId) losslessRetriedSongId = null
         lastStartedSongId?.takeIf { it != song.id }?.let(LosslessLibrary::forgive)
         lastStartedSongId = song.id
         loadJob?.cancel()
@@ -632,6 +743,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         stallJob?.cancel()
         rebuffers = 0
         playingFromLibrary = false
+        playingSaavn = false
         playingLossless = false
         mpv.stop()
         flushListen()
@@ -654,11 +766,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 bitDepth = null,
                 sampleRate = null,
                 sourceLabel = null,
+                codec = null,
                 immersive = null,
                 passthrough = false,
                 error = null,
             )
         }
+        loadedStream = null
         _position.value = startAt ?: 0.0
         _buffered.value = 0.0
         // A new song starts on its own clock; video mode sets its offset again once it knows it.
@@ -671,8 +785,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         loadJob = scope.launch {
             // A FLAC-page song is its own file: no video, no YouTube, nothing to look up.
             val direct = OpenFlacSongs.streamFor(song.id)
+            val fromSaavn = SaavnStreams.isSaavnId(song.id)
             // Watching rather than listening: the picture and its own sound track, into the surface.
-            if (direct == null && _videoMode.value && videoSurface != null) {
+            if (direct == null && !fromSaavn && _videoMode.value && videoSurface != null) {
                 _videoAvailable.value = true
                 // An album track has no picture of its own: the music video's picture is shown, and
                 // the sound stays the song's — the video's own track can carry skits, a longer intro
@@ -728,30 +843,27 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 return@launch
             }
             val pendingFlac = if (AppSettings.current.preferLossless) LosslessLibrary.lookup(song) else null
-            val resolved = direct?.let { Result.success(it) } ?: chooseStream(song)
+            val resolved = when {
+                direct != null -> Result.success(direct)
+                fromSaavn -> SaavnStreams.streamFor(song.id)
+                else -> chooseStream(song)
+            }
             resolved
                 .onSuccess { stream ->
                     ensureActive()
                     normalizationDb = stream.loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
-                    val isHiRes = stream.lossless && ((stream.sampleRate ?: 0) > 48_000 || (stream.bitDepth ?: 0) > 16 || stream.describe().contains("HI_RES", true))
-                    _state.update {
-                        it.copy(
-                            streamInfo = stream.describe(),
-                            isLossless = stream.lossless,
-                            isHiRes = isHiRes,
-                            bitDepth = stream.bitDepth,
-                            sampleRate = stream.sampleRate,
-                            sourceLabel = if (stream.lossless) "Sabrina's Basement" else stream.sourceLabel,
-                        )
-                    }
+                    // The badge waits for mpv to say what it opened; see verifyQuality.
+                    loadedStream = stream
+                    _state.update { it.copy(streamInfo = if (stream.lossless) null else stream.describe(), sourceLabel = stream.sourceLabel) }
                     DesktopPrefs.recordPlayed(song)
                     loadedSongId = song.id
-                    playingFromLibrary = stream.sourceLabel != null
+                    playingSaavn = SaavnStreams.isSaavnStream(stream)
+                    playingFromLibrary = stream.sourceLabel != null && !playingSaavn
                     playingLossless = stream.lossless
                     LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
                     applyVolume()
                     playingOriginalUrl = stream.url
-                    mpv.load(OpenFlac.fastUrl(stream.url), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
+                    mpv.load(playableUrl(stream), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
                     persistQueue()
                     prefetchNext(index)
 
@@ -763,23 +875,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                                 println("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
                                 val curPos = _position.value
                                 normalizationDb = flac.loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
-                                val flacHiRes = flac.lossless && ((flac.sampleRate ?: 0) > 48_000 || (flac.bitDepth ?: 0) > 16 || flac.describe().contains("HI_RES", true))
+                                loadedStream = flac
                                 _state.update {
-                                    it.copy(
-                                        streamInfo = flac.describe(),
-                                        isLossless = true,
-                                        isHiRes = flacHiRes,
-                                        bitDepth = flac.bitDepth,
-                                        sampleRate = flac.sampleRate,
-                                        sourceLabel = "Sabrina's Basement",
-                                    )
+                                    it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel)
                                 }
+                                playingSaavn = false
                                 playingFromLibrary = flac.sourceLabel != null
                                 playingLossless = true
                                 LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
                                 applyVolume()
                                 playingOriginalUrl = flac.url
-                                mpv.load(OpenFlac.fastUrl(flac.url), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
+                                mpv.load(playableUrl(flac), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
                             }
                         }
                     }
@@ -869,8 +975,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** One way out of the PC: mpv's name for it, and the name Windows gives it. */
     data class AudioOutput(val name: String, val description: String)
 
-    /** The output chosen in the player bar for this session; null is Windows' default. */
-    @Volatile private var audioDevice: String? = null
+    /** The output chosen in setup or the player bar, kept in settings; null is Windows' default. */
+    @Volatile private var audioDevice: String? = AppSettings.current.audioOutput.takeUnless { it == "auto" }
+
+    init {
+        // The saved output, while it is still plugged in; otherwise Windows' default for now.
+        audioDevice?.let { saved ->
+            scope.launch(Dispatchers.IO) {
+                if (audioOutputs().any { it.name == saved }) mpv.setProperty("audio-device", saved) else audioDevice = null
+            }
+        }
+    }
 
     /** Every output mpv can play to, Windows' default first. */
     fun audioOutputs(): List<AudioOutput> = runCatching {
@@ -896,6 +1011,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun setAudioOutput(name: String) {
         audioDevice = name.takeUnless { it == "auto" }
+        if (AppSettings.current.audioOutput != name) AppSettings.update { it.copy(audioOutput = name) }
         _chosenOutputName.value = audioDevice?.let { device ->
             audioOutputs().firstOrNull { it.name == device }?.description ?: device
         }
@@ -905,11 +1021,31 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** Works out the next song's URL while this one plays, so pressing skip starts it at once. */
     private fun prefetchNext(index: Int) {
         val next = _state.value.queue.getOrNull(index + 1) ?: return
-        if (OpenFlacSongs.isFlacId(next.id)) return
+        if (OpenFlacSongs.isFlacId(next.id) || SaavnStreams.isSaavnId(next.id)) return
         scope.launch { runCatching { StreamResolver.warm(next.id) } }
-        // Its lossless copy too, so it starts in FLAC the moment this song ends rather than waiting.
-        if (AppSettings.current.preferLossless) LosslessLibrary.lookup(next)
+        if (AppSettings.current.saavnStreaming) scope.launch { runCatching { SaavnStreams.match(next) } }
+        // Its lossless copy too, and the copy's opening (server, cover, first seconds) read ahead, so it
+        // starts in FLAC the moment this song ends rather than waiting on a slow server.
+        if (AppSettings.current.preferLossless) {
+            val lookup = LosslessLibrary.lookup(next) ?: return
+            scope.launch {
+                val copy = runCatching { lookup.await() }.getOrNull() ?: return@launch
+                if (!StreamResolver.isYouTubeMedia(copy.url)) LosslessRangeProxy.prefetch(copy.url, copy.headers)
+            }
+        }
     }
+
+    /**
+     * Where mpv reads [stream] from. A remote lossless file goes through [LosslessRangeProxy]: one
+     * connection to those hosts is slower than the music. YouTube's own FLAC is only served in the
+     * shape MediaProxy asks for, so it stays as it is.
+     */
+    private fun playableUrl(stream: ResolvedStream): String =
+        if (stream.lossless && LosslessRangeProxy.wants(stream.url) && !StreamResolver.isYouTubeMedia(stream.url)) {
+            LosslessRangeProxy.serve(stream.url, stream.headers)
+        } else {
+            OpenFlac.fastUrl(stream.url)
+        }
 
     /**
      * Play anything a home shelf shows. A song starts at once and its radio fills the queue in
@@ -1292,6 +1428,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         const val StallMs = 20_000L
         const val LosslessStallMs = 25_000L
         const val MaxRebuffers = 3
+        const val QualityProbeAttempts = 20
+        const val QualityProbeIntervalMs = 250L
+
+        /** ffmpeg decoder names that keep every bit: what may be badged lossless. */
+        val LosslessCodecs = listOf("flac", "alac", "pcm_", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless")
+
+        /** An end of file further than this from the song's length is a dropped stream, not its end. */
+        const val EarlyEndSeconds = 5.0
         const val MaxCushionSeconds = 12.0
         const val MaxFailuresInARow = 4
         const val RetryNoStreamMs = 3_000L

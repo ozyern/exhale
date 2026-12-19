@@ -40,6 +40,7 @@ android {
         require(nightlyRunForVersion in 0..9_998) { "Nightly run number exceeds the updater version-code range" }
         versionCode = appVersionCode * 10_000 + if (nightlyRunForVersion == 0) 9_999 else nightlyRunForVersion
         versionName = appVersionName
+        buildConfigField("String", "COMPOSE_VERSION", "\"${libs.versions.compose.get()}\"")
         buildConfigField("Boolean", "GITHUB_UPDATER_ENABLED", (project.findProperty("githubUpdater") == "true").toString())
 
         testInstrumentationRunner = providers.gradleProperty("exhaleTestRunner")
@@ -178,6 +179,11 @@ android {
             applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("persistentDebug")
             matchingFallbacks += listOf("release")
+            // -PfastPreview: an unshrunk build for trying changes out; never for measuring.
+            if (providers.gradleProperty("fastPreview").isPresent) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
         }
     }
 
@@ -229,7 +235,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            path = file("src/main/cpp/analyzer/CMakeLists.txt")
+            path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
@@ -436,6 +442,7 @@ dependencies {
     implementation(libs.onnxruntime)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.koin.test)
     // The upgrade from Exhale master's library, tested on the JVM (MasterLibraryUpgradeTest).
     testImplementation(libs.robolectric)

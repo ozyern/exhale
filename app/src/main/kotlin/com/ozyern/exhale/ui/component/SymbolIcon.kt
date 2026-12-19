@@ -49,6 +49,13 @@ val LocalSymbolIconSize = androidx.compose.runtime.compositionLocalOf { 24.dp }
 /** Additive-chrome strength applied to every [SymbolIcon] below (0 = none). Hearts never get it. */
 val LocalSymbolChrome = androidx.compose.runtime.compositionLocalOf { 0f }
 
+/**
+ * The ink of a menu row's glyph. While set, every [SymbolIcon] below draws as one thin layer in it,
+ * at [LocalSymbolIconSize], so menus written screen by screen share one icon style; only a clearly
+ * coloured tint (a filled heart) keeps its own colour.
+ */
+val LocalMenuGlyphInk = androidx.compose.runtime.compositionLocalOf { Color.Unspecified }
+
 /** Transport controls, chevrons and the ellipsis never bounce (see [SymbolIcon]'s `still` check). */
 private val TransportSymbols = setOf(
     "play", "play.fill", "pause", "pause.fill", "forward", "forward.fill", "backward", "backward.fill",
@@ -91,6 +98,21 @@ fun SymbolIcon(
     chrome: Float = LocalSymbolChrome.current,
     interactionSource: InteractionSource? = null,
 ) {
+    val menuInk = LocalMenuGlyphInk.current
+    if (menuInk.isSpecified) {
+        SfSymbolIcon(
+            symbol = symbol,
+            modifier = modifier,
+            size = LocalSymbolIconSize.current,
+            weight = SfWeight.Medium,
+            mode = SfRenderingMode.Monochrome,
+            tint = if (tint.isSpecified && tint.isColorful()) tint else menuInk,
+            variableValue = variableValue,
+            transition = SfSymbolTransition.MagicReplace,
+            contentDescription = contentDescription,
+        )
+        return
+    }
     val still = symbol.name in TransportSymbols || symbol.name.startsWith("chevron.") ||
         symbol.name == "ellipsis" || symbol.name.startsWith("ellipsis.")
     val animated = bounceOnEnter || bounceOnChange || bounceOnTouch || selected != null ||

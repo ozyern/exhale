@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.menu
 
+import com.ozyern.exhale.ui.component.GlassDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ozyern.exhale.R
 import com.ozyern.exhale.viewmodels.ConvertedSongLog
@@ -57,15 +57,10 @@ fun CsvColumnMappingDialog(
     var urlColumnIndex by remember { mutableIntStateOf(csvState.urlColumnIndex) }
     var hasHeader by remember { mutableStateOf(csvState.hasHeader) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    GlassDialog(onDismissRequest = onDismiss, width = 340.dp) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .clip(ContinuousRoundedRectangle(16.dp))
-                .background(AppTheme.colorScheme.surface)
+                .fillMaxWidth()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -278,15 +273,13 @@ fun CsvImportProgressDialog(
 ) {
     if (!isVisible) return
 
-    Dialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .clip(ContinuousRoundedRectangle(16.dp))
-                .background(AppTheme.colorScheme.surface)
+                .fillMaxWidth()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

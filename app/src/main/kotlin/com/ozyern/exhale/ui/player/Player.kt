@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.player
 
-import com.ozyern.exhale.ui.component.volumeBars
+import com.ozyern.exhale.ui.player.controls.PlayerIcons
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.ui.graphics.luminance
@@ -13,15 +13,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
-import android.content.Intent
-import android.view.WindowManager
 import android.widget.Toast
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
 import android.media.AudioManager
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -68,7 +61,6 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -81,7 +73,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.CircularWavyProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,23 +83,16 @@ import com.ozyern.exhale.ui.ios.compat.Icon
 import androidx.compose.material3.IconButtonDefaults
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import androidx.compose.material3.OutlinedIconButton
 import com.ozyern.exhale.ui.ios.compat.ProvideTextStyle
-import androidx.compose.runtime.produceState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.ozyern.exhale.ui.theme.ForcedDarkScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.core.content.ContextCompat
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -151,7 +135,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -163,9 +146,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
-import androidx.core.view.WindowCompat
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Player.STATE_ENDED
@@ -210,12 +191,10 @@ import com.ozyern.exhale.constants.OneTapFullscreenLyricsKey
 import com.ozyern.exhale.constants.FullscreenLyricsCollapseTopKey
 import com.ozyern.exhale.constants.PlayerButtonsStyleKey
 import com.ozyern.exhale.constants.PlayerHorizontalPadding
-import com.ozyern.exhale.constants.QueuePeekHeight
 import com.ozyern.exhale.constants.ShowUpNextKey
 import com.ozyern.exhale.constants.SliderStyle
 import com.ozyern.exhale.constants.SliderStyleKey
 import com.ozyern.exhale.constants.SwipeLyricsKey
-import com.ozyern.exhale.constants.ThumbnailCornerRadius
 import com.ozyern.exhale.constants.ThumbnailRoundedShape
 import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.constants.UseNewPlayerDesignKey
@@ -223,13 +202,10 @@ import com.ozyern.exhale.constants.ShowAudioQualityBadgeKey
 import com.ozyern.exhale.db.entities.LyricsEntity
 import com.ozyern.exhale.extensions.SwipeGesture
 import com.ozyern.exhale.extensions.togglePlayPause
-import com.ozyern.exhale.extensions.toggleRepeatMode
 import com.ozyern.exhale.listentogether.RoomRole
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.playback.ExoDownloadService
 import com.ozyern.exhale.core.AudioDeviceMenu
-import com.ozyern.exhale.core.AudioDeviceType
-import com.ozyern.exhale.core.audioDeviceSymbol
 import com.ozyern.exhale.ui.component.CastButton
 import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.ui.component.DjReadout
@@ -254,7 +230,6 @@ import com.ozyern.exhale.ui.player.customize.PlayerIconSlot
 import com.ozyern.exhale.ui.player.customize.rememberDiyLayout
 import com.ozyern.exhale.ui.player.customize.AbsoluteFrameDiyStickers
 import com.ozyern.exhale.ui.player.customize.rememberPlayerIcon
-import com.ozyern.exhale.ui.component.GlassComponent
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
 import com.ozyern.exhale.ui.component.PLAYER_BLUR_MULTIPLIER
 import com.ozyern.exhale.ui.component.isGlassAllowed
@@ -269,12 +244,9 @@ import com.ozyern.exhale.ui.component.backdrop.backdrops.backdropStaticRegion
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.rememberBottomSheetState
-import com.ozyern.exhale.ui.component.rememberHeroTint
 import com.ozyern.exhale.ui.menu.OldPlayerMenu
 import com.ozyern.exhale.ui.menu.PlayerMenu
-import com.ozyern.exhale.ui.component.VolumeSlider
 import com.ozyern.exhale.ui.screens.settings.DarkMode
-import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.theme.PlayerColorExtractor
 import com.ozyern.exhale.ui.utils.ShowMediaInfo
 import com.ozyern.exhale.ui.utils.ShowOffsetDialog
@@ -305,22 +277,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
-import com.ozyern.exhale.applecanvas.AppleMusicCanvasProvider
-import com.ozyern.exhale.canvas.CanvasArtwork
-import com.ozyern.exhale.canvas.TidalCanvasProvider
 import com.ozyern.exhale.constants.CanvasSource
 import com.ozyern.exhale.constants.CanvasSourceKey
 import com.ozyern.exhale.constants.CanvasThumbnailAnimationKey
 import com.ozyern.exhale.constants.DataSaverEnabledKey
 import com.ozyern.exhale.extensions.metadata
 import com.ozyern.exhale.ui.player.CanvasArtworkPlaybackCache
-import com.ozyern.exhale.ui.player.normalizeCanvasArtistName
-import com.ozyern.exhale.ui.player.normalizeCanvasSongTitle
 import com.ozyern.exhale.ui.theme.PlayerSliderColors
-import com.ozyern.exhale.exhalecanvas.ExhaleCanvasProvider
-import com.ozyern.exhale.utils.SpotifyCanvasLookup
-import java.util.Locale
 
 /** Poll interval for VideoLoopClock and the bucket width glass surfaces cache
  *  a looping canvas video's blur/lens output at (see LocalBackdropLoopBucket). */
@@ -892,14 +855,6 @@ fun BottomSheetPlayer(
     var v17ShowingCover by remember { mutableStateOf(true) }
 
     PlayerMorphHostEffects(state, isPreviewOnly)
-
-    // Lyrics and the queue leave and return as one page card (see PlayerMorph.pageCard). The page
-    // itself is kept across a close, so the player reopens where it was left.
-    val showingPage = if (useStudioPlayer) !v17ShowingCover else classicPages.showing
-    DisposableEffect(showingPage, isPreviewOnly) {
-        if (!isPreviewOnly) PlayerMorph.pageCard = showingPage
-        onDispose { if (!isPreviewOnly) PlayerMorph.pageCard = false }
-    }
 
     BottomSheet(
         state = state,
@@ -3151,9 +3106,8 @@ fun BottomSheetPlayer(
                                     V2TabGlyph(active = isLyricsActive, tint = bottomTint, chrome = tabChrome) { iconModifier, tint ->
                                         PlayerGlyph(
                                             slot = PlayerIconSlot.V2_LYRICS,
-                                            fallbackSymbol = sf("quote.bubble"),
+                                            fallbackVector = PlayerIcons.LyricsQuote,
                                             size = 28.dp,
-                                            bounce = true,
                                             tint = tint,
                                             modifier = iconModifier,
                                             contentDescription = "Lyrics",
@@ -3163,7 +3117,7 @@ fun BottomSheetPlayer(
                             }
 
                             Box(Modifier.weight(1f).fillMaxSize().then(tabChrome), contentAlignment = Alignment.Center) {
-                                if (showRoutePopover) V2RoutePopover(
+                                if (showRoutePopover) ExhaleSoundOutputPopup(
                                     onDismiss = { showRoutePopover = false },
                                     title = mediaMetadata.title.orEmpty(),
                                     artist = mediaMetadata.artists?.joinToString { it.name }.orEmpty(),
@@ -3229,9 +3183,8 @@ fun BottomSheetPlayer(
                                     V2TabGlyph(active = isQueueActive, tint = bottomTint, chrome = tabChrome) { iconModifier, tint ->
                                         PlayerGlyph(
                                             slot = PlayerIconSlot.V2_QUEUE,
-                                            fallbackSymbol = sf("list.bullet"),
+                                            fallbackVector = PlayerIcons.Queue,
                                             size = 28.dp,
-                                            bounce = true,
                                             tint = tint,
                                             modifier = iconModifier,
                                             contentDescription = "Queue",

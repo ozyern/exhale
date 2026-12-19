@@ -88,6 +88,7 @@ import com.ozyern.exhale.ui.screens.settings.ContentAdvancedSettings
 import com.ozyern.exhale.ui.screens.settings.JioSettings
 import com.ozyern.exhale.ui.screens.settings.LocalFoldersSettingsScreen
 import com.ozyern.exhale.ui.screens.settings.ScanMusicScreen
+import com.ozyern.exhale.ui.screens.settings.BitPerfectScreen
 import com.ozyern.exhale.ui.screens.settings.SongTransitionsScreen
 import com.ozyern.exhale.ui.screens.settings.PrivacySettings
 import com.ozyern.exhale.ui.screens.settings.RomanizationSettings
@@ -571,6 +572,10 @@ fun NavGraphBuilder.navigationBuilder(
         ScanMusicScreen(navController, scrollBehavior)
     }
 
+    sharedComposable("settings/bit_perfect") {
+        BitPerfectScreen(navController)
+    }
+
     sharedComposable("settings/song_transitions") {
         SongTransitionsScreen(navController)
     }
@@ -695,7 +700,8 @@ fun NavGraphBuilder.navigationBuilder(
         AboutScreen(navController, scrollBehavior)
     }
 
-    sharedComposable("update") {
+    // The id of the About card it grows out of, when it was opened from there.
+    sharedComposable("update", arguments = listOf(navArgument("morphId") { defaultValue = com.ozyern.exhale.ui.utils.UpdateMorphId })) {
         UpdateScreen(navController)
     }
 

@@ -369,7 +369,7 @@ internal fun LazyListScope.topSongsSection(
         item(key = "top_songs_list", contentType = "hero_rail") {
             val queue = remember(songs) { songs.map { it.toMediaItem() } }
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp).plusStart(deps.sideInset),
+                contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
             ) {
@@ -691,7 +691,7 @@ private fun LazyListScope.remoteHomePageSection(
             RemoteShelfStyle.Spotlight -> shelfRow(key = "${key}_list", deps = deps, entries = entries)
             RemoteShelfStyle.Hero -> item(key = "${key}_list", contentType = "hero_rail") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp).plusStart(deps.sideInset),
+                    contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
                 ) {

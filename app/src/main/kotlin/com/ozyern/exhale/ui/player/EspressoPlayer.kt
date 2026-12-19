@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The ring of keys round the record and the way a drag round its rim seeks follow AETHER's player
  * (github.com/GHOSTxASR/AETHER, GPL-3.0: ClockDial and RingControls). The record, the turntable it

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The matching is the Android app's VersionAligner (itself after the reference design's
  * VersionAudioAligner, GPL-3.0); the decoding goes through libmpv instead of Android's codecs.

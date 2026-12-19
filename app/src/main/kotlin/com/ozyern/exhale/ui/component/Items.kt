@@ -5,26 +5,9 @@
 
 package com.ozyern.exhale.ui.component
 
-import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkOut
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -32,33 +15,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
-import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -67,12 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -81,33 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
-import androidx.compose.ui.zIndex
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-import androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
-import androidx.media3.exoplayer.offline.Download.STATE_QUEUED
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.bitmapConfig
-import coil3.request.crossfade
-import coil3.size.Size as CoilSize
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.YTItem
-import com.ozyern.exhale.LocalDatabase
-import com.ozyern.exhale.LocalDownloadUtil
-import com.ozyern.exhale.LocalPlayerConnection
-import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.GridItemSize
 import com.ozyern.exhale.constants.GridThumbnailHeight
 import com.ozyern.exhale.constants.ListItemHeight
@@ -115,30 +52,13 @@ import com.ozyern.exhale.constants.GridCardArtShape
 import com.ozyern.exhale.constants.ListRowArtShape
 import com.ozyern.exhale.constants.ListThumbnailSize
 import com.ozyern.exhale.constants.SmallGridThumbnailHeight
-import com.ozyern.exhale.constants.ThumbnailCornerRadius
-import com.ozyern.exhale.db.entities.Album
-import com.ozyern.exhale.db.entities.Artist
-import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.Song
-import com.ozyern.exhale.extensions.toMediaItem
-import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.utils.additiveChrome
-import com.ozyern.exhale.ui.utils.marqueeWhenVisible
 import com.ozyern.exhale.ui.utils.rememberGridSpacing
-import com.ozyern.exhale.ui.utils.resize
-import com.ozyern.exhale.ui.utils.sharedArtworkSource
 import com.ozyern.exhale.ui.utils.ArtworkSourceHost
 import com.ozyern.exhale.ui.utils.sharedTitleSource
-import com.ozyern.exhale.utils.joinByBullet
-import com.ozyern.exhale.utils.makeTimeString
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 const val ActiveBoxAlpha = 0.6f
 
@@ -648,6 +568,7 @@ internal fun  queueDetailsLine(
 ): AnnotatedString =
     buildAnnotatedString {
         withStyle(SpanStyle(color = metadataColor)) { append(name) }
+        if (duration.isEmpty()) return@buildAnnotatedString
         withStyle(SpanStyle(color = metadataColor, fontSize = 15.sp, fontWeight = FontWeight.Thin)) {
             append(" • ")
         }
