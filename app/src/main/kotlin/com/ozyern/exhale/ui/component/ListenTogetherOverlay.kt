@@ -6,7 +6,6 @@
 package com.ozyern.exhale.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,12 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import com.ozyern.exhale.ui.ios.compat.Icon
+import com.ozyern.exhale.ui.utils.ExhaleMotion
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,12 +120,12 @@ fun BoxScope.ListenTogetherOverlay(
             visible = notice != null,
             enter = slideInVertically(
                 initialOffsetY = { it },
-                animationSpec = tween(340, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)),
-            ) + fadeIn(tween(200)),
+                animationSpec = ExhaleMotion.settle(),
+            ) + fadeIn(ExhaleMotion.crisp()),
             exit = slideOutVertically(
                 targetOffsetY = { it },
-                animationSpec = tween(260),
-            ) + fadeOut(tween(160)),
+                animationSpec = ExhaleMotion.crisp(),
+            ) + fadeOut(ExhaleMotion.crisp()),
         ) {
             QueueNotice(title = notice?.first.orEmpty(), addedBy = notice?.second)
         }
@@ -137,14 +134,12 @@ fun BoxScope.ListenTogetherOverlay(
             visible = request != null,
             enter = slideInVertically(
                 initialOffsetY = { it },
-                // Long ease-out so it settles rather than snaps — the same curve
-                // the home background blur uses.
-                animationSpec = tween(420, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)),
-            ) + fadeIn(tween(220)),
+                animationSpec = ExhaleMotion.settle(),
+            ) + fadeIn(ExhaleMotion.crisp()),
             exit = slideOutVertically(
                 targetOffsetY = { it },
-                animationSpec = tween(300),
-            ) + fadeOut(tween(180)),
+                animationSpec = ExhaleMotion.crisp(),
+            ) + fadeOut(ExhaleMotion.crisp()),
         ) {
             // Held so the card keeps its text through the exit animation instead
             // of blanking the instant the request is answered.

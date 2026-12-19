@@ -37,8 +37,11 @@ import com.ozyern.exhale.ui.utils.resize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Top and bottom of the Now Playing gradient, ARGB. */
-data class NowPlayingGradient(val top: Int, val bottom: Int)
+/**
+ * Top and bottom of the Now Playing gradient, ARGB. [vivid] and [second] are the colours that stand out
+ * on the cover: a red title on a grey photo averages to grey, and it is the red that people see.
+ */
+data class NowPlayingGradient(val top: Int, val bottom: Int, val vivid: Int? = null, val second: Int? = null)
 
 private val gradientCache = android.util.LruCache<String, NowPlayingGradient>(64)
 
@@ -65,6 +68,39 @@ fun nowPlayingGradient(pixels: IntArray, w: Int, h: Int, hero: Boolean): NowPlay
         NowPlayingGradient(shade(topEdge, maxValue = 0.47f, scale = 0.80f), shade(bottomEdge, maxValue = 0.28f, scale = 0.50f))
     }
 }
+
+/** The strongest colour in [pixels] and the next one clearly apart from it, each null when there is none. */
+internal fun vividColours(pixels: IntArray): Pair<Int?, Int?> {
+    val weight = FloatArray(HUE_BINS)
+    val red = FloatArray(HUE_BINS)
+    val green = FloatArray(HUE_BINS)
+    val blue = FloatArray(HUE_BINS)
+    val hsv = FloatArray(3)
+    for (argb in pixels) {
+        android.graphics.Color.colorToHSV(argb, hsv)
+        if (hsv[1] < 0.28f || hsv[2] < 0.18f) continue
+        val bin = (hsv[0] / 360f * HUE_BINS).toInt().coerceIn(0, HUE_BINS - 1)
+        val w = hsv[1] * hsv[1] * hsv[2]
+        weight[bin] += w
+        red[bin] += w * (argb shr 16 and 255)
+        green[bin] += w * (argb shr 8 and 255)
+        blue[bin] += w * (argb and 255)
+    }
+    fun colour(bin: Int) = android.graphics.Color.rgb(
+        (red[bin] / weight[bin]).toInt(), (green[bin] / weight[bin]).toInt(), (blue[bin] / weight[bin]).toInt(),
+    )
+    val first = weight.indices.maxBy { weight[it] }
+    if (weight[first] < pixels.size * VIVID_SHARE) return null to null
+    val next = weight.indices.filter { bin ->
+        val apart = kotlin.math.abs(bin - first).let { minOf(it, HUE_BINS - it) }
+        apart >= 2 && weight[bin] >= weight[first] * 0.22f
+    }.maxByOrNull { weight[it] }
+    return colour(first) to next?.let(::colour)
+}
+
+private const val HUE_BINS = 18
+/** A speck of colour is not the cover's colour. */
+private const val VIVID_SHARE = 0.006f
 
 private fun averageRows(pixels: IntArray, w: Int, from: Int, to: Int): Int {
     var r = 0L
@@ -141,7 +177,9 @@ internal fun rememberNowPlayingGradient(
             }
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            nowPlayingGradient(pixels, bitmap.width, bitmap.height, hero).also { gradientCache.put(key, it) }
+            val (vivid, second) = vividColours(pixels)
+            nowPlayingGradient(pixels, bitmap.width, bitmap.height, hero).copy(vivid = vivid, second = second)
+                .also { gradientCache.put(key, it) }
         } ?: value
     }
 }
@@ -215,6 +253,10 @@ fun NowPlayingBackground(
                 paused = !playing,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        // No cover to take colours from: Doomsday's own smoke stands in for it.
+        if (artworkUrl == null && com.ozyern.exhale.ui.theme.LocalDoomsday.current) {
+            com.ozyern.exhale.ui.component.DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize())
         }
         val showBleed by remember { androidx.compose.runtime.derivedStateOf(bleedVisible) }
         val bleedAlpha by androidx.compose.animation.core.animateFloatAsState(
@@ -402,6 +444,35 @@ private val HeroScrim = Brush.verticalGradient(
     0.75f to Color.Black.copy(alpha = 0.16f),
     1f to Color.Black.copy(alpha = 0.24f),
 )
+
+/**
+ * The played part of the player's bars: the cover's strongest colour into its next one, both lifted so they
+ * read on the cover's own ground. A cover of one colour runs from a pale tint of it to the full colour,
+ * and one with no colour stays white.
+ */
+internal fun coverBarGradient(cover: NowPlayingGradient): com.ozyern.exhale.ui.player.controls.BarGradient {
+    val top = barHue(cover.vivid ?: cover.top)
+    val bottom = barHue(cover.second ?: cover.vivid ?: cover.bottom)
+    val main = top ?: bottom ?: return com.ozyern.exhale.ui.player.controls.BarGradient(Color.White, Color.White.copy(alpha = 0.78f))
+    val other = bottom ?: main
+    val apart = kotlin.math.abs(main[0] - other[0]).let { minOf(it, 360f - it) }
+    val start = if (apart < BAR_HUES_APART) floatArrayOf(main[0], main[1] * 0.42f, 1f) else main
+    return com.ozyern.exhale.ui.player.controls.BarGradient(
+        Color(android.graphics.Color.HSVToColor(start)),
+        Color(android.graphics.Color.HSVToColor(other)),
+    )
+}
+
+private fun barHue(argb: Int): FloatArray? {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb, hsv)
+    if (hsv[1] < 0.12f) return null
+    hsv[1] = (hsv[1] * 1.1f).coerceIn(0.58f, 0.84f)
+    hsv[2] = 0.97f
+    return hsv
+}
+
+private const val BAR_HUES_APART = 24f
 
 /**
  * The cover's colour as a light tint for the player's quieter icons (volume, lyrics, output,

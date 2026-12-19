@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -40,7 +41,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.util.lerp
@@ -118,8 +118,8 @@ fun Modifier.miniArtworkMorphSource(cornerRadiusPx: Float): Modifier {
             if (it.isAttached) miniArtworkSlot.report(owner, MorphArtTarget(it.boundsInRoot(), cornerRadiusPx))
         }
         .graphicsLayer {
-            alpha = if (!PlayerMorph.active || PlayerMorph.pageCard) 1f
-            else if (fullArtworkSlot.value?.fadeEndpoints == true && fullArtworkSlot.value?.travels == true) {
+            alpha = if (!PlayerMorph.active) 1f
+            else if (!PlayerMorph.rise && fullArtworkSlot.value?.fadeEndpoints == true && fullArtworkSlot.value?.travels == true) {
                 miniArtworkEndpointAlpha(PlayerMorph.progress)
             }
             else 0f
@@ -155,8 +155,10 @@ fun Modifier.fullArtworkMorphTarget(
             )
         }
         .graphicsLayer {
-            alpha = if (!PlayerMorph.active || PlayerMorph.pageCard) {
+            alpha = if (!PlayerMorph.active) {
                 1f
+            } else if (PlayerMorph.rise && travels) {
+                0f
             } else if (fadeOnly) {
                 1f
             } else if (fadeEndpoints) {
@@ -250,29 +252,30 @@ fun PlayerArtworkMorphOverlay(
             }
             .graphicsLayer {
                 val fraction = progress().coerceIn(0f, 1f)
-                if (fraction <= 0f || fraction >= 1f || !PlayerMorph.active || PlayerMorph.pageCard) {
+                if (fraction <= 0f || fraction >= 1f || !PlayerMorph.active) {
                     alpha = 0f
                     shadowElevation = 0f
                     return@graphicsLayer
                 }
                 val rise = PlayerMorph.rise
+                val dock = if (rise) mini.rect.translate(0f, -PlayerMorph.pullLift) else mini.rect
                 // The reference design's dock: one straight blend between the mini cover and the cover's
                 // place, that place carried part of the way with the sheet -- as far as it can
                 // ride and still never pass the mini cover, so the artwork follows the finger
                 // most of the way and lands on the cover with its speed run down to nothing.
                 val grow = fraction
                 val aim = if (rise) {
-                    target.translate(0f, (1f - fraction) * (mini.rect.top - target.top).coerceAtLeast(0f))
+                    target.translate(0f, (1f - fraction) * (dock.top - target.top).coerceAtLeast(0f))
                 } else {
                     target
                 }
                 alpha = if (full.fadeEndpoints && !rise) flyingArtworkEndpointAlpha(fraction) else 1f
                 val window = if (rise) {
                     Rect(
-                        lerp(mini.rect.left, aim.left, grow),
-                        lerp(mini.rect.top, aim.top, grow),
-                        lerp(mini.rect.right, aim.right, grow),
-                        lerp(mini.rect.bottom, aim.bottom, grow),
+                        lerp(dock.left, aim.left, grow),
+                        lerp(dock.top, aim.top, grow),
+                        lerp(dock.right, aim.right, grow),
+                        lerp(dock.bottom, aim.bottom, grow),
                     )
                 } else {
                     sharedArtworkWindow(mini.rect, target, fraction)
@@ -305,6 +308,7 @@ fun PlayerArtworkMorphOverlay(
                         val maskIn = fraction
                         // Target rect inside this square, in local px (pre-scale).
                         val top = (size.height - target.height) / 2f
+                        heroTopShade(top, PlayerMorph.heroShadeDepth, strength = fraction)
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colorStops = heroFade,
@@ -422,6 +426,25 @@ private class CenteredWindowShape(
     }
 }
 
+/** Shade over the top of a full-bleed cover, enough for white words on a bright one. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: Float, depth: Float, strength: Float) {
+    if (depth <= 0f || strength <= 0f) return
+    val shade = HeroTopShade * strength
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = shade),
+            0.45f to Color.Black.copy(alpha = shade * 0.62f),
+            1f to Color.Transparent,
+            startY = top,
+            endY = top + depth,
+        ),
+        topLeft = Offset(0f, top),
+        size = Size(size.width, depth),
+    )
+}
+
+private const val HeroTopShade = 0.42f
+
 /**
  * Inverse of heroFadeOutBrush's stops (DstOut erases where this is opaque): clear down to
  * the 0.78 knee, then smoothstep to opaque at the foot. Drawn at alpha = progress, the
@@ -460,7 +483,7 @@ private fun FancyArtworkFadeOverlay(
             .size(boxWidthDp, boxHeightDp)
             .graphicsLayer {
                 val fraction = progress().coerceIn(0f, 1f)
-                if (fraction <= 0f || fraction >= PLAYER_MINI_FADE_END || !PlayerMorph.active || PlayerMorph.pageCard) {
+                if (fraction <= 0f || fraction >= PLAYER_MINI_FADE_END || !PlayerMorph.active) {
                     alpha = 0f
                     return@graphicsLayer
                 }

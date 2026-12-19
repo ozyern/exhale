@@ -70,13 +70,19 @@ fun ExhaleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
+    /** The Doomsday theme; it is a night theme, so it only shows with [darkTheme]. */
+    doomsday: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val forged = doomsday && darkTheme
+    val accent = if (forged) Doomsday.Emerald else themeColor
     // Keep iOS-style neutrals fixed; the user's theme color controls the accent only.
-    val iosColors = remember(darkTheme, themeColor) {
-        if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
+    val iosColors = remember(darkTheme, themeColor, forged, pureBlack) {
+        if (forged) doomsdayColors(pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
     }
-    val baseColorScheme = remember(iosColors) { iosColorScheme(iosColors) }
+    val baseColorScheme = remember(iosColors, forged) {
+        iosColorScheme(iosColors).let { if (forged) it.forged() else it }
+    }
 
     val (appTextColorInt) = rememberPreference(AppTextColorKey, defaultValue = 0)
 
@@ -103,18 +109,20 @@ fun ExhaleTheme(
     val oHaptics = rememberOHaptics()
     val hapticFeedback = remember(oHaptics) { OHapticFeedback(oHaptics) }
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalAccentColor provides themeColor,
+        LocalDoomsday provides forged,
+        LocalAccentColor provides accent,
         // OHaptics: primitives where supported; follows the app switch and system Touch feedback.
         LocalOHaptics provides oHaptics,
         androidx.compose.ui.platform.LocalHapticFeedback provides hapticFeedback,
         // The shared top bar sits outside screen themes, so expose the user's text override here.
         LocalAccentTextColor provides (
-            if (appTextColorInt != 0) Color(appTextColorInt) else accentTextColor(themeColor, darkTheme)
+            if (appTextColorInt != 0) Color(appTextColorInt) else accentTextColor(accent, darkTheme)
         ),
     ) {
         IosTheme(
             darkTheme = darkTheme,
-            accent = themeColor,
+            accent = accent,
+            palette = iosColors.takeIf { forged },
             typography = remember(appFont) { com.ozyern.exhale.ui.ios.foundation.iosTypography(appFont) },
         ) {
             // Keeps unported screens on the app palette while they still use Material3.

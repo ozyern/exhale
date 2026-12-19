@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Ported from Convx (github.com/cosmictaserdev-creator/Convx), GPL-3.0: BarMotion from its
  * floating tab bar (2.0.4), the order the mini player, the tab pill and the search circle move in.

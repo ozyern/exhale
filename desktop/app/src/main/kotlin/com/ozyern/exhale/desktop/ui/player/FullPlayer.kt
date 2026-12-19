@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.player
@@ -943,7 +942,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
 /**
  * The line under the scrubber, as the reference design writes it: a glyph and a word in the scrubber's own
  * grey, no chip, no outline box. Lossless and Spatial Audio appear side by side when active.
- * Tapping the Lossless badge opens the AudioQualityFlyout showing format details and provenance ("Sabrina's Basement").
+ * Tapping the Lossless badge opens the AudioQualityFlyout: the format mpv verified and the source it came from.
  */
 @Composable
 private fun QualityBadge(state: PlayerState, settings: Settings) {

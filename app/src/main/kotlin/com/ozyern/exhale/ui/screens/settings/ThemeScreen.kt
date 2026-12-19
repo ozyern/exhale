@@ -117,6 +117,8 @@ fun ThemeScreen(
         DefaultThemeColor.toArgb()
     )
     val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
+    val (appTheme, onAppThemeChange) = rememberPreference(com.ozyern.exhale.constants.AppThemeKey, defaultValue = "")
+    val doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id && darkMode != DarkMode.OFF
     val (selectedFontValue) = rememberPreference(SelectedFontKey, defaultValue = AppFont.PLUS_JAKARTA_SANS.value)
     val fontLabel = when (AppFont.fromValue(selectedFontValue)) {
         AppFont.SYSTEM -> stringResource(R.string.font_system)
@@ -127,11 +129,13 @@ fun ThemeScreen(
     }
     val onFontClick: () -> Unit = { navController.navigate("settings/appearance/font") }
 
-    val selectedThemeColor = Color(selectedThemeColorInt)
+    val selectedThemeColor = if (doomsday) com.ozyern.exhale.ui.theme.Doomsday.Emerald else Color(selectedThemeColorInt)
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val handleColorSelection: (Color) -> Unit = { color ->
+        // A colour of your own takes the place of the theme's.
+        onAppThemeChange("")
         onSelectedThemeColorChange(color.toArgb())
         // The default color follows the system's dynamic palette.
         val isDynamicColor = color == DefaultThemeColor
@@ -145,6 +149,7 @@ fun ThemeScreen(
         it.isApplied(selectedThemeColorInt, appBackgroundColorInt, appTextColorInt, darkMode)
     }
     val onReset: () -> Unit = {
+        onAppThemeChange("")
         onDarkModeChange(DarkMode.AUTO)
         onSelectedThemeColorChange(DefaultThemeColor.toArgb())
         onDynamicThemeChange(true)
@@ -152,7 +157,14 @@ fun ThemeScreen(
         if (SabrinaLooks.any { appTextColorInt == it.settings.text.toArgb() }) onAppTextColorChange(0)
     }
 
+    val applyDoomsday: () -> Unit = {
+        onAppBackgroundColorChange(0)
+        onAppTextColorChange(0)
+        onDarkModeChange(DarkMode.ON)
+        onAppThemeChange(com.ozyern.exhale.ui.theme.Doomsday.Id)
+    }
     val applyLook: (SabrinaLook) -> Unit = { look ->
+        onAppThemeChange("")
         val theme = look.settings
         onSelectedThemeColorChange(theme.accent.toArgb())
         onDynamicThemeChange(false)
@@ -163,8 +175,11 @@ fun ThemeScreen(
     }
     val presets: @Composable (Modifier) -> Unit = { presetsModifier ->
         ThemePresetsSection(
-            selectedLookId = appliedLook?.id,
+            selectedLookId = appliedLook?.id?.takeIf { !doomsday },
             onApply = applyLook,
+            doomsday = doomsday,
+            onDoomsday = applyDoomsday,
+            onDefault = { if (appliedLook != null) onReset() else onAppThemeChange("") },
             modifier = presetsModifier,
         )
     }
@@ -470,6 +485,8 @@ fun ThemeControls(
                 }
             }
 
+            if (darkMode != DarkMode.OFF) PureBlackRow()
+
             TextButton(
                 onClick = onReset,
                 modifier = Modifier.align(Alignment.End),
@@ -477,6 +494,27 @@ fun ThemeControls(
                 Text(stringResource(R.string.reset))
             }
         }
+    }
+}
+
+/** Every page and list ground drawn as true black, so an OLED screen switches those pixels off. */
+@Composable
+private fun PureBlackRow() {
+    val (pureBlack, setPureBlack) = rememberPreference(PureBlackKey, defaultValue = false)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(
+                text = stringResource(R.string.pure_black),
+                style = AppTheme.typography.titleMedium,
+                color = AppTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.pure_black_desc),
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        com.ozyern.exhale.ui.ios.compat.Switch(checked = pureBlack, onCheckedChange = setPureBlack)
     }
 }
 
@@ -491,7 +529,7 @@ fun ModeCircle(
 ) {
     val context = LocalContext.current
     val isSystemDark = isSystemInDarkTheme()
-    val isSelected = darkMode == targetMode && pureBlack == targetPureBlack
+    val isSelected = darkMode == targetMode
     
     val effectiveDark = when (targetMode) {
         DarkMode.AUTO -> isSystemDark
@@ -622,7 +660,8 @@ fun ThemeMockup(
     ExhaleTheme(
         darkTheme = useDark,
         pureBlack = pureBlack,
-        themeColor = themeColor
+        themeColor = themeColor,
+        doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current,
     ) {
         Card(
             modifier = Modifier
@@ -730,7 +769,8 @@ fun ThemeMockupPortrait(
     ExhaleTheme(
         darkTheme = useDark,
         pureBlack = pureBlack,
-        themeColor = themeColor
+        themeColor = themeColor,
+        doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current,
     ) {
         Card(
             modifier = Modifier

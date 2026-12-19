@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * What the Espresso player, ported from Exhale master, takes from the rest of master's Now Playing:
  * the cover's colours, the bled ground under the cover, the slow ambient clock and the one-line

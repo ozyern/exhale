@@ -114,8 +114,8 @@ open class YouTubeRepository(
     override suspend fun searchSummary(query: String): Result<SearchSummaryPage> =
         SearchMapper.searchSummary(innerTube, query)
 
-    override suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> =
-        SearchMapper.search(innerTube, query, filter)
+    override suspend fun search(query: String, filter: SearchFilter, anonymous: Boolean): Result<SearchResult> =
+        SearchMapper.search(innerTube, query, filter, anonymous)
 
     override suspend fun searchContinuation(continuation: String): Result<SearchResult> =
         SearchMapper.searchContinuation(innerTube, continuation)

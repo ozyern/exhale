@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -547,17 +546,17 @@ object LosslessLibrary {
                 candidates.maxByOrNull { it.rank }
             }
         } ?: return null
-        return LosslessAnswer("${best.title} — Sabrina's Basement", ResolvedStream(
+        return LosslessAnswer("${best.title} — ${best.sourceName}", ResolvedStream(
             url = best.url,
             headers = StreamHeaders(userAgent = "Exhale", origin = null, referer = null),
             mimeType = "audio/${best.format.lowercase(Locale.US)}",
             bitrate = best.bitrate ?: 0,
-            clientName = "Sabrina's Basement",
+            clientName = best.sourceName,
             loudnessDb = null,
             sampleRate = best.sampleRate,
             bitDepth = best.bitDepth,
             lossless = true,
-            sourceLabel = "Sabrina's Basement",
+            sourceLabel = best.sourceName,
         ))
     }
 
@@ -615,6 +614,11 @@ object LosslessLibrary {
     fun announce(songId: String?) {
         val answer = songId?.let { lookups[it] }?.answer?.takeIf { it.isCompleted && it.getCompletionExceptionOrNull() == null }
         _lastMatch.value = answer?.getCompleted()?.description
+    }
+
+    /** Forgets [songId]'s answer, so the next lookup asks its sources again (for a URL that hasn't expired). */
+    fun refresh(songId: String) {
+        lookups.remove(songId)
     }
 
     /** This copy failed or couldn't keep up. The song falls back to the next best source from here on. */

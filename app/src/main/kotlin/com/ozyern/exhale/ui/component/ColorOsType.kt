@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
@@ -205,6 +204,8 @@ fun ColorOsVersionText(version: String, fontSize: TextUnit = 40.sp, modifier: Mo
             fontSize = fontSize,
             color = Color.White.copy(alpha = 0.94f),
             letterSpacing = 0.2.sp,
+            // Two digits can land on the brightest part of the artwork.
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 14f),
         ),
         modifier = modifier,
     )

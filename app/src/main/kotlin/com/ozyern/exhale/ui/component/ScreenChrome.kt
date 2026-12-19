@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -87,8 +88,10 @@ fun ScreenChromeBox(
                 // than transparency at the top of the page.
                 .background(pageColor)
                 .then(chrome.screenModifier()),
-            content = content,
-        )
+        ) {
+            DoomsdayGround(pageColor, Modifier.layerBackdrop(chrome.ground))
+            content()
+        }
 
         TopFadeBlur(
             hazeState = chrome.hazeState,

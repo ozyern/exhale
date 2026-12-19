@@ -263,6 +263,8 @@ fun PlayerGlyph(
     tint: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    /** Centres the glyph inside [modifier]'s bounds at this size; left out, it fills them. */
+    size: androidx.compose.ui.unit.Dp? = null,
 ) {
     val resolved = if (slot != null) rememberPlayerIcon(slot).takeIf { it.isCustom } else null
     val painter = resolved?.painter ?: rememberVectorPainter(fallbackVector)
@@ -270,13 +272,15 @@ fun PlayerGlyph(
         resolved == null -> ColorFilter.tint(tint)
         else -> resolved.colorFilterFor(tint)
     }
-    Image(
-        painter = painter,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Fit,
-        colorFilter = filter,
-        modifier = modifier,
-    )
+    androidx.compose.foundation.layout.Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Image(
+            painter = painter,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            colorFilter = filter,
+            modifier = if (size != null) Modifier.size(size) else Modifier.matchParentSize(),
+        )
+    }
 }
 
 /**

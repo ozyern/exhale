@@ -23,60 +23,121 @@ object PlayerIcons {
     private const val STROKE = 2.2f
     private val stroke = SolidColor(Color.Black)
 
-    /** Compact list and quotation-bubble shapes used by the player controls. */
-    val Queue: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "player_queue", defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-                for (y in listOf(6f, 12f, 18f)) {
-                    moveTo(8f, y)
-                    lineTo(21f, y)
-                }
-            }
+    /** The transport shapes, tight in a 32-unit box; the expanded player draws the same ones from its drawables. */
+    val TransportPlay: ImageVector by lazy {
+        solid("player_transportplay", 32f, "M2.00,2.80 A2.60,2.60 0 0 1 5.90,0.55 L28.70,13.75 A2.60,2.60 0 0 1 28.70,18.25 L5.90,31.45 A2.60,2.60 0 0 1 2.00,29.20 Z")
+    }
+
+    /** Two bars, as tall as [TransportPlay]. */
+    val TransportPause: ImageVector by lazy {
+        solid("player_transportpause", 32f, "M4.50,2.60 A2.00,2.00 0 0 1 6.50,0.60 L11.80,0.60 A2.00,2.00 0 0 1 13.80,2.60 L13.80,29.40 A2.00,2.00 0 0 1 11.80,31.40 L6.50,31.40 A2.00,2.00 0 0 1 4.50,29.40 Z M18.20,2.60 A2.00,2.00 0 0 1 20.20,0.60 L25.50,0.60 A2.00,2.00 0 0 1 27.50,2.60 L27.50,29.40 A2.00,2.00 0 0 1 25.50,31.40 L20.20,31.40 A2.00,2.00 0 0 1 18.20,29.40 Z")
+    }
+
+    /** Two overlapping arrowheads. */
+    val TransportNext: ImageVector by lazy {
+        solid("player_transportnext", 32f, "M0.10,8.35 A1.90,1.90 0 0 1 2.97,6.72 L15.77,14.37 A1.90,1.90 0 0 1 15.77,17.63 L2.97,25.28 A1.90,1.90 0 0 1 0.10,23.65 Z M15.30,8.35 A1.90,1.90 0 0 1 18.17,6.72 L30.97,14.37 A1.90,1.90 0 0 1 30.97,17.63 L18.17,25.28 A1.90,1.90 0 0 1 15.30,23.65 Z")
+    }
+
+    /** [TransportNext], mirrored. */
+    val TransportPrevious: ImageVector by lazy {
+        solid("player_transportprevious", 32f, "M31.90,8.35 A1.90,1.90 0 0 0 29.03,6.72 L16.23,14.37 A1.90,1.90 0 0 0 16.23,17.63 L29.03,25.28 A1.90,1.90 0 0 0 31.90,23.65 Z M16.70,8.35 A1.90,1.90 0 0 0 13.83,6.72 L1.03,14.37 A1.90,1.90 0 0 0 1.03,17.63 L13.83,25.28 A1.90,1.90 0 0 0 16.70,23.65 Z")
+    }
+
+    /** The quiet end of the volume bar: a speaker and one wave. */
+    val SpeakerLow: ImageVector by lazy { speaker("player_speaker_low", left = 3.1f, waves = 1) }
+
+    /** The loud end: the same speaker with all three. */
+    val SpeakerHigh: ImageVector by lazy { speaker("player_speaker_high", left = 0.3f, waves = 3) }
+
+    /** Three plain dots, drawn without a disc behind them. */
+    val Ellipsis: ImageVector by lazy {
+        ImageVector.Builder("player_ellipsis", 24.dp, 24.dp, 24f, 24f).apply {
             path(fill = stroke) {
-                for (y in listOf(6f, 12f, 18f)) {
-                    moveTo(4.35f, y)
-                    arcToRelative(1.25f, 1.25f, 0f, true, true, -2.5f, 0f)
-                    arcToRelative(1.25f, 1.25f, 0f, true, true, 2.5f, 0f)
+                for (x in listOf(5.2f, 12f, 18.8f)) {
+                    moveTo(x + 1.8f, 12f)
+                    arcToRelative(1.8f, 1.8f, 0f, true, true, -3.6f, 0f)
+                    arcToRelative(1.8f, 1.8f, 0f, true, true, 3.6f, 0f)
                     close()
                 }
             }
         }.build()
     }
 
+    private fun solid(name: String, viewport: Float, data: String): ImageVector =
+        ImageVector.Builder(name, viewport.dp, viewport.dp, viewport, viewport)
+            .addPath(addPathNodes(data), fill = stroke)
+            .build()
+
+    private fun speaker(name: String, left: Float, waves: Int): ImageVector =
+        ImageVector.Builder(name, 20.dp, 20.dp, 20f, 20f).apply {
+            path(fill = stroke, stroke = stroke, strokeLineWidth = 1.6f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(left + 0.8f, 7.35f)
+                lineTo(left + 4.5f, 7.35f)
+                lineTo(left + 8.9f, 3.8f)
+                lineTo(left + 8.9f, 16.2f)
+                lineTo(left + 4.5f, 12.65f)
+                lineTo(left + 0.8f, 12.65f)
+                close()
+            }
+            path(stroke = stroke, strokeLineWidth = 1.45f, strokeLineCap = StrokeCap.Round) {
+                for (wave in 0 until waves) {
+                    val x = left + 12.2f + 2.15f * wave
+                    val reach = 2.9f + 2.1f * wave
+                    moveTo(x, 10f - reach)
+                    quadTo(x + 1.9f + 1.25f * wave, 10f, x, 10f + reach)
+                }
+            }
+        }.build()
+
+    /** Dots and bars of one weight. */
+    val Queue: ImageVector by lazy {
+        ImageVector.Builder("player_queue", 26.dp, 26.dp, 26f, 26f).apply {
+            path(stroke = stroke, strokeLineWidth = 3f, strokeLineCap = StrokeCap.Round) {
+                for (y in listOf(7.5f, 13f, 18.5f)) {
+                    moveTo(8.2f, y)
+                    lineTo(22.2f, y)
+                }
+            }
+            path(fill = stroke) {
+                for (y in listOf(7.5f, 13f, 18.5f)) {
+                    moveTo(6.05f, y)
+                    arcToRelative(1.9f, 1.9f, 0f, true, true, -3.8f, 0f)
+                    arcToRelative(1.9f, 1.9f, 0f, true, true, 3.8f, 0f)
+                    close()
+                }
+            }
+        }.build()
+    }
+
+    /** A quotation bubble with its tail at the lower left. */
     val LyricsQuote: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "player_lyrics_quote", defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
+        ImageVector.Builder("player_lyrics_quote", 26.dp, 26.dp, 26f, 26f).apply {
             path(
-                stroke = stroke, strokeLineWidth = 2f,
+                stroke = stroke, strokeLineWidth = 2.5f,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(6f, 3.5f)
-                lineTo(18f, 3.5f)
-                quadTo(21f, 3.5f, 21f, 6.5f)
-                lineTo(21f, 15f)
-                quadTo(21f, 18f, 18f, 18f)
-                lineTo(10f, 18f)
-                lineTo(6f, 21f)
-                lineTo(6f, 18f)
-                quadTo(3f, 18f, 3f, 15f)
-                lineTo(3f, 6.5f)
-                quadTo(3f, 3.5f, 6f, 3.5f)
+                moveTo(12.4f, 18.9f)
+                lineTo(19.5f, 18.9f)
+                curveTo(22.4f, 18.9f, 23.75f, 17.5f, 23.75f, 14.7f)
+                lineTo(23.75f, 7.2f)
+                curveTo(23.75f, 4.4f, 22.4f, 3f, 19.5f, 3f)
+                lineTo(6.5f, 3f)
+                curveTo(3.6f, 3f, 2.25f, 4.4f, 2.25f, 7.2f)
+                lineTo(2.25f, 14.7f)
+                curveTo(2.25f, 17.5f, 3.6f, 18.9f, 6.5f, 18.9f)
+                lineTo(7.8f, 18.9f)
+                lineTo(7.8f, 22.6f)
                 close()
             }
             path(fill = stroke) {
-                for (x in listOf(7.6f, 12.8f)) {
-                    moveTo(x, 8f)
-                    lineTo(x + 3f, 8f)
-                    lineTo(x + 3f, 11.1f)
-                    quadTo(x + 3f, 13.2f, x + 0.5f, 13.7f)
-                    lineTo(x + 0.5f, 12.3f)
-                    quadTo(x + 1.7f, 12f, x + 1.7f, 11f)
-                    lineTo(x, 11f)
+                for (x in listOf(10.35f, 15.8f)) {
+                    moveTo(x + 2.45f, 10.6f)
+                    curveTo(x + 2.45f, 12.9f, x + 0.9f, 14.5f, x - 1f, 14.9f)
+                    curveTo(x - 1.7f, 15f, x - 2f, 14f, x - 1.3f, 13.7f)
+                    curveTo(x - 0.5f, 13.35f, x + 0.1f, 13f, x + 0.3f, 12.7f)
+                    curveTo(x - 1.5f, 12.9f, x - 2.45f, 11.8f, x - 2.45f, 10.3f)
+                    curveTo(x - 2.45f, 8.9f, x - 1.4f, 7.85f, x, 7.85f)
+                    curveTo(x + 1.5f, 7.85f, x + 2.45f, 9f, x + 2.45f, 10.6f)
                     close()
                 }
             }
@@ -487,9 +548,8 @@ object PlayerIcons {
         ).apply {
             path(
                 stroke = stroke,
-                strokeLineWidth = STROKE,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
+                strokeLineWidth = 1.75f,
+                strokeLineJoin = StrokeJoin.Miter,
                 fill = if (filled) stroke else null,
             ) {
                 // Outer radius 9, inner 0.44 of it, centred on its own bounds

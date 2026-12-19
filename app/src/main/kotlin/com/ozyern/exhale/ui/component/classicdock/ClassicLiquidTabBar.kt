@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component.classicdock
@@ -113,7 +112,7 @@ internal fun ClassicLiquidTabBar(
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val scope = rememberCoroutineScope()
-    val haptics = com.ozyern.exhale.ui.theme.LocalOHaptics.current
+    val haptic = LocalHapticFeedback.current
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassy = remember { isRuntimeShaderSupported() }
     val isDark = isSystemInDarkTheme()
@@ -153,13 +152,14 @@ internal fun ClassicLiquidTabBar(
     val tapSlopPx = with(density) { 12.dp.toPx() }
 
     val drag = remember(scope, tabs.size, isLtr) {
-        LiquidPillMotion(
+        DampedDragAnimation(
             animationScope = scope,
             initialValue = capsuleIndex.toFloat(),
             valueRange = 0f..lastIndex.toFloat(),
-            cellWidthDp = { tabWidthPx / density.density },
-            // liquid_glass_easy's lift: the capsule stands 12dp taller than it rests, same aspect.
-            liftedScale = (capsuleHeight.value + 12f) / capsuleHeight.value,
+            visibilityThreshold = 0.001f,
+            initialScale = 1f,
+            // 78dp of swell on a 56dp capsule: it bulges past the bar while held, a drop of liquid.
+            pressedScale = 78f / 56f,
             onDragStarted = { position ->
                 moved.floatValue = 0f
                 tugRelease[0]?.cancel()
@@ -168,8 +168,7 @@ internal fun ClassicLiquidTabBar(
                 if (abs(under - value) >= 0.5f) followTo(under.fastCoerceIn(0f, lastIndex.toFloat()))
             },
             onDragStopped = {
-                // The nearest tab, or for a flick the tab it is heading for.
-                val landed = landingIndex()
+                val landed = targetValue.fastRoundToInt().fastCoerceIn(0, lastIndex)
                 updateValue(landed.toFloat())
                 val tugFrom = tug.floatValue
                 if (tugFrom != 0f) {
@@ -194,15 +193,20 @@ internal fun ClassicLiquidTabBar(
                     }
                 }
             },
-            onTabCrossed = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Tick) },
-            onLanded = { haptics.play(com.ozyern.exhale.ui.theme.OHaptic.Select) },
             onDrag = { _, dragAmount ->
                 if (tabWidthPx > 0f) {
                     moved.floatValue += abs(dragAmount.x)
-                    dragBy(dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
+                    val before = targetValue
+                    val after = (before + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
+                        .fastCoerceIn(0f, lastIndex.toFloat())
+                    if (after.fastRoundToInt() != before.fastRoundToInt()) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    followTo(after)
                     tug.floatValue += dragAmount.x
                 }
             },
+            velocityDampingRatio = 1f,
         )
     }
 
@@ -215,7 +219,7 @@ internal fun ClassicLiquidTabBar(
     val appBackdrop = LocalAppBackdrop.current
     val tabsBackdrop = rememberLayerBackdrop()
     val capsuleBackdrop = rememberCombinedBackdrop(appBackdrop, tabsBackdrop)
-    val restSelection = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
+    val restWash = if (isDark) Color(0xFF1C1B1C) else Color(0xFFF2F2F2)
     val selectedInk = MaterialTheme.colorScheme.primary
     val restInk = clearGlassContentColor().copy(alpha = 0.6f)
 
@@ -335,20 +339,6 @@ internal fun ClassicLiquidTabBar(
                     translationX = (if (isLtr) travel else -travel) + panelOffset()
                 }
             if (glassy) {
-                // At rest the selection is a clean pill: a light fill and nothing sampled. The glass
-                // capsule below used to rest frosted over a blurred copy of the tabs, and that copy
-                // showed round the crisp icon on top as a smudge. Now it only appears while held.
-                Box(
-                    capsuleModifier
-                        .graphicsLayer {
-                            scaleX = drag.scaleX
-                            scaleY = drag.scaleY
-                            alpha = 1f - drag.pressProgress
-                        }
-                        .background(restSelection, shape)
-                        .height(capsuleHeight)
-                        .width(tabWidth),
-                )
                 Box(
                     capsuleModifier
                         .drawBackdrop(
@@ -371,14 +361,17 @@ internal fun ClassicLiquidTabBar(
                                 InnerShadow(radius = 6f.dp * progress, alpha = 0.35f * progress)
                             },
                             layerBlock = {
-                                alpha = drag.pressProgress.fastCoerceIn(0f, 1f)
-                                // Lift and acceleration squash, both from the motion model.
                                 scaleX = drag.scaleX
                                 scaleY = drag.scaleY
+                                // Longer and flatter the faster it travels, round again as it slows.
+                                val velocity = drag.velocity / 10f
+                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                             },
                             onDrawSurface = {
                                 val progress = drag.pressProgress
-                                // Held: clear glass with a faint white sheen.
+                                // Frosted at rest; held, the wash gives way to a faint white sheen.
+                                drawRect(restWash.copy(alpha = 0.8f * (1f - progress)))
                                 drawRect(Color.White.copy(alpha = 0.10f * progress))
                             },
                         )

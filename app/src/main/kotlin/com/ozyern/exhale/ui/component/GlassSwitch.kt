@@ -6,7 +6,6 @@
 package com.ozyern.exhale.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +26,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.ui.component.glass.specularRim
 
 /**
  * iOS-style toggle switch with liquid glass track when glass is enabled.
@@ -48,7 +48,7 @@ fun GlassSwitch(
 
     val thumbProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(200),
+        animationSpec = com.ozyern.exhale.ui.utils.ExhaleMotion.settle(),
         label = "glassSwitchThumb",
     )
 
@@ -76,11 +76,7 @@ fun GlassSwitch(
             .then(
                 if (useGlass && checked && enabled) {
                     // Adds a subtle highlight to the glass track.
-                    Modifier.border(
-                        width = 0.8.dp,
-                        color = Color.White.copy(alpha = 0.35f),
-                        shape = trackShape,
-                    )
+                    Modifier.specularRim(trackShape)
                 } else {
                     Modifier
                 }

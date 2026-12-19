@@ -3,27 +3,20 @@ package com.ozyern.exhale.ui.menu
 import com.ozyern.exhale.ui.component.DownloadRingIcon
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
 import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
@@ -41,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFBellFill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +59,9 @@ import com.ozyern.exhale.playback.PlaybackRepeatMode
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.component.VolumeSlider
@@ -226,16 +220,8 @@ fun OldPlayerMenu(
 
     HorizontalDivider()
 
-    Spacer(modifier = Modifier.height(12.dp))
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
         // Share & Playlist Add
         item {
             val startingRadioText = stringResource(R.string.starting_radio)
@@ -258,7 +244,8 @@ fun OldPlayerMenu(
                         icon = {
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 32.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
-                        text = stringResource(R.string.add_to_an_playlist),
+                        text = stringResource(R.string.add_to_playlist),
+                        place = MenuPlace.Playlist,
                         onClick = { showChoosePlaylistDialog = true }
                     ),
                     NewAction(
@@ -266,6 +253,7 @@ fun OldPlayerMenu(
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 32.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             val intent = android.content.Intent().apply {
                                 action = android.content.Intent.ACTION_SEND
@@ -285,7 +273,6 @@ fun OldPlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(8.dp)) }
 
         item {
             IosMenuGroup(
@@ -294,6 +281,7 @@ fun OldPlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(stringResource(R.string.shuffle)) },
+                                place = MenuPlace.Shuffle,
                                 icon = {
                                     SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 24.dp, tint = if (shuffleModeEnabled) AppTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
                                 },
@@ -397,7 +385,6 @@ fun OldPlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         // Artist & Add to library
         item {
@@ -432,6 +419,7 @@ fun OldPlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_artist)) },
+                                place = MenuPlace.Artist,
                                 description = {
                                     Text(
                                         text = mediaMetadata.artists.joinToString { it.name },
@@ -459,6 +447,7 @@ fun OldPlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
+                                place = MenuPlace.Album,
                                 description = {
                                     Text(
                                         text = mediaMetadata.album.title,
@@ -505,7 +494,6 @@ fun OldPlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         // Listen together
         item {
@@ -538,7 +526,6 @@ fun OldPlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         // details, eq, adv
         item {

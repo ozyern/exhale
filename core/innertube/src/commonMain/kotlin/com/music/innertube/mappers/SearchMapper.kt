@@ -6,9 +6,11 @@ import com.music.innertube.YouTubeConstants
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.Artist
 import com.music.innertube.models.ArtistItem
+import com.music.innertube.models.MusicResponsiveListItemRenderer
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SearchSuggestions
 import com.music.innertube.models.SongItem
+import com.music.innertube.models.YTItem
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.music.innertube.models.getContinuation
 import com.music.innertube.models.getItems
@@ -21,6 +23,34 @@ import com.music.innertube.pages.SearchSummary
 import com.music.innertube.pages.SearchSummaryPage
 import io.ktor.client.call.body
 
+private val CountLabel = Regex("""([\d.,]+)\s*([KMB]?)\s+(?:plays?|views?|monthly (?:audience|listeners))\b""", RegexOption.IGNORE_CASE)
+
+/** "1.7B plays" as a number. */
+internal fun parsePlayCount(text: String): Long? {
+    val (digits, unit) = CountLabel.find(text)?.destructured ?: return null
+    val scale = when (unit.uppercase()) {
+        "K" -> 1_000.0
+        "M" -> 1_000_000.0
+        "B" -> 1_000_000_000.0
+        else -> 1.0
+    }
+    return digits.replace(",", "").toDoubleOrNull()?.times(scale)?.toLong()
+}
+
+/** A song with the play count its search row shows, an artist with the audience. */
+private fun YTItem.counted(row: MusicResponsiveListItemRenderer): YTItem {
+    if (this !is SongItem && this !is ArtistItem) return this
+    val count = row.flexColumns.firstNotNullOfOrNull { column ->
+        column.musicResponsiveListItemFlexColumnRenderer.text?.runs?.firstNotNullOfOrNull { parsePlayCount(it.text) }
+    }
+    return when {
+        count == null -> this
+        this is SongItem -> copy(playCount = count)
+        this is ArtistItem -> copy(monthlyAudience = count)
+        else -> this
+    }
+}
+
 internal object SearchMapper {
     suspend fun searchSuggestions(innerTube: InnerTube, query: String): Result<SearchSuggestions> = runCatching {
         val response = innerTube.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
@@ -30,7 +60,7 @@ internal object SearchMapper {
             }.orEmpty(),
             recommendedItems = response.contents?.getOrNull(1)?.searchSuggestionsSectionRenderer?.contents?.mapNotNull {
                 it.musicResponsiveListItemRenderer?.let { renderer ->
-                    SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)
+                    SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)?.counted(renderer)
                 }
             }.orEmpty()
         )
@@ -58,7 +88,7 @@ internal object SearchMapper {
                         listOfNotNull(card) +
                             cardShelf.contents
                                 ?.mapNotNull { it.musicResponsiveListItemRenderer }
-                                ?.mapNotNull(SearchSummaryPage.Companion::fromMusicResponsiveListItemRenderer)
+                                ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it)?.counted(it) }
                                 ?.map { item ->
                                     if (cardArtist != null && item is SongItem && item.artists.isEmpty()) {
                                         item.copy(artists = listOf(cardArtist))
@@ -76,7 +106,7 @@ internal object SearchMapper {
                     val title = musicShelf.title?.runs?.firstOrNull()?.text
                         ?: YouTubeConstants.DEFAULT_OTHER_RESULTS
                     val items = musicShelf.contents?.getItems()
-                        ?.mapNotNull(SearchSummaryPage.Companion::fromMusicResponsiveListItemRenderer)
+                        ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it)?.counted(it) }
                         ?.distinctBy { it.id }
                         .orEmpty()
 
@@ -91,7 +121,7 @@ internal object SearchMapper {
             .mapNotNull { it.itemSectionRenderer }
             .flatMap { it.contents.orEmpty() }
             .mapNotNull { it.musicResponsiveListItemRenderer }
-            .mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it) }
+            .mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it)?.counted(it) }
 
         val groupedSummaries = mutableListOf<SearchSummary>()
 
@@ -125,15 +155,15 @@ internal object SearchMapper {
         )
     }
 
-    suspend fun search(innerTube: InnerTube, query: String, filter: SearchFilter): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+    suspend fun search(innerTube: InnerTube, query: String, filter: SearchFilter, anonymous: Boolean): Result<SearchResult> = runCatching {
+        val response = innerTube.search(WEB_REMIX, query, filter.value, anonymous = anonymous).body<SearchResponse>()
         val musicShelfRenderer = response.contents?.tabbedSearchResultsRenderer?.tabs?.firstOrNull()
             ?.tabRenderer?.content?.sectionListRenderer?.contents
             ?.mapNotNull { it.musicShelfRenderer }
             ?.firstOrNull()
         SearchResult(
             items = musicShelfRenderer?.contents?.getItems()?.mapNotNull {
-                SearchPage.toYTItem(it)
+                SearchPage.toYTItem(it)?.counted(it)
             }.orEmpty(),
             continuation = musicShelfRenderer?.continuations?.getContinuation()
         )
@@ -142,8 +172,9 @@ internal object SearchMapper {
     suspend fun searchContinuation(innerTube: InnerTube, continuation: String): Result<SearchResult> = runCatching {
         val response = innerTube.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()
         val items = response.continuationContents?.musicShelfContinuation?.contents
-            ?.mapNotNull {
-                SearchPage.toYTItem(it.musicResponsiveListItemRenderer)
+            ?.mapNotNull { content ->
+                val renderer = content.musicResponsiveListItemRenderer
+                SearchPage.toYTItem(renderer)?.let { if (renderer == null) it else it.counted(renderer) }
             } ?: emptyList()
         SearchResult(
             items = items,

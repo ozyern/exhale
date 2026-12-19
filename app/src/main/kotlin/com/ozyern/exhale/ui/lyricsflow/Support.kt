@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.lyricsflow
@@ -13,11 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -27,6 +23,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.ui.theme.LocalOHaptics
+import com.ozyern.exhale.ui.theme.OHaptic
+import com.ozyern.exhale.ui.theme.OHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /*
@@ -49,22 +48,20 @@ internal object PlayerSettings {
 
 internal enum class Haptic { Select, Tap, ToggleOn }
 
-internal class Haptics(private val feedback: HapticFeedback) {
-    fun play(haptic: Haptic) {
-        feedback.performHapticFeedback(
-            when (haptic) {
-                Haptic.Select, Haptic.Tap -> HapticFeedbackType.TextHandleMove
-                Haptic.ToggleOn -> HapticFeedbackType.ContextClick
-            },
-        )
-    }
+internal class Haptics(private val haptics: OHaptics) {
+    fun play(haptic: Haptic) = haptics.play(
+        when (haptic) {
+            Haptic.Select -> OHaptic.Select
+            Haptic.Tap -> OHaptic.Tap
+            Haptic.ToggleOn -> OHaptic.ToggleOn
+        },
+    )
 }
 
-/** Exhale's haptics already follow the user's haptics setting (LocalHapticFeedback). */
 @Composable
 internal fun rememberHaptics(): Haptics {
-    val feedback = LocalHapticFeedback.current
-    return remember(feedback) { Haptics(feedback) }
+    val haptics = LocalOHaptics.current
+    return remember(haptics) { Haptics(haptics) }
 }
 
 // RenderEffect, API 31+; `Modifier.blur` is a no-op below it.

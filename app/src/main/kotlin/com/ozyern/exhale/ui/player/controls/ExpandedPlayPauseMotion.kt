@@ -30,18 +30,17 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 
 /**
- * Fits to consecutive frames of 60fps.design's play/pause interaction reference,
- * not published Apple constants. The visible handoff shrinks and blurs the two
- * silhouettes; it does not expose a triangle split into two sharp polygons.
+ * The two silhouettes dissolve through each other at full size: one blurs away while the other
+ * comes into focus, over about 300ms.
  * Keep the older shared morph unchanged for mini-player/navigation-bar callers.
  */
 private object ExpandedPlayPauseSpec {
-    const val Damping = 0.68f
-    const val Stiffness = 170f
+    const val Damping = 1f
+    const val Stiffness = 520f
     const val Threshold = 0.0001f
-    const val MinimumScale = 0.35f
-    const val MaximumScale = 1.08f
-    const val BlurFraction = 0.16f
+    const val MinimumScale = 0.94f
+    const val MaximumScale = 1f
+    const val BlurFraction = 0.20f
     const val PressScale = 0.90f
     const val PressMs = 100
     const val CircleHoldMs = 85

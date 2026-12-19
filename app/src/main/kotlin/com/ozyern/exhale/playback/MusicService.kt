@@ -182,7 +182,14 @@ import com.ozyern.exhale.db.entities.LyricsEntity
 import com.ozyern.exhale.db.entities.RelatedSongMap
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.eq.EqualizerService
-import com.ozyern.exhale.playback.audio.BitPerfectAudio
+import com.ozyern.exhale.playback.audio.bitperfect.AndroidIdleReleaseScheduler
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectAudioSink
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectMode
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectRoutingSink
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectSettings
+import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
+import com.ozyern.exhale.playback.audio.bitperfect.usb.UsbDirectDevices
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
 import com.ozyern.exhale.eq.data.EQProfileRepository
@@ -254,6 +261,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -416,6 +428,10 @@ class MusicService :
     private var cachedSkipSilence = false
     private var cachedSkipSilenceInstant = false
     private var cachedBitPerfect = false
+    private val bitPerfectEngaged by lazy {
+        combine(dataStore.data, BitPerfectOutput.ready) { preferences, ready -> ready || preferences[BitPerfectKey] == true }
+            .distinctUntilChanged()
+    }
     /** 8D as the user set it; it only reaches the processor while Bit Perfect is off. */
     private var cachedEightD = false
     /** Whether headphones were the output last time it changed: null until first seen. */
@@ -491,8 +507,8 @@ class MusicService :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             val deviceInfo = devices.find { it.id == deviceId }
-            player.setPreferredAudioDevice(deviceInfo)
-            preferredDeviceId = deviceId
+            preferredDeviceId = deviceInfo?.id
+            applyOutputRoute()
         }
     }
 
@@ -673,15 +689,68 @@ class MusicService :
         roomPlaybackBridge.invalidateJamTiming()
         val key = currentOutputKey()
         scope.launch { eqProfileRepository.switchOutput(key) }
-        // A USB DAC plugged in mid-song gets the bit-perfect mixer straight away.
-        if (cachedBitPerfect) requestBitPerfectMixerForCurrent()
+        applyOutputRoute()
         autoEightDForHeadphones()
     }
 
-    private fun requestBitPerfectMixerForCurrent() {
-        val format = player.audioFormat ?: return
-        val granted = BitPerfectAudio.requestBitPerfectMixer(this, format.sampleRate, format.pcmEncoding)
-        Timber.tag(TAG).d("Bit-perfect mixer ${if (granted) "granted" else "not available"} for ${format.sampleRate} Hz, encoding ${format.pcmEncoding}")
+    /** The output picked by hand, else an attached USB DAC when those are preferred. */
+    private fun applyOutputRoute() {
+        if (!playerInitialized.value) return
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val chosen = preferredDeviceId?.let { id -> outputs.find { it.id == id } }
+            ?: outputs.takeIf { BitPerfectSettings.preferUsbDac.value }?.find {
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+        player.setPreferredAudioDevice(chosen)
+        sparePlayer?.setPreferredAudioDevice(chosen)
+    }
+
+    /** The sinks choose an output per stream, so the playing song changes over by being prepared again. */
+    private fun reopenAudioOutput() {
+        if (!playerInitialized.value || player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0) return
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val wasPlaying = player.playWhenReady
+        player.stop()
+        player.seekTo(index, position)
+        player.prepare()
+        player.playWhenReady = wasPlaying
+    }
+
+    private fun observeBitPerfectOutput() {
+        UsbDirectDevices.init(this)
+        BitPerfectOutput.watch(this)
+        UsbDirectDevices.onChanged = {
+            BitPerfectOutput.refreshReady(this)
+            scope.launch {
+                if (BitPerfectSettings.bitPerfectMode.value == BitPerfectMode.USB_DIRECT) {
+                    UsbDirectDevices.requestPermission(this@MusicService)
+                    reopenAudioOutput()
+                }
+            }
+        }
+        dataStore.data.onEach { BitPerfectSettings.read(it) }.launchIn(scope)
+        BitPerfectSettings.preferUsbDac.drop(1).onEach { applyOutputRoute() }.launchIn(scope)
+        BitPerfectSettings.bitPerfectMode.onEach { mode ->
+            BitPerfectOutput.refreshReady(this)
+            if (mode == BitPerfectMode.USB_DIRECT) UsbDirectDevices.requestPermission(this)
+        }.launchIn(scope)
+        combine(
+            BitPerfectSettings.bitPerfectMode,
+            BitPerfectSettings.usbAllowFixedVolume,
+            BitPerfectSettings.convertForLimitedDac,
+        ) { mode, fixedVolume, convert ->
+            // Each choice only matters to the modes it belongs to.
+            Triple(mode, fixedVolume && mode == BitPerfectMode.USB_DIRECT, convert && mode != BitPerfectMode.OFF)
+        }.distinctUntilChanged().drop(1).onEach { reopenAudioOutput() }.launchIn(scope)
+        scope.launch {
+            var available = false
+            DacVolume.level.collect { level ->
+                val now = level != null
+                com.ozyern.exhale.phoneconnect.PcMirror.dacVolumeChanged(routeChanged = now != available)
+                available = now
+            }
+        }
     }
 
     /**
@@ -795,6 +864,7 @@ class MusicService :
         registerReceiver(screenStateReceiver, screenStateFilter)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
+        observeBitPerfectOutput()
         onOutputChanged()
 
         audioQuality = dataStore.get(AudioQualityKey).toEnum(com.ozyern.exhale.constants.AudioQuality.AUTO)
@@ -1002,9 +1072,8 @@ class MusicService :
                 }
             }
 
-        dataStore.data
-            .map { it[BitPerfectKey] ?: false }
-            .distinctUntilChanged()
+        // Either switch leaves the samples alone: the listener's own, or a DAC waiting for them.
+        bitPerfectEngaged
             .collectLatest(scope) { bitPerfect ->
                 cachedBitPerfect = bitPerfect
                 equalizerService.setBitPerfectBypass(bitPerfect)
@@ -1021,12 +1090,9 @@ class MusicService :
                 if (bitPerfect) {
                     player.skipSilenceEnabled = false
                     sparePlayer?.skipSilenceEnabled = false
-                    // Ask for the bit-perfect mixer now, not only when the next track gets ready.
-                    requestBitPerfectMixerForCurrent()
                 } else {
                     player.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
                     sparePlayer?.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
-                    BitPerfectAudio.clearBitPerfectMixer(this@MusicService)
                 }
             }
 
@@ -1074,9 +1140,8 @@ class MusicService :
             audioEffects.setupLoudnessEnhancer()
         }
 
-        dataStore.data.map { preferences ->
-            val transitionsEnabled = (preferences[CrossfadeEnabledKey] ?: false) &&
-                !(preferences[BitPerfectKey] ?: false)
+        combine(dataStore.data, bitPerfectEngaged) { preferences, bitPerfect ->
+            val transitionsEnabled = (preferences[CrossfadeEnabledKey] ?: false) && !bitPerfect
             (preferences[AudioOffload] ?: false) && !transitionsEnabled
         }
             .distinctUntilChanged()
@@ -1205,8 +1270,8 @@ class MusicService :
     )
 
     private fun observeTransitionPreferences() {
-        dataStore.data.map { prefs ->
-            val enabled = (prefs[CrossfadeEnabledKey] ?: false) && !(prefs[BitPerfectKey] ?: false)
+        combine(dataStore.data, bitPerfectEngaged) { prefs, bitPerfect ->
+            val enabled = (prefs[CrossfadeEnabledKey] ?: false) && !bitPerfect
             val autoMix = enabled && (prefs[AutoDjMixingEnabledKey] ?: false)
             val seconds = (prefs[CrossfadeDurationKey] ?: DEFAULT_CROSSFADE_SECONDS)
                 .takeIf { it.isFinite() } ?: DEFAULT_CROSSFADE_SECONDS
@@ -1587,8 +1652,9 @@ class MusicService :
                         50_000,   // Min buffer: 50s
                         90_000,   // Max buffer: 90s, so a hi-res track rides out a dead patch of network
                         1_000,    // Buffer for playback: 1s -- first audio still starts at once
-                        6_000     // After a stall, hold 6s before resuming: at hi-res bitrates 2s
-                                  // drained before the next read landed, so playback stuttered stall-to-stall
+                        3_000     // After a stall, hold 3s before resuming. It was 6s while lossless pieces
+                                  // arrived whole, 1 MB at a time, and 2s drained before the next landed;
+                                  // they now stream in as they download, so 6s only made every stall longer
                     )
                     // ExoPlayer otherwise caps audio at ~13 MB, which 24-bit/192 kHz FLAC (5-9 Mbit/s)
                     // fills in 12-20 s: the "50 s" buffer quietly stopped loading at a third of that.
@@ -1830,6 +1896,9 @@ class MusicService :
     }
 
     private val audioResources = AudioResourceCoordinator()
+    private val haptics by lazy {
+        com.ozyern.exhale.ui.theme.OHaptics.headless(this) { dataStore.get(com.ozyern.exhale.constants.HapticsEnabledKey, true) }
+    }
 
     enum class FocusRequestResult {
         GRANTED,
@@ -2807,6 +2876,9 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        if (mediaItem != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+            haptics.playPlayback(com.ozyern.exhale.ui.theme.OHaptic.TrackChange)
+        }
         // A failed transition may need standard audio once. Let a later visit to
         // that track try the preferred lossless source again without restarting.
         forceStandardAudioMediaIds.filter { it != mediaItem?.mediaId }.forEach { departedId ->
@@ -3026,10 +3098,6 @@ class MusicService :
                 errorRecovery.resetRetryCount(mediaId)
                 Timber.tag(TAG).d("Playback successful for $mediaId, reset retry count")
             }
-
-            // Bit Perfect: re-request the hardware mixer for every track, since a
-            // sample-rate change needs a fresh negotiation with AudioFlinger.
-            if (cachedBitPerfect) requestBitPerfectMixerForCurrent()
         }
 
         if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
@@ -3039,6 +3107,10 @@ class MusicService :
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        // Asked for from a headset, the notification or the watch; on screen the button has been felt already.
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) {
+            haptics.playPlayback(if (playWhenReady) com.ozyern.exhale.ui.theme.OHaptic.Resume else com.ozyern.exhale.ui.theme.OHaptic.Pause)
+        }
         // Safety net: if local player tries to start while casting, immediately pause it
         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
             player.pause()
@@ -3556,7 +3628,7 @@ class MusicService :
                         .dns(object : Dns {
                             override fun lookup(hostname: String): List<InetAddress> {
                                 val addresses = Dns.SYSTEM.lookup(hostname)
-                                return when (this@MusicService.ipVersion) {
+                                return when (YouTube.ipVersion) {
                                     IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
                                     IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
                                     IpVersion.AUTO -> addresses
@@ -3842,6 +3914,10 @@ class MusicService :
     /** Resolves stream URLs, builds data sources, and prefetches upcoming tracks. */
     inner class StreamResolver {
 
+        /** A signed address is let go well before it lapses, so no song starts on one that dies half way. */
+        private fun usableForMs(expiresInSeconds: Int): Long =
+            (expiresInSeconds * 1000L - 15 * 60_000L).coerceAtLeast(expiresInSeconds * 500L)
+
         /** Reads DataStore synchronously; call from a loader or IO thread. */
         fun effectiveCacheKey(mediaId: String): String {
             if (roomPlaybackBridge.requiresJamYouTube) {
@@ -3916,6 +3992,9 @@ class MusicService :
             if (effKey != effectiveCacheKey(mediaId)) throw java.io.IOException("Playback source changed during resolution")
 
             val format = playbackData.format
+            if (playerCache.dropForeignPart(effKey, format.contentLength)) {
+                Timber.tag(TAG).i("Dropped a partial copy of $mediaId cached from another stream")
+            }
             val loudnessDb = playbackData.audioConfig?.loudnessDb
             val perceptualLoudnessDb = playbackData.audioConfig?.perceptualLoudnessDb
 
@@ -3958,7 +4037,7 @@ class MusicService :
             }
 
             songUrlCache[effKey] =
-                streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
+                streamUrl to System.currentTimeMillis() + usableForMs(playbackData.streamExpiresInSeconds)
 
             return ResolvedStream(
                 uri = streamUrl.toUri(),
@@ -4279,7 +4358,7 @@ class MusicService :
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean,
-                ) = DefaultAudioSink
+                ): androidx.media3.exoplayer.audio.AudioSink = DefaultAudioSink
                     .Builder(this@MusicService)
                     // The effects chain consumes PCM16, including decoded hi-res.
                     .setEnableFloatOutput(false)
@@ -4307,7 +4386,17 @@ class MusicService :
                             SonicAudioProcessor(),
                         ),
                     ).build().let { sink ->
-                        com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                        val processed =
+                            com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                        // A track the DAC can take as it is skips the effects and Android's mixer altogether.
+                        if (analysisOnly) processed
+                        else BitPerfectRoutingSink(
+                            processed,
+                            BitPerfectAudioSink(
+                                BitPerfectOutput.forContext(context),
+                                idleScheduler = AndroidIdleReleaseScheduler(),
+                            ),
+                        )
                     }
             }.apply {
                 // Platform MediaCodec has no ALAC decoder on most Android devices (no AOSP
@@ -4316,6 +4405,15 @@ class MusicService :
                 // this doesn't change decode for any format a device already handles.
                 setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 setEnableDecoderFallback(true)
+                setMediaCodecSelector { mime, secure, tunneling ->
+                    // Samsung's FLAC decoder loses its place when asked for float, the only form that
+                    // carries 24 bits to a DAC.
+                    val exactFlac = mime == MimeTypes.AUDIO_FLAC && BitPerfectOutput.ready.value
+                    val selector = if (exactFlac) MediaCodecSelector.PREFER_SOFTWARE else MediaCodecSelector.DEFAULT
+                    selector.getDecoderInfos(mime, secure, tunneling).let { decoders ->
+                        if (exactFlac) decoders.filterNot { it.name.contains(".sec.", ignoreCase = true) } else decoders
+                    }
+                }
             }
     }
 
@@ -4460,6 +4558,7 @@ class MusicService :
             // The receiver may already be unregistered during service teardown.
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+        UsbDirectDevices.onChanged = null
         castConnectionHandler?.release()
         if (dataStore.get(PersistentQueueKey, true)) {
             queueRepository.saveQueueToDisk()

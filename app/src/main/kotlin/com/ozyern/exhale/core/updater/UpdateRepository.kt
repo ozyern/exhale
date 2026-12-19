@@ -82,7 +82,8 @@ class UpdateRepository(
                         }
                         WorkInfo.State.FAILED -> mutableState.update { it.copy(phase = UpdatePhase.FAILED, progress = null,
                             error = runCatching { UpdateFailure.valueOf(info.outputData.getString("error") ?: "NETWORK") }.getOrDefault(UpdateFailure.NETWORK)) }
-                        WorkInfo.State.CANCELLED -> mutableState.update { it.copy(phase = UpdatePhase.AVAILABLE, progress = null, error = null) }
+                        // What arrived stays on disk and the next download carries on from it.
+                        WorkInfo.State.CANCELLED -> mutableState.update { it.copy(phase = UpdatePhase.AVAILABLE, error = null) }
                     }
                 }
             }
@@ -105,8 +106,7 @@ class UpdateRepository(
             store.lastAttempt = now
             mutableState.update { it.copy(phase = UpdatePhase.CHECKING, error = null) }
             try {
-                // Stable releases only: the beta channel was taken out of Settings.
-                val release = source.latest(false)
+                val release = source.latest(store.includePrereleases)
                 if (release?.id != store.release?.id) { store.readyPath = null; store.workId = null }
                 store.release = release
                 store.lastCheck = now
@@ -138,10 +138,17 @@ class UpdateRepository(
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
             store.workId = request.id.toString()
             store.readyPath = null
-            mutableState.update { it.copy(phase = UpdatePhase.QUEUED, error = null, progress = null) }
+            mutableState.update { it.copy(phase = UpdatePhase.QUEUED, error = null) }
             workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
         }
     }
+
+    var includePrereleases: Boolean
+        get() = store.includePrereleases
+        set(value) {
+            store.includePrereleases = value
+            check(manual = true)
+        }
 
     fun cancel() = scope.launch { workManager.cancelUniqueWork(WORK_NAME) }
     fun clearDownloadedUpdate() = scope.launch {

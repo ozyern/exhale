@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop
@@ -73,7 +72,8 @@ internal val appIcon: BitmapPainter by lazy {
     BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    StartupTrace.mark("main entered")
     // One Exhale at a time: a second start brings the open window forward and says so, then quits.
     if (!SingleInstance.acquire()) {
         SingleInstance.showRunning()
@@ -97,22 +97,23 @@ fun main() {
     // The FLAC page's Creative Commons shelf, from the build's secrets like Last.fm's keys.
     com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = System.getProperty("exhale.jamendo.id").orEmpty()
     // Archive copies and the uploads they came from, kept across launches as the Android app keeps them.
-    com.ozyern.exhale.desktop.player.ArchiveCopies.init()
+    StartupTrace.timed("archive copies") { com.ozyern.exhale.desktop.player.ArchiveCopies.init() }
 
     // The listener's languages (or Content overrides) decide hl/gl before any request leaves — not
     // the JVM default, which let YouTube localise purely by IP. Half a second of setup that has nothing
     // to do with the window, so it runs while the window and the GPU come up; nothing that talks to
     // YouTube is composed until it has finished (see [boot] below).
     val boot = kotlin.concurrent.thread(name = "exhale-boot", isDaemon = true) {
-        ContentLocale.apply()
-        NetworkProxy.apply()
-        AccountSession.applySaved()
+        StartupTrace.timed("content locale") { ContentLocale.apply() }
+        StartupTrace.timed("network proxy") { NetworkProxy.apply() }
+        StartupTrace.timed("saved account") { AccountSession.applySaved() }
+        StartupTrace.mark("boot thread done")
     }
 
     // First opens of pages and the player hitched on classes loading mid-frame; load them early, off it.
     ClassWarmup.start()
     // Settings → Graphics on Auto: judge this PC once (older integrated chips get Lite).
-    com.ozyern.exhale.desktop.data.Graphics.detectOnce()
+    StartupTrace.timed("graphics detect") { com.ozyern.exhale.desktop.data.Graphics.detectOnce() }
 
     // Artwork cache on disk, sized by Storage → Image cache.
     SingletonImageLoader.setSafe { context ->
@@ -136,6 +137,8 @@ fun main() {
     }
     // Native pixels (covers, backgrounds, video frames) freed on time; see MemoryGuard.
     MemoryGuard.start()
+    com.ozyern.exhale.desktop.ui.setup.SetupLaunch.decide(args)
+    StartupTrace.mark("main setup done")
 
     application {
         val scope = rememberCoroutineScope()
@@ -144,7 +147,8 @@ fun main() {
         val player by produceState<Result<DesktopPlayer>?>(null) {
             value = withContext(Dispatchers.Default) {
                 boot.join()
-                runCatching { DesktopPlayer(scope) }
+                runCatching { StartupTrace.timed("player engine") { DesktopPlayer(scope) } }
+                    .also { StartupTrace.mark("player ready") }
             }
         }
         LaunchedEffect(player) {
@@ -199,6 +203,8 @@ fun main() {
             onKeyEvent = { AppShortcuts.dispatchPlain(it) },
         ) {
             window.minimumSize = java.awt.Dimension(960, 640)
+            StartupTrace.mark("window composed")
+            LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { StartupTrace.mark("first frame") } }
 
             // Another start of Exhale asked for this window: show it, restore it, bring it forward.
             LaunchedEffect(Unit) {

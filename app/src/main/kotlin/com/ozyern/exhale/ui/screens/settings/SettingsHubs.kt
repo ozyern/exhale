@@ -134,6 +134,8 @@ object SettingsHubs {
                         "Audio quality, normalization and skip silence", "quality normalization loudness silence"),
                     SettingsLink("Song transitions", R.drawable.shuffle, { systemPurple }, route("settings/song_transitions"),
                         "Crossfade, gapless and Automix", "crossfade gapless automix dj mixing"),
+                    SettingsLink("Bit-perfect output", R.drawable.graphic_eq, { systemIndigo }, route("settings/bit_perfect"),
+                        "Lossless straight to a USB or built-in DAC", "bit perfect bitperfect usb dac exclusive hi-res lossless mixer"),
                 ),
             ),
             SettingsLinkGroup(

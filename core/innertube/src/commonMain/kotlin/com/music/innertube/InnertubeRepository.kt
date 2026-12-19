@@ -49,7 +49,11 @@ interface InnertubeRepository {
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions>
     suspend fun searchSummary(query: String): Result<SearchSummaryPage>
-    suspend fun search(query: String, filter: SearchFilter): Result<SearchResult>
+    /**
+     * [anonymous] leaves the visitor and account out of the request. YouTube trims results by visitor:
+     * the same search can miss the best-known recording of a song for one and not for another.
+     */
+    suspend fun search(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<SearchResult>
     suspend fun searchContinuation(continuation: String): Result<SearchResult>
 
     suspend fun album(browseId: String, withSongs: Boolean = true): Result<AlbumPage>

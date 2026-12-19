@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
@@ -30,10 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.platform.LocalContext
 import coil3.imageLoader
@@ -42,9 +37,7 @@ import com.ozyern.exhale.ui.utils.Motion
 import com.ozyern.exhale.utils.rememberPreference
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import coil3.request.transformations
 import coil3.toBitmap
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -227,26 +220,7 @@ fun FluidArtworkBackground(
         Box(
             Modifier
                 .fillMaxSize()
-                .layout { measurable, constraints ->
-                    val w = constraints.maxWidth
-                    val h = constraints.maxHeight
-                    val placeable = measurable.measure(
-                        Constraints.fixed(
-                            ((w + RenderScale - 1) / RenderScale).coerceAtLeast(1),
-                            ((h + RenderScale - 1) / RenderScale).coerceAtLeast(1),
-                        ),
-                    )
-                    layout(w, h) {
-                        placeable.placeWithLayer(0, 0) {
-                            // Its own buffer at the small size, so the scale stretches finished
-                            // pixels rather than the drawing (which would be redone at full size).
-                            compositingStrategy = CompositingStrategy.Offscreen
-                            transformOrigin = TransformOrigin(0f, 0f)
-                            scaleX = RenderScale.toFloat()
-                            scaleY = RenderScale.toFloat()
-                        }
-                    }
-                }
+                .stretchedFrom(RenderScale)
                 .drawBehind {
                     val now = current ?: return@drawBehind
                     if (shader == null || brush == null) {

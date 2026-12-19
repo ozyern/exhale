@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
@@ -175,6 +174,8 @@ val DesktopDockHeight = 68.dp
 private val DesktopDockCompactHeight = 56.dp
 
 // The dock's glass: Android's frostedGlassModifier — chrome tint plus DockGlassExtraTint, 68dp blur.
+private const val DockTint = 0.37f
+private val DockBlur = 68.dp
 
 /**
  * Opacity hands over on matched linear ramps, so two states of glass stacked mid-morph always add
@@ -362,7 +363,7 @@ fun DesktopDock(
         Row(
             Modifier
                 .height(islandHeight)
-                .liquidGlass(shape, backdrop)
+                .liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur)
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -411,7 +412,7 @@ fun DesktopDock(
             Modifier
                 .height(islandHeight)
                 .volumeWheel(player)
-                .liquidGlass(shape, backdrop)
+                .liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -487,7 +488,7 @@ private fun NowPlayingIsland(
             }
             .onGloballyPositioned { onIslandBounds(it.boundsInRoot()) }
             .volumeWheel(player)
-            .liquidGlass(shape, backdrop)
+            .liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur)
             .clip(shape)
             .drawBehind {
                 drawRect(Brush.horizontalGradient(listOf(glow, glow.copy(alpha = 0f)), startX = 0f, endX = size.width * 0.6f))
@@ -828,7 +829,7 @@ private fun FrostedCircle(onClick: () -> Unit, modifier: Modifier = Modifier, co
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(CircleShape, backdrop)
+            .liquidGlass(CircleShape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur)
             .clip(CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -842,7 +843,7 @@ private fun FrostedPill(modifier: Modifier = Modifier, onClick: (() -> Unit)? = 
     Box(
         modifier = modifier
             .height(DockHeight)
-            .liquidGlass(shape, backdrop)
+            .liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur)
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
@@ -984,7 +985,7 @@ private fun LiquidTabStrip(
                 Modifier
                     .fillMaxSize()
                     .layerBackdrop(glassBackdrop)
-                    .then(if (plate) Modifier.liquidGlass(shape, backdrop) else Modifier),
+                    .then(if (plate) Modifier.liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = DockBlur) else Modifier),
             )
             Row(Modifier.fillMaxSize().padding(inset), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { index, tab ->
@@ -1125,7 +1126,7 @@ fun MiniPlayerPill(state: PlayerState, player: DesktopPlayer, onExpand: () -> Un
         modifier = modifier
             .height(DockHeight)
             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .liquidGlass(shape, backdrop)
+            .liquidGlass(shape, backdrop, tintAlpha = DockTint, blurRadius = 52.dp)
             .clip(shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onExpand),
     ) {

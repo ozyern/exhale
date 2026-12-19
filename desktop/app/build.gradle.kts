@@ -126,8 +126,12 @@ tasks.test {
     (findProperty("exhaleVideoId") as String?)?.let { environment("EXHALE_VIDEO_ID", it) }
     // Which album track a lossless probe should look up on its own (OpenFlacAlbumProbe).
     (findProperty("exhaleOnlyTitle") as String?)?.let { environment("EXHALE_ONLY_TITLE", it) }
-    // A copy of the settings folder for a test to run against, so it never writes to the real one.
-    (findProperty("exhaleAppData") as String?)?.let { environment("APPDATA", it) }
+    // Tests that build a DesktopPlayer save a queue, history and listens like the app does, so they
+    // never get the real settings folder: a throwaway one under build/, or a copy given with
+    // -PexhaleAppData=<folder>.
+    val testAppData = (findProperty("exhaleAppData") as String?) ?: layout.buildDirectory.dir("test-appdata/roaming").get().asFile.absolutePath
+    environment("APPDATA", testAppData)
+    environment("LOCALAPPDATA", layout.buildDirectory.dir("test-appdata/local").get().asFile.absolutePath)
     (findProperty("exhaleMpvLog") as String?)?.let { environment("EXHALE_MPV_LOG", it) }
     testLogging { showStandardStreams = true }
 }
@@ -143,8 +147,8 @@ compose.desktop {
     application {
         mainClass = "com.ozyern.exhale.desktop.MainKt"
         // The installer bundles a JetBrains Runtime (with jpackage and jmods) so the installed app keeps
-        // the custom title bar. EXHALE_PACKAGE_JDK points elsewhere; ~/.jdks/jbrsdk-21.0.11 is the default.
-        val packagingJdk = System.getenv("EXHALE_PACKAGE_JDK") ?: "${System.getProperty("user.home")}/.jdks/jbrsdk-21.0.11"
+        // the custom title bar. EXHALE_PACKAGE_JDK points elsewhere; ~/.jdks/jbrsdk-21.0.13.1 is the default.
+        val packagingJdk = System.getenv("EXHALE_PACKAGE_JDK") ?: "${System.getProperty("user.home")}/.jdks/jbrsdk-21.0.13.1"
         if (File(packagingJdk, "bin/jpackage.exe").exists() || File(packagingJdk, "bin/jpackage").exists()) javaHome = packagingJdk
         jvmArgs += listOf(
             // G1 with a short pause target. ZGC's pauses were shorter still, but it mapped the heap several
@@ -170,9 +174,10 @@ compose.desktop {
             // Compile hot code after a third of the usual calls, so the first scroll through Home and
             // the first open of the player stop running interpreted sooner.
             "-XX:CompileThresholdScaling=0.33",
-            // Class data from the first launch is kept beside the app, so later launches start faster.
-            "-XX:+AutoCreateSharedArchive",
-            "-XX:SharedArchiveFile=\$APPDIR/exhale.jsa",
+            // No per-install app class archive (-XX:+AutoCreateSharedArchive): recording it made the first
+            // launch after every install take ~14 s instead of ~2 s (measured), and setup replaces the app
+            // folder on each update, so that slow launch came back every time. The runtime's base archive
+            // (bin/server/classes.jsa, dumped by scripts/build-installer.ps1) is used on every launch.
             "-Dfile.encoding=UTF-8",
             "-Dexhale.lastfm.key=${secret("LASTFM_API_KEY")}",
             "-Dexhale.lastfm.secret=${secret("LASTFM_SECRET")}",

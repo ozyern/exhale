@@ -66,6 +66,9 @@ class MainActivity : ComponentActivity() {
         internal const val ACTION_LIBRARY = "com.ozyern.exhale.action.LIBRARY"
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        com.ozyern.exhale.ui.component.handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
+
     private val database: MusicDatabase by inject()
     private val downloadUtil: DownloadUtil by inject()
     private val syncUtils: SyncUtils by inject()
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         activityStarted = true
+        downloadUtil.resumeUnfinished()
         if (MusicService.isRunning) {
             bindPlaybackService()
         } else {

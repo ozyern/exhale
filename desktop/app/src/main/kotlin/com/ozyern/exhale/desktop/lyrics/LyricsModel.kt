@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.lyrics
@@ -48,9 +47,9 @@ object LyricsParser {
         }
         val lines = ArrayList<LyricLine>()
         for (entry in TimedLyricsParser.parse(lyrics)) {
-            val words = entry.words.orEmpty().filter { it.text.isNotEmpty() }.map {
-                LyricWord(it.text, (it.startTime * 1000).toLong(), (it.endTime * 1000).toLong(), entry.isBackground)
-            }
+            val words = spaced(entry.words.orEmpty().filter { it.text.isNotBlank() }.map {
+                LyricWord(it.text.trim(), (it.startTime * 1000).toLong(), (it.endTime * 1000).toLong(), entry.isBackground)
+            }, entry.text)
             // A background row (the echo under the lead) rides with the line before it, as TTML had it.
             if (entry.isBackground && lines.isNotEmpty() && words.isNotEmpty()) {
                 val lead = lines.removeAt(lines.lastIndex)
@@ -74,6 +73,30 @@ object LyricsParser {
             if (lines[mid].timeMs <= target) low = mid + 1 else high = mid - 1
         }
         return high
+    }
+
+    /**
+     * The shared parser trims every timed word, so drawn one after another they ran together
+     * ("allthewords"). Gives each word back the space that follows it in the line's own [text]; a
+     * syllable split mid-word ("beau|ti|ful") has none there and stays joined.
+     */
+    private fun spaced(words: List<LyricWord>, text: String): List<LyricWord> {
+        if (words.size < 2) return words
+        var cursor = 0
+        return words.mapIndexed { i, word ->
+            if (i == words.lastIndex) return@mapIndexed word
+            val found = text.indexOf(word.text, cursor)
+            val after = if (found >= 0) found + word.text.length else -1
+            val spaceAfter = when {
+                found >= 0 -> {
+                    cursor = after
+                    after < text.length && text[after].isWhitespace()
+                }
+                // Not in the text as given: space it unless both sides are CJK, which never are.
+                else -> !(word.text.last().let(::isCjk) && words[i + 1].text.first().let(::isCjk))
+            }
+            if (spaceAfter) word.copy(text = word.text + " ") else word
+        }
     }
 
     private fun isCjk(c: Char): Boolean =

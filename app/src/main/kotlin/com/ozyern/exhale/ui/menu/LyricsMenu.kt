@@ -7,7 +7,6 @@ package com.ozyern.exhale.ui.menu
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.app.SearchManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -16,18 +15,13 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +39,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,6 +65,7 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
@@ -201,7 +195,6 @@ fun LyricsMenu(
                     Text(stringResource(android.R.string.cancel))
                 }
 
-                Spacer(Modifier.width(8.dp))
 
                 TextButton(
                     onClick = {
@@ -224,7 +217,6 @@ fun LyricsMenu(
                     Text(stringResource(R.string.search_online))
                 }
 
-                Spacer(Modifier.width(8.dp))
 
                 TextButton(
                     onClick = {
@@ -393,9 +385,7 @@ fun LyricsMenu(
             onBack = { showProviderMenu = false },
             modifier = Modifier.fillMaxWidth(),
         )
-    } else LazyColumn(
-        contentPadding = PaddingValues(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 8.dp + menuBottomInset()),
-    ) {
+    } else MenuList(width = 250.dp) {
         item {
             NewActionGrid(
                 actions = listOf(
@@ -432,20 +422,15 @@ fun LyricsMenu(
             )
         }
 
-        item(key = "lyrics_provider") {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                LyricsProviderSelector(
-                    metadata = mediaMetadataProvider(),
-                    lyrics = lyricsProvider(),
-                    onOpenMenu = { showProviderMenu = true },
-                )
-            }
+        item {
+            LyricsProviderSelector(
+                metadata = mediaMetadataProvider(),
+                lyrics = lyricsProvider(),
+                onOpenMenu = { showProviderMenu = true },
+            )
         }
 
-        item(key = "vocal_reduction") {
+        item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(

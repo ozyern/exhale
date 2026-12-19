@@ -7,31 +7,20 @@ package com.ozyern.exhale.ui.menu
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.ListItem
-import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
@@ -71,11 +60,13 @@ import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.playback.queues.YouTubeAlbumRadio
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.LikeRow
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.component.SongListItem
-import com.ozyern.exhale.ui.component.YouTubeListItem
 import com.ozyern.exhale.utils.reportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -228,37 +219,21 @@ fun YouTubeAlbumMenu(
         }
     }
 
-    YouTubeListItem(
-        item = albumItem,
-        badges = {},
-        trailingContent = {
-            IconButton(
+
+    val configuration = LocalConfiguration.current
+    val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    MenuList {
+        item {
+            LikeRow(
+                liked = album?.album?.bookmarkedAt != null,
                 onClick = {
                     database.query {
                         album?.album?.toggleLike()?.let(::update)
                     }
                 },
-            ) {
-                SymbolIcon(symbol = if (album?.album?.bookmarkedAt != null) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (album?.album?.bookmarkedAt != null) AppTheme.colorScheme.error else LocalContentColor.current)
-            }
-        },
-    )
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    val configuration = LocalConfiguration.current
-    val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+            )
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(
@@ -268,6 +243,7 @@ fun YouTubeAlbumMenu(
                                 SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.play),
+                            place = MenuPlace.Play,
                             onClick = {
                                 onDismiss()
                                 album?.songs?.let { songs ->
@@ -282,6 +258,7 @@ fun YouTubeAlbumMenu(
                                 SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.shuffle),
+                            place = MenuPlace.Shuffle,
                             onClick = {
                                 onDismiss()
                                 album?.songs?.let { songs ->
@@ -297,6 +274,7 @@ fun YouTubeAlbumMenu(
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             onDismiss()
                             val intent = Intent().apply {
@@ -318,6 +296,7 @@ fun YouTubeAlbumMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.play_next)) },
+                            place = MenuPlace.PlayNext,
                             description = { Text(text = stringResource(R.string.play_next_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
@@ -334,6 +313,7 @@ fun YouTubeAlbumMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
                             description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -349,6 +329,7 @@ fun YouTubeAlbumMenu(
                     } else null,
                     IosMenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                        place = MenuPlace.Playlist,
                         description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },
                         icon = {
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
@@ -381,7 +362,6 @@ fun YouTubeAlbumMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -444,12 +424,12 @@ fun YouTubeAlbumMenu(
         }
 
         albumItem.artists?.let { artists ->
-            item { Spacer(modifier = Modifier.height(12.dp)) }
             item {
                 IosMenuGroup(
                     items = listOf(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.view_artist)) },
+                            place = MenuPlace.Artist,
                             description = { Text(text = artists.joinToString { it.name }) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.mic"), contentDescription = null)

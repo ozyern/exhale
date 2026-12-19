@@ -1,272 +1,266 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.screens.onboarding
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.ui.component.OppoSans
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.pageChromeGlass
+import com.ozyern.exhale.ui.component.glass.touchGlow
+import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import kotlin.math.cos
-import kotlin.math.sin
+import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.utils.ExhaleMotion
+import com.ozyern.exhale.ui.utils.bounceClick
 
-/*
- * The setup's ColorOS 17 look, after what reviewers describe of it: translucent glass with a thin
- * glowing rim over a soft luminous backdrop, OPPO Sans titles centred under a glass icon badge, a
- * floating glass bar at the thumb's resting place for the controls, and "Living Flow" motion that
- * stretches and settles on a spring rather than easing to a stop.
- */
+internal val SetupInset = 30.dp
+internal val SetupCardRadius = 28.dp
 
-/** Spring for presses and page moves: a little give, then settles ("stretch and bounce"). */
-internal fun <T> setupSpring() = spring<T>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+/** One page pushing the other aside: quick off the mark and a long, soft landing. */
+internal fun <T> setupPageSpring() = spring<T>(dampingRatio = 1f, stiffness = 230f)
 
-/** The luminous backdrop: three slow glows in the setup's colours drifting behind everything. */
+/** A glass capsule with a label: Skip, Get Started, Finish. [tint] lends it the theme's accent. */
 @Composable
-fun SetupBackdrop(modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
-    val base = if (dark) Color(0xFF07070C) else Color(0xFFF4F4F8)
-    val glows = remember(dark) {
-        listOf(
-            Color(0xFF2E6BFF).copy(alpha = if (dark) 0.34f else 0.22f),
-            Color(0xFF9B2BD9).copy(alpha = if (dark) 0.28f else 0.16f),
-            Color(0xFFFA2D48).copy(alpha = if (dark) 0.24f else 0.14f),
-        )
-    }
-    // Read only while drawing, so the drift redraws the backdrop without recomposing the pages.
-    val clock = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) withInfiniteAnimationFrameMillis { clock.floatValue = it / 1000f }
-    }
+internal fun SetupPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    large: Boolean = true,
+    tint: Color = Color.Transparent,
+) {
+    val film by animateColorAsState(tint, ExhaleMotion.settle(), label = "setupPillTint")
     Box(
         modifier
-            .fillMaxSize()
-            .background(base)
-            .drawWithCache {
-                // One gradient per glow, built once per size and centred on the origin; each frame
-                // only moves it. Building three full-screen shaders every frame, forever, was a
-                // steady cost under every page and its transitions.
-                val r = size.maxDimension * 0.62f
-                val brushes = glows.map { Brush.radialGradient(listOf(it, Color.Transparent), center = Offset.Zero, radius = r) }
-                onDrawBehind {
-                    val t = clock.floatValue
-                    val cx = floatArrayOf(
-                        size.width * (0.18f + 0.06f * sin(t * 0.21f)),
-                        size.width * (0.86f + 0.05f * cos(t * 0.19f)),
-                        size.width * (0.40f + 0.07f * sin(t * 0.13f)),
-                    )
-                    val cy = floatArrayOf(
-                        size.height * (0.16f + 0.04f * cos(t * 0.17f)),
-                        size.height * (0.42f + 0.05f * sin(t * 0.23f)),
-                        size.height * (0.94f + 0.03f * cos(t * 0.29f)),
-                    )
-                    for (i in brushes.indices) {
-                        translate(cx[i], cy[i]) { drawCircle(brushes[i], radius = r, center = Offset.Zero) }
-                    }
-                }
-            },
+            .height(if (large) 56.dp else 44.dp)
+            .bounceClick(onClick = onClick)
+            .pageChromeGlass(CircleShape)
+            .clip(CircleShape)
+            .drawBehind { if (film.alpha > 0f) drawRect(film) }
+            .padding(horizontal = if (large) 24.dp else 13.dp)
+            .semantics { role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontFamily = OppoSans, fontSize = if (large) 20.sp else 16.sp, color = AppTheme.colorScheme.onBackground, maxLines = 1)
+    }
+}
+
+/** A pane of glass holding a group of rows. */
+@Composable
+internal fun SetupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .pageChromeGlass(RoundedCornerShape(SetupCardRadius), glow = false)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        content = content,
     )
 }
 
-/**
- * Translucent glass with a thin rim, brighter along the top: ColorOS 17's cards and bars. Light
- * mode frosts with more white (a faint white over a pale backdrop would not read as glass).
- */
-fun Modifier.setupGlass(shape: Shape, strong: Boolean = false): Modifier = composed {
-    val dark = isSystemInDarkTheme()
-    val fill = if (dark) Color.White.copy(alpha = if (strong) 0.14f else 0.08f) else Color.White.copy(alpha = if (strong) 0.78f else 0.62f)
-    val rimTop = if (dark) Color.White.copy(alpha = 0.34f) else Color.White
-    val rimBottom = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-    clip(shape)
-        .background(fill, shape)
-        .border(width = 1.dp, brush = Brush.verticalGradient(listOf(rimTop, rimBottom)), shape = shape)
-}
-
-/** A page's header: a glass badge with its glyph, then the title and its line, centred. */
 @Composable
-fun SetupHeader(icon: Painter, accent: Color, title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(76.dp)
-                .drawBehind {
-                    // The glyph's own glow under the glass.
-                    drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent)), radius = size.minDimension * 0.9f)
-                }
-                .setupGlass(RoundedCornerShape(24.dp), strong = true),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(36.dp))
+internal fun SetupDivider() = Box(
+    Modifier.fillMaxWidth().height(0.5.dp).background(AppTheme.colorScheme.onBackground.copy(alpha = 0.14f)),
+)
+
+@Composable
+internal fun SetupRow(
+    title: String,
+    detail: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.bounceClick(onClick = onClick) else Modifier)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+            Text(title, fontFamily = OppoSans, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, color = AppTheme.colorScheme.onBackground)
+            if (detail != null) {
+                Text(detail, fontFamily = OppoSans, fontSize = 13.sp, lineHeight = 16.sp, color = AppTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+            }
         }
-        Spacer(Modifier.height(22.dp))
-        Text(
-            title,
-            fontFamily = OppoSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 30.sp,
-            lineHeight = 36.sp,
-            textAlign = TextAlign.Center,
-            color = AppTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            subtitle,
-            fontFamily = OppoSans,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            textAlign = TextAlign.Center,
-            color = AppTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
+        trailing()
     }
 }
 
-/**
- * The floating glass bar at the foot: a round Back (hidden on the first page), the page dots, and
- * the wide Next pill. Presses give on a spring.
- */
 @Composable
-fun SetupBottomBar(
-    pageCount: Int,
-    currentPage: Int,
-    nextLabel: String,
-    backLabel: String,
-    nextEnabled: Boolean,
-    onBack: () -> Unit,
-    onNext: () -> Unit,
-    backIcon: Painter,
-    modifier: Modifier = Modifier,
-) {
-    val accent = AppTheme.colorScheme.primary
-    val showBack = currentPage > 0
-    val backWidth by animateDpAsState(if (showBack) 56.dp else 0.dp, setupSpring(), label = "setupBackWidth")
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(pageCount) { index ->
-                val selected = index == currentPage
-                val width by animateDpAsState(if (selected) 22.dp else 7.dp, setupSpring(), label = "setupDot")
-                Box(
-                    Modifier
-                        .height(7.dp)
-                        .width(width)
-                        .clip(CircleShape)
-                        .background(if (selected) accent else AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)),
+internal fun SetupLabel(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    fontFamily = OppoSans,
+    fontSize = 15.sp,
+    fontWeight = FontWeight.SemiBold,
+    color = AppTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+    modifier = modifier,
+)
+
+/** Choices on one track; the filled capsule slides to the chosen one. */
+@Composable
+internal fun SetupSegments(options: List<String>, chosen: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val ink = AppTheme.colorScheme.onBackground
+    val paper = AppTheme.colorScheme.background
+    val at by animateFloatAsState(chosen.toFloat(), ExhaleMotion.settle(), label = "setupSegment")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .border(1.dp, ink.copy(alpha = 0.28f), CircleShape)
+            .padding(3.dp)
+            .drawBehind {
+                val width = size.width / options.size
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(ink.copy(alpha = 0.82f), ink)),
+                    topLeft = Offset(at * width, 0f),
+                    size = Size(width, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            },
+    ) {
+        options.forEachIndexed { index, option ->
+            val on = index == chosen
+            val tint by animateColorAsState(if (on) paper else ink, ExhaleMotion.crisp(), label = "setupSegmentInk")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .bounceClick { if (!on) onChoose(index) }
+                    .semantics {
+                        selected = on
+                        role = Role.RadioButton
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    option,
+                    fontFamily = OppoSans,
+                    fontSize = 14.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = tint,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .setupGlass(RoundedCornerShape(36.dp))
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (backWidth > 0.5.dp) {
-                SpringyBox(
-                    onClick = onBack,
-                    modifier = Modifier.width(backWidth).fillMaxHeight().setupGlass(CircleShape, strong = true),
-                ) {
-                    Icon(backIcon, contentDescription = backLabel, tint = AppTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(8.dp * (backWidth / 56.dp)))
-            }
-            val nextAlpha by animateFloatAsState(if (nextEnabled) 1f else 0.45f, setupSpring(), label = "setupNextAlpha")
-            SpringyBox(
-                onClick = { if (nextEnabled) onNext() },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .graphicsLayer { alpha = nextAlpha }
-                    .drawBehind {
-                        // The pill glows a little into the glass around it.
-                        drawRoundRect(
-                            Brush.verticalGradient(listOf(accent.copy(alpha = 0.0f), accent.copy(alpha = 0.35f))),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
-                            topLeft = Offset(0f, 6.dp.toPx()),
-                        )
-                    }
-                    .clip(CircleShape)
-                    .background(accent),
-            ) {
-                Text(nextLabel, fontFamily = OppoSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = AppTheme.colorScheme.onPrimary)
-            }
-        }
     }
 }
 
-/** A pressable area that gives under the finger and springs back. */
+/** A colour scheme drawn small: its ground, three bars in its colours and its name. The chosen one is ringed. */
 @Composable
-private fun SpringyBox(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, setupSpring(), label = "setupPress")
+internal fun SchemeCard(
+    label: String,
+    ground: Color,
+    ink: Color,
+    bars: List<Color>,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(SetupCardRadius)
+    val on by animateFloatAsState(if (chosen) 1f else 0f, ExhaleMotion.settle(), label = "setupSchemeRing")
+    val ring = AppTheme.colorScheme.onBackground
     Box(
         modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .height(92.dp)
+            .bounceClick(onClick = onClick)
+            .clip(shape)
+            .background(ground)
+            .touchGlow(shape)
+            .border(1.dp, ink.copy(alpha = 0.14f), shape)
+            .drawBehind {
+                if (on <= 0.01f) return@drawBehind
+                val line = 3.dp.toPx() * on.coerceAtMost(1f)
+                drawRoundRect(
+                    ring,
+                    topLeft = Offset(line / 2f, line / 2f),
+                    size = Size(size.width - line, size.height - line),
+                    cornerRadius = CornerRadius(SetupCardRadius.toPx() - line / 2f),
+                    style = Stroke(line),
+                )
             }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
+            .semantics {
+                selected = chosen
+                role = Role.RadioButton
+            }
+            .padding(13.dp)
+            .drawBehind {
+                val width = 12.dp.toPx()
+                listOf(14.dp, 24.dp, 11.dp).forEachIndexed { index, height ->
+                    drawRoundRect(
+                        bars[index],
+                        topLeft = Offset(index * (width + 4.dp.toPx()), 38.dp.toPx() - height.toPx()),
+                        size = Size(width, height.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                    )
+                }
+            },
+    ) {
+        Text(
+            label,
+            fontFamily = OppoSans,
+            fontSize = 13.sp,
+            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+            color = ink,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+        Box(
+            Modifier.align(Alignment.TopEnd).graphicsLayer {
+                alpha = on.coerceIn(0f, 1f)
+                scaleX = on
+                scaleY = on
+            },
+        ) { SymbolIcon(symbol = sf("checkmark.circle.fill"), contentDescription = null, size = 16.dp, tint = ink) }
+    }
 }
 
-/** Glass cards in a group: the first and last rounded fully, the ones between only slightly. */
-fun setupCardShape(index: Int, count: Int, outer: Dp = 24.dp, inner: Dp = 8.dp): Shape = when {
-    count <= 1 -> RoundedCornerShape(outer)
-    index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
-    index == count - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
-    else -> RoundedCornerShape(inner)
+/** Group [index] of a page that fills in from the top as [arrival] runs from 0 to 1. */
+internal fun Modifier.setupArrival(index: Int, arrival: () -> Float): Modifier = graphicsLayer {
+    val own = ((arrival() * (ARRIVAL_GROUPS + 2f) - index) / 2f).coerceIn(0f, 1f)
+    alpha = own
+    scaleX = 0.88f + 0.12f * own
+    scaleY = scaleX
+    translationY = (1f - own) * 18.dp.toPx()
 }
+
+private const val ARRIVAL_GROUPS = 7

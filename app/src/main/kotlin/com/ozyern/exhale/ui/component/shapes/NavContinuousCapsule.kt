@@ -25,8 +25,7 @@ import kotlin.math.abs
  * transitions. A square (the search / inline tab circle) stays a TRUE circle, as on iOS --
  * a G2 capsule of a square would read as a squircle -- and stays on the cheap rrect path.
  *
- * Keep the number of clipped surfaces small; measure additional clips during scroll.
- * the bar ever grows more clipped surfaces.
+ * Clip and cast shadows with [circularEnds], never with this.
  */
 @Immutable
 object NavContinuousCapsule : CornerBasedShape(
@@ -61,10 +60,9 @@ object NavContinuousCapsule : CornerBasedShape(
 private val CircularCapsule = RoundedCornerShape(50)
 
 /**
- * Outline for a pill's elevation shadow. HWUI draws an rrect shadow analytically, but a path
- * outline goes through Skia's shadow utils, which rasterized the blurred G2 capsule on the CPU
- * and uploaded it on every frame the pill resized (measured: 785x163 / 969x142 uploads per
- * frame through bar collapse, tab switch and menu open). Under a 6-12dp blur the G2 and
- * circular ends are indistinguishable.
+ * The capsule to clip or cast a shadow with. HWUI handles an rrect analytically, but a path goes
+ * through a mask rasterized on the CPU and uploaded again whenever anything inside it moves
+ * (1282x273 for the bar, every frame of a scroll). The glass itself draws the G2 edge; as a clip
+ * or under a blurred shadow the two ends are indistinguishable.
  */
-val Shape.shadowShape: Shape get() = if (this === NavContinuousCapsule) CircularCapsule else this
+val Shape.circularEnds: Shape get() = if (this === NavContinuousCapsule) CircularCapsule else this

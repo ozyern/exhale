@@ -24,7 +24,9 @@ import com.ozyern.exhale.R
 import com.ozyern.exhale.library.PlaylistDetail
 import com.ozyern.exhale.library.LocalPlaylistSong
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 
 /**
  * Menu for Local Playlist Screen
@@ -141,6 +143,7 @@ fun LocalPlaylistMenu(
             add(
                 IosMenuItemData(
                     title = { Text(stringResource(R.string.add_to_queue)) },
+                    place = MenuPlace.Queue,
                     description = { Text(stringResource(R.string.add_to_queue_desc)) },
                     icon = {
                         SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -177,6 +180,7 @@ fun LocalPlaylistMenu(
         add(
             IosMenuItemData(
                 title = { Text(stringResource(R.string.share)) },
+                place = MenuPlace.Share,
                 description = { Text(stringResource(R.string.share_playlist_desc)) },
                 icon = {
                     SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null)
@@ -212,7 +216,7 @@ fun LocalPlaylistMenu(
         )
     }
 
-    IosMenuGroup(items = menuItems)
+    MenuList { item { IosMenuGroup(items = menuItems) } }
 }
 
 /**
@@ -267,24 +271,29 @@ fun AutoPlaylistMenu(
         )
     }
 
-    IosMenuGroup(
-        items = listOfNotNull(
-            if (!isGuest) {
-                IosMenuItemData(
-                    title = { Text(stringResource(R.string.add_to_queue)) },
-                    description = { Text(stringResource(R.string.add_to_queue_desc)) },
-                    icon = {
-                        SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
-                    },
-                    onClick = {
-                        onQueue()
-                        onDismiss()
-                    }
+    MenuList {
+        item {
+            IosMenuGroup(
+                items = listOfNotNull(
+                    if (!isGuest) {
+                        IosMenuItemData(
+                            title = { Text(stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
+                            description = { Text(stringResource(R.string.add_to_queue_desc)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                            },
+                            onClick = {
+                                onQueue()
+                                onDismiss()
+                            }
+                        )
+                    } else null,
+                    downloadMenuItem
                 )
-            } else null,
-            downloadMenuItem
-        )
-    )
+            )
+        }
+    }
 }
 
 /**
@@ -339,24 +348,29 @@ fun TopPlaylistMenu(
         )
     }
 
-    IosMenuGroup(
-        items = listOfNotNull(
-            if (!isGuest) {
-                IosMenuItemData(
-                    title = { Text(stringResource(R.string.add_to_queue)) },
-                    description = { Text(stringResource(R.string.add_to_queue_desc)) },
-                    icon = {
-                        SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
-                    },
-                    onClick = {
-                        onQueue()
-                        onDismiss()
-                    }
+    MenuList {
+        item {
+            IosMenuGroup(
+                items = listOfNotNull(
+                    if (!isGuest) {
+                        IosMenuItemData(
+                            title = { Text(stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
+                            description = { Text(stringResource(R.string.add_to_queue_desc)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                            },
+                            onClick = {
+                                onQueue()
+                                onDismiss()
+                            }
+                        )
+                    } else null,
+                    downloadMenuItem
                 )
-            } else null,
-            downloadMenuItem
-        )
-    )
+            )
+        }
+    }
 }
 
 /**
@@ -411,22 +425,27 @@ fun CachePlaylistMenu(
         )
     }
 
-    IosMenuGroup(
-        items = listOfNotNull(
-            if (!isGuest) {
-                IosMenuItemData(
-                    title = { Text(stringResource(R.string.add_to_queue)) },
-                    description = { Text(stringResource(R.string.add_to_queue_desc)) },
-                    icon = {
-                        SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
-                    },
-                    onClick = {
-                        onQueue()
-                        onDismiss()
-                    }
+    MenuList {
+        item {
+            IosMenuGroup(
+                items = listOfNotNull(
+                    if (!isGuest) {
+                        IosMenuItemData(
+                            title = { Text(stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
+                            description = { Text(stringResource(R.string.add_to_queue_desc)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
+                            },
+                            onClick = {
+                                onQueue()
+                                onDismiss()
+                            }
+                        )
+                    } else null,
+                    downloadMenuItem
                 )
-            } else null,
-            downloadMenuItem
-        )
-    )
+            )
+        }
+    }
 }

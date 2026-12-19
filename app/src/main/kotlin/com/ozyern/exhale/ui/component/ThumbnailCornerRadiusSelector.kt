@@ -20,9 +20,7 @@ import androidx.compose.material3.SliderDefaults
 import com.ozyern.exhale.ui.ios.compat.Button
 import com.ozyern.exhale.ui.ios.compat.FilterChip
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
-import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.*
@@ -36,12 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 import com.ozyern.exhale.R
-import com.ozyern.exhale.constants.ThumbnailCornerRadiusKey
-import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,31 +60,9 @@ fun ThumbnailCornerRadiusModal(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        BoxWithConstraints {
-            val screenWidth = maxWidth
-            val dialogWidth = when {
-                screenWidth > 840.dp -> 0.5f
-                screenWidth > 600.dp -> 0.7f
-                else -> 0.95f
-            }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(dialogWidth)
-                    .wrapContentHeight()
-                    .clip(ContinuousRoundedRectangle(30.dp)),
-                shape = AppTheme.shapes.large,
-                color = AppTheme.colorScheme.surface,
-                tonalElevation = 6.dp
-            ) {
+    GlassDialog(onDismissRequest = onDismiss, width = 340.dp) {
+        Box {
+            Box(Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +36,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.component.IosCheckmark
 import zone.ien.hig.CupertinoCheckBox
-import zone.ien.hig.CupertinoAlertDialog
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 
 /**
@@ -190,36 +188,29 @@ fun AlertDialog(
     tonalElevation: androidx.compose.ui.unit.Dp = 0.dp,
     properties: DialogProperties = DialogProperties(),
 ) {
-    val colors = IosTheme.colors
-    CupertinoAlertDialog(
+    com.ozyern.exhale.ui.component.GlassDialog(
         onDismissRequest = onDismissRequest,
-        title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                icon?.let {
-                    CompositionLocalProvider(LocalContentColor provides IosTheme.tint) { it() }
-                }
-                title?.let {
-                    ProvideTextStyle(
-                        IosTheme.typography.headline.merge(textAlign = TextAlign.Center)
-                    ) { it() }
-                }
-            }
-        },
-        message = {
-            text?.let {
-                CompositionLocalProvider(LocalContentColor provides colors.secondaryLabel) {
-                    ProvideTextStyle(IosTheme.typography.footnote) { it() }
-                }
-            }
-        },
-        containerColor = if (containerColor.isSpecified) containerColor else colors.systemBackground,
-        shape = shape ?: ContinuousRoundedRectangle(30.dp),
+        modifier = modifier,
         properties = properties,
+        width = com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.Dialog.WidthDp.dp,
+        actions = {
+            dismissButton?.invoke()
+            confirmButton()
+        },
     ) {
-        // Material provides opaque button slots, so the caller's buttons keep handling taps.
-        // Only the button itself is clickable; the rest of each row is inert.
-        action(onClick = {}) { confirmButton() }
-        dismissButton?.let { button -> action(onClick = {}) { button() } }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        ) {
+            icon?.let { CompositionLocalProvider(LocalContentColor provides IosTheme.tint) { it() } }
+            title?.let { com.ozyern.exhale.ui.component.DialogTitle(it) }
+            text?.let {
+                ProvideTextStyle(IosTheme.typography.footnote.merge(textAlign = TextAlign.Center)) { it() }
+            }
+        }
     }
 }
 

@@ -6,15 +6,12 @@
 package com.ozyern.exhale.ui.component
 
 import com.ozyern.exhale.ui.utils.MenuItemChrome
-import com.ozyern.exhale.ui.utils.MenuIconChrome
-import com.ozyern.exhale.ui.utils.additiveChrome
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,9 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -113,23 +108,19 @@ fun IosMenuGroup(
     }
 }
 
-/**
- * A group inside the menu panel: no card of its own — iOS menu items sit straight on the
- * menu — just a separator band above it and hairlines between rows.
- */
+/** A group inside the menu panel: its rows sit straight on the glass, one flat list with the rest. */
 @Composable
 private fun FlatMenuGroup(items: List<IosMenuItemData>, modifier: Modifier) {
-    val separator = IosMenuMaterial.colors.separator
-    Column(modifier.fillMaxWidth()) {
-        // Existing group spacing plus the hairline creates a 21dp separator band.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .height(1.dp)
-                .background(separator),
+    items.forEach { item ->
+        MoreMenuRow(
+            onClick = item.onClick,
+            modifier = modifier,
+            ink = if (item.tint.isSpecified) item.tint else androidx.compose.material3.LocalContentColor.current,
+            icon = item.icon,
+            trailing = item.trailingContent,
+            place = item.place,
+            label = item.title,
         )
-        items.forEach { item -> IosMenuItemRow(item) }
     }
 }
 
@@ -219,4 +210,5 @@ data class IosMenuItemData(
     /** Label + icon colour. Unspecified reads as the normal label colour. */
     val tint: Color = Color.Unspecified,
     val trailingContent: (@Composable () -> Unit)? = null,
+    val place: MenuPlace? = null,
 )

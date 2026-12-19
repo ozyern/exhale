@@ -5,21 +5,9 @@
 
 package com.ozyern.exhale.ui.ios.component
 
-import androidx.compose.ui.graphics.luminance
-
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,37 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import com.ozyern.exhale.ui.component.backdrop.catalog.utils.InteractiveHighlight
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.ios.foundation.IosMenuColors
 import com.ozyern.exhale.ui.ios.foundation.IosMenuMaterial
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
-import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 import com.ozyern.exhale.ui.ios.foundation.iosMenuSurface
-import com.ozyern.exhale.ui.ios.foundation.menuVibrancy
 
 /** One entry of an [IosMenu]. */
 @Immutable
@@ -73,6 +36,8 @@ data class IosMenuItem(
     /** Draws a leading checkmark, the way a Picker inside a Menu marks its selection. */
     val selected: Boolean = false,
     val enabled: Boolean = true,
+    /** Where the row belongs among the everyday actions, which also gives it its glyph. */
+    val place: com.ozyern.exhale.ui.component.MenuPlace? = null,
     val onClick: () -> Unit = {},
 )
 
@@ -86,11 +51,8 @@ data class IosMenuSection(
 /**
  * An iOS-style context menu with optional quick actions.
  *
- * While a finger is down anywhere on the panel, one bright bloom follows it
- * across the whole panel and the panel leans toward it -- no per-row highlight; lifting
- * the finger picks the row under it. So a press can slide
- * across rows and choose on release, exactly as on iOS — a plain tap is just the
- * zero-length case.
+ * The rows are the same ones every More menu draws, so a press-and-hold menu and a
+ * three-dot menu read as one component.
  */
 @Composable
 fun IosMenu(
@@ -99,225 +61,22 @@ fun IosMenu(
     quickActions: List<IosMenuItem> = emptyList(),
     onDismissRequest: () -> Unit = {},
 ) {
-    val menuColors = IosMenuMaterial.colors
     // Window px through the current density: the V2 player rescales dp, where
     // screenHeightDp overshot and the panel ran off the bottom in landscape.
     val maximumHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
         (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() - 24.dp).coerceAtLeast(48.dp)
     }
-    val haptic = com.ozyern.exhale.ui.theme.rememberAppHaptics()
-    val scope = rememberCoroutineScope()
-    // Bloom radius ~ 0.6 of the panel width, far brighter than a button's sheen.
-    val bloom = remember(scope) {
-        InteractiveHighlight(animationScope = scope, radiusScale = 0.6f, sheenAlpha = 0.06f, spotAlpha = 0.32f, releasePulse = true)
-    }
-
-    // Every pickable entry, in hit-test order: quick actions first, then rows.
-    val entries = remember(sections, quickActions) { quickActions + sections.flatMap { it.items } }
-    // Coordinates, not rects: resolved against the panel at hit time, so nesting
-    // (quick actions sit inside a Row) and the panel's own padding need no bookkeeping.
-    val entryCoords = remember(entries) { arrayOfNulls<LayoutCoordinates>(entries.size) }
-    val panelCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    var hovered by remember(entries) { mutableIntStateOf(-1) }
-
-    fun hit(position: Offset): Int {
-        val panel = panelCoords[0]?.takeIf { it.isAttached } ?: return -1
-        return entryCoords.indexOfFirst { c ->
-            c != null && c.isAttached && panel.localBoundingBoxOf(c, clipBounds = false).contains(position)
-        }.takeIf { it >= 0 && entries[it].enabled } ?: -1
-    }
-
-    Column(
-        modifier = modifier
-            .width(IosMenuMaterial.Width)
-            .heightIn(max = maximumHeight)
-            .iosMenuSurface(IosMenuMaterial.PanelShape, bloom)
-            .menuVibrancy()
-            .onGloballyPositioned { panelCoords[0] = it }
-            .pointerInput(entries) {
-                // Observe only: the bloom/stretch watches the same stream.
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var scrolled = false
-                    hovered = hit(down.position)
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull() ?: break
-                        if (change.isConsumed && change.position != change.previousPosition) scrolled = true
-                        if (!change.pressed) break
-                        val now = hit(change.position)
-                        if (now != hovered) {
-                            if (now >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            hovered = now
-                        }
-                    }
-                    val picked = hovered
-                    hovered = -1
-                    if (picked >= 0 && !scrolled) {
-                        entries[picked].onClick()
-                        onDismissRequest()
-                    }
-                }
-            }
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 10.dp),
-    ) {
-        var index = 0
-        if (quickActions.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 10.dp),
-            ) {
-                quickActions.forEach { action ->
-                    val i = index++
-                    IosMenuQuickAction(
-                        item = action,
-                        menuColors = menuColors,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { entryCoords[i] = it },
-                    )
-                }
-            }
-        }
-        sections.forEachIndexed { sectionIndex, section ->
-            if (sectionIndex > 0 || quickActions.isNotEmpty()) IosMenuSeparator(menuColors)
-
-            if (section.header != null) {
-                Box(Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 4.dp)) {
-                    IosText(
-                        text = section.header,
-                        color = menuColors.secondaryLabel,
-                        style = IosTheme.typography.footnote,
-                    )
-                }
-            }
-
-            // A picker section (any row selectable) keeps a leading checkmark column.
-            val checkColumn = section.items.any { it.selected }
-            section.items.forEach { item ->
-                val i = index++
-                IosMenuRow(
-                    item = item,
-                    checkColumn = checkColumn,
-                    menuColors = menuColors,
-                    modifier = Modifier.onGloballyPositioned { entryCoords[i] = it },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun IosMenuSeparator(menuColors: IosMenuColors) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(21.dp)
-            .padding(horizontal = IosMenuMaterial.SeparatorInset),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(menuColors.separator),
-        )
-    }
-}
-
-@Composable
-private fun IosMenuQuickAction(
-    item: IosMenuItem,
-    menuColors: IosMenuColors,
-    modifier: Modifier = Modifier,
-) {
-    val color = if (item.enabled) menuColors.label else menuColors.secondaryLabel
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = modifier
-            .fillMaxHeight()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-    ) {
-        Box(Modifier.height(22.dp), contentAlignment = Alignment.Center) {
-            item.icon?.invoke(color)
-        }
-        IosText(
-            text = item.title,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = IosTheme.typography.caption.copy(
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.sp,
-                shadow = menuTextShadow(color),
-            ),
-        )
-    }
-}
-
-@Composable
-private fun IosMenuRow(
-    item: IosMenuItem,
-    checkColumn: Boolean,
-    menuColors: IosMenuColors,
-    modifier: Modifier = Modifier,
-) {
-    val colors = IosTheme.colors
-    val contentColor = when {
-        !item.enabled -> menuColors.secondaryLabel
-        item.role == IosButtonRole.Destructive -> colors.systemRed
-        else -> menuColors.label
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp)
-            .defaultMinSize(minHeight = 44.dp)
-            .padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (checkColumn) {
-            Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                if (item.selected) IosCheckmark(color = contentColor)
-            }
-            Spacer(Modifier.width(6.dp))
-        }
-        if (item.icon != null) {
-            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                item.icon.invoke(contentColor)
-            }
-            Spacer(Modifier.width(8.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            IosText(
-                text = item.title,
-                color = contentColor,
-                style = IosTheme.typography.body.copy(
-                    fontSize = 17.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = (-0.43).sp,
-                    // Medium over clear glass: regular weight thinned out over busy artwork.
-                    fontWeight = FontWeight.Medium,
-                    shadow = menuTextShadow(contentColor),
-                ),
-            )
-            if (item.description != null) {
-                IosText(
-                    text = item.description,
-                    color = menuColors.secondaryLabel,
-                    style = IosTheme.typography.footnote.copy(
-                        fontWeight = FontWeight.Medium,
-                        shadow = menuTextShadow(menuColors.secondaryLabel),
-                    ),
-                )
-            }
+    val ink = IosMenuMaterial.colors.label
+    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
+        Column(
+            modifier = modifier
+                .width(IosMenuMaterial.Width)
+                .heightIn(max = maximumHeight)
+                .iosMenuSurface(IosMenuMaterial.PanelShape)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 10.dp),
+        ) {
+            com.ozyern.exhale.ui.component.MoreMenuSections(sections, quickActions, onDismissRequest)
         }
     }
 }
@@ -336,18 +95,8 @@ fun IosMenuAnchor(
     Box(modifier) {
         Box(Modifier.clickable { onExpandedChange(true) }) { content() }
 
-        if (expanded) {
-            Popup(
-                onDismissRequest = { onExpandedChange(false) },
-                properties = PopupProperties(focusable = true),
-            ) {
-                CompositionLocalProvider(
-                    LocalIosTextStyle provides IosTheme.typography.body,
-                    LocalIosContentColor provides IosMenuMaterial.colors.label,
-                ) {
-                    IosMenu(sections, onDismissRequest = { onExpandedChange(false) })
-                }
-            }
+        com.ozyern.exhale.ui.component.HostedGlassMenu(expanded, { onExpandedChange(false) }) {
+            com.ozyern.exhale.ui.component.MoreMenuSections(sections, emptyList()) { onExpandedChange(false) }
         }
     }
 }
@@ -372,16 +121,3 @@ fun IosCheckmark(modifier: Modifier = Modifier, color: Color = Color.Unspecified
         )
     }
 }
-
-/**
- * A very soft shadow under light menu text on clear glass: it holds the glyph edges over bright
- * patches of artwork without reading as a drop shadow. Dark (light-theme) labels get none.
- */
-private fun menuTextShadow(label: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Shadow? =
-    if (label.luminance() > 0.5f) {
-        androidx.compose.ui.graphics.Shadow(
-            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f),
-            offset = androidx.compose.ui.geometry.Offset(0f, 1f),
-            blurRadius = 6f,
-        )
-    } else null

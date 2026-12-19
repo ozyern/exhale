@@ -7,8 +7,6 @@ package com.ozyern.exhale.ui.screens.search
 
 import com.ozyern.exhale.utils.openSearchResults
 
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,30 +22,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Scaffold
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
-import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,13 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
@@ -96,53 +76,36 @@ import com.ozyern.exhale.ui.utils.youtubeBrowseRoute
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.viewmodels.MoodAndGenresViewModel
 import com.ozyern.exhale.viewmodels.ExploreViewModel
-import com.ozyern.exhale.ui.screens.search.suggestions.SuggestionsTabContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.collectAsState
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import com.ozyern.exhale.ui.ios.compat.CircularWavyProgressIndicator
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.PaddingValues
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.ozyern.exhale.ui.component.LargeScreenTitle
 import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.YouTubeGridItem
 import com.ozyern.exhale.ui.menu.YouTubeAlbumMenu
-import com.ozyern.exhale.constants.GridThumbnailHeight
 import com.ozyern.exhale.constants.GridItemsSizeKey
 import com.ozyern.exhale.constants.GridItemSize
-import com.ozyern.exhale.ui.component.HeroBackground
-import com.ozyern.exhale.ui.component.HomeImageBackground
-import com.ozyern.exhale.ui.component.rememberAppBackgroundColor
-import com.ozyern.exhale.ui.component.rememberHeroSource
-import com.ozyern.exhale.ui.component.rememberHeroTint
-import com.ozyern.exhale.ui.theme.AppleTokens
-import com.ozyern.exhale.ui.theme.HeroTintedContent
 
 import com.ozyern.exhale.ui.component.LocalNavSearchState
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
-import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberBackdropFreeze
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
-import com.ozyern.exhale.ui.component.backdrop.catalog.components.LiquidBottomTab
-import com.ozyern.exhale.ui.component.backdrop.catalog.components.LiquidBottomTabs
 import androidx.compose.ui.text.font.FontWeight
-import com.ozyern.exhale.ui.component.GlassCircleButton
+import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.component.TopFadeBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -211,7 +174,7 @@ fun SearchScreen(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val tabletLayout = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     // The phone reference reserves 62 points above its title; retain larger cutouts.
-    val titleTop = if (tabletLayout) statusTop + 10.dp else maxOf(statusTop, 62.dp)
+    val titleTop = if (tabletLayout) statusTop + 10.dp else maxOf(statusTop, 59.dp)
     val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val sideInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
@@ -227,6 +190,7 @@ fun SearchScreen(
             // Frosted strip under the status bar once tiles scroll up into it.
             val browseHaze = remember { HazeState() }
             Box(Modifier.fillMaxSize().hazeSource(browseHaze)) {
+                DoomsdayGround(colors.systemBackground)
                 AppleSearchBrowse(
                     navController = navController,
                     contentPadding = PaddingValues(start = sideInset, top = titleTop, bottom = bottomPadding + 16.dp),
@@ -242,9 +206,12 @@ fun SearchScreen(
             )
         } else {
             val pageColor = colors.systemBackground
+            val doomsday = LocalDoomsday.current
             val searchBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop(
-                onDraw = remember(pageColor) { { drawRect(pageColor); drawContent() } },
+                // Doomsday's ground runs on behind this list, so the list paints none of its own.
+                onDraw = remember(pageColor, doomsday) { { if (!doomsday) drawRect(pageColor); drawContent() } },
             )
+            DoomsdayGround(pageColor)
             val focusedTop = if (tabletLayout) statusTop + 10.dp else maxOf(statusTop, 58.dp)
             Column(Modifier.fillMaxSize().padding(top = focusedTop)) {
                 if (navSearch.canToggleSource) {
@@ -252,7 +219,7 @@ fun SearchScreen(
                         source = navSearch.searchSource,
                         onSelect = { if (it != navSearch.searchSource) navSearch.onToggleSource() },
                         backdrop = searchBackdrop,
-                        modifier = Modifier.padding(start = sideInset + 16.dp, end = 16.dp),
+                        modifier = Modifier.padding(start = sideInset + 20.dp, end = 20.dp),
                     )
                 }
                 Box(Modifier.weight(1f)
@@ -464,35 +431,33 @@ fun DynamicSearchPlaceholder(searchSource: SearchSource, style: TextStyle) {
 }
 
 
-/** Search toolbar with a title and a 44dp profile button. */
+/** Search toolbar: the title and the account button. */
 @Composable
 private fun AppleSearchHeader(
     accountImageUrl: String?,
     accountName: String,
     onAccountClick: () -> Unit,
-    horizontalInset: androidx.compose.ui.unit.Dp = 16.dp,
+    horizontalInset: androidx.compose.ui.unit.Dp = 20.dp,
     bottomInset: androidx.compose.ui.unit.Dp = 10.dp,
 ) {
-    val profileDescription = stringResource(R.string.account)
     Row(
         modifier = Modifier.padding(start = horizontalInset, end = horizontalInset, bottom = bottomInset)
             .fillMaxWidth(),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(R.string.search),
-            style = com.ozyern.exhale.ui.screens.library.apple.SfStyle(34.sp, 41.sp, FontWeight.Bold, 0.4.sp),
+            style = com.ozyern.exhale.ui.screens.library.apple.SfStyle(34.sp, 41.sp, FontWeight.Bold, (-0.6).sp),
             color = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.label,
             maxLines = 1,
             modifier = Modifier.weight(1f).height(41.dp),
         )
-        Box(
-            Modifier.size(44.dp).clip(CircleShape)
-                .iosRowPress(onClick = onAccountClick)
-                .semantics { contentDescription = profileDescription },
-        ) {
-            com.ozyern.exhale.ui.component.AccountAvatar(accountImageUrl, accountName)
+        // The header scrolls inside the page the shared backdrop records, so it samples the ground itself.
+        val ground = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.systemBackground
+        val groundBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberCanvasBackdrop { drawRect(ground) }
+        CompositionLocalProvider(com.ozyern.exhale.ui.component.LocalAppBackdrop provides groundBackdrop) {
+            com.ozyern.exhale.ui.component.AccountButton(accountImageUrl, accountName, onAccountClick)
         }
     }
 }

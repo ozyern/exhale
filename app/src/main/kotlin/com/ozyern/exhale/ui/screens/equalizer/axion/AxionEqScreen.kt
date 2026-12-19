@@ -68,7 +68,9 @@ fun AxionEqScreen(
     val bands by viewModel.bands.collectAsStateWithLifecycle()
     val preamp by viewModel.preamp.collectAsStateWithLifecycle()
     val (spatialAudio, onSpatialAudioChange) = rememberPreference(SpatialAudioKey, false)
-    val (bitPerfect) = rememberPreference(BitPerfectKey, false)
+    val (bypassEffects) = rememberPreference(BitPerfectKey, false)
+    val dacReady by com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    val bitPerfect = bypassEffects || dacReady
     val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
     val importSucceeded by viewModel.importSucceeded.collectAsStateWithLifecycle()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

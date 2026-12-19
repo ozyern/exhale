@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Moving covers, as the Android app shows them (the :canvas module's Apple Music and Tidal lookups).
  * A bundled FFmpeg is the usual way to decode motion artwork; here the libmpv the player

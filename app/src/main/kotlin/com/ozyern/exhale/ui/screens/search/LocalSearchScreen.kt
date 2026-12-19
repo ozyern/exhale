@@ -96,6 +96,8 @@ import com.ozyern.exhale.viewmodels.LocalFilter
 import com.ozyern.exhale.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.Brush
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -105,6 +107,8 @@ fun LocalSearchScreen(
     onDismiss: () -> Unit,
     isFromCache: Boolean = false,
     pureBlack: Boolean,
+    /** Inside a results page, which brings its own background and row of scopes. */
+    embedded: Boolean = false,
     viewModel: LocalSearchViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -153,6 +157,7 @@ fun LocalSearchScreen(
         songs = result.map[LocalFilter.SONG]?.filterIsInstance<Song>()?.map { it.song.thumbnailUrl to false } ?: emptyList()
     )
     // Use the theme background unless pure-black mode is enabled.
+    val doomsday = LocalDoomsday.current
     val tint = if (pureBlack) Color.Black else rememberAppBackgroundColor(AppTheme.colorScheme.background)
     val onTint = AppleTokens.onColor(tint)
 
@@ -178,12 +183,12 @@ fun LocalSearchScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(tint),
+            .then(if (embedded || doomsday) Modifier else Modifier.background(tint)),
     ) {
       // Matches Home/Library/OnlineSearchResult: the user's own picture/color
       // background, drawn unconditionally like SearchScreen.kt — HomeImageBackground
       // already no-ops when no custom image is set.
-      HomeImageBackground(withGradient = true)
+      if (!embedded) HomeImageBackground(withGradient = true)
       HeroTintedContent(tint = tint, backdrop = heroBackdrop) {
         val chromeShape = ContinuousRoundedRectangle(percent = 50)
         val chromeBackgroundModifier = if (useGlass) {
@@ -207,13 +212,16 @@ fun LocalSearchScreen(
                     } else base
                 }
         ) {
-            stickyHeader {
+            if (!embedded) stickyHeader {
                 // Same pills as the catalogue results; the page colour behind them so
                 // rows scroll under a clean edge.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.systemBackground)
+                        .then(
+                            if (doomsday) Modifier.background(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0f))))
+                            else Modifier.background(com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.systemBackground),
+                        )
                 ) {
                     AppleScopePills(
                         pills = listOf(

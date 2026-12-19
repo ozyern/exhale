@@ -5,6 +5,7 @@
  */
 package com.ozyern.exhale.ui.player.controls
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -41,6 +42,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ozyern.exhale.ui.utils.ExhaleMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -112,7 +115,7 @@ fun ThinSlider(
      * The artwork's accent. Set, the played part runs from [activeColor] at the start of the
      * bar to this at its end, so the fill warms into the cover's colour as the song goes on.
      */
-    activeAccent: Color? = null,
+    activeAccent: BarGradient? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -123,6 +126,7 @@ fun ThinSlider(
         ),
         label = "sliderHeight",
     )
+    val glow = animateFloatAsState(if (dragging) 1f else 0f, ExhaleMotion.fluid(), label = "sliderGlow")
     // The sheen gets a minimum beat even when the switch resolves instantly —
     // a cached offset can land in a few hundred milliseconds — so its entry,
     // its sweep and its hand-over to the progress bar always play out as one
@@ -269,6 +273,9 @@ fun ThinSlider(
         // Dodged, its colours came from whatever was behind the bar, so the same fill looked
         // tinted over one page and flat over another.
         if (activeAccent != null) {
+            // Read while drawing: the next song's colours fade in without recomposing the bar.
+            val from = animateColorAsState(activeAccent.start, tween(COVER_COLOUR_MS), label = "barStart")
+            val to = animateColorAsState(activeAccent.end, tween(COVER_COLOUR_MS), label = "barEnd")
             Canvas(Modifier.fillMaxWidth().height(height)) {
                 val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
                 val base = value.coerceIn(0f, 1f)
@@ -280,7 +287,7 @@ fun ThinSlider(
                     // Spread over the whole bar, not the filled part, so a colour belongs to a
                     // place in the song and the fill's tip does not change hue as it grows.
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.White.copy(alpha = alpha), activeAccent.copy(alpha = alpha)),
+                        colors = listOf(from.value.copy(alpha = alpha), to.value.copy(alpha = alpha)),
                         startX = 0f,
                         endX = size.width,
                     ),
@@ -288,6 +295,24 @@ fun ThinSlider(
                     cornerRadius = CornerRadius(size.height / 2f),
                 )
             }
+        }
+        // The lit spot under the finger: it rides the fill's tip and spills past the bar's own edges.
+        Canvas(Modifier.fillMaxWidth().height(height)) {
+            val lit = glow.value.coerceIn(0f, 1f)
+            if (lit <= 0f) return@Canvas
+            val reach = GLOW_REACH.toPx()
+            val tip = Offset(size.width * value.coerceIn(0f, 1f), size.height / 2f)
+            drawCircle(
+                Brush.radialGradient(
+                    0f to Color.White.copy(alpha = 0.42f * lit),
+                    0.35f to Color.White.copy(alpha = 0.16f * lit),
+                    1f to Color.Transparent,
+                    center = tip,
+                    radius = reach,
+                ),
+                radius = reach,
+                center = tip,
+            )
         }
         // Composed only while switching or mixing. The infinite animation therefore costs no
         // frames during ordinary playback, and AnimatedVisibility lets it leave gracefully.
@@ -311,6 +336,14 @@ fun ThinSlider(
         }
     }
 }
+
+/** The two ends of a bar's played part, taken from the cover. */
+@androidx.compose.runtime.Immutable
+data class BarGradient(val start: Color, val end: Color)
+
+private const val COVER_COLOUR_MS = 600
+
+private val GLOW_REACH = 26.dp
 
 private const val SHEEN_BAND_FRACTION = 0.34f
 

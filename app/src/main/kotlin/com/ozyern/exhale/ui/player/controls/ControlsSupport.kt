@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The app-wide pieces the reference design's player reaches for (its string and drawable resources, haptics,
  * settings and repeat modes), stood in for by Exhale's own so the ported player
@@ -20,10 +19,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.theme.LocalOHaptics
+import com.ozyern.exhale.ui.theme.OHaptic
+import com.ozyern.exhale.ui.theme.OHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -69,27 +69,29 @@ internal fun stringResource(text: String): String = text
 @Composable
 internal fun painterResource(id: DrawableResource): Painter = androidx.compose.ui.res.painterResource(id)
 
-/** The reference design's haptic vocabulary, played on Android's own feedback. */
+/** The reference design's haptic vocabulary, played by [OHaptics]. */
 internal enum class Haptic { Tap, Select, ToggleOn, ToggleOff, Expand, Pause, Resume, SkipNext, SkipPrevious }
 
-internal class Haptics(private val feedback: androidx.compose.ui.hapticfeedback.HapticFeedback) {
-    fun play(haptic: Haptic) {
-        feedback.performHapticFeedback(
-            when (haptic) {
-                Haptic.ToggleOn -> HapticFeedbackType.ToggleOn
-                Haptic.ToggleOff -> HapticFeedbackType.ToggleOff
-                Haptic.Select -> HapticFeedbackType.SegmentTick
-                Haptic.Pause, Haptic.Resume, Haptic.SkipNext, Haptic.SkipPrevious -> HapticFeedbackType.Confirm
-                Haptic.Tap, Haptic.Expand -> HapticFeedbackType.ContextClick
-            },
-        )
-    }
+internal class Haptics(private val haptics: OHaptics) {
+    fun play(haptic: Haptic) = haptics.play(
+        when (haptic) {
+            Haptic.Tap -> OHaptic.Tap
+            Haptic.Select -> OHaptic.Select
+            Haptic.ToggleOn -> OHaptic.ToggleOn
+            Haptic.ToggleOff -> OHaptic.ToggleOff
+            Haptic.Expand -> OHaptic.Expand
+            Haptic.Pause -> OHaptic.Pause
+            Haptic.Resume -> OHaptic.Resume
+            Haptic.SkipNext -> OHaptic.SkipNext
+            Haptic.SkipPrevious -> OHaptic.SkipPrevious
+        },
+    )
 }
 
 @Composable
 internal fun rememberHaptics(): Haptics {
-    val feedback = LocalHapticFeedback.current
-    return remember(feedback) { Haptics(feedback) }
+    val haptics = LocalOHaptics.current
+    return remember(haptics) { Haptics(haptics) }
 }
 
 /** The reference design's repeat modes, which are Media3's. */

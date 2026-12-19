@@ -7,27 +7,15 @@ package com.ozyern.exhale.ui.menu
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.annotation.SuppressLint
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CardDefaults
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -57,7 +44,9 @@ import com.ozyern.exhale.models.toMediaMetadata
 import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import kotlinx.coroutines.Dispatchers
@@ -171,14 +160,7 @@ fun SelectionSongMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
         item {
             NewActionGrid(
                 actions = listOfNotNull(
@@ -187,6 +169,7 @@ fun SelectionSongMenu(
                             SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.play),
+                        place = MenuPlace.Play,
                         onClick = {
                             onDismiss()
                             playerConnection.playQueue(
@@ -203,6 +186,7 @@ fun SelectionSongMenu(
                             SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.shuffle),
+                        place = MenuPlace.Shuffle,
                         onClick = {
                             onDismiss()
                             playerConnection.playQueue(
@@ -219,6 +203,7 @@ fun SelectionSongMenu(
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.add_to_playlist),
+                        place = MenuPlace.Playlist,
                         onClick = {
                             showChoosePlaylistDialog = true
                         }
@@ -234,6 +219,7 @@ fun SelectionSongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.play_next)) },
+                                place = MenuPlace.PlayNext,
                                 description = { Text(text = stringResource(R.string.play_next_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
@@ -248,6 +234,7 @@ fun SelectionSongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.shuffle)) },
+                                place = MenuPlace.Shuffle,
                                 description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("shuffle"), contentDescription = null)
@@ -267,6 +254,7 @@ fun SelectionSongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                place = MenuPlace.Queue,
                                 description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -282,6 +270,7 @@ fun SelectionSongMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                            place = MenuPlace.Playlist,
                             description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
@@ -338,7 +327,6 @@ fun SelectionSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -531,14 +519,7 @@ fun SelectionMediaMetadataMenu(
         )
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
         item {
             IosMenuGroup(
                 items = buildList {
@@ -569,6 +550,7 @@ fun SelectionMediaMetadataMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.play)) },
+                                place = MenuPlace.Play,
                                 icon = {
                                     SymbolIcon(symbol = sf("play.fill"), contentDescription = null)
                                 },
@@ -587,6 +569,7 @@ fun SelectionMediaMetadataMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.shuffle)) },
+                                place = MenuPlace.Shuffle,
                                 icon = {
                                     SymbolIcon(symbol = sf("shuffle"), contentDescription = null)
                                 },
@@ -606,6 +589,7 @@ fun SelectionMediaMetadataMenu(
                             add(
                                 IosMenuItemData(
                                     title = { Text(text = stringResource(R.string.add_to_queue)) },
+                                    place = MenuPlace.Queue,
                                     icon = {
                                         SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
                                     },
@@ -621,6 +605,7 @@ fun SelectionMediaMetadataMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                            place = MenuPlace.Playlist,
                             icon = {
                                 SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null)
                             },
@@ -633,7 +618,6 @@ fun SelectionMediaMetadataMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(

@@ -8,7 +8,6 @@ package com.ozyern.exhale.ui.menu
 import com.ozyern.exhale.ui.component.DownloadRingIcon
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
@@ -16,24 +15,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
-import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
 import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
 import com.ozyern.exhale.ui.ios.compat.ListItem
-import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
@@ -91,14 +80,16 @@ import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.LikeRow
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.component.SongListItem
 import com.ozyern.exhale.ui.component.TextFieldDialog
 import android.widget.Toast
 import com.ozyern.exhale.utils.ExternalTagEditor
-import com.ozyern.exhale.utils.listItemShape
 import com.ozyern.exhale.ui.utils.ShowMediaInfo
 import com.ozyern.exhale.viewmodels.CachePlaylistViewModel
 import kotlinx.coroutines.Dispatchers
@@ -333,28 +324,6 @@ fun SongMenu(
         }
     }
 
-    SongListItem(
-        song = song,
-        badges = {},
-        shape = listItemShape(0, 2),
-        trailingContent = {
-            IconButton(
-                onClick = {
-                    val s = song.song.toggleLike()
-                    database.query {
-                        update(s)
-                    }
-                    syncUtils.likeSong(s)
-                },
-            ) {
-                SymbolIcon(symbol = if (song.song.liked) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (song.song.liked) AppTheme.colorScheme.error else LocalContentColor.current)
-            }
-        },
-    )
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
 
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val configuration = LocalConfiguration.current
@@ -364,14 +333,19 @@ fun SongMenu(
     // A file on the device has no YouTube id: share links, radio, download and refetch would all target a video that doesn't exist.
     val isLocal = song.song.isLocal
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
+        item {
+            LikeRow(
+                liked = song.song.liked,
+                onClick = {
+                    val s = song.song.toggleLike()
+                    database.query {
+                        update(s)
+                    }
+                    syncUtils.likeSong(s)
+                },
+            )
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(
@@ -421,7 +395,8 @@ fun SongMenu(
                         icon = {
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
-                        text = stringResource(R.string.add_to_an_playlist),
+                        text = stringResource(R.string.add_to_playlist),
+                        place = MenuPlace.Playlist,
                         onClick = { showChoosePlaylistDialog = true }
                     ),
                     if (isLocal) null else NewAction(
@@ -429,6 +404,7 @@ fun SongMenu(
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             onDismiss()
                             val intent = Intent().apply {
@@ -515,6 +491,7 @@ fun SongMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.play_next)) },
+                            place = MenuPlace.PlayNext,
                             description = { Text(text = stringResource(R.string.play_next_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null)
@@ -528,6 +505,7 @@ fun SongMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
                             description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -542,7 +520,6 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -588,6 +565,7 @@ fun SongMenu(
                                     )
                                 )
                             },
+                            place = MenuPlace.Library,
                             description = { Text(text = stringResource(R.string.add_to_library_desc)) },
                             icon = {
                                 SymbolIcon(symbol = 
@@ -686,7 +664,6 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         if (!isLocal) item {
             IosMenuGroup(
@@ -785,7 +762,6 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -793,6 +769,7 @@ fun SongMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.view_artist)) },
+                            place = MenuPlace.Artist,
                             description = { Text(text = song.artists.joinToString { it.name }) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.mic"), contentDescription = null)
@@ -813,6 +790,7 @@ fun SongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
+                                place = MenuPlace.Album,
                                 description = albumName?.let { name ->
                                     { Text(text = name) }
                                 },

@@ -5,27 +5,9 @@
 
 package com.ozyern.exhale.ui.menu
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import com.ozyern.exhale.utils.listItemShape
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
-import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,30 +16,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import com.music.innertube.YouTube
 import com.music.innertube.utils.parseCookieString
 import com.ozyern.exhale.LocalDatabase
 import com.ozyern.exhale.R
-import com.ozyern.exhale.constants.AddToPlaylistSortDescendingKey
-import com.ozyern.exhale.constants.AddToPlaylistSortTypeKey
 import com.ozyern.exhale.constants.InnerTubeCookieKey
-import com.ozyern.exhale.constants.ListThumbnailSize
-import com.ozyern.exhale.constants.PlaylistSortType
 import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.ui.component.CreatePlaylistDialog
 import com.ozyern.exhale.ui.component.DefaultDialog
-import com.ozyern.exhale.ui.component.ListDialog
-import com.ozyern.exhale.ui.component.ListItem
-import com.ozyern.exhale.ui.component.PlaylistListItem
-import com.ozyern.exhale.ui.component.SortHeader
-import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.PlaylistsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.Composable
 
 @Composable
 fun AddToPlaylistDialog(
@@ -77,14 +47,6 @@ fun AddToPlaylistDialog(
 ) {
     val database = LocalDatabase.current.get()
     val coroutineScope = rememberCoroutineScope()
-    val (sortType, onSortTypeChange) = rememberEnumPreference(
-        AddToPlaylistSortTypeKey,
-        PlaylistSortType.NAME
-    )
-    val (sortDescending, onSortDescendingChange) = rememberPreference(
-        AddToPlaylistSortDescendingKey,
-        false
-    )
     val playlists by viewModel.allPlaylists.collectAsStateWithLifecycle()
     val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, "")
     val isLoggedIn = remember(innerTubeCookie) {
@@ -106,144 +68,33 @@ fun AddToPlaylistDialog(
     var duplicates by remember {
         mutableStateOf(emptyList<String>())
     }
-    var searchQuery by rememberSaveable {
-        mutableStateOf("")
-    }
-    val filteredPlaylists = remember(playlists, searchQuery) {
-        if (searchQuery.isBlank()) {
-            playlists
-        } else {
-            playlists.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        }
-    }
 
     if (isVisible) {
-        val totalItemsCount = 1 + filteredPlaylists.size
-        ListDialog(
-            onDismiss = onDismiss,
-        ) {
-            item {
-                ListItem(
-                    title = stringResource(R.string.create_playlist),
-                    thumbnailContent = {
-                        Image(
-                            painter = painterResource(R.drawable.add),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(AppTheme.colorScheme.onBackground),
-                            modifier = Modifier.size(ListThumbnailSize)
-                        )
-                    },
-                    shape = listItemShape(index = 0, count = totalItemsCount),
-                    modifier = Modifier.clickable {
-                        showCreatePlaylistDialog = true
-                    }
-                )
-            }
+        PlaylistPickerSheet(
+            playlists = playlists,
+            onCreate = { showCreatePlaylistDialog = true },
+            onPick = { playlist ->
+                selectedPlaylistId = playlist.id
+                coroutineScope.launch(Dispatchers.IO) {
+                    val roomPlaylist = database.playlist(playlist.id).firstOrNull() ?: return@launch
+                    val playlistSongIds = songIds ?: onGetSong(roomPlaylist).also { songIds = it }
+                    duplicates = viewModel.duplicateSongIds(playlist.id, playlistSongIds)
+                    if (duplicates.isNotEmpty()) {
+                        showDuplicateDialog = true
+                    } else {
+                        onDismiss()
+                        viewModel.addSongs(playlist.id, playlistSongIds)
 
-            if (playlists.isNotEmpty()) {
-                item {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { 
-                            Text(
-                                text = stringResource(R.string.search),
-                                style = AppTheme.typography.bodyMedium,
-                                color = AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            ) 
-                        },
-                        leadingIcon = {
-                            SymbolIcon(symbol = sf("magnifyingglass"), contentDescription = null, tint = AppTheme.colorScheme.primary)
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    SymbolIcon(symbol = sf("xmark"), contentDescription = null, tint = AppTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = ContinuousRoundedRectangle(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AppTheme.colorScheme.primary,
-                            unfocusedBorderColor = AppTheme.colorScheme.outlineVariant,
-                            focusedContainerColor = AppTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = AppTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            cursorColor = AppTheme.colorScheme.primary,
-                        ),
-                        textStyle = AppTheme.typography.bodyMedium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            if (playlists.isNotEmpty()) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 16.dp),
-                    ) {
-                        SortHeader(
-                            sortType = sortType,
-                            sortDescending = sortDescending,
-                            onSortTypeChange = onSortTypeChange,
-                            onSortDescendingChange = onSortDescendingChange,
-                            sortTypeText = { sortType ->
-                                when (sortType) {
-                                    PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                    PlaylistSortType.NAME -> R.string.sort_by_name
-                                    PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
-                                    PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (filteredPlaylists.isEmpty() && searchQuery.isNotEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.no_results_found),
-                        style = AppTheme.typography.bodyMedium,
-                        color = AppTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            itemsIndexed(filteredPlaylists) { index, playlist ->
-                PlaylistListItem(
-                    playlist = playlist,
-                    shape = listItemShape(index = index + 1, count = totalItemsCount),
-                    modifier = Modifier.clickable {
-                        selectedPlaylistId = playlist.id
-                        coroutineScope.launch(Dispatchers.IO) {
-                            val roomPlaylist = database.playlist(playlist.id).firstOrNull() ?: return@launch
-                            val playlistSongIds = songIds ?: onGetSong(roomPlaylist).also { songIds = it }
-                            duplicates = viewModel.duplicateSongIds(playlist.id, playlistSongIds)
-                            if (duplicates.isNotEmpty()) {
-                                showDuplicateDialog = true
-                            } else {
-                                onDismiss()
-                                viewModel.addSongs(playlist.id, playlistSongIds)
-
-                                roomPlaylist.playlist.browseId?.let { plist ->
-                                    playlistSongIds.forEach {
-                                        YouTube.addToPlaylist(plist, it)
-                                    }
-                                }
+                        roomPlaylist.playlist.browseId?.let { plist ->
+                            playlistSongIds.forEach {
+                                YouTube.addToPlaylist(plist, it)
                             }
                         }
                     }
-                )
-            }
-        }
+                }
+            },
+            onDismiss = onDismiss,
+        )
     }
 
     if (showCreatePlaylistDialog) {
@@ -269,6 +120,14 @@ fun AddToPlaylistDialog(
             DefaultDialog(
                 title = { Text(stringResource(R.string.duplicates)) },
                 buttons = {
+                    TextButton(
+                        onClick = {
+                            showDuplicateDialog = false
+                        }
+                    ) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+
                     TextButton(
                         onClick = {
                             showDuplicateDialog = false
@@ -302,14 +161,6 @@ fun AddToPlaylistDialog(
                         }
                     ) {
                         Text(stringResource(R.string.add_anyway))
-                    }
-
-                    TextButton(
-                        onClick = {
-                            showDuplicateDialog = false
-                        }
-                    ) {
-                        Text(stringResource(android.R.string.cancel))
                     }
                 },
                 onDismiss = {

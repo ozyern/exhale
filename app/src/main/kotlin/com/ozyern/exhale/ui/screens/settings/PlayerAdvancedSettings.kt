@@ -6,36 +6,26 @@
 package com.ozyern.exhale.ui.screens.settings
 
 import com.ozyern.exhale.constants.ShowVideoSwitchKey
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
-import com.ozyern.exhale.playback.audio.BitPerfectAudio
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ozyern.exhale.constants.AudioOffload
-import com.ozyern.exhale.constants.BitPerfectKey
 import com.ozyern.exhale.constants.AutoLoadMoreKey
 import com.ozyern.exhale.constants.CompactPlayerInTabViewKey
 import com.ozyern.exhale.constants.CrossfadeEnabledKey
@@ -52,11 +42,8 @@ import com.ozyern.exhale.constants.ShufflePlaylistFirstKey
 import com.ozyern.exhale.constants.SkipSilenceInstantKey
 import com.ozyern.exhale.constants.SkipSilenceKey
 import com.ozyern.exhale.constants.StopMusicOnTaskClearKey
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -100,12 +87,8 @@ fun PlayerAdvancedSettings(
         key = AudioOffload,
         defaultValue = false
     )
-    val (bitPerfect, onBitPerfectChange) = rememberPreference(
-        key = BitPerfectKey,
-        defaultValue = false
-    )
+    val bitPerfectMode by BitPerfectSettings.bitPerfectMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val bitPerfectHardwareAvailable = remember { BitPerfectAudio.isHardwareBitPerfectAvailable(context) }
     val (seekExtraSeconds, onSeekExtraSeconds) = rememberPreference(
         SeekExtraSeconds,
         defaultValue = false
@@ -263,24 +246,9 @@ fun PlayerAdvancedSettings(
                         ))
                         add(IosSettingsItem(
                             icon = painterResource(R.drawable.graphic_eq),
-                            title = { Text(stringResource(R.string.audio_bit_perfect)) },
-                            description = {
-                                Text(
-                                    when {
-                                        crossfadeEnabled -> stringResource(R.string.audio_bit_perfect_disabled_by_crossfade)
-                                        bitPerfectHardwareAvailable -> stringResource(R.string.audio_bit_perfect_description_hw)
-                                        else -> stringResource(R.string.audio_bit_perfect_description_sw)
-                                    }
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = if (crossfadeEnabled) false else bitPerfect,
-                                    onCheckedChange = onBitPerfectChange,
-                                    enabled = !crossfadeEnabled
-                                )
-                            },
-                            onClick = { if (!crossfadeEnabled) onBitPerfectChange(!bitPerfect) }
+                            title = { Text(stringResource(R.string.bit_perfect_output)) },
+                            description = { Text(bitPerfectMode.label()) },
+                            onClick = { navController.navigate("settings/bit_perfect") }
                         ))
                         add(IosSettingsItem(
                             icon = painterResource(R.drawable.arrow_forward),

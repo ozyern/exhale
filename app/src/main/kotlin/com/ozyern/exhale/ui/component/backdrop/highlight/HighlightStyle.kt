@@ -57,7 +57,9 @@ interface HighlightStyle {
         override val color: Color = Color.White.copy(alpha = 0.5f),
         override val blendMode: BlendMode = BlendMode.Plus,
         val angle: Float = 45f,
-        @param:FloatRange(from = 0.0) val falloff: Float = 1f
+        @param:FloatRange(from = 0.0) val falloff: Float = 1f,
+        /** The colour of the edge facing away from the light; the same as [color] when null. */
+        val shade: Color? = null
     ) : HighlightStyle {
 
         override fun DrawScope.createShader(
@@ -75,6 +77,7 @@ interface HighlightStyle {
                     setFloatUniform("minHalf", minOf(w, h) * 0.5f)
                     setFloatUniform("cornerRadii", getCornerRadii(shape))
                     setColorUniform("color", color.copy(alpha = 1f))
+                    setColorUniform("shade", (shade ?: color).copy(alpha = 1f))
                     val angleRad = angle * (PI / 180f).toFloat()
                     setFloatUniform("lightDir", cos(angleRad), sin(angleRad))
                     setFloatUniform("falloff", falloff)

@@ -1,5 +1,6 @@
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.DoomsdayGround
 import com.ozyern.exhale.ui.component.sf
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -35,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.ozyern.exhale.ui.theme.LocalPageMetrics
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,7 +76,7 @@ import com.music.innertube.models.SongItem
 
 /** Cards stay near this width, so a wide tab-view screen gets more columns, not bigger tiles. */
 private val RadioCardMinWidth = 168.dp
-private val RadioGutter = 16.dp
+private val RadioGutter = 20.dp
 
 @Composable
 private fun RadioStationCard(
@@ -170,6 +173,7 @@ fun RadioScreen(
             .fillMaxSize()
             .background(IosTheme.colors.systemBackground),
     ) {
+        DoomsdayGround(IosTheme.colors.systemBackground)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = RadioCardMinWidth),
             state = gridState,
@@ -212,7 +216,10 @@ fun RadioScreen(
                 }
                 else -> {
                     item(key = "radio_recent_title", span = { GridItemSpan(maxLineSpan) }) {
-                        NavigationTitle(title = recentTitle)
+                        // The grid already stands off the edge.
+                        CompositionLocalProvider(LocalPageMetrics provides LocalPageMetrics.current.copy(gutter = 0.dp)) {
+                            NavigationTitle(title = recentTitle)
+                        }
                     }
                     gridItems(songs.orEmpty(), key = { "radio_seed_${it.id}" }) { song ->
                         RadioStationCard(
@@ -301,7 +308,7 @@ fun RadioStationScreen(
                 Text(
                     text = stringResource(R.string.radio_station_load_error),
                     color = IosTheme.colors.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
             }
             else -> items(tracks.orEmpty(), key = { "radio_track_${it.id}" }) { song ->
@@ -340,7 +347,7 @@ private fun RadioStationHeader(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
             .clip(ContinuousRoundedRectangle(20.dp))
             .background(IosTheme.colors.secondarySystemBackground)
             .clickable(onClick = onPlay)

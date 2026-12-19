@@ -18,6 +18,8 @@ import com.ozyern.exhale.db.entities.LocalItem
 import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.utils.dataStore
+import com.ozyern.exhale.utils.SearchSpellings
+import com.ozyern.exhale.utils.foldForSearch
 import com.ozyern.exhale.utils.fuzzyScore
 import com.ozyern.exhale.utils.LocalAudioScanner
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,12 +30,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Uses substring matches first; ranks the full list only when exact search returns nothing. */
+/**
+ * The database's own matches at once, then the titles it can't match itself: other accents, or Latin
+ * letters for a title in Japanese, Korean or Chinese. The typo-tolerant ranking runs when neither finds any.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun <T : LocalItem> exactOrFuzzy(
     query: String,
@@ -41,16 +49,21 @@ private fun <T : LocalItem> exactOrFuzzy(
     all: Flow<List<T>>,
     limit: Int = Int.MAX_VALUE,
 ): Flow<List<T>> = exact.flatMapLatest { exactResults ->
-    if (exactResults.isNotEmpty()) {
-        flowOf(exactResults)
-    } else {
-        all.map { items ->
+    if (exactResults.size >= limit) return@flatMapLatest flowOf(exactResults)
+    val typed = foldForSearch(query)
+    val widened = all.map { items ->
+        val known = exactResults.mapTo(HashSet()) { it.id }
+        val alike = if (typed.isEmpty()) emptyList() else items.filter { item ->
+            item.id !in known && SearchSpellings.of(item.title).any { typed in it }
+        }
+        (exactResults + alike).take(limit).ifEmpty {
             items.mapNotNull { item -> fuzzyScore(query, item.title)?.let { item to it } }
                 .sortedByDescending { it.second }
                 .take(limit)
                 .map { it.first }
         }
-    }
+    }.flowOn(Dispatchers.Default)
+    if (exactResults.isEmpty()) widened else widened.onStart { emit(exactResults) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

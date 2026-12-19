@@ -1,0 +1,5 @@
+{
+    global:
+        Java_com_ozyern_exhale_playback_audio_bitperfect_*;
+    local: *;
+};

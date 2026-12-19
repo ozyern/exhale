@@ -164,6 +164,7 @@ class App : Application(), SingletonImageLoader.Factory {
         // Exhale Connect: keeps the link to a paired PC on the same Wi-Fi, reconnecting by itself.
         com.ozyern.exhale.phoneconnect.PhoneConnect.init(this)
         applicationScope.launch(Dispatchers.IO) {
+            com.ozyern.exhale.utils.ThemeMigration.run(this@App)
             com.ozyern.exhale.utils.AppIcon.reconcile(
                 this@App,
                 dataStore.data.first()[com.ozyern.exhale.constants.AppIconKey],
@@ -285,7 +286,8 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
-        YouTube.ipVersion = settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.IPV4) ?: IpVersion.IPV4
+        com.ozyern.exhale.utils.IpFamilyMemory.watch(this)
+        com.ozyern.exhale.utils.IpFamilyMemory.choose(settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO)
 
         val channel = NotificationChannel(
             "updates",
@@ -385,7 +387,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 .map { it[IpVersionKey] }
                 .distinctUntilChanged()
                 .collect { ipVersion ->
-                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
+                    com.ozyern.exhale.utils.IpFamilyMemory.choose(ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO)
                 }
         }
 

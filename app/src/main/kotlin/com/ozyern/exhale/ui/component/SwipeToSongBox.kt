@@ -7,7 +7,7 @@ package com.ozyern.exhale.ui.component
 
 import android.widget.Toast
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -30,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -46,6 +48,7 @@ import com.ozyern.exhale.constants.ListItemHeight
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import com.ozyern.exhale.ui.ios.compat.Icon
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -61,10 +64,14 @@ fun SwipeToSongBox(
     val player = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val offset = remember { mutableFloatStateOf(0f) }
-    val threshold = 300f
+    val threshold = with(LocalDensity.current) { 84.dp.toPx() }
 
+    val haptics = LocalHapticFeedback.current
     val dragState = rememberDraggableState { delta ->
+        val before = abs(offset.floatValue) >= threshold
         offset.floatValue = (offset.floatValue + delta).coerceIn(-threshold, threshold)
+        val ready = abs(offset.floatValue) >= threshold
+        if (ready && !before) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
     }
 
     Box(
@@ -109,7 +116,7 @@ fun SwipeToSongBox(
 
             Box(
                 modifier = Modifier
-                    .width(with(LocalDensity.current) { kotlin.math.abs(offset.floatValue).toDp() })
+                    .width(with(LocalDensity.current) { abs(offset.floatValue).toDp() })
                     .height(ListItemHeight)
                     .align(align)
                     .background(bg),
@@ -141,7 +148,7 @@ internal fun reset(offset: MutableState<Float>, scope: CoroutineScope) {
         animate(
             initialValue = offset.value,
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 300)
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 600f)
         ) { value, _ -> offset.value = value }
     }
 }

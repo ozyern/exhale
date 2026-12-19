@@ -9,6 +9,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.ios.component.IosMenuItem
 import com.ozyern.exhale.ui.ios.component.IosMenuSection
 import com.ozyern.exhale.ui.screens.Screens
@@ -28,28 +30,29 @@ internal fun navTabContextMenu(
     navController: NavController,
 ): List<IosMenuSection> {
     @Composable
-    fun item(@StringRes titleId: Int, route: String) = IosMenuItem(
+    fun item(@StringRes titleId: Int, symbol: String, route: String) = IosMenuItem(
         title = stringResource(titleId),
+        icon = { SymbolIcon(symbol = sf(symbol), contentDescription = null) },
         onClick = { navController.navigate(route) },
     )
 
     val items = when (screen) {
         Screens.Home -> listOf(
-            item(R.string.history, "history"),
-            item(R.string.stats, "stats"),
-            item(R.string.together, Screens.ListenTogether.route),
+            item(R.string.history, "clock.arrow.circlepath", "history"),
+            item(R.string.stats, "chart.bar", "stats"),
+            item(R.string.together, "person.2", "listen_together/party"),
         )
         Screens.Library -> listOf(
-            item(R.string.history, "history"),
-            item(R.string.stats, "stats"),
-            item(R.string.music_chem, "music_chem"),
-            item(R.string.account, "account"),
+            item(R.string.history, "clock.arrow.circlepath", "history"),
+            item(R.string.stats, "chart.bar", "stats"),
+            item(R.string.music_chem, "flask", "music_chem"),
+            item(R.string.account, "person.crop.circle", "account"),
         )
         Screens.Search -> listOf(
-            item(R.string.tab_explore, Screens.Explore.route),
-            item(R.string.charts, "charts_screen"),
-            item(R.string.new_release_albums, "new_release"),
-            item(R.string.mood_and_genres, "mood_and_genres"),
+            item(R.string.tab_explore, "square.grid.2x2", Screens.Explore.route),
+            item(R.string.charts, "chart.line.uptrend.xyaxis", "charts_screen"),
+            item(R.string.new_release_albums, "sparkles", "new_release"),
+            item(R.string.mood_and_genres, "theatermasks", "mood_and_genres"),
         )
         else -> emptyList()
     }

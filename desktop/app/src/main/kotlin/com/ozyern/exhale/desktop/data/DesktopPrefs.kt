@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -107,6 +106,11 @@ object DesktopPrefs {
             }
         }
     }
+
+    /** First-run setup (sources, audio, look, Connect) has been finished or skipped through once. */
+    var setupCompleted: Boolean
+        get() = props.getProperty("setup_completed") == "true"
+        set(value) = put("setup_completed", value.toString())
 
     var onboardingCompleted: Boolean
         get() = props.getProperty("onboarding_completed") == "true"

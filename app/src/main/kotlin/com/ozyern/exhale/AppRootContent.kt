@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale
 
+import com.ozyern.exhale.ui.theme.touchTicks
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
@@ -143,7 +144,7 @@ import com.ozyern.exhale.ui.component.LocalNavSearchState
 import com.ozyern.exhale.ui.component.LocalPooledGlass
 import com.ozyern.exhale.ui.component.LocalSheetPresentation
 import com.ozyern.exhale.ui.component.NavBarSearchInputBar
-import com.ozyern.exhale.ui.component.OverlayMenu
+import com.ozyern.exhale.ui.component.ExhaleGlassMoreMenu
 import com.ozyern.exhale.ui.component.PooledGlass
 import com.ozyern.exhale.ui.component.QueueConflictDialog
 import com.ozyern.exhale.ui.component.QueueReplacedUndoSnackbar
@@ -156,7 +157,7 @@ import com.ozyern.exhale.ui.component.SideBarContentInset
 import com.ozyern.exhale.ui.component.SideBarMargin
 import com.ozyern.exhale.ui.component.TabletWidthThreshold
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
-import com.ozyern.exhale.ui.component.backdrop.GlassPoolScale
+import com.ozyern.exhale.ui.component.backdrop.glassPoolScale
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.effects.blur
@@ -181,6 +182,7 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.menu.YouTubeSongMenu
 import com.ozyern.exhale.ui.player.BottomSheetPlayer
+import com.ozyern.exhale.ui.component.skipWhenCovered
 import com.ozyern.exhale.ui.player.InstallPlayerMorphLayers
 import com.ozyern.exhale.ui.screens.Screens
 import com.ozyern.exhale.ui.screens.SettingDialoge
@@ -215,10 +217,7 @@ import timber.log.Timber
 import java.net.URLDecoder
 
 private const val DIAG_DISABLE_BACKDROP = false
-// Off: every glass surface now draws through the shared material (exhaleGlass), which blurs its
-// own sample at its role's radius, so nothing reads the pool any more. Left on, it would keep a
-// full-screen blur pass running every frame for no surface. Removed with the old recipes (stage c).
-private const val USE_SHARED_GLASS_POOL = false
+private const val USE_SHARED_GLASS_POOL = true
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(
@@ -274,15 +273,19 @@ internal fun AppRootContent(
     val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = DefaultThemeColor.toArgb())
     val themeColor = Color(selectedThemeColorInt)
 
+    val (appTheme) = rememberPreference(com.ozyern.exhale.constants.AppThemeKey, defaultValue = "")
+
     ExhaleTheme(
         darkTheme = useDarkTheme,
         pureBlack = pureBlack,
         themeColor = themeColor,
+        doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id,
     ) {
         val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .touchTicks()
                 // Base color visible wherever a screen does not draw its own background.
                 .background(
                     when {
@@ -327,6 +330,8 @@ internal fun AppRootContent(
                 // there (it stayed merged, and the field never came). Its result pages may merge.
                 inlineAllowed = { navBackStackEntry?.destination?.route != Screens.Search.route },
             )
+            // A page arrives with the whole dock; a fold belongs to the scroll that asked for it.
+            LaunchedEffect(navBackStackEntry?.id) { floatingNavBarScrollConnection.expand() }
             val glassConfigState = rememberGlassConfigState(artworkChromeDark)
             val glassEffectConfig = glassConfigState.config
             val darkGlassEffectConfig = rememberGlassConfigState(artworkChromeDark = true).config
@@ -336,9 +341,11 @@ internal fun AppRootContent(
             // Share one blurred backdrop across glass surfaces to avoid duplicate effect passes.
             val glassPoolBackdrop = rememberGlassPool()
             val poolSaturation = glassSaturation(glassEffectConfig.vibrancy)
-            val poolBlurPx = with(LocalDensity.current) {
-                glassEffectConfig.blurRadius.dp.toPx()
-            } * GlassPoolScale
+            val poolBlurFullPx = with(LocalDensity.current) {
+                glassEffectConfig.frostDp.dp.toPx()
+            }
+            val poolScale = glassPoolScale(poolBlurFullPx)
+            val poolBlurPx = poolBlurFullPx * poolScale
             val poolEffects: BackdropEffectScope.() -> Unit =
                 remember(poolSaturation, poolBlurPx) {
                     {
@@ -531,6 +538,12 @@ internal fun AppRootContent(
             val playerAboveBars by remember(playerBottomSheetState) {
                 derivedStateOf { playerBottomSheetState.progress > 0f }
             }
+            val pageCoveredState = remember(playerBottomSheetState) {
+                derivedStateOf {
+                    playerBottomSheetState.progress >= 1f && !com.ozyern.exhale.ui.player.PlayerMorph.active
+                }
+            }
+            val pageCovered: () -> Boolean = remember(pageCoveredState) { { pageCoveredState.value } }
 
             // Reserve space only while the floating bar and its player accessory are visible.
             // Search keeps the accessory until the keyboard replaces the bar.
@@ -807,9 +820,6 @@ internal fun AppRootContent(
                 LocalGlassEffectConfig provides glassEffectConfig,
                 // Glass off, or the Transparent style: every exhaleGlass surface draws its flat tier.
                 com.ozyern.exhale.ui.component.glass.LocalReduceTransparency provides glassConfigState.reduceTransparency,
-                // The light on every glass rim follows the phone's tilt; at rest with glass off.
-                com.ozyern.exhale.ui.component.glass.LocalGlassLight provides
-                    com.ozyern.exhale.ui.component.glass.rememberGlassLight(enabled = !glassConfigState.reduceTransparency),
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
                 LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
@@ -817,6 +827,7 @@ internal fun AppRootContent(
                 LocalIosBackdrop provides appBackdrop,
                 LocalAppBackdropFrozen provides backdropFrozenProvider,
                 LocalAppMotionFrozen provides appMotionFrozen,
+                com.ozyern.exhale.ui.component.LocalPageCovered provides pageCovered,
                 LocalRingtoneViewModel provides ringtoneViewModel,
                 // Read preferences once for all list rows and grid tiles.
                 LocalItemPrefs provides rememberItemPrefs(),
@@ -866,15 +877,15 @@ internal fun AppRootContent(
 
                 val topBarHazeState = remember { HazeState() }
                 // On API 33+ glass-capable devices, the top bar blurs appBackdrop directly.
-                val topBarBlurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.HAZE_PROGRESSIVE)
+                val topBarBlurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.SINGLE_PASS)
                 val directTopBlur = glassAllowed &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     topBarBlurStyle == TopBarBlurStyle.SINGLE_PASS
                 val showFallbackTopHaze = !shouldShowTopBar &&
                     AppRoutePolicy.showsFallbackTopHaze(currentRoute)
+                val topBlurSamplesPage = directTopBlur && (shouldShowTopBar || showFallbackTopHaze)
                 val menuBackdrop = rememberLayerBackdrop()
                 val playerBackdropHolder = remember { com.ozyern.exhale.ui.player.PlayerBackdropHolder() }
-                val menuSourceBackdrop = (if (playerBottomSheetState.isExpanded) playerBackdropHolder.backdrop else null) ?: menuBackdrop
 
                 // Capture the page and chrome behind the menu. Keep the menu as a sibling
                 // to avoid a RenderNode cycle.
@@ -893,7 +904,7 @@ internal fun AppRootContent(
                                 startInset = if (showRail) sideBarContentInset +
                                     (if (sideBarCollapsed) 0.dp else 10.dp) else 0.dp,
                                 hazeState = topBarHazeState,
-                                backdrop = if (directTopBlur && shouldShowTopBar) appBackdrop else null,
+                                backdrop = if (topBlurSamplesPage) appBackdrop else null,
                                 cutoutInsets = cutoutInsets,
                                 statusBarTop = statusBarTop,
                                 effectiveRoute = effectiveRoute,
@@ -958,11 +969,12 @@ internal fun AppRootContent(
                             // Keep shared backdrop capture and transitions around navigation content.
                             Box(
                                 modifier = Modifier
+                                    .skipWhenCovered(pageCovered)
                                     // Keep an opaque background under both screens during predictive-back fades.
                                     .background(AppTheme.colorScheme.background)
                                     // Settings pages provide their own Haze source. Nested sources are ignored by Haze.
                                     .then(
-                                        if ((directTopBlur && shouldShowTopBar) || currentRoute == "settings" || currentRoute?.startsWith("settings/") == true) {
+                                        if (topBlurSamplesPage || currentRoute == "settings" || currentRoute?.startsWith("settings/") == true) {
                                             Modifier
                                         } else {
                                             Modifier.hazeSource(topBarHazeState)
@@ -978,7 +990,7 @@ internal fun AppRootContent(
                                             // The direct top blur samples it too (instead
                                             // of a separate Haze recording of this subtree).
                                             !((glassEffectConfig.anyComponentEnabled && backdropHasConsumer) ||
-                                                (directTopBlur && shouldShowTopBar))
+                                                topBlurSamplesPage)
                                         ) {
                                             Modifier
                                         } else {
@@ -1222,7 +1234,7 @@ internal fun AppRootContent(
                                             source = appBackdrop,
                                             pooled = glassPoolBackdrop,
                                             effects = poolEffects,
-                                            scale = GlassPoolScale,
+                                            scale = poolScale,
                                         )
                                 )
                             }
@@ -1248,6 +1260,7 @@ internal fun AppRootContent(
                             CompositionLocalProvider(LocalPooledGlass provides pooledGlass) {
                                 val menuState = LocalMenuState.current
                                 val bottomSheetPageState = LocalBottomSheetPageState.current
+                                Box(Modifier.fillMaxSize().skipWhenCovered(pageCovered)) {
                                 AppFloatingNavBar(
                                     navigationItems = floatingNavigationItems,
                                     currentRoute = effectiveRoute,
@@ -1300,6 +1313,7 @@ internal fun AppRootContent(
 
                                         }
                                 )
+                                }
                             }
                             }
                         }
@@ -1346,11 +1360,10 @@ internal fun AppRootContent(
                 val menuDark = com.ozyern.exhale.ui.theme.isForcedDarkRoute(currentRoute) || currentRoute?.startsWith("search") == true ||
                     playerAboveBars
                 ForcedDarkScope(enabled = menuDark) {
-                OverlayMenu(
+                com.ozyern.exhale.ui.component.RootOverlayHost(LocalMenuState.current, menuBackdrop)
+                ExhaleGlassMoreMenu(
                     state = LocalMenuState.current,
-                    glass = true,
-                    backdrop = menuSourceBackdrop,
-                    liquid = true,
+                    backdrop = menuBackdrop,
                 )
                 }
 
@@ -1358,9 +1371,15 @@ internal fun AppRootContent(
                 BottomSheetPage(
                     state = LocalBottomSheetPageState.current,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    liveBackdrop = menuSourceBackdrop,
+                    liveBackdrop = menuBackdrop,
                     liquidGlassPlayerMode = playerBackgroundStyle == PlayerBackgroundStyle.GLASS,
                 )
+                }
+
+                com.ozyern.exhale.ui.component.GlassDialogHost(LocalMenuState.current.dialogs, menuBackdrop)
+
+                CompositionLocalProvider(com.ozyern.exhale.ui.component.LocalAppBackdrop provides menuBackdrop) {
+                    com.ozyern.exhale.ui.component.DacVolumeHud(suppressed = playerBottomSheetState.isExpanded)
                 }
 
                 // Show join requests at the app root; the host may be on another screen.

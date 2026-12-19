@@ -6,9 +6,9 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.player.controls.PlayerIcons
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -21,7 +21,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -46,7 +45,6 @@ import com.ozyern.exhale.ui.theme.tiltedGradient
 import com.ozyern.exhale.constants.PlayerStaticColorKey
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,16 +78,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,17 +96,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFAirplayAudio
 import com.composables.sfsymbols.monochrome.SFArrowCounterclockwise
-import com.composables.sfsymbols.monochrome.SFBackwardFill
-import com.composables.sfsymbols.monochrome.SFForwardFill
-import com.composables.sfsymbols.monochrome.SFInfoCircle
-import com.composables.sfsymbols.monochrome.SFPlayFill
 import com.composables.sfsymbols.monochrome.SFSpeakerSlashFill
 import com.composables.sfsymbols.monochrome.SFSpeakerWave2Fill
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,7 +133,6 @@ import com.ozyern.exhale.constants.SwipeThumbnailKey
 import com.ozyern.exhale.constants.ThumbnailCornerRadius
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.constants.UseNewMiniPlayerDesignKey
-import com.ozyern.exhale.db.entities.ArtistEntity
 import com.ozyern.exhale.listentogether.ListenTogetherManager
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.playback.CastConnectionHandler
@@ -158,7 +145,6 @@ import com.ozyern.exhale.ui.component.resolvedTextColor
 import com.ozyern.exhale.ui.component.backdrop.catalog.utils.InteractiveHighlight
 import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
 import com.ozyern.exhale.ui.component.isGlassAllowed
-import com.ozyern.exhale.ui.component.liquidGlass
 import com.ozyern.exhale.ui.component.LocalAppMotionFrozen
 import com.ozyern.exhale.ui.theme.PlayerColorExtractor
 import com.ozyern.exhale.ui.theme.colorengine.ColorEngine
@@ -170,9 +156,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.ozyern.exhale.core.rememberHeadphoneConnected
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.ui.draw.drawBehind
 import kotlin.math.absoluteValue
 import com.ozyern.exhale.ui.component.Icon as MIcon
@@ -497,7 +480,7 @@ private fun NewMiniPlayer(
                     onClick = { if (canSkipNext) playerConnection.seekToNext() },
                     enabled = canSkipNext
                 ) {
-                    SymbolIcon(symbol = sf("SFForwardFill"), contentDescription = null, tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.4f))
+                    Icon(PlayerIcons.TransportNext, contentDescription = null, tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.4f), modifier = Modifier.size(26.dp))
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))
@@ -534,7 +517,7 @@ private fun NewMiniPlayer(
     }
 
     if (showRoutePopover) {
-        V2RoutePopover(
+        ExhaleSoundOutputPopup(
             onDismiss = { showRoutePopover = false },
             title = mediaMetadata?.title.orEmpty(),
             artist = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
@@ -688,7 +671,7 @@ private fun NewMiniPlayerPlayButton(
                         } else if (playbackState == Player.STATE_ENDED) {
                             SfSymbols.Monochrome.SFArrowCounterclockwise
                         } else {
-                            SfSymbols.Monochrome.SFPlayFill
+                            PlayerIcons.TransportPlay
                         },
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
@@ -921,7 +904,7 @@ private fun LegacyMiniPlayer(
                     enabled = canSkipNext && !isListenTogetherGuest,
                     onClick = if (isListenTogetherGuest) ({}) else ({ playerConnection.seekToNext() }),
             ) {
-                SymbolIcon(symbol = sf("SFForwardFill"), contentDescription = null)
+                Icon(PlayerIcons.TransportNext, contentDescription = null, modifier = Modifier.size(26.dp))
             }
         }
 
@@ -932,7 +915,7 @@ private fun LegacyMiniPlayer(
                     .align(if (offsetXAnimatable.value > 0) Alignment.CenterStart else Alignment.CenterEnd)
                     .padding(horizontal = 16.dp)
             ) {
-                SymbolIcon(symbol = if (offsetXAnimatable.value > 0) sf("SFBackwardFill") else sf("SFForwardFill"), contentDescription = null, size = 24.dp, tint = primaryColor.copy(
+                Icon(if (offsetXAnimatable.value > 0) PlayerIcons.TransportPrevious else PlayerIcons.TransportNext, contentDescription = null, modifier = Modifier.size(28.dp), tint = primaryColor.copy(
                         alpha = (offsetXAnimatable.value.absoluteValue / autoSwipeThreshold).coerceIn(0f, 1f)
                     ))
             }

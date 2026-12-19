@@ -464,10 +464,6 @@
     <string name="audio_offload_disabled_by_crossfade">Désactivé car le fondu enchaîné est actif</string>
 
     <!-- Bit Perfect -->
-    <string name="audio_bit_perfect">Bit Perfect</string>
-    <string name="audio_bit_perfect_description_hw">Désactive l\'égaliseur et le saut de silence pour ne pas altérer le signal, et demande un mélangeur passthrough bit-perfect matériel pour votre DAC USB connecté</string>
-    <string name="audio_bit_perfect_description_sw">Désactive l\'égaliseur et le saut de silence pour ne pas altérer le signal. Le passthrough matériel Bit-Perfect nécessite Android 14+, un DAC USB et la prise en charge par le constructeur — indisponible sur cet appareil actuellement</string>
-    <string name="audio_bit_perfect_disabled_by_crossfade">Désactivé car le fondu enchaîné est actif</string>
 
     <!-- Spatial audio -->
     <string name="spatial_audio">Audio spatial</string>

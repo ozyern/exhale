@@ -75,7 +75,9 @@ fun SongTransitionsScreen(navController: NavController) {
     val (autoMix, onAutoMixChange) = rememberPreference(AutoDjMixingEnabledKey, defaultValue = false)
     val (duration, onDurationChange) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (creative, onCreativeChange) = rememberPreference(CreativeTransitionsEnabledKey, defaultValue = false)
-    val (bitPerfect) = rememberPreference(BitPerfectKey, false)
+    val (bypassEffects) = rememberPreference(BitPerfectKey, false)
+    val dacReady by com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    val bitPerfect = bypassEffects || dacReady
     val (reverb, onReverbChange) = rememberEnumPreference(DjReverbTypeKey, ReverbType.AUTO)
     val (delay, onDelayChange) = rememberEnumPreference(DjDelayTypeKey, DelayType.AUTO)
     var showReverbDialog by rememberSaveable { mutableStateOf(false) }
@@ -234,7 +236,7 @@ fun SongTransitionsScreen(navController: NavController) {
                             title = { Text(stringResource(R.string.transition_automix)) },
                             description = { Text(stringResource(R.string.transition_automix_desc)) },
                             enabled = transitionsAvailable,
-                            trailingContent = { if (transitionsAvailable && autoMix) CheckMark() else Spacer(Modifier.size(24.dp)) },
+                            trailingContent = { if (transitionsAvailable && autoMix) SettingsCheckMark() else Spacer(Modifier.size(24.dp)) },
                             onClick = if (transitionsAvailable) {
                                 { onAutoMixChange(true) }
                             } else null,
@@ -244,7 +246,7 @@ fun SongTransitionsScreen(navController: NavController) {
                             title = { Text(stringResource(R.string.crossfade)) },
                             description = { Text(stringResource(R.string.transition_crossfade_desc)) },
                             enabled = transitionsAvailable,
-                            trailingContent = { if (transitionsAvailable && !autoMix) CheckMark() else Spacer(Modifier.size(24.dp)) },
+                            trailingContent = { if (transitionsAvailable && !autoMix) SettingsCheckMark() else Spacer(Modifier.size(24.dp)) },
                             onClick = if (transitionsAvailable) {
                                 { onAutoMixChange(false) }
                             } else null,
@@ -462,7 +464,7 @@ private fun DelayType.displayName(): String = stringResource(
 )
 
 @Composable
-private fun CheckMark() {
+internal fun SettingsCheckMark() {
     SymbolIcon(symbol = sf("checkmark"), contentDescription = null, tint = AppTheme.colorScheme.primary)
 }
 

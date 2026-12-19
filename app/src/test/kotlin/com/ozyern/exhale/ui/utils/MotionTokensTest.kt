@@ -40,12 +40,11 @@ class MotionTokensTest {
 
     @Test
     fun `swap tokens are snappy with flamingo pop`() {
-        val enter = Motion.swapEnter<Float>() as TweenSpec<Float>
-        val exit = Motion.swapExit<Float>() as TweenSpec<Float>
-        assertEquals(200, enter.durationMillis)
-        assertEquals(160, exit.durationMillis)
-        assertEquals(Motion.SwapEasing, enter.easing)
-        assertEquals(Motion.SwapEasing, exit.easing)
+        val enter = Motion.swapEnter<Float>() as SpringSpec<Float>
+        val exit = Motion.swapExit<Float>() as SpringSpec<Float>
+        assertEquals(ExhaleMotion.SettleStiffness, enter.stiffness, 0.001f)
+        assertEquals(ExhaleMotion.CrispStiffness, exit.stiffness, 0.001f)
+        assertEquals("a leaving glyph never passes its mark", 1f, exit.dampingRatio, 0.001f)
         assertEquals(0.3f, Motion.SwapInitialScale, 0.001f)
     }
 

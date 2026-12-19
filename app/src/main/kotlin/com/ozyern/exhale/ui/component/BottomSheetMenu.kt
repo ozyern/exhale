@@ -21,20 +21,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
@@ -71,14 +73,113 @@ class MenuState(
     var large by mutableStateOf(false)
         private set
 
-    fun show(large: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    /** A short action list: the floating menu hugs its rows instead of the full menu width. */
+    var compact by mutableStateOf(false)
+        private set
+
+    /** Panels drawn over the whole app in its own window; see [RootOverlay]. */
+    internal val overlays = mutableStateListOf<@Composable () -> Unit>()
+
+    /** Dialogs, which come up over the menu that opened them; see [GlassDialog]. */
+    val dialogs = GlassDialogHostState()
+
+    /** Opened from inside a dialog, so drawn over it; otherwise a dialog covers the menu. */
+    var aboveDialogs by mutableStateOf(false)
+        private set
+
+    /** Called once when the menu closes; set by a menu whose open state lives at its button. */
+    private var onClosed: (() -> Unit)? = null
+    private var owner: Any? = null
+
+    fun show(large: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+        open(large = large, compact = false, owner = null, onClosed = null, content = content)
+
+    /** Opens a short quick-actions list (rows of [com.ozyern.exhale.ui.component.MoreMenuItem]). */
+    fun showQuick(content: @Composable ColumnScope.() -> Unit) =
+        open(large = false, compact = true, owner = null, onClosed = null, content = content)
+
+    internal fun showFor(owner: Any, onClosed: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+        open(large = false, compact = true, owner = owner, onClosed = onClosed, content = content)
+
+    internal fun dismissFor(owner: Any) {
+        if (this.owner === owner) dismiss()
+    }
+
+    private fun open(
+        large: Boolean,
+        compact: Boolean,
+        owner: Any?,
+        onClosed: (() -> Unit)?,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        if (this.owner !== owner) release()
         this.large = large
+        this.compact = compact
+        this.owner = owner
+        this.onClosed = onClosed
         this.content = content
+        aboveDialogs = dialogs.isShowing
         isVisible = true
     }
 
     fun dismiss() {
         isVisible = false
+        release()
+    }
+
+    private fun release() {
+        val closed = onClosed
+        owner = null
+        onClosed = null
+        closed?.invoke()
+    }
+}
+
+/**
+ * A menu whose open state lives at its button: while [expanded], its rows show in the app's glass
+ * menu host, in the same window as the page, so the glass has live content to bend.
+ */
+@Composable
+fun HostedGlassMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val host = LocalMenuState.current
+    val owner = remember { Any() }
+    val rows by rememberUpdatedState(content)
+    val close by rememberUpdatedState(onDismissRequest)
+    LaunchedEffect(expanded) {
+        if (expanded) host.showFor(owner, { close() }) { rows() } else host.dismissFor(owner)
+    }
+    DisposableEffect(host) {
+        onDispose { host.dismissFor(owner) }
+    }
+}
+
+/**
+ * Draws [content] over the whole app while composed, in the app's own window. A `Popup` is a second
+ * window, which the page behind cannot be sampled from, so glass in one has nothing to bend.
+ */
+@Composable
+internal fun RootOverlay(content: @Composable () -> Unit) {
+    val host = LocalMenuState.current
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(host) {
+        val entry: @Composable () -> Unit = { latest() }
+        host.overlays += entry
+        onDispose { host.overlays -= entry }
+    }
+}
+
+/** Where [RootOverlay] content lands. [backdrop] is everything beneath it, live. */
+@Composable
+fun RootOverlayHost(state: MenuState, backdrop: com.ozyern.exhale.ui.component.backdrop.Backdrop) {
+    CompositionLocalProvider(
+        LocalAppBackdrop provides backdrop,
+        com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop provides backdrop,
+    ) {
+        state.overlays.forEach { entry -> androidx.compose.runtime.key(entry) { entry() } }
     }
 }
 
@@ -177,7 +278,7 @@ private fun MenuSheet(
             }
 
             CupertinoModalBottomSheet(
-                onDismissRequest = { state.isVisible = false },
+                onDismissRequest = state::dismiss,
                 sheetState = sheetState,
                 shape = sheetShape,
                 containerColor = resolvedContainerColor,

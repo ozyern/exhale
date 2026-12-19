@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Ported from Convx (github.com/cosmictaserdev-creator/Convx), GPL-3.0: the gooey merge from its
  * 1.5.2 tab bar, and the press stretch from its glass buttons. InteractiveHighlight,
@@ -243,12 +242,12 @@ internal class DockDragAnimation(
     val onDrag: DockDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
     private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
-    private val velocityAnimationSpec = spring(0.7f, 500f, visibilityThreshold * 10f)
-    private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
-    // Firm enough that the swell is gone within a quarter-second of release: at 250 it lingered for
-    // most of a second, and the swipe read as slow even though the page had already changed.
-    private val scaleXAnimationSpec = spring(0.75f, 560f, 0.001f)
-    private val scaleYAnimationSpec = spring(0.8f, 560f, 0.001f)
+    private val velocityAnimationSpec = spring(0.65f, 250f, visibilityThreshold * 10f)
+    private val pressSpec = spring(0.5f, 300f, 0.001f)
+    private val glossSpec = spring(1f, 1000f, 0.001f)
+    // Gone as soon as the finger is: a swell that lingers makes the swipe read as slow although the
+    // page has already changed.
+    private val releaseSpec = spring(1f, 1000f, 0.001f)
 
     private val valueAnimation = Animatable(initialValue, visibilityThreshold)
     private val velocityAnimation = Animatable(0f, 5f)
@@ -274,7 +273,8 @@ internal class DockDragAnimation(
     val pressProgress: Float get() = pressProgressAnimation.value
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = if (held.floatValue.isNaN()) velocityAnimation.value else heldVelocity.floatValue
+    /** Sprung, so the stretch eases in and out of a flick instead of jittering with each event. */
+    val velocity: Float get() = velocityAnimation.value
 
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         inspectDragGestures(
@@ -298,9 +298,9 @@ internal class DockDragAnimation(
         pressJob?.cancel()
         velocityTracker.resetTracking()
         pressJob = animationScope.launch {
-            launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(pressedScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(pressedScale, scaleYAnimationSpec) }
+            launch { pressProgressAnimation.animateTo(1f, glossSpec) }
+            launch { scaleXAnimation.animateTo(pressedScale, pressSpec) }
+            launch { scaleYAnimation.animateTo(pressedScale, pressSpec) }
         }
     }
 
@@ -320,9 +320,9 @@ internal class DockDragAnimation(
                 }
             }
             launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
+            launch { pressProgressAnimation.animateTo(0f, glossSpec) }
+            launch { scaleXAnimation.animateTo(initialScale, releaseSpec) }
+            launch { scaleYAnimation.animateTo(initialScale, releaseSpec) }
         }
     }
 
@@ -333,17 +333,14 @@ internal class DockDragAnimation(
         velocityTracker.addPosition(startMark.elapsedNow().inWholeMilliseconds, Offset(coerced, 0f))
         val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
         val raw = velocityTracker.calculateVelocity().x / span
-        heldVelocity.floatValue = if (raw.isFinite()) raw else 0f
+        animationScope.launch { velocityAnimation.animateTo(if (raw.isFinite()) raw else 0f, velocityAnimationSpec) }
     }
-
-    private val heldVelocity = androidx.compose.runtime.mutableFloatStateOf(0f)
 
     /** Hands the selector back from the finger to its animation, where the finger left it. */
     private suspend fun letGo() {
         val at = held.floatValue
         if (at.isNaN()) return
         valueAnimation.snapTo(at)
-        velocityAnimation.snapTo(heldVelocity.floatValue)
         held.floatValue = Float.NaN
     }
 
@@ -367,9 +364,9 @@ internal class DockDragAnimation(
                             scaleXAnimation.value != initialScale ||
                             scaleYAnimation.value != initialScale)
                     ) {
-                        launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                        launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-                        launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
+                        launch { pressProgressAnimation.animateTo(0f, glossSpec) }
+                        launch { scaleXAnimation.animateTo(initialScale, releaseSpec) }
+                        launch { scaleYAnimation.animateTo(initialScale, releaseSpec) }
                     }
                 }
             }

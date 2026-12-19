@@ -44,12 +44,12 @@ import com.ozyern.exhale.ui.utils.backToMain
  * with every other pushed screen in the app. These three exist only so a settings
  * page does not repeat the same four arguments forty times.
  */
-private fun settingsLargeTitle(title: String): @Composable () -> Unit = {
+private fun settingsLargeTitle(title: String, pagePadding: Dp): @Composable () -> Unit = {
     Text(
         text = title,
         style = IosTheme.typography.largeTitle,
         color = IosTheme.colors.label,
-        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = (20.dp - pagePadding).coerceAtLeast(0.dp), top = 24.dp, bottom = 14.dp),
     )
 }
 
@@ -98,7 +98,7 @@ fun SettingsPage(
         horizontalPadding = settingsGutter(horizontalPadding, maxContentWidth),
         actions = actions,
         scrollState = scrollState,
-        largeTitle = settingsLargeTitle(title),
+        largeTitle = settingsLargeTitle(title, horizontalPadding),
         content = {
             content()
             Spacer(Modifier.height(32.dp))
@@ -131,7 +131,7 @@ fun SettingsLazyPage(
         horizontalPadding = settingsGutter(horizontalPadding, maxContentWidth),
         actions = actions,
         listState = listState,
-        largeTitle = settingsLargeTitle(title),
+        largeTitle = settingsLargeTitle(title, horizontalPadding),
         content = content,
     ) }
 }

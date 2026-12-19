@@ -40,7 +40,9 @@ data class SongItem(
     val setVideoId: String? = null,
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
-    val historyRemoveToken: String? = null
+    val historyRemoveToken: String? = null,
+    /** Plays, or views of a video, where the page said. Rounded to what it shows ("1.7B"). */
+    val playCount: Long? = null,
 ) : YTItem() {
     val isPodcastEpisode: Boolean
         get() = musicVideoType == MUSIC_VIDEO_TYPE_PODCAST_EPISODE
@@ -92,6 +94,8 @@ data class ArtistItem(
     val playEndpoint: WatchEndpoint? = null,
     val shuffleEndpoint: WatchEndpoint?,
     val radioEndpoint: WatchEndpoint?,
+    /** Listeners a month, where the page said. */
+    val monthlyAudience: Long? = null,
 ) : YTItem() {
     override val explicit: Boolean
         get() = false

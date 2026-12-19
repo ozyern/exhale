@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.theme.holdTouches
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -12,13 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -35,28 +33,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.ozyern.exhale.ui.component.MenuAnchor
-import com.ozyern.exhale.ui.component.backdrop.Backdrop
-import com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-
-/**
- * Where V2's floating panels (menus, route popover, quality card) are drawn: a slot at the
- * player's root, in the player's own window, above a backdrop that records the whole
- * player -- artwork included. A `Popup` is a separate window, and sampling a layer from
- * there came out empty, which is why the menus showed a flat black panel.
- */
-internal val LocalV2Overlay = compositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
-
-/** Renders the slot; place after the content [backdrop] records. */
-@Composable
-internal fun V2OverlayHost(slot: MutableState<(@Composable () -> Unit)?>, backdrop: Backdrop) {
-    val content = slot.value ?: return
-    CompositionLocalProvider(LocalIosBackdrop provides backdrop) { content() }
-}
 
 /** Places a panel of [panel] size in a host of [host] size, given the opening touch (host px). */
 internal typealias V2Placement = Density.(touch: Offset, host: IntSize, panel: IntSize) -> IntOffset
@@ -86,10 +65,7 @@ internal val Centered: V2Placement = { _, host, panel ->
     IntOffset((host.width - panel.width) / 2, (host.height - panel.height) / 2)
 }
 
-/**
- * Shows [content] in the player's overlay slot while composed; tap outside or Back dismisses.
- * Outside a V2 player (no slot) it falls back to a centred popup.
- */
+/** Shows [content] over the whole app while composed; tap outside or Back dismisses. */
 @Composable
 internal fun V2Floating(
     onDismiss: () -> Unit,
@@ -97,20 +73,13 @@ internal fun V2Floating(
     dimAlpha: Float = 0f,
     content: @Composable () -> Unit,
 ) {
-    val slot = LocalV2Overlay.current
-    if (slot == null) {
-        Popup(alignment = androidx.compose.ui.Alignment.Center, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) { content() }
-        return
-    }
     val touch = remember { MenuAnchor.lastDown }
-    val latestDismiss by rememberUpdatedState(onDismiss)
-    val latestContent by rememberUpdatedState(content)
-    DisposableEffect(slot) {
-        val entry: @Composable () -> Unit = {
-            FloatingLayer(touch, { latestDismiss() }, dimAlpha, placement) { latestContent() }
+    // The player lays itself out at its own density; its panels keep those proportions.
+    val density = LocalDensity.current
+    com.ozyern.exhale.ui.component.RootOverlay {
+        CompositionLocalProvider(LocalDensity provides density) {
+            FloatingLayer(touch, onDismiss, dimAlpha, placement, content)
         }
-        slot.value = entry
-        onDispose { if (slot.value === entry) slot.value = null }
     }
 }
 
@@ -120,8 +89,17 @@ internal fun V2Floating(
  */
 internal val LocalV2FloatingClose = compositionLocalOf<(() -> Unit)?> { null }
 
+private object Motion {
+    const val SeedScale = 0.14f
+    const val OpenStiffnessX = 820f
+    const val OpenStiffnessY = 520f
+    const val OpenDampingX = 0.78f
+    const val OpenDampingY = 0.84f
+    const val CloseStiffness = 520f
+}
+
 /**
- * Same open/close as the app's overlay menus (OverlayMenu): a small blob at the touch point
+ * A small blob at the touch point
  * stretches into the panel, width leading height on two springs; close runs it back, faster.
  */
 @Composable
@@ -137,31 +115,27 @@ private fun FloatingLayer(
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val scaleX = remember { androidx.compose.animation.core.Animatable(0.12f) }
-    val scaleY = remember { androidx.compose.animation.core.Animatable(0.12f) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val scaleX = remember { androidx.compose.animation.core.Animatable(Motion.SeedScale) }
+    val scaleY = remember { androidx.compose.animation.core.Animatable(Motion.SeedScale) }
     val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
     val measured = panelSize != IntSize.Zero && hostSize != IntSize.Zero
-    // False for the panel's first drawn frame: it is drawn once, invisible, at its full size, so
-    // its glass captures the page at its final geometry. The spring-open then reuses that capture
-    // (LocalGlassCaptureHeld) instead of re-recording a misregistered sample on every frame.
-    var armed by remember { mutableStateOf(false) }
     // Opens once the panel has a size, so it grows from the right point.
     androidx.compose.runtime.LaunchedEffect(measured) {
         if (!measured) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        armed = true
-        launch { alpha.animateTo(1f, androidx.compose.animation.core.tween(90)) }
-        launch { scaleX.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 700f)) }
-        scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f))
+        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
+        launch { alpha.animateTo(1f, androidx.compose.animation.core.tween(70)) }
+        launch { scaleX.animateTo(1f, androidx.compose.animation.core.spring(Motion.OpenDampingX, Motion.OpenStiffnessX)) }
+        scaleY.animateTo(1f, androidx.compose.animation.core.spring(Motion.OpenDampingY, Motion.OpenStiffnessY))
     }
     val close: () -> Unit = {
         if (!closing) {
             closing = true
             scope.launch {
-                launch { scaleX.animateTo(0.12f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 900f)) }
-                launch { scaleY.animateTo(0.12f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 900f)) }
-                alpha.animateTo(0f, androidx.compose.animation.core.tween(140, delayMillis = 40))
+                launch { scaleX.animateTo(Motion.SeedScale, androidx.compose.animation.core.spring(1f, Motion.CloseStiffness)) }
+                launch { scaleY.animateTo(Motion.SeedScale, androidx.compose.animation.core.spring(1f, Motion.CloseStiffness * 0.8f)) }
+                alpha.animateTo(0f, androidx.compose.animation.core.tween(180, delayMillis = 110))
                 onDismiss()
             }
         }
@@ -188,18 +162,14 @@ private fun FloatingLayer(
                             ((touch.y - at.y) / panelSize.height).coerceIn(0f, 1f),
                         )
                     } else androidx.compose.ui.graphics.TransformOrigin.Center
-                    this.scaleX = if (armed) scaleX.value else 1f
-                    this.scaleY = if (armed) scaleY.value else 1f
-                    this.alpha = if (measured && armed) alpha.value else 0f
+                    this.scaleX = scaleX.value
+                    this.scaleY = scaleY.value
+                    this.alpha = if (measured) alpha.value else 0f
                 }
                 // Taps on the panel's empty areas must not reach the dismiss layer.
-                .pointerInput(Unit) { detectTapGestures { } },
+                .holdTouches(),
         ) {
-            val held = remember { { armed } }
-            CompositionLocalProvider(
-                LocalV2FloatingClose provides close,
-                com.ozyern.exhale.ui.component.glass.LocalGlassCaptureHeld provides held,
-            ) { content() }
+            CompositionLocalProvider(LocalV2FloatingClose provides close) { content() }
         }
     }
 }

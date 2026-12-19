@@ -7,17 +7,14 @@ package com.ozyern.exhale.ui.screens.settings.integrations
 
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import android.widget.Toast
 import androidx.compose.foundation.background
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +22,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,19 +33,15 @@ import com.ozyern.exhale.ui.ios.compat.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
 import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.ListenTogetherAutoAddSuggestionsKey
 import com.ozyern.exhale.constants.ListenTogetherAutoApprovalKey
@@ -87,7 +78,6 @@ import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IntegrationCard
 import com.ozyern.exhale.ui.component.IntegrationCardItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.ListenTogetherViewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -185,7 +175,6 @@ fun ListenTogetherSettings(
                 TextButton(onClick = { username = ""; showUsernameDialog = false }) {
                     Text(stringResource(R.string.reset))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = { username = tempUsername.trim(); showUsernameDialog = false }) {
                     Text(stringResource(android.R.string.ok))
                 }
@@ -222,7 +211,6 @@ fun ListenTogetherSettings(
                 TextButton(onClick = { showCreateRoomDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         val finalUsername = createUsername.trim()
@@ -273,7 +261,6 @@ fun ListenTogetherSettings(
                 TextButton(onClick = { showJoinRoomDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         val finalUsername = joinUsername.trim()
@@ -513,7 +500,6 @@ fun LogsDialog(
             TextButton(onClick = onClear) {
                 Text(stringResource(R.string.clear))
             }
-            Spacer(modifier = Modifier.width(8.dp))
             Button(onClick = onDismiss) {
                 Text(stringResource(android.R.string.ok))
             }

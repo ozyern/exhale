@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component.floatingtabbar
 
+import com.ozyern.exhale.ui.component.shapes.circularEnds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -125,7 +126,7 @@ fun FoldingTabBar(
                     .graphicsLayer { alpha = 1f - circleGone() }
                     .layerBackdrop(surfaceBackdrop)
                     .background(colors.backgroundColor, shapes.tabBarShape)
-                    .clip(shapes.tabBarShape)
+                    .clip(shapes.tabBarShape.circularEnds)
                     .then(tabBarContentModifier)
                     .then(selectedGlow.modifier)
             )
@@ -193,7 +194,7 @@ fun FoldingTabBar(
                     .graphicsLayer(elasticStretchLayerBlock(searchGlow))
                     .graphicsLayer { alpha = maxOf(fold.value, search.value).coerceIn(0f, 1f) }
                     .background(colors.backgroundColor, shapes.standaloneTabShape)
-                    .clip(shapes.standaloneTabShape)
+                    .clip(shapes.standaloneTabShape.circularEnds)
                     .then(tabBarContentModifier)
                     .then(searchGlow.modifier)
             )
@@ -239,7 +240,7 @@ fun FoldingTabBar(
                     Modifier
                         .fillMaxWidth()
                         .pillShadow(shapes.accessoryShape, if (isInline) elevations.inlineElevation else elevations.expandedElevation)
-                        .clip(shapes.accessoryShape)
+                        .clip(shapes.accessoryShape.circularEnds)
                         .background(colors.accessoryBackgroundColor, shapes.accessoryShape),
                     isInline,
                 )

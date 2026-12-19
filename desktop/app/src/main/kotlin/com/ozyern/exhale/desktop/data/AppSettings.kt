@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -127,6 +126,8 @@ data class Settings(
     val preloadLyrics: Boolean = true,
     // Player & audio
     val audioQuality: String = "MAX",
+    /** mpv's name for the output to play to; "auto" follows Windows' default. */
+    val audioOutput: String = "auto",
     /**
      * The ceiling for a video's picture. Not AUTO by default: the client that serves the good
      * renditions serves them strictly in order, so a seek can only land in what has been fetched —
@@ -143,6 +144,14 @@ data class Settings(
     val hqResampler: Boolean = true,
     /** Play a lossless copy from your own sources when one matches what's playing. */
     val preferLossless: Boolean = true,
+    /** A YouTube Music song plays JioSaavn's AAC rendition of it when one matches, as on Android. */
+    val saavnStreaming: Boolean = true,
+    /** The highest JioSaavn bitrate asked for: 320, 160 or 96. */
+    val saavnMaxKbps: Int = 320,
+    /** A song JioSaavn hasn't got plays from YouTube rather than not at all. */
+    val saavnFallbackToYouTube: Boolean = true,
+    /** Where a song is played from, first choice first: [StreamSource] names, comma-separated. */
+    val sourceOrder: String = StreamSource.DefaultOrder,
     /** The keyboard's play/pause, next and previous keys reach Exhale from any window. */
     val mediaKeys: Boolean = true,
     val normalization: Boolean = true,
@@ -215,6 +224,10 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "dolby_passthrough" to dolbyPassthrough.toString(),
     "hq_resampler" to hqResampler.toString(),
     "prefer_lossless" to preferLossless.toString(),
+    "saavn_streaming" to saavnStreaming.toString(),
+    "saavn_max_kbps" to saavnMaxKbps.toString(),
+    "saavn_fallback_youtube" to saavnFallbackToYouTube.toString(),
+    "source_order" to sourceOrder,
     "media_keys" to mediaKeys.toString(),
     "lyrics_style" to lyricsStyle,
     "lyrics_text_size" to lyricsTextSize.toString(),
@@ -229,6 +242,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "lyrics_disabled" to lyricsDisabled.joinToString(","),
     "preload_lyrics" to preloadLyrics.toString(),
     "audio_quality" to audioQuality,
+    "audio_output" to audioOutput,
     "video_quality" to videoQuality,
     "audio_codec" to audioCodec,
     "stream_client" to streamClient,
@@ -323,6 +337,10 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         dolbyPassthrough = b("dolby_passthrough", d.dolbyPassthrough),
         hqResampler = b("hq_resampler", d.hqResampler),
         preferLossless = b("prefer_lossless", d.preferLossless),
+        saavnStreaming = b("saavn_streaming", d.saavnStreaming),
+        saavnMaxKbps = i("saavn_max_kbps", d.saavnMaxKbps).let { kbps -> listOf(320, 160, 96).firstOrNull { it <= kbps } ?: 96 },
+        saavnFallbackToYouTube = b("saavn_fallback_youtube", d.saavnFallbackToYouTube),
+        sourceOrder = StreamSource.normalize(s("source_order", d.sourceOrder)),
         mediaKeys = b("media_keys", d.mediaKeys),
         lyricsStyle = s("lyrics_style", d.lyricsStyle),
         lyricsTextSize = i("lyrics_text_size", d.lyricsTextSize),
@@ -342,6 +360,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         lyricsDisabled = csv("lyrics_disabled")?.map(com.ozyern.exhale.desktop.lyrics.LyricsRepository::idFor)?.toSet() ?: d.lyricsDisabled,
         preloadLyrics = b("preload_lyrics", d.preloadLyrics),
         audioQuality = s("audio_quality", d.audioQuality),
+        audioOutput = s("audio_output", d.audioOutput),
         videoQuality = s("video_quality", d.videoQuality),
         audioCodec = s("audio_codec", d.audioCodec),
         streamClient = s("stream_client", d.streamClient),
@@ -424,3 +443,22 @@ object AppSettings {
 
 /** The current settings for the composition; provided at the root. */
 val LocalSettings = staticCompositionLocalOf { Settings() }
+
+/** The places a song can be played from, in the order [Settings.sourceOrder] puts them. */
+enum class StreamSource(val label: String) {
+    LOSSLESS("Lossless"),
+    SAAVN("JioSaavn"),
+    YOUTUBE("YouTube Music");
+
+    companion object {
+        const val DefaultOrder = "LOSSLESS,SAAVN,YOUTUBE"
+
+        fun order(value: String): List<StreamSource> = normalize(value).split(',').map(::valueOf)
+
+        /** Every source exactly once, in the saved order where it names them; unknown names dropped. */
+        fun normalize(value: String): String {
+            val named = value.split(',').mapNotNull { name -> entries.firstOrNull { it.name == name.trim() } }.distinct()
+            return (named + entries.filterNot { it in named }).joinToString(",") { it.name }
+        }
+    }
+}

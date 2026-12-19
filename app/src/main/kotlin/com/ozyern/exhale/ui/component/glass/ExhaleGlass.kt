@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.isSpecified
 import com.ozyern.exhale.ui.component.GlassEffectConfig
+import com.ozyern.exhale.ui.component.GlassMetal
 import com.ozyern.exhale.ui.component.GlassStyle
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
 import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
@@ -60,7 +61,9 @@ import com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.BuildConfig
 import androidx.compose.ui.graphics.compositeOver
+import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
 import com.ozyern.exhale.designsystem.glass.GlassContrast
+import com.ozyern.exhale.designsystem.glass.GlassIntensity
 import com.ozyern.exhale.designsystem.glass.GlassMaterial
 import com.ozyern.exhale.designsystem.glass.GlassRole
 import com.ozyern.exhale.designsystem.glass.GlassSpec
@@ -182,6 +185,8 @@ data class GlassLook(
     val contrast: GlassContrast,
     /** Specular rim colour (Settings › Liquid glass › Highlight colour; white by default). */
     val rimColor: Color = Color.White,
+    /** The theme's forged edge, which the rim then follows; see [GlassMetal]. */
+    val metal: GlassMetal? = null,
     /** False for the Blur style: blur and saturation, no lens. */
     val refracts: Boolean = true,
     /** Settings' depth effect, or a magnifying role. */
@@ -205,21 +210,27 @@ fun glassLookFor(
     val l = behind.luminance()
     if (role == GlassRole.Dock) return dockGlassLook(behind, config)
     val spec = GlassMaterial.spec(role, l).tunedBy(config)
+    val intensity = config.intensityCurve
     val tint = if (config.customTint && config.surfaceTintColor.isSpecified) {
         // A tint the user picked is theirs, at the opacity they set: the automatic cap is not applied.
-        config.surfaceTintColor.copy(alpha = (config.surfaceOpacity * spec.tintAlphaScale).coerceIn(0f, 1f))
+        config.surfaceTintColor.copy(alpha = (config.surfaceOpacity * spec.tintAlphaScale * intensity.tintScale).coerceIn(0f, 1f))
     } else {
-        val resting = GlassMaterial.surfaceTint(palette.tint, l)
+        val resting = config.metal.film(GlassMaterial.surfaceTint(palette.tint, l))
         val opacity = config.surfaceOpacity / DefaultGlassEffectConfig.surfaceOpacity
-        resting.copy(alpha = (resting.alpha * spec.tintAlphaScale * opacity).coerceIn(0f, 1f))
+        resting.copy(alpha = (resting.alpha * spec.tintAlphaScale * opacity).coerceIn(0f, 1f)).intensified(intensity, behind)
     }
-    val rimColor = if (config.customHighlight && config.highlightColor.isSpecified) config.highlightColor.copy(alpha = 1f) else Color.White
+    val rimMetal = config.metal?.takeIf { !config.customHighlight }
+    val rimColor = when {
+        config.customHighlight && config.highlightColor.isSpecified -> config.highlightColor.copy(alpha = 1f)
+        rimMetal != null -> rimMetal.lit
+        else -> Color.White
+    }
     val refracts = config.style != GlassStyle.BLUR
     val depth = config.depthEffect || spec.magnification > 1f
     // A text colour the user picked is kept; the glow behind it is sized for it.
     if (config.textColor.isSpecified) {
         val forced = GlassMaterial.glassContrast(behind, tint, config.textColor.copy(alpha = 1f))
-        return GlassLook(role, spec, tint, behind, forced, rimColor, refracts, depth)
+        return GlassLook(role, spec, tint, behind, forced, rimColor, rimMetal, refracts, depth)
     }
     // The worst case for a label is the far extreme of an artwork palette; a page estimate is one colour.
     val contrast = GlassMaterial.glassContrast(behind, tint)
@@ -239,46 +250,57 @@ fun glassLookFor(
         }
         else -> contrast
     }
-    return GlassLook(role, spec, tint, behind, worst, rimColor, refracts, depth)
+    return GlassLook(role, spec, tint, behind, worst, rimColor, rimMetal, refracts, depth)
 }
 
 private val DefaultGlassEffectConfig = com.ozyern.exhale.ui.component.GlassSettingsDefaults
 
 /**
  * The dock's and mini player's material: BitChord's liquidGlass (kushagrasinghx/BitChord,
- * GPL-3.0, itself Echo-Music's GlassEffectConfig defaults): saturation 1.5, an 8dp blur sampled at
- * a third of the resolution, a 24dp lens band bending 24dp with depth (no chromatic aberration),
- * the backdrop's default 0.5dp highlight and shadow, and a smoky theme tint, #121212 at 40% on
- * dark and #FAFAFA at 40% on light. Labels are plain white or black with no glow.
+ * GPL-3.0, itself Echo-Music's GlassEffectConfig defaults): saturation 1.5, a light 2dp frost, a 24dp lens band bending 24dp with depth (no chromatic aberration),
+ * the backdrop's default 0.5dp highlight and shadow, and a smoky theme tint, #121212 on
+ * dark and #FAFAFA on light. Labels are plain white or black with no glow.
  * Settings › Liquid glass tunes it around those values like every other surface.
  */
 internal val DockGlassSpec = GlassSpec(
-    blurDp = 8f, saturation = 1.5f, refractionHeightDp = 24f, refractionAmountDp = 24f,
+    blurDp = 2f, saturation = 1.5f, refractionHeightDp = 24f, refractionAmountDp = 24f,
     // No colour split (the original has one): it fringed the mini player's ends in rainbow. The
     // settings' chromatic aberration switch turns it on.
     chromaticAberration = 0f, rimAlpha = 1f, innerGlowAlpha = 0f,
-    shadowRadiusDp = 24f, shadowOffsetDp = 4f, shadowAlpha = 0.1f, backdropScale = 0.33f,
+    shadowRadiusDp = 24f, shadowOffsetDp = 4f, shadowAlpha = 0.1f, backdropScale = 0.6f,
 )
-private const val DockTintAlpha = 0.4f
+private const val DockTintAlpha = 0.28f
+
+/** The theme's film in place of [plain], never thinner than it. */
+private fun GlassMetal?.film(plain: Color): Color =
+    if (this == null) plain else film.copy(alpha = maxOf(filmAlpha, plain.alpha))
 
 internal fun dockGlassLook(behind: Color, config: GlassEffectConfig): GlassLook {
     val dark = behind.luminance() < 0.5f
     val spec = DockGlassSpec.tunedBy(config)
     val opacity = config.surfaceOpacity / DefaultGlassEffectConfig.surfaceOpacity
+    val intensity = config.intensityCurve
     val tint = if (config.customTint && config.surfaceTintColor.isSpecified) {
-        config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 1f))
+        config.surfaceTintColor.copy(alpha = (config.surfaceOpacity * intensity.tintScale).coerceIn(0f, 1f))
     } else {
-        (if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)).copy(alpha = (DockTintAlpha * opacity).coerceIn(0f, 1f))
+        val film = config.metal.film((if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)).copy(alpha = DockTintAlpha))
+        film.copy(alpha = (film.alpha * opacity).coerceIn(0f, 1f))
+            .intensified(intensity, behind)
     }
     val label = if (config.textColor.isSpecified) config.textColor.copy(alpha = 1f) else if (dark) Color.White else Color.Black
     val contrast = GlassContrast(
         tint = tint, label = label, ratio = GlassMaterial.contrastRatio(label, tint.compositeOver(behind)),
         glowAlpha = 0f, glowColor = Color.Transparent, glowRatio = 0f,
     )
-    val rimColor = if (config.customHighlight && config.highlightColor.isSpecified) config.highlightColor.copy(alpha = 1f) else Color.White
+    val rimMetal = config.metal?.takeIf { !config.customHighlight }
+    val rimColor = when {
+        config.customHighlight && config.highlightColor.isSpecified -> config.highlightColor.copy(alpha = 1f)
+        rimMetal != null -> rimMetal.lit
+        else -> Color.White
+    }
     return GlassLook(
         role = GlassRole.Dock, spec = spec, tint = tint, behind = behind, contrast = contrast,
-        rimColor = rimColor, refracts = config.style != GlassStyle.BLUR, depth = true,
+        rimColor = rimColor, metal = rimMetal, refracts = config.style != GlassStyle.BLUR, depth = true,
     )
 }
 
@@ -299,15 +321,27 @@ fun GlassSpec.tunedBy(config: GlassEffectConfig): GlassSpec {
     val vibrancy = config.vibrancy
     val sat = if (vibrancy >= 1f) 1f + (saturation - 1f) * ((vibrancy - 1f) / (d.vibrancy - 1f))
         else vibrancy.coerceAtLeast(0f)
+    val intensity = config.intensityCurve
     return copy(
-        blurDp = blur,
+        blurDp = (blur * intensity.blurScale).coerceAtMost(ExhaleGlassTokens.MaxBlurDp),
         saturation = sat,
         refractionHeightDp = refractionHeightDp * ratio(config.lensHeight, d.lensHeight),
-        refractionAmountDp = refractionAmountDp * ratio(config.lensAmount, d.lensAmount),
+        refractionAmountDp = refractionAmountDp * ratio(config.lensAmount, d.lensAmount) * intensity.refractionScale,
         chromaticAberration = if (config.chromaticAberration == d.chromaticAberration) chromaticAberration
             else if (config.chromaticAberration) maxOf(chromaticAberration, 0.6f) else 0f,
-        rimAlpha = (rimAlpha * ratio(config.highlightOpacity, d.highlightOpacity)).coerceIn(0f, 1f),
+        rimAlpha = (rimAlpha * ratio(config.highlightOpacity, d.highlightOpacity) * intensity.rimScale).coerceIn(0f, 1f),
     )
+}
+
+/**
+ * A resting tint moved along the Clear ↔ Tinted curve: thinner towards clear, thicker towards
+ * tinted, where it also turns to a darkened tone of [behind] (capped so labels never sit on a slab).
+ */
+internal fun Color.intensified(intensity: GlassIntensity, behind: Color): Color {
+    val alpha = (alpha * intensity.tintScale).coerceIn(0f, ExhaleGlassTokens.MaxTintAlpha)
+    if (intensity.tintDepth <= 0f) return copy(alpha = alpha)
+    val tone = androidx.compose.ui.graphics.lerp(behind.copy(alpha = 1f), Color.Black, ExhaleGlassTokens.TintedDarken)
+    return androidx.compose.ui.graphics.lerp(copy(alpha = 1f), tone, intensity.tintDepth).copy(alpha = alpha)
 }
 
 @Composable
@@ -362,9 +396,9 @@ fun GlassContent(look: GlassLook, modifier: Modifier = Modifier, content: @Compo
  * glass), by tier:
  *  - [GlassTier.Full]: saturation, moderate blur, a light tint (white over near-black pages, the
  *    palette over colourful content, never thicker than 30%), an AGSL lens that bends light in a
- *    band along the rounded edge with a touch of colour split at the rim, a top-lit specular rim,
- *    an inner top highlight and a soft shadow. Over dark pages the rim, highlight, lens and
- *    magnification all strengthen, so the glass reads by its light, not by darkening.
+ *    band along the rounded edge with a touch of colour split at the rim, a hairline specular rim
+ *    lit at two opposite corners, and a soft shadow. No painted gloss or bevel. Over dark pages the
+ *    rim, lens and magnification strengthen, so the glass reads by its light, not by darkening.
  *  - [GlassTier.Blur]: the same without the lens (API 31–32).
  *  - [GlassTier.Flat]: the tint with a little more body, and the rim (API < 31, battery saver,
  *    reduce transparency).
@@ -389,11 +423,12 @@ fun Modifier.exhaleGlass(
     tierDecision: Pair<GlassTier, String> = rememberGlassTierDecision(),
     frozen: () -> Boolean = NotFrozen,
     /** While true, keep the existing capture even as the surface moves or scales. */
-    held: () -> Boolean = LocalGlassCaptureHeld.current,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
     /** Extra brightness over the tint, e.g. a lit (selected) chip. */
     lit: Float = 0f,
     shadow: Boolean = true,
+    /** The specular rim's width; the floating menu draws a fuller line than bars do. */
+    rimWidth: androidx.compose.ui.unit.Dp = RimWidth,
     name: String = role.name,
 ): Modifier {
     val tier = tierDecision.first
@@ -401,7 +436,6 @@ fun Modifier.exhaleGlass(
     val spec = look.spec
     val tint = look.tint
     val rimAlpha = spec.rimAlpha
-    val glow = spec.innerGlowAlpha + lit
     val light = LocalGlassLight.current
     val overLight = look.behind.luminance() > 0.5f
 
@@ -420,10 +454,10 @@ fun Modifier.exhaleGlass(
             .clip(shape)
             .background(plate)
             .drawWithContent {
-                drawGlassGlow(glow)
+                drawGlassGlow(lit)
                 drawContent()
-                drawGlassRim(shape, rimAlpha, look.rimColor)
-                drawGlassBevel(shape, rimAlpha, light(), overLight, litEdge = false)
+                drawGlassRim(shape, rimAlpha, look.rimColor, rimWidth)
+                drawGlassEdgeLine(shape, rimAlpha, overLight)
             }
     }
 
@@ -452,10 +486,10 @@ fun Modifier.exhaleGlass(
         },
         highlight = when {
             dockGlass -> {
-                { dockRim(rimAlpha, rimColor, light()) }
+                { dockRim(rimAlpha, rimColor, light(), look.metal) }
             }
             shaderRim -> {
-                { specularRim(rimAlpha, rimColor, light()) }
+                { specularRim(rimAlpha, rimColor, light(), rimWidth, look.metal) }
             }
             else -> null
         },
@@ -476,21 +510,18 @@ fun Modifier.exhaleGlass(
         } else DefaultDrawSample,
         onDrawSurface = {
             drawRect(tint)
-            if (!dockGlass) drawGlassGlow(glow)
+            // Only a lit (selected) surface brightens; resting glass has no painted gloss.
+            drawGlassGlow(lit)
         },
         onDrawFront = {
-            when {
-                dockGlass -> Unit
-                shaderRim -> drawGlassEntryBand(shape, rimAlpha, rimColor)
-                else -> drawGlassRim(shape, rimAlpha, rimColor)
-            }
-            // Thickness: the inner edge away from the light falls into shade (and, on the dock,
-            // the edge facing it catches light), plus a hairline that keeps the edge over white.
-            drawGlassBevel(shape, rimAlpha, light(), overLight, litEdge = dockGlass)
+            // The full tier's edge is the highlight shader alone: a hairline catching the light at two
+            // corners, as the dock BitChord's glass came from draws it. No painted bevel or gloss band:
+            // those read as plastic. Without the shader, the same hairline drawn as a gradient.
+            if (!shaderRim && !dockGlass) drawGlassRim(shape, rimAlpha, rimColor, rimWidth)
+            drawGlassEdgeLine(shape, rimAlpha, overLight)
         },
         backdropScale = scale,
         frozen = frozen,
-        held = held,
     )
 }
 
@@ -543,7 +574,7 @@ fun Modifier.exhaleLens(
             }
         },
         highlight = if (shaderRim) {
-            { progress().coerceIn(0f, 1f).let { p -> if (p > 0.01f) specularRim(spec.rimAlpha * p, rimColor, light()) else null } }
+            { progress().coerceIn(0f, 1f).let { p -> if (p > 0.01f) specularRim(spec.rimAlpha * p, rimColor, light(), metal = look.metal) else null } }
         } else null,
         shadow = {
             Shadow(
@@ -572,17 +603,11 @@ fun Modifier.exhaleLens(
             val p = progress().coerceIn(0f, 1f)
             if (p < 1f) drawRect(restFill, alpha = 1f - p)
             // Clear glass, a touch lighter than the bar: a white sheen, never a dark fill.
-            if (p > 0f) {
-                drawRect(Color.White.copy(alpha = LensSheenAlpha), alpha = p)
-                drawGlassGlow(spec.innerGlowAlpha * p)
-            }
+            if (p > 0f) drawRect(Color.White.copy(alpha = LensSheenAlpha), alpha = p)
         },
         onDrawFront = {
             val p = progress().coerceIn(0f, 1f)
-            if (p > 0f) {
-                if (shaderRim) drawGlassEntryBand(shape, spec.rimAlpha * p, rimColor)
-                else drawGlassRim(shape, spec.rimAlpha * p, rimColor)
-            }
+            if (p > 0f && !shaderRim) drawGlassRim(shape, spec.rimAlpha * p, rimColor)
         },
         backdropScale = 1f,
     )
@@ -623,13 +648,6 @@ private fun LogGlassTier(name: String, decision: Pair<GlassTier, String>, look: 
     }
 }
 
-/**
- * Provided by a host that animates its glass in (V2's floating menus): true once the glass has
- * been captured at its final size, so the spring-open scale reuses that capture instead of
- * re-recording a misregistered one every frame.
- */
-val LocalGlassCaptureHeld = staticCompositionLocalOf<() -> Boolean> { NotFrozen }
-
 private val NotFrozen: () -> Boolean = { false }
 private val DefaultDrawSample: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = { it() }
 
@@ -646,129 +664,88 @@ internal fun DrawScope.drawGlassGlow(alpha: Float) {
 }
 
 /**
- * The specular rim: a hairline, brightest along the top edge, fading round the sides to a faint
- * line at the bottom, with a softer second line just inside it for thickness, and a bright band
- * just under the top edge where light enters the glass.
+ * The rim without the highlight shader (API 31-32, flat glass): a hairline, brightest along the top
+ * edge and fading round the sides to a faint line at the bottom.
  */
-internal fun DrawScope.drawGlassRim(shape: Shape, alpha: Float, color: Color = Color.White) {
+internal fun DrawScope.drawGlassRim(
+    shape: Shape,
+    alpha: Float,
+    color: Color = Color.White,
+    width: androidx.compose.ui.unit.Dp = RimWidth,
+) {
     if (alpha <= 0f) return
     val outline = shape.createOutline(size, layoutDirection, this)
-    val width = 1.dp.toPx()
     val brush = Brush.verticalGradient(
-        0f to color.copy(alpha = alpha),
-        0.18f to color.copy(alpha = alpha * 0.55f),
-        0.55f to color.copy(alpha = alpha * 0.22f),
-        1f to color.copy(alpha = alpha * 0.40f),
+        0f to color.copy(alpha = alpha * 0.7f),
+        0.25f to color.copy(alpha = alpha * 0.3f),
+        0.6f to color.copy(alpha = alpha * 0.12f),
+        1f to color.copy(alpha = alpha * 0.25f),
         startY = 0f,
         endY = size.height,
     )
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
     clipPath(path) {
-        // Drawn inside the clip at twice the width: a crisp inner hairline, never a halo outside.
-        drawOutline(outline, brush, style = Stroke(width * 2f))
-        drawOutline(
-            outline,
-            Brush.verticalGradient(0f to color.copy(alpha = alpha * 0.30f), 0.3f to Color.Transparent),
-            style = Stroke(width * 5f),
-        )
+        // Stroked on the edge and clipped: a crisp hairline inside it, never a halo outside.
+        drawOutline(outline, brush, style = Stroke(width.toPx() * 2f))
     }
 }
 
 /**
  * The full tier's specular edge: the backdrop's angle-lit highlight shader, light from the top left
  * catching that corner and, fainter, the opposite one, the sides between them nearly dark, as iOS 26
- * glass does. Wider and brighter than a hairline so the edge reads as thick glass.
+ * glass does: a fine hairline, as the backdrop's own default highlight is.
  */
-private fun specularRim(alpha: Float, color: Color, angle: Float = GlassLightRestAngle): Highlight = Highlight(
-    width = 1.2.dp,
-    blurRadius = 0.8.dp,
+private fun specularRim(
+    alpha: Float,
+    color: Color,
+    angle: Float = GlassLightRestAngle,
+    width: androidx.compose.ui.unit.Dp = RimWidth,
+    metal: GlassMetal? = null,
+): Highlight = Highlight(
+    width = width,
+    blurRadius = width / 2f,
     alpha = alpha.coerceIn(0f, 1f),
-    style = HighlightStyle.Default(color = color.copy(alpha = 0.9f), angle = angle, falloff = 1.6f),
+    style = HighlightStyle.Default(
+        color = color.copy(alpha = 0.75f), angle = angle, falloff = metal?.taper ?: 1f, shade = metal?.shade,
+    ),
 )
 
+/** Every glass edge: the backdrop's own 0.5dp highlight hairline, with a touch more body. */
+private val RimWidth = 0.6.dp
+
 /**
- * The dock's rim: the backdrop's default highlight (white at 50%), scaled by the highlight slider,
- * a little wider than its 0.5dp so the lit corners read as a polished edge, and lit from [angle].
+ * The dock's rim: the backdrop's default highlight (white at 50%, 0.5dp), scaled by the highlight
+ * slider and lit from [angle].
  */
-private fun dockRim(alpha: Float, color: Color, angle: Float = GlassLightRestAngle): Highlight =
+private fun dockRim(alpha: Float, color: Color, angle: Float = GlassLightRestAngle, metal: GlassMetal? = null): Highlight =
     Highlight.Default.copy(
         width = DockRimWidth,
         blurRadius = DockRimWidth / 2f,
         alpha = alpha.coerceIn(0f, 1f),
-        style = HighlightStyle.Default(color = (if (color == Color.White) Color.White else color).copy(alpha = 0.5f), angle = angle),
+        style = HighlightStyle.Default(
+            color = color.copy(alpha = if (metal == null) 0.5f else 0.75f),
+            angle = angle, falloff = metal?.taper ?: 1f, shade = metal?.shade,
+        ),
     )
 
-private val DockRimWidth = 0.75.dp
+private val DockRimWidth = 0.5.dp
 
 /**
- * Thickness, as iOS 26 glass shows it: the inner edge on the side away from the light ([angle], the
- * highlight shader's convention) falls into a soft shade, and with [litEdge] the side facing it
- * catches a soft light. Over a light page ([overLight]) a faint hairline keeps the edge defined,
- * where a white rim alone vanishes into white. All of it scales with [alpha], the rim's opacity,
- * so the highlight slider moves it with the rim.
+ * Over a light page ([overLight]) a faint dark hairline keeps the edge defined, where a white rim
+ * alone vanishes into white. Scales with [alpha], the rim's opacity, so the highlight slider moves it.
+ * Nothing over dark pages: there the rim alone draws the edge.
  */
-internal fun DrawScope.drawGlassBevel(shape: Shape, alpha: Float, angle: Float, overLight: Boolean, litEdge: Boolean) {
-    if (alpha <= 0f) return
-    val a = alpha.coerceIn(0f, 1f)
+internal fun DrawScope.drawGlassEdgeLine(shape: Shape, alpha: Float, overLight: Boolean) {
+    if (alpha <= 0f || !overLight) return
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val radians = Math.toRadians(angle.toDouble())
-    // At rest (45) the light is up and to the left.
-    val toLight = Offset(-kotlin.math.cos(radians).toFloat(), -kotlin.math.sin(radians).toFloat())
-    val reach = kotlin.math.hypot(size.width, size.height) / 2f
-    val lit = center + toLight * reach
-    val shade = center - toLight * reach
-    val width = BevelWidth.toPx()
     clipPath(path) {
-        drawOutline(
-            outline,
-            Brush.linearGradient(
-                0f to Color.Transparent,
-                0.5f to Color.Transparent,
-                1f to Color.Black.copy(alpha = BevelShadeAlpha * a),
-                start = lit,
-                end = shade,
-            ),
-            style = Stroke(width),
-        )
-        if (litEdge) {
-            drawOutline(
-                outline,
-                Brush.linearGradient(
-                    0f to Color.White.copy(alpha = BevelLightAlpha * a),
-                    0.45f to Color.Transparent,
-                    start = lit,
-                    end = shade,
-                ),
-                style = Stroke(width),
-            )
-        }
-        if (overLight) {
-            // Stroked on the edge and clipped: a half-width hairline inside it.
-            drawOutline(outline, Color.Black.copy(alpha = EdgeLineAlpha * a), style = Stroke(1.dp.toPx()))
-        }
+        // Stroked on the edge and clipped: a half-width hairline inside it.
+        drawOutline(outline, Color.Black.copy(alpha = EdgeLineAlpha * alpha.coerceIn(0f, 1f)), style = Stroke(1.dp.toPx()))
     }
 }
 
-/** Stroked on the edge and clipped, so half of it shows: a 3dp bevel. */
-private val BevelWidth = 6.dp
-private const val BevelShadeAlpha = 0.10f
-private const val BevelLightAlpha = 0.16f
 private const val EdgeLineAlpha = 0.10f
-
-/** With the shader rim: only the soft band inside the top edge where light enters the glass. */
-internal fun DrawScope.drawGlassEntryBand(shape: Shape, alpha: Float, color: Color = Color.White) {
-    if (alpha <= 0f) return
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    clipPath(path) {
-        drawOutline(
-            outline,
-            Brush.verticalGradient(0f to color.copy(alpha = alpha * 0.28f), 0.32f to Color.Transparent),
-            style = Stroke(5.dp.toPx()),
-        )
-    }
-}
 
 /** True when this device can draw the lens at all (for callers that size a lens-only band). */
 fun glassCanRefract(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

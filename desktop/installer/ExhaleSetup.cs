@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Exhale's own installer: one native window, drawn by hand, instead of the stock WiX wizard that
  * jpackage produces. Built with the C# compiler every Windows ships (C# 5 / .NET Framework 4.8), so
@@ -288,14 +287,46 @@ namespace ExhaleSetup
                 TryDelete(legacyDir);
             }
 
-            // A clean copy: the previous version's jars and runtime are replaced, not merged.
-            foreach (var sub in new[] { "app", "runtime" })
-            {
-                string old = System.IO.Path.Combine(dir, sub);
-                if (Directory.Exists(old)) TryDelete(old);
-            }
+            // The new copy is unpacked beside the old one first, and only swapped in once all of it is
+            // on disk. A full drive, an antivirus lock or a cancelled install then leaves the copy that
+            // was working, where deleting first left no Exhale at all.
             Directory.CreateDirectory(dir);
+            string staging = System.IO.Path.Combine(dir, ".exhale-staging");
+            TryDelete(staging);
+            Directory.CreateDirectory(staging);
+            try
+            {
+                Unpack(staging, progress);
+            }
+            catch (Exception)
+            {
+                TryDelete(staging);
+                throw;
+            }
 
+            progress(0.95, "Finishing up", "Replacing the previous version");
+            // A clean copy: the previous version's jars and runtime are replaced, not merged.
+            foreach (var staged in Directory.GetDirectories(staging))
+            {
+                string target = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(staged));
+                TryDelete(target);
+                if (Directory.Exists(target)) throw new IOException("Couldn't replace " + target + ". Close anything using it and try again.");
+                Directory.Move(staged, target);
+            }
+            foreach (var staged in Directory.GetFiles(staging))
+            {
+                string target = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(staged));
+                if (File.Exists(target)) { File.SetAttributes(target, FileAttributes.Normal); File.Delete(target); }
+                File.Move(staged, target);
+            }
+            TryDelete(staging);
+
+            FinishInstall(options, dir, progress);
+        }
+
+        /** The payload, unpacked into [dir], with progress from 3% to 95%. */
+        static void Unpack(string dir, ProgressSink progress)
+        {
             using (var stream = Resource("payload.zip"))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
             {
@@ -333,7 +364,10 @@ namespace ExhaleSetup
                     progress(0.03 + 0.92 * done / total, headline, entry.Name);
                 }
             }
+        }
 
+        static void FinishInstall(InstallOptions options, string dir, ProgressSink progress)
+        {
             progress(0.96, "Finishing up", "Adding Exhale to Windows");
             string exe = System.IO.Path.Combine(dir, "Exhale.exe");
             using (var uninstaller = Resource("uninstaller.exe"))
@@ -1243,6 +1277,14 @@ namespace ExhaleSetup
                 string probe = System.IO.Path.Combine(dir, ".exhale-write-test");
                 File.WriteAllText(probe, "");
                 File.Delete(probe);
+                // Room for the new copy beside the old one while it's swapped in, plus a margin.
+                long need = Installer.PayloadSize() + 64L * 1024 * 1024;
+                long free = new DriveInfo(System.IO.Path.GetPathRoot(dir)).AvailableFreeSpace;
+                if (free < need)
+                {
+                    MessageBox.Show(this, "There isn't enough free space there: Exhale needs " + FormatSize(need) + " and the drive has " + FormatSize(free) + ". Free some space or pick another drive.", "Exhale Setup", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return false;
+                }
                 installDir = dir;
                 return true;
             }
@@ -1383,9 +1425,10 @@ namespace ExhaleSetup
             busy = false;
             if (error != null)
             {
-                MessageBox.Show(this, (uninstall ? "Exhale couldn't be fully removed: " : "Exhale couldn't be installed: ") + error, Title, MessageBoxButton.OK, MessageBoxImage.Error);
-                primary.Enabled = true;
-                secondary.Enabled = true;
+                MessageBox.Show(this, (uninstall ? "Exhale couldn't be fully removed: " : "Exhale couldn't be installed: ") + error
+                    + (uninstall ? "" : "\n\nThe copy you had (if any) is untouched. You can try again."), Title, MessageBoxButton.OK, MessageBoxImage.Error);
+                // Back to where it can be tried again: the progress page has nothing for Next to do.
+                if (!uninstall) Show(2); else Show(0);
                 return;
             }
             // Let the bar sit full for a moment before moving on.

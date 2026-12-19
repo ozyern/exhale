@@ -11,6 +11,8 @@ data class WordTimestamp(
     val text: String,
     val startTime: Double,
     val endTime: Double,
+    /** A syllable: the next entry carries on the same word. */
+    val joinsNext: Boolean = false,
 )
 
 data class LyricsEntry(

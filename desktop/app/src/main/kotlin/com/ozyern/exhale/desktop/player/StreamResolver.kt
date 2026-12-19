@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -89,6 +88,9 @@ data class ResolvedStream(
  * NewPipe deciphering, range-probe validation, and the quality, codec and stream-client settings.
  */
 object StreamResolver {
+    /** A URL for YouTube's own media servers, which answer only in the shape MediaProxy asks. */
+    fun isYouTubeMedia(url: String): Boolean = url.substringAfter("://").substringBefore('/').endsWith(".googlevideo.com")
+
     // Same order as the Android app: its preferred ANDROID_VR first, then STREAM_FALLBACK_CLIENTS.
     private val clients: List<YouTubeClient> = listOf(
         YouTubeClient.ANDROID_VR_NO_AUTH,

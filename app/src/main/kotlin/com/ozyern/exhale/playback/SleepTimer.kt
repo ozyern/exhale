@@ -6,6 +6,7 @@
 package com.ozyern.exhale.playback
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +14,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.ozyern.exhale.playback.PlaybackSleepTimer
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
@@ -43,6 +43,9 @@ class SleepTimer(
         private set
     var pauseWhenSongEnd by mutableStateOf(false)
         private set
+    /** Songs still to finish while [pauseWhenSongEnd]. */
+    var songsLeft by mutableIntStateOf(0)
+        private set
     val isActive: Boolean
         get() = policy.state.value.isActive
 
@@ -51,6 +54,7 @@ class SleepTimer(
             policy.state.collect { state ->
                 triggerTime = state.triggerTimeMs
                 pauseWhenSongEnd = state.pauseWhenTrackEnds
+                songsLeft = state.tracksLeft
             }
         }
         // The last stretch of a timed sleep fades the music out rather than cutting it: the
@@ -87,6 +91,8 @@ class SleepTimer(
     fun start(minute: Int) {
         policy.start(minute)
     }
+
+    fun startAfterSongs(songs: Int) = policy.startAfterTracks(songs)
 
     /** Also called when crossfade swaps the session player. */
     fun notifySongTransition() = pauseAtSongEnd()

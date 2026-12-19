@@ -8,30 +8,22 @@ package com.ozyern.exhale.ui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import com.ozyern.exhale.ui.ios.compat.ProvideTextStyle
-import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Color
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField as TextField
-import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,22 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.ozyern.exhale.ui.utils.Motion
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.ozyern.exhale.R
+import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
 
 import kotlinx.coroutines.delay
 
@@ -71,75 +58,29 @@ fun DefaultDialog(
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        width = ExhaleGlassTokens.Dialog.WideWidthDp.dp,
+        actions = buttons,
     ) {
-        Surface(
-            modifier = Modifier
-                .padding(24.dp)
-                .dialogEnter()
-                .border(
-                    width = 0.5.dp,
-                    color = Color.White.copy(alpha = 0.15f),
-                    shape = ContinuousRoundedRectangle(30.dp)
-                ),
-            shape = ContinuousRoundedRectangle(30.dp),
-            color = IosTheme.colors.secondarySystemGroupedBackground,
+        Column(
+            horizontalAlignment = horizontalAlignment,
+            modifier = modifier.fillMaxWidth().padding(20.dp),
         ) {
-            Column(
-                horizontalAlignment = horizontalAlignment,
-                modifier = modifier
-                    .padding(24.dp)
-            ) {
-                if (icon != null) {
-                    CompositionLocalProvider(LocalContentColor provides IosTheme.tint) {
-                        Box(
-                            Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            icon()
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
+            if (icon != null) {
+                CompositionLocalProvider(LocalContentColor provides IosTheme.tint) {
+                    Box(Modifier.align(Alignment.CenterHorizontally)) { icon() }
                 }
-                if (title != null) {
-                    CompositionLocalProvider(LocalContentColor provides IosTheme.colors.label) {
-                        ProvideTextStyle(IosTheme.typography.headline) {
-                            Box(
-                                Modifier.align(if (icon == null) Alignment.Start else Alignment.CenterHorizontally)
-                            ) {
-                                title()
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                }
-
-                content()
-
-                if (buttons != null) {
-                    Spacer(Modifier.height(24.dp))
-
-                    FlowRow(
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        CompositionLocalProvider(LocalContentColor provides IosTheme.tint) {
-                            ProvideTextStyle(
-                                value = IosTheme.typography.headline
-                            ) {
-                                buttons()
-                            }
-                        }
-                    }
-                }
+                Spacer(Modifier.height(12.dp))
             }
+            if (title != null) {
+                Box(Modifier.align(Alignment.CenterHorizontally)) { DialogTitle(title) }
+                Spacer(Modifier.height(14.dp))
+            }
+            content()
         }
     }
 }
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,12 +109,8 @@ fun ActionPromptDialog(
         } else null,
         buttons = {
             if (onReset != null) {
-                Row(modifier = Modifier.weight(1f)) {
-                    TextButton(
-                        onClick = { onReset() },
-                    ) {
-                        Text(stringResource(R.string.reset))
-                    }
+                TextButton(onClick = { onReset() }) {
+                    Text(stringResource(R.string.reset))
                 }
             }
 
@@ -202,31 +139,12 @@ fun ListDialog(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .padding(24.dp)
-                .dialogEnter()
-                .border(
-                    width = 0.5.dp,
-                    color = Color.White.copy(alpha = 0.15f),
-                    shape = ContinuousRoundedRectangle(30.dp)
-                ),
-            shape = ContinuousRoundedRectangle(30.dp),
-            color = IosTheme.colors.systemBackground,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = modifier
-                    .padding(vertical = 24.dp)
-                    .imePadding(),
-            ) {
-                LazyColumn(content = content)
-            }
-        }
+    GlassDialog(onDismissRequest = onDismiss, width = ExhaleGlassTokens.Dialog.WideWidthDp.dp) {
+        LazyColumn(
+            modifier = modifier.padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
     }
 }
 
@@ -363,30 +281,4 @@ fun TextFieldDialog(
             extraContent?.invoke()
         }
     }
-}
-
-/**
- * Dialog entrance: scale 0.96 -> 1 + fade on [Motion.appear]. Entry-only — the
- * platform Dialog window is torn down on dismiss, so no exit can be animated.
- */
-@Composable
-private fun Modifier.dialogEnter(): Modifier {
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val scale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.96f,
-        animationSpec = Motion.appear(),
-        label = "DialogEnterScale",
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = Motion.appear(),
-        label = "DialogEnterAlpha",
-    )
-    return this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .alpha(alpha)
 }

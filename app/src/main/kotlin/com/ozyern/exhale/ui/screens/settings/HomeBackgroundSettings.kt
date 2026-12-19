@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -34,15 +33,12 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -270,7 +266,7 @@ fun HomeBackgroundControls() {
         // Exhale master's live background: shown when no picture of your own is set.
         val (liveArtwork, onLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.HomeLiveArtworkKey, true)
         val (playerLiveArtwork, onPlayerLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
-        val (festive, onFestiveChange) = rememberPreference(com.ozyern.exhale.constants.HomeFestiveBackdropKey, true)
+        val (embers, onEmbersChange) = rememberPreference(com.ozyern.exhale.constants.DoomsdayEmbersKey, true)
         IosSettingsGroup(
             title = "Live artwork",
             items = listOf(
@@ -300,15 +296,15 @@ fun HomeBackgroundControls() {
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.image),
-                    title = { Text("Winter scene") },
-                    description = { Text("Snow and soft fairy lights behind Home while nothing is playing.") },
+                    title = { Text("Doomsday embers") },
+                    description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
                     trailingContent = {
                         Switch(
-                            checked = festive,
-                            onCheckedChange = onFestiveChange,
+                            checked = embers,
+                            onCheckedChange = onEmbersChange,
                         )
                     },
-                    onClick = { onFestiveChange(!festive) },
+                    onClick = { onEmbersChange(!embers) },
                 ),
             ),
         )
@@ -437,7 +433,6 @@ fun HomeBackgroundControls() {
             onDismiss = { tempValue = blur; showBlurDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 48f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = blur; showBlurDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onBlurChange(tempValue); showBlurDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -456,7 +451,6 @@ fun HomeBackgroundControls() {
             onDismiss = { tempValue = dim; showDimDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.4f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = dim; showDimDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onDimChange(tempValue); showDimDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -475,7 +469,6 @@ fun HomeBackgroundControls() {
             onDismiss = { tempValue = quality; showQualityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 1f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = quality; showQualityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onQualityChange(tempValue); showQualityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }

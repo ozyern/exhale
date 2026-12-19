@@ -5,7 +5,7 @@
     <string name="exhale_about_status_checking">Checking for updates…</string>
     <string name="exhale_about_status_available">Exhale %1$s is available.</string>
     <string name="exhale_about_status_failed">Couldn\'t check for updates.</string>
-    <string name="exhale_about_status_unmanaged">Updates for this build come from GitHub.</string>
+    <string name="exhale_about_status_unmanaged">Updates come from GitHub</string>
     <string name="exhale_about_installed">Installed</string>
     <string name="exhale_about_view_changelog">View changelog</string>
     <string name="exhale_about_architecture">Architecture</string>

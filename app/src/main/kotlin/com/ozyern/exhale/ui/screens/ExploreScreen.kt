@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.DoomsdayGround
 import com.ozyern.exhale.ui.utils.plusStart
 import com.ozyern.exhale.ui.utils.bleedStart
 import androidx.compose.foundation.lazy.LazyRow
@@ -210,6 +211,7 @@ fun ExploreScreen(
 
     // The activity owns the shared title and frosted top bar.
     Box(Modifier.fillMaxSize().background(colors.systemBackground)) {
+    DoomsdayGround(colors.systemBackground)
     val exploreListState = rememberLazyListState()
     com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { exploreListState.animateScrollToItem(0) }
     androidx.compose.foundation.lazy.LazyColumn(
@@ -225,7 +227,7 @@ fun ExploreScreen(
         if (hero.isNotEmpty()) {
             item(key = "hero", contentType = "hero") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp).plusStart(sideInset),
+                    contentPadding = PaddingValues(horizontal = 20.dp).plusStart(sideInset),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(bottom = 8.dp).bleedStart(sideInset),
                 ) {
@@ -248,7 +250,7 @@ fun ExploreScreen(
             item(key = "moods_title", contentType = "shelf_title") { ShelfTitle(stringResource(R.string.mood_and_genres)) }
             item(key = "moods_row", contentType = "mood_tiles") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp).plusStart(sideInset),
+                    contentPadding = PaddingValues(horizontal = 20.dp).plusStart(sideInset),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(bottom = 12.dp).bleedStart(sideInset),
                 ) {
@@ -286,7 +288,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.exploreShelf(
     item(key = "${key}_title", contentType = "shelf_title") { ShelfTitle(title) }
     item(key = "${key}_row", contentType = "shelf") {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp).plusStart(sideInset),
+            contentPadding = PaddingValues(horizontal = 20.dp).plusStart(sideInset),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.bleedStart(sideInset),
         ) {
@@ -302,6 +304,6 @@ private fun ShelfTitle(title: String) {
         style = SfStyle(22.sp, 28.sp, FontWeight.Bold, (-0.26).sp),
         color = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.label,
         maxLines = 1,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp),
     )
 }

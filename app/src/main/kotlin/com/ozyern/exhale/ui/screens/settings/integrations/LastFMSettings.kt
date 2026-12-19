@@ -5,27 +5,21 @@
 
 package com.ozyern.exhale.ui.screens.settings.integrations
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
@@ -34,7 +28,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +46,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.music.lastfm.LastFM
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.EnableLastFMScrobblingKey
 import com.ozyern.exhale.constants.LastFMSessionKey
@@ -64,10 +56,8 @@ import com.ozyern.exhale.constants.ScrobbleDelayPercentKey
 import com.ozyern.exhale.constants.ScrobbleDelaySecondsKey
 import com.ozyern.exhale.constants.ScrobbleMinSongDurationKey
 import com.ozyern.exhale.ui.component.DefaultDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.makeTimeString
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.reportException
@@ -380,7 +370,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {
@@ -445,7 +434,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {
@@ -510,7 +498,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {

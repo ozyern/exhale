@@ -8,31 +8,16 @@ package com.ozyern.exhale.ui.menu
 import com.ozyern.exhale.ui.component.DownloadRingIcon
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
-import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.IconButton
-import com.ozyern.exhale.ui.ios.compat.ListItem
-import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
@@ -45,10 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +42,6 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.ozyern.exhale.LocalDatabase
@@ -69,9 +51,6 @@ import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.LocalSyncUtils
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.ListItemHeight
-import com.ozyern.exhale.constants.ListThumbnailSize
-import com.ozyern.exhale.constants.ThumbnailCornerRadius
-import com.ozyern.exhale.constants.ThumbnailRoundedShape
 import com.ozyern.exhale.db.entities.SpeedDialItem
 import com.ozyern.exhale.db.entities.SongEntity
 import com.ozyern.exhale.extensions.toMediaItem
@@ -82,13 +61,14 @@ import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.LikeRow
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.ui.utils.ShowMediaInfo
 import com.ozyern.exhale.ui.utils.resize
-import com.ozyern.exhale.utils.joinByBullet
-import com.ozyern.exhale.utils.makeTimeString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -187,65 +167,6 @@ fun YouTubeSongMenu(
         }  
     }  
 
-    ListItem(  
-        headlineContent = {
-            Text(
-                text = song.title,
-                modifier = Modifier.basicMarquee(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },  
-        supportingContent = {  
-            Text(  
-                text = joinByBullet(
-                    song.artists.joinToString { it.name },
-                    song.duration?.let { makeTimeString(it * 1000L) },
-                )
-            )  
-        },  
-        leadingContent = {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(ListThumbnailSize)
-                    .clip(ThumbnailRoundedShape)
-            ) {
-                AsyncImage(
-                    model = song.thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(ThumbnailRoundedShape)
-                )
-            }
-        },
-        trailingContent = {  
-            IconButton(  
-                onClick = {  
-                    database.transaction {  
-                        librarySong.let { librarySong ->  
-                            val s: SongEntity  
-                            if (librarySong == null) {  
-                                insert(song.toMediaMetadata(), SongEntity::toggleLike)  
-                                s = song.toMediaMetadata().toSongEntity().let(SongEntity::toggleLike)  
-                            } else {  
-                                s = librarySong.song.toggleLike()  
-                                update(s)  
-                            }  
-                            syncUtils.likeSong(s)  
-                        }  
-                    }  
-                },  
-            ) {  
-                SymbolIcon(symbol = if (librarySong?.song?.liked == true) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (librarySong?.song?.liked == true) AppTheme.colorScheme.error else LocalContentColor.current)  
-            }  
-        },  
-    )  
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
 
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val configuration = LocalConfiguration.current
@@ -253,14 +174,27 @@ fun YouTubeSongMenu(
 
     val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
+        item {
+            LikeRow(
+                liked = librarySong?.song?.liked == true,
+                onClick = {
+                    database.transaction {
+                        librarySong.let { librarySong ->
+                            val s: SongEntity
+                            if (librarySong == null) {
+                                insert(song.toMediaMetadata(), SongEntity::toggleLike)
+                                s = song.toMediaMetadata().toSongEntity().let(SongEntity::toggleLike)
+                            } else {
+                                s = librarySong.song.toggleLike()
+                                update(s)
+                            }
+                            syncUtils.likeSong(s)
+                        }
+                    }
+                },
+            )
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(
@@ -270,6 +204,7 @@ fun YouTubeSongMenu(
                                 SymbolIcon(symbol = sf("text.line.first.and.arrowtriangle.forward"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.play_next),
+                            place = MenuPlace.PlayNext,
                             onClick = {
                                 playerConnection.playNext(song.copy(thumbnail = song.thumbnail.resize(1200, 1200)).toMediaItem())
                                 onDismiss()
@@ -280,7 +215,8 @@ fun YouTubeSongMenu(
                         icon = {
                             SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
-                        text = stringResource(R.string.add_to_an_playlist),
+                        text = stringResource(R.string.add_to_playlist),
+                        place = MenuPlace.Playlist,
                         onClick = {
                             showChoosePlaylistDialog = true
                         }
@@ -290,6 +226,7 @@ fun YouTubeSongMenu(
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             val intent = Intent().apply {
                                 action = Intent.ACTION_SEND
@@ -346,6 +283,7 @@ fun YouTubeSongMenu(
                     if (!isGuest) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_queue)) },
+                            place = MenuPlace.Queue,
                             description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("music.note.list"), contentDescription = null)
@@ -360,7 +298,6 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -410,6 +347,7 @@ fun YouTubeSongMenu(
                             title = {
                                 Text(text = if (librarySong?.song?.inLibrary != null) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library))
                             },
+                            place = MenuPlace.Library,
                             description = { Text(text = stringResource(R.string.add_to_library_desc)) },
                             icon = {
                                 SymbolIcon(symbol = if (librarySong?.song?.inLibrary != null) sf("text.badge.checkmark") else sf("text.badge.plus"), contentDescription = null)
@@ -443,7 +381,6 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -515,7 +452,6 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -524,6 +460,7 @@ fun YouTubeSongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_artist)) },
+                                place = MenuPlace.Artist,
                                 description = { Text(text = song.artists.joinToString { it.name }) },
                                 icon = {
                                     SymbolIcon(symbol = sf("music.mic"), contentDescription = null)
@@ -549,6 +486,7 @@ fun YouTubeSongMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
+                                place = MenuPlace.Album,
                                 description = albumName?.let { name ->
                                     { Text(text = name) }
                                 },

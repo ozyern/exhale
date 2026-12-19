@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The card follows the reference design's ReplayCreditCard:
  * its proportions, embossed lines and layout. The data is Music Chem's.
@@ -145,7 +144,7 @@ fun MusicChemCards(
     }
     val month = remember { LocalDate.now().month.getDisplayName(DateTextStyle.FULL, Locale.getDefault()) }
     // A little narrower than the screen, so the next card shows at the edge and says "swipe".
-    val cardWidth = (LocalConfiguration.current.screenWidthDp.dp - 48.dp).coerceAtMost(360.dp)
+    val cardWidth = (LocalConfiguration.current.screenWidthDp.dp - 56.dp).coerceAtMost(360.dp)
     val listState = rememberLazyListState()
     // Which card is resting at the start edge, for the dots under the row.
     val current by remember(listState) {
@@ -158,7 +157,7 @@ fun MusicChemCards(
     Column(modifier) {
         LazyRow(
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             // One card per swipe, each coming to rest at the start edge.
             flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Start),

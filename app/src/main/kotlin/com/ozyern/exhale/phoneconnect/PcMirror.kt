@@ -1,11 +1,11 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.phoneconnect
 
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.FlagSet
@@ -15,7 +15,9 @@ import com.ozyern.exhale.connect.positionAt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlin.math.roundToInt
 
 /**
  * The paired PC playing in the phone's own player, the way a cast device does.
@@ -57,6 +59,11 @@ object PcMirror {
     /** The PC said something new: the screens hear it as their player changing. */
     internal fun changed(jumped: Boolean) {
         players.forEach { it.dispatchChange(jumped) }
+    }
+
+    /** The DAC's own volume moved, or ([routeChanged]) came or went: it stands in for the phone's. */
+    internal fun dacVolumeChanged(routeChanged: Boolean) {
+        players.forEach { it.dispatchDacVolume(routeChanged) }
     }
 
     internal fun register(player: MirrorPlayer) {
@@ -168,6 +175,38 @@ class MirrorPlayer(private val local: Player) : ForwardingPlayer(local) {
 
     override fun seekToPreviousMediaItem() {
         if (!command(ConnectAction.PREVIOUS)) super.seekToPreviousMediaItem()
+    }
+
+    /** Direct USB output bypasses the phone's volume, so the system's panel and keys move the DAC's. */
+    private val dacLevel: Float? get() = DacVolume.level.value.takeIf { remote == null }
+
+    override fun getDeviceInfo(): DeviceInfo = if (dacLevel != null) DAC else super.getDeviceInfo()
+
+    override fun getDeviceVolume(): Int = dacLevel?.let { (it * DAC.maxVolume).roundToInt() } ?: super.getDeviceVolume()
+
+    override fun isDeviceMuted(): Boolean = if (dacLevel != null) false else super.isDeviceMuted()
+
+    override fun setDeviceVolume(volume: Int, flags: Int) {
+        if (dacLevel != null) DacVolume.set(volume.toFloat() / DAC.maxVolume) else super.setDeviceVolume(volume, flags)
+    }
+
+    override fun increaseDeviceVolume(flags: Int) {
+        if (dacLevel != null) DacVolume.step(+1) else super.increaseDeviceVolume(flags)
+    }
+
+    override fun decreaseDeviceVolume(flags: Int) {
+        if (dacLevel != null) DacVolume.step(-1) else super.decreaseDeviceVolume(flags)
+    }
+
+    internal fun dispatchDacVolume(routeChanged: Boolean) {
+        listeners.forEach { listener ->
+            if (routeChanged) listener.onDeviceInfoChanged(deviceInfo)
+            listener.onDeviceVolumeChanged(deviceVolume, isDeviceMuted)
+        }
+    }
+
+    private companion object {
+        val DAC: DeviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMinVolume(0).setMaxVolume(100).build()
     }
 
     /** Sends [action] to the device playing; false when the phone plays, for its own player. */

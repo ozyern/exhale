@@ -15,6 +15,17 @@ class CrossfadeEnvelopeCommonTest {
     }
 
     @Test
+    fun headroomKeepsTheOverlapNearFullScaleAndLeavesTheEndsAlone() {
+        for (step in 0..100) {
+            val at = step / 100f
+            val sum = CrossfadeEnvelope.incomingGain(at) + CrossfadeEnvelope.outgoingGain(at)
+            assertTrue(sum * CrossfadeEnvelope.headroom(at) < 1.2f)
+        }
+        assertGain(1f, CrossfadeEnvelope.headroom(0f))
+        assertGain(1f, CrossfadeEnvelope.headroom(1f))
+    }
+
+    @Test
     fun gainsReachTheirEndpointsAndClampProgress() {
         assertGain(0f, CrossfadeEnvelope.incomingGain(-1f))
         assertGain(1f, CrossfadeEnvelope.outgoingGain(-1f))

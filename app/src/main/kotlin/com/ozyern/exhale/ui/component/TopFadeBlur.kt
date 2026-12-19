@@ -27,13 +27,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.takeOrElse
 import com.ozyern.exhale.constants.ReduceDynamicBlurKey
 import com.ozyern.exhale.constants.TopBarBlurStyle
 import com.ozyern.exhale.constants.TopBarBlurStyleKey
 import com.ozyern.exhale.ui.component.backdrop.Backdrop
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
 import com.ozyern.exhale.ui.component.backdrop.drawPlainBackdrop
+import com.ozyern.exhale.ui.component.backdrop.effects.blur
 import com.ozyern.exhale.ui.component.backdrop.effects.runtimeShaderEffect
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.rememberEnumPreference
@@ -84,7 +84,7 @@ fun TopFadeBlur(
     // The caller uses a solid bar when dynamic blur is disabled.
     if (reduceDynamicBlur) return
 
-    val blurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.HAZE_PROGRESSIVE)
+    val blurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.SINGLE_PASS)
     val barHeight = if (heightOverride != null) 0.dp else topBarHeight()
     val height = heightOverride ?: (barHeight + FADE_RUN)
     val solid = (barHeight / height).coerceIn(0f, 0.9f)
@@ -165,7 +165,7 @@ private fun scrimBrush(scrimColor: Color) = Brush.verticalGradient(
     },
 )
 
-/** Direct-backdrop variant: blur and fade in one shader pass, then draw tint and scrim gradients. */
+/** Direct-backdrop variant: one Gaussian over the page, faded out downwards, under the tint and scrim. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun DirectTopFadeBlur(
@@ -177,15 +177,14 @@ private fun DirectTopFadeBlur(
     modifier: Modifier,
 ) {
     val material = HazeMaterials.ultraThin(pageColor)
-    val blurFullPx = with(LocalDensity.current) { material.blurRadius.takeOrElse { 24.dp }.toPx() }
-    // Quarter-resolution capture keeps the lightly blurred lower edge from looking blocky.
+    // Quarter resolution: the blur hides what the capture loses.
     val scale = TopFadeScale
-    val sigmaPx = blurFullPx * scale
-    val effects: BackdropEffectScope.() -> Unit = remember(sigmaPx, solid) {
+    val blurPx = with(LocalDensity.current) { TopFadeRadius.toPx() } * scale
+    val effects: BackdropEffectScope.() -> Unit = remember(blurPx, solid) {
         {
-            runtimeShaderEffect("TopFadeVariableBlur", TopFadeVariableBlurShader, "content") {
-                setFloatUniform("size", size.width, size.height)
-                setFloatUniform("sigmaMax", sigmaPx)
+            blur(blurPx)
+            runtimeShaderEffect("TopFadeMask", TopFadeMaskShader, "content") {
+                setFloatUniform("height", size.height)
                 setFloatUniform("solid", solid)
             }
         }
@@ -201,7 +200,6 @@ private fun DirectTopFadeBlur(
         )
     }
     val scrim = remember(scrimColor) { scrimBrush(scrimColor) }
-    // Vary the blur radius by vertical position, then fade to the sharp page at the bottom.
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -223,45 +221,20 @@ private fun fadeMask(t: Float, solid: Float): Float {
     return 1f - u * u * (3f - 2f * u)
 }
 
-/** Capture scale of [DirectTopFadeBlur]; the shader's sigma is in these scaled pixels. */
+/** Capture scale of [DirectTopFadeBlur]; the blur radius is in these scaled pixels. */
 private const val TopFadeScale = 0.25f
+private val TopFadeRadius = 16.dp
 
-/** Single-pass variable Gaussian blur with 40 noise-rotated samples and dithering to reduce banding. */
-private const val TopFadeVariableBlurShader = """
+/** Full strength through the solid band, then eased out to the sharp page, dithered against banding. */
+private const val TopFadeMaskShader = """
 uniform shader content;
-uniform float2 size;
-uniform float sigmaMax;
+uniform float height;
 uniform float solid;
 
-float ign(float2 p) {
-    return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715))));
-}
-
 half4 main(float2 c) {
-    float t = clamp(c.y / size.y, 0.0, 1.0);
-    float u = clamp((t - solid) / (1.0 - solid), 0.0, 1.0);
-    float e = u * u * (3.0 - 2.0 * u);
-    float s = sigmaMax * (1.0 - e);
-    // Opacity holds until halfway down the ramp, then fades into the sharp page.
-    float v = clamp((u - 0.5) / 0.5, 0.0, 1.0);
-    float a = 1.0 - v * v * (3.0 - 2.0 * v);
-    if (a <= 0.0) return half4(0.0);
-    half4 col;
-    if (s < 0.3) {
-        col = content.eval(c);
-    } else {
-        float rot = ign(c) * 6.2831853;
-        float4 acc = float4(0.0);
-        for (int i = 0; i < 40; i++) {
-            float k = (float(i) + 0.5) / 40.0 * 0.985;
-            float r = s * sqrt(-2.0 * log(1.0 - k));
-            float ang = rot + float(i) * 2.3999632;
-            float2 q = clamp(c + r * float2(cos(ang), sin(ang)), float2(0.5), size - 0.5);
-            acc += float4(content.eval(q));
-        }
-        col = half4(acc / 40.0);
-    }
-    col *= half(a);
-    col.rgb += half((ign(c + 17.0) - 0.5) / 255.0) * col.a;
+    float u = clamp((c.y / height - solid) / (1.0 - solid), 0.0, 1.0);
+    half4 col = content.eval(c) * half(1.0 - u * u * (3.0 - 2.0 * u));
+    float noise = fract(52.9829189 * fract(dot(c, float2(0.06711056, 0.00583715))));
+    col.rgb += half((noise - 0.5) / 255.0) * col.a;
     return col;
 }"""

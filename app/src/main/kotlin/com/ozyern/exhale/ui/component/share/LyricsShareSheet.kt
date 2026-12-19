@@ -92,7 +92,8 @@ import com.ozyern.exhale.ui.component.SymbolIcon
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.glass.GlassPalette
-import com.ozyern.exhale.ui.component.glass.exhaleGlass
+import com.ozyern.exhale.ui.ios.foundation.IosGlassSpec
+import com.ozyern.exhale.ui.ios.foundation.iosGlass
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.Switch
@@ -511,12 +512,11 @@ private fun GlassShareDrawer(
                     .fillMaxWidth()
                     .heightIn(max = maxHeight * DRAWER_SCREEN_SHARE)
                     .graphicsLayer { translationY = offset.value * travel }
-                    .exhaleGlass(
+                    // The 1.0.601 sheet glass, over the sheet's own recording of the card.
+                    .iosGlass(
                         shape = sheetShape,
-                        role = GlassRole.Sheet,
+                        spec = IosGlassSpec.Sheet,
                         backdrop = glassBackdrop,
-                        palette = SheetPalette,
-                        name = "lyrics-share",
                     )
                     .clickable(interactionSource = null, indication = null, onClick = {})
                     .navigationBarsPadding(),
