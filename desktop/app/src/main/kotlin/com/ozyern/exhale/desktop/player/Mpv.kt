@@ -94,6 +94,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                 com.ozyern.exhale.desktop.data.Graphics.integratedGpu?.let { put("d3d11-adapter", it) }
                 put("keepaspect", "yes")
                 put("video-unscaled", "no")
+                // The surface is cut to the picture, unless it is to be filled or is the dock's square.
+                put("panscan", "1.0")
             } else {
                 put("vid", "no")
                 put("video", "no")

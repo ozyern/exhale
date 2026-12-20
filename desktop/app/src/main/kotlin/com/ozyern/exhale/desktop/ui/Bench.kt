@@ -83,6 +83,7 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
 
         suspend fun measure(name: String, block: suspend () -> Unit) {
             val phase = Bench.Phase(name)
+            println("BENCH-PHASE $name ${System.currentTimeMillis()}")
             phases += phase
             coroutineScope {
                 val recorder = launch {
@@ -154,6 +155,38 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             press("more")
             repeat(2) { press("restore", 1_200); press("maximize", 1_200) }
             press("restore", 1_200)
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "immersive") {
+            measure("play") { Bench.actions["play"]?.invoke(); delay(6_000) }
+            measure("open the player") { openPlayer(); delay(1_600) }
+            measure("into the stage") { Bench.actions["player immersive"]?.invoke(); delay(2_000) }
+            repeat(4) { measure("stage #${it + 1}") { delay(10_000) } }
+            measure("out of the stage") { Bench.actions["player immersive"]?.invoke(); delay(2_000) }
+            measure("player after it") { delay(3_000) }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "watch") {
+            // A song seen as well as heard: its picture, the controls over it, the small window and back.
+            suspend fun run(name: String, wait: Long, act: () -> Unit) = measure(name) { act(); delay(wait) }
+            fun command(command: Command) { AppShortcuts.run?.invoke(command) }
+            run("play", 7_000) { Bench.actions["play"]?.invoke() }
+            run("to the picture", 14_000) { command(Command.WatchVideo) }
+            run("picture settings", 2_000) { Bench.actions["video sheet"]?.invoke() }
+            run("settings away", 4_500) { Bench.actions["video sheet"]?.invoke() }
+            run("maximize", 3_000) { Bench.actions["maximize"]?.invoke() }
+            run("restore", 2_500) { Bench.actions["restore"]?.invoke() }
+            run("full screen", 4_000) { command(Command.Fullscreen) }
+            run("out of it", 2_500) { command(Command.Fullscreen) }
+            run("small window", 8_000) { com.ozyern.exhale.desktop.ui.player.VideoPip.open = true }
+            run("back from it", 8_000) { com.ozyern.exhale.desktop.ui.player.VideoPip.open = false }
+            run("to the song", 4_000) { command(Command.WatchVideo) }
+            run("close the player", 2_000) { closePlayer() }
+            run("settings", 3_000) { command(Command.OpenSettings) }
+            repeat(3) {
+                run("maximize settings #${it + 1}", 1_200) { Bench.actions["maximize"]?.invoke() }
+                run("restore settings #${it + 1}", 1_200) { Bench.actions["restore"]?.invoke() }
+            }
             writeReport(phases)
         }
         if (System.getenv("EXHALE_BENCH_MODE") == "player") {

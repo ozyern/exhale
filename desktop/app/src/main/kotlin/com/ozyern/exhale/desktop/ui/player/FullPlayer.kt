@@ -74,6 +74,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.ozyern.exhale.desktop.ui.LocalWindowState
+import com.ozyern.exhale.desktop.ui.Command
+import com.ozyern.exhale.desktop.ui.AppShortcuts
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -107,6 +112,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -209,7 +215,7 @@ internal fun Modifier.reveal(start: Float, rise: Dp): Modifier {
  * handle at the top, to put the player back in the dock.
  *
  * Esc closes (the open panel first), Space plays/pauses, L lyrics, Q up next, A the artist, F full-screen
- * lyrics, I immersive lyrics, ←/→ seek.
+ * lyrics, Shift+L or I immersive lyrics, ←/→ seek.
  */
 @Composable
 fun FullPlayer(
@@ -219,6 +225,8 @@ fun FullPlayer(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     initialPanel: PlayerPanel = PlayerPanel.None,
+    /** Straight to the immersive stage, with the bare player behind it. */
+    initialImmersive: Boolean = false,
     onArtworkBounds: (Rect) -> Unit = {},
     artworkAlpha: () -> Float = { 1f },
     active: Boolean = true,
@@ -229,7 +237,9 @@ fun FullPlayer(
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     val colors by rememberArtworkColors(song.thumbnail.resizedThumbnail(120))
-    val videoMode by player.videoMode.collectAsState()
+    val watching by player.videoMode.collectAsState()
+    // With the picture in its small window, the player is the player again.
+    val videoMode = watching && !VideoPip.open
     var panel by remember { mutableStateOf(initialPanel) }
     // The frame-by-frame lyrics clock runs only while lyrics are showing; otherwise it redrew the whole
     // player at the display's full rate for nothing.
@@ -238,6 +248,8 @@ fun FullPlayer(
     // Settings → Lyrics → Open lyrics as: full screen starts lyrics that way when opened from the dock.
     var layout by remember { mutableStateOf(if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside) }
     var outputOpen by remember { mutableStateOf(false) }
+    // What was open beside the cover when the immersive stage took over, to come back to.
+    var beforeStage by remember { mutableStateOf(initialPanel) }
     // A button that was clicked has the focus, and takes it along when its layout or panel goes: without it
     // back here the player's keys would stop answering.
     LaunchedEffect(focused, layout, panel, outputOpen) {
@@ -247,10 +259,11 @@ fun FullPlayer(
     }
     // The player stays composed between opens (building it at the start of the morph was the hitch), so
     // each open starts it fresh here, and each close puts it away: panels shut, keyboard handed back.
-    LaunchedEffect(active, initialPanel) {
+    LaunchedEffect(active, initialPanel, initialImmersive) {
         if (active) {
-            panel = initialPanel
-            layout = if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside
+            panel = if (initialImmersive) PlayerPanel.Lyrics else initialPanel
+            beforeStage = if (initialImmersive) PlayerPanel.None else initialPanel
+            layout = if (initialImmersive) LyricsLayout.Immersive else if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside
             runCatching { focus.requestFocus() }
         } else {
             panel = PlayerPanel.None
@@ -292,16 +305,60 @@ fun FullPlayer(
         outputOpen = false
     }
 
+    fun toggleStage() {
+        menuOpen = false
+        if (layout == LyricsLayout.Immersive && panel == PlayerPanel.Lyrics) {
+            layout = LyricsLayout.Beside
+            panel = beforeStage
+        } else {
+            beforeStage = panel
+            layout = LyricsLayout.Immersive
+            panel = PlayerPanel.Lyrics
+            outputOpen = false
+        }
+    }
+
     BenchAction("player output") { outputOpen = !outputOpen }
     BenchAction("player more") { menuOpen = !menuOpen }
     BenchAction("player lyrics") { toggle(PlayerPanel.Lyrics) }
     BenchAction("player queue") { toggle(PlayerPanel.Queue) }
     BenchAction("player artist") { toggle(PlayerPanel.Artist) }
-    BenchAction("player immersive") { toggleLayout(LyricsLayout.Immersive) }
+    BenchAction("player immersive") { toggleStage() }
 
     fun nudge(deltaMs: Long) {
         LyricsSync.nudge(song.id, deltaMs)
         syncShownAt = System.nanoTime()
+    }
+
+    val command by rememberUpdatedState { command: Command ->
+        when (command) {
+            Command.OpenPlayer -> onClose()
+            Command.OpenLyrics -> if (videoMode) return@rememberUpdatedState false else toggle(PlayerPanel.Lyrics)
+            Command.OpenStage -> if (videoMode) return@rememberUpdatedState true else toggleStage()
+            Command.OpenQueue -> if (videoMode) return@rememberUpdatedState true else toggle(PlayerPanel.Queue)
+            Command.Artist -> toggle(PlayerPanel.Artist)
+            Command.FullLyrics -> toggleLayout(LyricsLayout.Full)
+            Command.LyricsEarlier -> nudge(100)
+            Command.LyricsLater -> nudge(-100)
+            Command.LyricsReset -> {
+                LyricsSync.reset(song.id)
+                syncShownAt = System.nanoTime()
+            }
+            else -> return@rememberUpdatedState videoMode && VideoKeys.run(command, player)
+        }
+        true
+    }
+    DisposableEffect(active, videoMode) {
+        if (active) {
+            AppShortcuts.player = { command(it) }
+            AppShortcuts.watching = videoMode
+        }
+        onDispose {
+            if (active) {
+                AppShortcuts.player = null
+                AppShortcuts.watching = false
+            }
+        }
     }
 
     val latestDrag by rememberUpdatedState(onDrag)
@@ -329,27 +386,13 @@ fun FullPlayer(
                         when {
                             menuOpen -> menuOpen = false
                             outputOpen -> outputOpen = false
+                            layout == LyricsLayout.Immersive && panel == PlayerPanel.Lyrics -> toggleStage()
                             layout != LyricsLayout.Beside && panel == PlayerPanel.Lyrics -> layout = LyricsLayout.Beside
                             panel != PlayerPanel.None -> panel = PlayerPanel.None
                             else -> onClose()
                         }
                         true
                     }
-                    Key.Spacebar -> { player.togglePlayPause(); true }
-                    Key.L -> { toggle(PlayerPanel.Lyrics); true }
-                    Key.Q -> { toggle(PlayerPanel.Queue); true }
-                    Key.A -> { toggle(PlayerPanel.Artist); true }
-                    Key.F -> { toggleLayout(LyricsLayout.Full); true }
-                    Key.I -> { toggleLayout(LyricsLayout.Immersive); true }
-                    Key.LeftBracket -> { nudge(100); true }
-                    Key.RightBracket -> { nudge(-100); true }
-                    Key.Backslash -> {
-                        LyricsSync.reset(song.id)
-                        syncShownAt = System.nanoTime()
-                        true
-                    }
-                    Key.DirectionRight -> { player.seekBy(AppSettings.current.seekStepSeconds.toDouble()); true }
-                    Key.DirectionLeft -> { player.seekBy(-AppSettings.current.seekStepSeconds.toDouble()); true }
                     else -> false
                 }
             }
@@ -388,11 +431,9 @@ fun FullPlayer(
             }
 
             if (videoMode) {
-                // Watching takes the whole player: the picture, and the chrome that floats over it.
-                Column(Modifier.fillMaxSize().padding(top = bar)) {
-                    VideoTopBar(onClose, { player.setVideoMode(false) }, dismissGesture.reveal(0.35f, (-10).dp))
-                    VideoStage(state, player, Modifier.weight(1f).fillMaxWidth())
-                }
+                // Watching takes the whole player: the picture, and the controls that float over it.
+                val filled = LocalWindowState.current?.placement == WindowPlacement.Fullscreen
+                VideoStage(state, player, Modifier.fillMaxSize().padding(top = if (filled) 0.dp else bar))
             } else {
                 val videoAvailable by player.videoAvailable.collectAsState()
                 AnimatedContent(
@@ -425,10 +466,8 @@ fun FullPlayer(
                             offsetMs = lyricOffset,
                             metrics = metrics,
                             onPlain = { layout = LyricsLayout.Beside },
-                            onExit = {
-                                layout = LyricsLayout.Beside
-                                panel = PlayerPanel.None
-                            },
+                            onPlayPause = player::togglePlayPause,
+                            onExit = ::toggleStage,
                         )
                         LyricsLayout.Beside -> PlayerStage(
                             state = state,
@@ -449,7 +488,7 @@ fun FullPlayer(
                             onToggle = ::toggle,
                             onMore = { menuOpen = true },
                             onFullLyrics = { toggleLayout(LyricsLayout.Full) },
-                            onImmersive = { toggleLayout(LyricsLayout.Immersive) },
+                            onImmersive = ::toggleStage,
                             // Only for a song YouTube actually has a video of.
                             onVideo = if (videoAvailable) ({ player.setVideoMode(true) }) else null,
                             onClose = onClose,
@@ -461,7 +500,7 @@ fun FullPlayer(
             }
         }
 
-        PlayerMenu(song, state, player, expanded = menuOpen, onDismiss = { menuOpen = false })
+        PlayerMenu(song, state, player, expanded = menuOpen, onDismiss = { menuOpen = false }, onImmersive = ::toggleStage)
         AnimatedVisibility(
             visible = syncShownAt > 0L,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp + LocalTitleBarHeight.current),
@@ -599,15 +638,6 @@ private fun PlayerBackground(thumbnail: String, colors: List<Color>, settings: S
     }
     if (style == "GLOW" || style == "GRADIENT") AmbientGlow(colors, Modifier.fillMaxSize(), intensity = if (style == "GLOW") 1.3f else 0.6f, paused = paused)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.5f)))))
-}
-
-/** Over a video: fold the player away, or go back to the cover. The rest of the chrome is on the picture itself. */
-@Composable
-private fun VideoTopBar(onClose: () -> Unit, onLeave: () -> Unit, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().height(46.dp).padding(horizontal = 28.dp)) {
-        PlayerCircleButton(TransportIcons.Collapse, "Close player", active = false, modifier = Modifier.align(Alignment.CenterStart), onClick = onClose)
-        PlayerCircleButton(NavIcons.Image, "Back to the artwork", active = true, modifier = Modifier.align(Alignment.CenterEnd), onClick = onLeave)
-    }
 }
 
 /** What went wrong, with the stream log one click away for a report. */
@@ -775,7 +805,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
 
 /**
  * The line under the scrubber, as the reference design writes it: a glyph and a word in the scrubber's own
- * grey, no chip, no outline box. Lossless and Spatial Audio appear side by side when active.
+ * grey, Lossless on a small plate of its own. Lossless and Spatial Audio appear side by side when active.
  * Clicking it opens what the audio engine measures, and the choice of where the song plays from.
  */
 @Composable
@@ -785,19 +815,21 @@ private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Se
     val immersive = state.immersive
     val ink = Color.White.copy(alpha = 0.6f)
     var showQualityInfo by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val over by interaction.collectIsHoveredAsState()
 
     Box {
     AudioInfoMenu(state, player, showQualityInfo, onDismiss = { showQualityInfo = false })
     Row(
         Modifier
             .clip(RoundedCornerShape(6.dp))
-            .clickable(remember { MutableInteractionSource() }, indication = null) { showQualityInfo = !showQualityInfo }
+            .hoverable(interaction)
+            .clickable(interaction, indication = null) { showQualityInfo = !showQualityInfo }
             .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // The Android player's badge: its glyph, its type, its light sweeping the words.
-        if (state.isLossless) LosslessQualityBadge(hiRes = state.isHiRes, ink = Color.White, playing = state.isPlaying)
+        if (state.isLossless) LosslessQualityBadge(hiRes = state.isHiRes, lit = over || showQualityInfo)
 
         if (immersive != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1199,7 +1231,7 @@ private fun QueueRow(song: SongItem, current: Boolean, past: Boolean, playing: B
 
 /** The player's ⋯: the song's menu, with the sleep timer, spatial audio, sound and speed opening in place. */
 @Composable
-internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlayer, expanded: Boolean, onDismiss: () -> Unit) {
+internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlayer, expanded: Boolean, onDismiss: () -> Unit, onImmersive: (() -> Unit)? = null) {
     val settings = LocalSettings.current
     val sleepAt by player.sleepTimerEndsAt.collectAsState()
     val sleepAtEndOfSong by player.sleepAtEndOfSong.collectAsState()
@@ -1224,6 +1256,12 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
         OptionsHeader(favorite) {
             DesktopPrefs.toggleFavorite(song)
             onDismiss()
+        }
+        if (onImmersive != null) {
+            OptionsMenuRow("Immersive Lyrics", NavIcons.Sparkles) {
+                onDismiss()
+                onImmersive()
+            }
         }
         // Only offered when YouTube actually has a video of this — an official video, a live take.
         val videoAvailable by player.videoAvailable.collectAsState()

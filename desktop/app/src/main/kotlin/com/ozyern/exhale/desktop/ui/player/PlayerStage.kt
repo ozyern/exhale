@@ -41,6 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.ozyern.exhale.desktop.ui.Command
+import com.ozyern.exhale.desktop.ui.KeyMap
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -226,13 +228,11 @@ internal fun PlayerStage(
             Spacer(Modifier.weight(1f))
             if (panel == PlayerPanel.Lyrics) {
                 Row(Modifier.graphicsLayer { alpha = ((motion.open - 0.5f) * 2f).coerceIn(0f, 1f) }) {
-                    StageButton(NavIcons.TextFields, "Immersive lyrics", button, onClick = onImmersive)
-                    Spacer(Modifier.width(10.dp))
                     StageButton(NavIcons.Fullscreen, "Full-screen lyrics", button, onClick = onFullLyrics)
                     Spacer(Modifier.width(10.dp))
                 }
             }
-            PanelSwitch(panel, button, onToggle)
+            PanelSwitch(panel, button, onToggle, onImmersive)
         }
         SoundOutputPopup(player, state, metrics, outputOpen)
     }
@@ -553,15 +553,18 @@ internal fun StageButton(icon: ImageVector, description: String, side: Dp, activ
     }
 }
 
-/** Lyrics, Up Next and the artist in one capsule of glass; the open one is a white disc with its glyph dark in it. */
+/** Lyrics, the immersive stage, Up Next and the artist in one capsule of glass; the open one is a white disc with its glyph dark in it. */
 @Composable
-private fun PanelSwitch(panel: PlayerPanel, height: Dp, onToggle: (PlayerPanel) -> Unit) {
+private fun PanelSwitch(panel: PlayerPanel, height: Dp, onToggle: (PlayerPanel) -> Unit, onImmersive: () -> Unit) {
     val pitch = height * 0.86f
     Row(
         Modifier.height(height).pageGlass(CircleShape, tintAlpha = 0.12f).clip(CircleShape).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = height * 0.08f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PanelSegment(TransportIcons.Lyrics, TransportIcons.LyricsFilled, "Lyrics", panel == PlayerPanel.Lyrics, pitch, height) { onToggle(PlayerPanel.Lyrics) }
+        StageHint("Immersive Lyrics" + (KeyMap.hint(Command.OpenStage)?.let { " ($it)" } ?: "")) {
+            PanelSegment(NavIcons.Sparkles, NavIcons.Sparkles, "Immersive Lyrics", false, pitch, height, onImmersive)
+        }
         PanelSegment(TransportIcons.Queue, TransportIcons.Queue, "Up Next", panel == PlayerPanel.Queue, pitch, height) { onToggle(PlayerPanel.Queue) }
         PanelSegment(TransportIcons.Artist, TransportIcons.Artist, "Artist", panel == PlayerPanel.Artist, pitch, height) { onToggle(PlayerPanel.Artist) }
     }

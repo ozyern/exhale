@@ -19,51 +19,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.ozyern.exhale.desktop.data.AppSettings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.desktop.ui.glass.GlassSheet
-
-/** Every key Exhale answers to: the Settings page and the Ctrl+/ sheet both read these. */
-internal val AnywhereShortcuts = listOf(
-    "Quick search" to listOf("Ctrl", "K"),
-    "Search page" to listOf("Ctrl", "F"),
-    "Play or pause" to listOf("Space"),
-    "Next / previous song" to listOf("N", "P"),
-    "Seek back / forward" to listOf("←", "→"),
-    "Volume up / down" to listOf("+", "−"),
-    "Mute" to listOf("M"),
-    "Shuffle" to listOf("S"),
-    "Open lyrics" to listOf("L"),
-    "Up next" to listOf("Q"),
-    "Mini player" to listOf("Ctrl", "M"),
-    "Show or hide the sidebar" to listOf("Ctrl", "Alt", "S"),
-    "Full screen window" to listOf("F11"),
-    "This list" to listOf("Ctrl", "/"),
-)
-
-internal val PlayerShortcuts = listOf(
-    "Play or pause" to listOf("Space"),
-    "Seek back / forward" to listOf("←", "→"),
-    "Lyrics" to listOf("L"),
-    "Full-screen lyrics" to listOf("F"),
-    "Up next" to listOf("Q"),
-    "Lyrics earlier / later" to listOf("[", "]"),
-    "Reset this song's lyric timing" to listOf("\\"),
-    "Close" to listOf("Esc"),
-)
 
 @Composable
 internal fun Keycap(label: String) {
@@ -88,27 +61,32 @@ internal fun ShortcutsSheet(open: Boolean, onDismiss: () -> Unit) = GlassSheet(
     width = 760.dp,
     onDismiss = onDismiss,
     onKey = { event ->
-        (event.isCtrlPressed && event.key == Key.Slash).also { if (it && event.type == KeyEventType.KeyDown) onDismiss() }
+        (Chord.of(event) in KeyMap.keys(Command.ShowKeys)).also { if (it && event.type == KeyEventType.KeyDown) onDismiss() }
     },
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 26.dp)) {
         Text("Keyboard shortcuts", fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 14.dp))
+        val settings by AppSettings.state.collectAsState()
+        val groups = remember(settings.keyMap) { KeyScope.entries.associateWith { scope -> Command.entries.filter { it.scope == scope && KeyMap.keys(it).isNotEmpty() } } }
+        val anywhere = groups.getValue(KeyScope.Anywhere)
         Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-            Keys("Anywhere", AnywhereShortcuts, Modifier.weight(1f))
-            Keys("In the player", PlayerShortcuts, Modifier.weight(1f))
+            Column(Modifier.weight(1f)) { Keys(KeyScope.Anywhere.title, anywhere.take(19)) }
+            Column(Modifier.weight(1f)) {
+                Keys("", anywhere.drop(19))
+                Keys(KeyScope.Player.title, groups.getValue(KeyScope.Player))
+                Keys(KeyScope.Video.title, groups.getValue(KeyScope.Video))
+            }
         }
     }
 }
 
 @Composable
-private fun Keys(title: String, keys: List<Pair<String, List<String>>>, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = OptionsMenuStyle.SecondaryLabel, modifier = Modifier.padding(bottom = 4.dp))
-        keys.forEach { (action, caps) ->
-            Row(Modifier.fillMaxWidth().height(33.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(action, style = LocalTextStyle.current.merge(OptionsMenuStyle.RowText), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { caps.forEach { Keycap(it) } }
-            }
+private fun Keys(title: String, commands: List<Command>) {
+    if (title.isNotEmpty()) Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = OptionsMenuStyle.SecondaryLabel, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)) else Box(Modifier.height(30.dp))
+    commands.forEach { command ->
+        Row(Modifier.fillMaxWidth().height(31.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(command.label, style = LocalTextStyle.current.merge(OptionsMenuStyle.RowText), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { KeyMap.keys(command).first().caps.forEach { Keycap(it) } }
         }
     }
 }

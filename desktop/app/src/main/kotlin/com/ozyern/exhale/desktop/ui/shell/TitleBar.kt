@@ -6,6 +6,8 @@
 package com.ozyern.exhale.desktop.ui.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -79,6 +81,9 @@ object ChromeNav {
 
     /** A light page under the caption (first-run setup in light mode): dark glyphs, no shade. */
     var lightCaption by mutableStateOf(false)
+
+    /** Nothing but the immersive stage on screen: the caption fades until the pointer comes up to it. */
+    var quiet by mutableStateOf(false)
 }
 
 /**
@@ -151,10 +156,16 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
         windowState.isMinimized = true
     }
 
+    val near = remember { MutableInteractionSource() }
+    val beside by near.collectIsHoveredAsState()
+    val presence by animateFloatAsState(if (ChromeNav.quiet && !beside) 0f else 1f, tween(280), label = "caption_presence")
+
     Box(
         Modifier
             .fillMaxWidth()
             .height(TitleBarHeight)
+            .hoverable(near)
+            .graphicsLayer { alpha = presence }
             // The shade that keeps the caption glyphs legible stops at the sidebar, whose glass needs none.
             .drawBehind {
                 if (ChromeNav.lightCaption) return@drawBehind

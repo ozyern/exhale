@@ -55,7 +55,7 @@ internal class WordTunnel(val words: List<StageWord>) {
     }
 
     companion object {
-        private const val Lead = 130L
+        internal const val Lead = 130L
         private const val Travel = 330L
         private const val FirstCjk = 0x3040
 
@@ -72,8 +72,9 @@ internal class WordTunnel(val words: List<StageWord>) {
                     val next = lead.getOrNull(i + 1)
                     val unspaced = next != null && next.text.first().code >= FirstCjk && piece.text.last().code >= FirstCjk
                     if (next != null && !piece.text.last().isWhitespace() && !unspaced) return@forEachIndexed
-                    val word = text.toString().trim()
+                    val word = text.toString().trim().trim('(', ')', '[', ']').trim()
                     text.clear()
+                    if (word.isEmpty()) return@forEachIndexed
                     // Some sources overlap a line's last word with the next line's first.
                     val at = maxOf(start, (out.lastOrNull()?.startMs ?: -1L) + 60L)
                     out += StageWord(word, at, maxOf(piece.endMs, at + 60L), if (out.size % 2 == 0) -1 else 1, row % 3 == 2, WordPictures.of(word))
@@ -100,23 +101,28 @@ internal object WordPictures {
     private val sun by lazy { fillIcon("Word.Sun", "M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79 1.42,-1.41zM4,10.5L1,10.5v2h3v-2zM13,0.55h-2L11,3.5h2L13,0.55zM20.45,4.46l-1.41,-1.41 -1.79,1.79 1.41,1.41 1.79,-1.79zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79 -1.4,1.4zM20,10.5v2h3v-2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM11,22.45h2L13,19.5h-2v2.95zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41 -1.79,1.8z") }
     private val mind by lazy { fillIcon("Word.Mind", "M13,3C9.25,3 6.2,5.94 6.02,9.64L4.1,12.2C3.85,12.53 4.09,13 4.5,13H6v3c0,1.1 0.9,2 2,2h1v3h7v-4.68c2.36,-1.12 4,-3.53 4,-6.32C20,6.13 16.87,3 13,3z") }
 
+    private val clock by lazy { fillIcon("Word.Clock", "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM16.2,16.2L11,13V7h1.5v5.2l4.5,2.7 -0.8,1.3z") }
+    private val dress by lazy { fillIcon("Word.Dress", "M8,2h1.8c0.1,1.6 0.9,2.6 2.2,2.6s2.1,-1 2.2,-2.6H16v4.6L14.6,10 20,20.2c-2.3,1.2 -5,1.8 -8,1.8s-5.7,-0.6 -8,-1.8L9.4,10 8,6.6z") }
+
     private val pictures: Map<String, () -> ImageVector> = buildMap {
         fun put(picture: () -> ImageVector, vararg words: String) = words.forEach { put(it, picture) }
-        put({ trophy }, "won", "win", "wins", "winner", "winning", "champion", "champions", "trophy")
-        put({ moon }, "night", "nights", "tonight", "midnight", "moon", "moonlight", "goodnight")
-        put({ heart }, "love", "loves", "loved", "lover", "heart", "hearts", "amor")
+        put({ trophy }, "won", "win", "wins", "winner", "winning", "champion", "champions", "trophy", "crown")
+        put({ dress }, "dress", "dresses", "gown")
+        put({ mind }, "think", "thinks", "thinking", "thinkin", "thought", "mind", "brain", "dream", "dreams", "dreaming", "dreamin")
+        put({ up }, "up", "high", "higher", "rise", "rising", "sky")
+        put({ down }, "down", "fall", "falls", "falling", "fallin", "low", "lower")
         put({ house }, "home", "house")
-        put({ up }, "up", "rise", "higher")
-        put({ down }, "down", "fall", "falling", "lower")
-        put({ flame }, "fire", "burn", "burning", "flame", "flames")
+        put({ moon }, "night", "nights", "tonight", "midnight", "moon", "moonlight", "goodnight")
+        put({ heart }, "love", "loves", "loved", "lover", "lovin", "loving", "heart", "hearts", "amor")
+        put({ flame }, "fire", "burn", "burns", "burning", "burnin", "flame", "flames")
+        put({ clock }, "time", "times", "clock", "wait", "waiting", "waitin")
+        put({ NavIcons.Sparkles }, "star", "stars", "starboy", "superstar", "shine", "shining", "shinin", "light", "lights")
+        put({ eye }, "eye", "eyes", "look", "looking", "lookin", "see", "watch", "watching")
+        put({ NavIcons.MusicNote }, "music", "song", "songs", "melody", "dance", "dancing", "dancin", "sing", "singing")
+        put({ drop }, "rain", "cry", "crying", "cryin", "tear", "tears", "water")
         put({ bolt }, "lightning", "thunder", "electric")
-        put({ eye }, "eye", "eyes", "see", "watch", "watching")
-        put({ drop }, "rain", "tears", "water", "crying")
         put({ car }, "car", "drive", "driving", "ride")
         put({ sun }, "sun", "sunlight", "sunshine", "morning", "summer")
-        put({ mind }, "think", "thinking", "thinkin", "mind", "brain")
-        put({ NavIcons.Star }, "star", "stars", "starboy", "superstar")
-        put({ NavIcons.MusicNote }, "song", "songs", "music", "melody", "sing", "singing")
     }
 
     fun of(word: String): ImageVector? = pictures[word.lowercase().trim { !it.isLetter() }]?.invoke()

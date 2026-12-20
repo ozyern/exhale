@@ -7,7 +7,6 @@ package com.ozyern.exhale.desktop.ui.pages
 
 import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
-import com.ozyern.exhale.desktop.ui.player.LosslessWaveformIcon
 import com.ozyern.exhale.desktop.player.LosslessLibrary
 
 import androidx.compose.animation.animateColorAsState
@@ -779,22 +778,16 @@ private fun CollectionInfo(
                 Modifier.stage(0.16f, progress),
             )
         }
-        // Only what's true of this one: the kind when it isn't an album, the year, and Lossless when
-        // a lossless source is set up to play it from.
+        // Only what's true of this one: the kind when it isn't an album, and the year.
         val meta = buildList {
             if (header.kind != "Album" && header.kind != "Playlist") add(header.kind)
             addAll(header.facts)
-            if (LosslessLibrary.isConfigured && header.kind != "Playlist") add("Lossless")
         }
         if (meta.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.stage(0.24f, progress)) {
                 meta.forEachIndexed { i, fact ->
                     if (i > 0) Text(" · ", fontSize = 11.5.sp, color = grey)
-                    if (fact == "Lossless") {
-                        LosslessWaveformIcon(tint = grey, modifier = Modifier.size(width = 15.dp, height = 8.dp))
-                        Spacer(Modifier.width(3.dp))
-                    }
                     Text(fact, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = grey, maxLines = 1)
                 }
             }

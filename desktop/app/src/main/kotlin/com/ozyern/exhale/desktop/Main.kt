@@ -101,7 +101,9 @@ fun main(args: Array<String>) {
     if (System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
     // On a laptop with two GPUs, the integrated one: a music app has no business waking the graphics card.
     // `-Dskiko.directx.gpu.priority=discrete` asks for the fast one instead.
-    if (System.getProperty("skiko.directx.gpu.priority") == null) System.setProperty("skiko.directx.gpu.priority", "integrated")
+    if (System.getProperty("skiko.directx.gpu.priority") == null) {
+        System.setProperty("skiko.directx.gpu.priority", if (com.ozyern.exhale.desktop.data.DesktopPrefs.raw("prefer_integrated") == "false") "discrete" else "integrated")
+    }
     // Java's own drawing has a Direct3D pipeline too, started with the first window on whichever card the
     // display hangs off. Skia draws everything here, so it only cost start-up time and woke that card.
     if (System.getProperty("sun.java2d.d3d") == null) System.setProperty("sun.java2d.d3d", "false")
@@ -301,6 +303,7 @@ fun main(args: Array<String>) {
             com.ozyern.exhale.desktop.ui.BenchAction("maximize") { WindowChrome.sysCommand(window, WindowChrome.ScMaximize) }
             com.ozyern.exhale.desktop.ui.BenchAction("restore") { WindowChrome.sysCommand(window, WindowChrome.ScRestore) }
             val away = remember { com.ozyern.exhale.desktop.ui.WindowAway { !windowVisible || windowState.isMinimized } }
+            MemoryShed.WhileAway(!windowVisible || windowState.isMinimized)
             CompositionLocalProvider(
                 LocalWindowState provides windowState,
                 LocalTitleBarHeight provides TitleBarHeight,

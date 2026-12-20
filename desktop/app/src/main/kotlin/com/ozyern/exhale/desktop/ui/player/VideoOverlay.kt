@@ -5,8 +5,6 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,10 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -31,13 +27,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -46,64 +40,42 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberDialogState
-import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.lyrics.Lyrics
 import com.ozyern.exhale.desktop.lyrics.LyricsParser
-import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.ui.LoadingRing
-import com.ozyern.exhale.desktop.ui.LocalWindowState
-import com.ozyern.exhale.desktop.ui.Motion
 import com.ozyern.exhale.desktop.ui.NavIcons
-import com.ozyern.exhale.desktop.ui.TransportIcons
-import com.ozyern.exhale.desktop.ui.formatTime
 import com.ozyern.exhale.desktop.ui.glass.GlassHost
-import com.ozyern.exhale.desktop.ui.glass.glassPlate
-import com.ozyern.exhale.desktop.ui.rememberPosition
 import kotlinx.coroutines.delay
 import java.awt.Cursor
 import java.awt.Point
@@ -111,6 +83,20 @@ import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
+
+/** The whole player around a picture at [surface] on the screen, in the same units. */
+private fun stageAround(surface: Rectangle): Rectangle {
+    val picture = VideoSlot.rect.value ?: return surface
+    val stage = VideoSlot.stage.value ?: return surface
+    if (picture.width <= 0) return surface
+    val unit = surface.width / picture.width.toDouble()
+    return Rectangle(
+        (surface.x - (picture.left - stage.left) * unit).roundToInt(),
+        (surface.y - (picture.top - stage.top) * unit).roundToInt(),
+        (stage.width * unit).roundToInt(),
+        (stage.height * unit).roundToInt(),
+    )
+}
 
 /**
  * The controls, in a window of their own.
@@ -124,7 +110,8 @@ import kotlin.math.roundToInt
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun VideoControlsOverlay(bounds: State<Rectangle?>, state: PlayerState, player: DesktopPlayer) {
+fun VideoControlsOverlay(surface: State<Rectangle?>, state: PlayerState, player: DesktopPlayer, onClose: () -> Unit) {
+    val bounds = remember { derivedStateOf { surface.value?.let(::stageAround) } }
     // Only whether there is a surface is read here. Where it is changes as often as the window moves,
     // and reading that here would recompose the whole overlay every time it did.
     val ready = remember { derivedStateOf { bounds.value.let { it != null && it.width >= 80 && it.height >= 60 } } }
@@ -172,329 +159,15 @@ fun VideoControlsOverlay(bounds: State<Rectangle?>, state: PlayerState, player: 
         }
 
         GlassHost(solid = true) {
-        var lastMoved by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        val chromeInteraction = remember { MutableInteractionSource() }
-        val overChrome by chromeInteraction.collectIsHoveredAsState()
-        var qualityOpen by remember { mutableStateOf(false) }
-        var pillBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-
-        // A clock only while there's something to count down to.
-        LaunchedEffect(lastMoved, overChrome, qualityOpen, state.isPlaying) {
-            while (true) {
-                now = System.currentTimeMillis()
-                if (now - lastMoved > 2_800 && !overChrome && !qualityOpen && state.isPlaying) break
-                delay(250)
-            }
-        }
-        val shown = overChrome || qualityOpen || !state.isPlaying || now - lastMoved <= 2_800
-        val position by player.rememberPosition()
-        var captions by remember { mutableStateOf(true) }
-        var menuOpen by remember { mutableStateOf(false) }
-
-        // The same lookup the lyrics page makes, and the same cache answers it — so this costs a hit
-        // rather than a second search.
-        val lyrics by produceState<Lyrics?>(null, song.id, state.durationSeconds > 0) {
-            LyricsRepository.updates(song, state.durationSeconds.toInt()).collect { value = it }
-        }
-
-        // The pointer goes with the chrome. A cursor sitting on a picture nobody is touching is the
-        // one piece of furniture every video player knows to clear away.
-        LaunchedEffect(shown) {
-            window.cursor = if (shown) Cursor.getDefaultCursor() else BlankCursor
-        }
-
-        Box(
-            Modifier
-                .fillMaxSize()
-                .onPointerEvent(PointerEventType.Move) { lastMoved = System.currentTimeMillis() }
-                .onPointerEvent(PointerEventType.Enter) { lastMoved = System.currentTimeMillis() }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            lastMoved = System.currentTimeMillis()
-                            player.togglePlayPause()
-                        },
-                    )
-                },
-        ) {
-            // The picture's own name, over a scrim that only exists where the words are.
-            AnimatedVisibility(
-                visible = shown,
-                enter = fadeIn(tween(200)) + slideInVertically(spring(Motion.AquamorphicDamping, Motion.AquamorphicStiffness)) { -it / 2 },
-                exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it / 2 },
-                modifier = Modifier.align(Alignment.TopCenter),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)))
-                        .padding(start = 22.dp, end = 18.dp, top = 16.dp, bottom = 34.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            song.title,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = LocalTextStyle.current.copy(
-                                shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 6f),
-                            ),
-                        )
-                        val artist = song.artists.joinToString { it.name }
-                        if (artist.isNotBlank()) {
-                            Text(
-                                artist,
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Sung words over the picture, the way subtitles sit: they stay when the chrome leaves,
-            // and step out of its way when it comes back.
-            val captionLift by animateDpAsState(
-                if (shown) 150.dp else 42.dp,
-                spring(Motion.AquamorphicDamping, Motion.AquamorphicStiffness),
-                label = "caption_lift",
-            )
-            if (captions) {
-                VideoCaptions(
-                    lyrics = lyrics,
-                    positionMs = (position * 1000).toLong(),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = captionLift, start = 40.dp, end = 40.dp),
-                )
-            }
-
-            AnimatedVisibility(
-                visible = shown,
-                enter = fadeIn(tween(200)) + slideInVertically(spring(Motion.AquamorphicDamping, Motion.AquamorphicStiffness)) { it / 2 },
-                exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { it / 2 },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                OverlayBar(
-                    state = state,
-                    player = player,
-                    hover = chromeInteraction,
-                    captions = captions,
-                    hasLyrics = lyrics is Lyrics.Synced,
-                    onCaptions = { captions = !captions },
-                    onMore = { menuOpen = true },
-                    qualityOpen = qualityOpen,
-                    onQuality = { qualityOpen = !qualityOpen },
-                    onPillBounds = { pillBounds = it },
-                ) { lastMoved = System.currentTimeMillis() }
-            }
-
-            // Quality, in this window for the same reason as the menu: a popup would be drawn behind the picture.
-            if (qualityOpen) {
-                var sheetSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-                val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { qualityOpen = false } }) {
-                    Box(
-                        Modifier
-                            .onSizeChanged { sheetSize = it }
-                            .offset {
-                                // Sitting on the pill it belongs to: its right edge on the pill's, a gap above it,
-                                // and never further out than the window.
-                                val pill = pillBounds
-                                val x = ((pill?.right ?: 0f) - sheetSize.width).roundToInt()
-                                val y = ((pill?.top ?: 0f) - sheetSize.height - gap).roundToInt()
-                                IntOffset(x.coerceAtLeast(12), y.coerceAtLeast(12))
-                            }
-                            // Until it has been measured and placed it would flash in the corner.
-                            .graphicsLayer { alpha = if (sheetSize == androidx.compose.ui.unit.IntSize.Zero || pillBounds == null) 0f else 1f }
-                            .pointerInput(Unit) { detectTapGestures { } },
-                    ) {
-                        QualitySheet(state.streamInfo, player, onDismiss = { qualityOpen = false })
-                    }
-                }
-            }
-
-            PlayerMenu(song, state, player, expanded = menuOpen, onDismiss = { menuOpen = false })
-        }
+            VideoControls(state, song, player, onClose) { shown -> window.cursor = if (shown) Cursor.getDefaultCursor() else BlankCursor }
         }
     }
-}
-
-@Composable
-private fun OverlayBar(
-    state: PlayerState,
-    player: DesktopPlayer,
-    hover: MutableInteractionSource,
-    captions: Boolean,
-    hasLyrics: Boolean,
-    onCaptions: () -> Unit,
-    onMore: () -> Unit,
-    qualityOpen: Boolean,
-    onQuality: () -> Unit,
-    onPillBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
-    onTouched: () -> Unit,
-) {
-    val position by player.rememberPosition()
-    val buffered by player.buffered.collectAsState()
-    val duration = state.durationSeconds.coerceAtLeast(0.0)
-    val progress = if (duration > 0) (position / duration).toFloat().coerceIn(0f, 1f) else 0f
-
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))))
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val shape = RoundedCornerShape(24.dp)
-        Column(
-            Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                // Exhale's own glass: the same gradient, sheen and rim as every other plate in the app,
-                // over a dark base, since a picture underneath is the one thing glass can't refract —
-                // the video is a window of its own and there is nothing of it in this one to sample.
-                .glassPlate(shape, base = Color(0xB3111014))
-                .hoverable(hover)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        ) {
-            // One row, not three: the clock sits either side of the line it belongs to.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OverlayTime(formatTime(position))
-                Spacer(Modifier.width(11.dp))
-                OverlayScrubber(
-                    progress = progress,
-                    buffered = if (duration > 0) (buffered / duration).toFloat().coerceIn(0f, 1f) else 0f,
-                    enabled = duration > 0,
-                    onSeek = {
-                        onTouched()
-                        player.seekTo(it * duration)
-                    },
-                    modifier = Modifier.weight(1f),
-                    preview = { formatTime(it * duration) },
-                )
-                Spacer(Modifier.width(11.dp))
-                OverlayTime(if (duration > 0) "−${formatTime(duration - position)}" else formatTime(0.0))
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // The transport sits in the middle of the bar whatever hangs off either end of it.
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OverlayGlyph(TransportIcons.Previous, "Previous", 18.dp, hover = hover, onClick = player::previous)
-                    Spacer(Modifier.width(17.dp))
-                    OverlayGlyph(TransportIcons.Back10, "Back ten seconds", 21.dp, hover = hover) { player.seekBy(-10.0) }
-                    Spacer(Modifier.width(18.dp))
-                    if (state.isLoading) {
-                        Box(Modifier.size(29.dp), contentAlignment = Alignment.Center) {
-                            LoadingRing(Modifier.size(24.dp), color = Color.White, stroke = 2.dp)
-                        }
-                    } else {
-                        OverlayGlyph(
-                            if (state.isPlaying) TransportIcons.Pause else TransportIcons.Play,
-                            if (state.isPlaying) "Pause" else "Play",
-                            29.dp,
-                            hover = hover,
-                            onClick = player::togglePlayPause,
-                        )
-                    }
-                    Spacer(Modifier.width(18.dp))
-                    OverlayGlyph(TransportIcons.Forward10, "Forward ten seconds", 21.dp, hover = hover) { player.seekBy(10.0) }
-                    Spacer(Modifier.width(17.dp))
-                    OverlayGlyph(TransportIcons.Next, "Next", 18.dp, enabled = state.hasNext, hover = hover, onClick = player::next)
-                }
-                VolumeControl(state, player, hover)
-                Spacer(Modifier.width(10.dp))
-                if (hasLyrics) {
-                    OverlayGlyph(
-                        TransportIcons.Lyrics,
-                        if (captions) "Hide the words" else "Show the words",
-                        18.dp,
-                        lit = captions,
-                        hover = hover,
-                        onClick = onCaptions,
-                    )
-                    Spacer(Modifier.width(9.dp))
-                }
-                state.streamInfo?.let {
-                    QualityPill(it, open = qualityOpen, onBounds = onPillBounds, onClick = onQuality)
-                    Spacer(Modifier.width(10.dp))
-                }
-                // The window itself goes full screen, so the picture gets the display rather than a
-                // rectangle inside a player inside a window.
-                val windowState = LocalWindowState.current
-                if (windowState != null) {
-                    val full = windowState.placement == WindowPlacement.Fullscreen
-                    OverlayGlyph(
-                        if (full) NavIcons.FullscreenExit else NavIcons.Fullscreen,
-                        if (full) "Leave full screen" else "Full screen",
-                        19.dp,
-                        hover = hover,
-                    ) {
-                        windowState.placement = if (full) WindowPlacement.Floating else WindowPlacement.Fullscreen
-                    }
-                    Spacer(Modifier.width(10.dp))
-                }
-                OverlayGlyph(NavIcons.New, "Switch to audio", 18.dp, hover = hover) { player.setVideoMode(false) }
-                Spacer(Modifier.width(10.dp))
-                OverlayGlyph(NavIcons.More, "More", 18.dp, hover = hover, onClick = onMore)
-            }
-        }
-    }
-}
-
-/** A bare white glyph that lifts under the pointer. No plate, no ring. */
-@Composable
-private fun OverlayGlyph(
-    icon: ImageVector,
-    description: String,
-    size: Dp,
-    enabled: Boolean = true,
-    lit: Boolean = false,
-    hover: MutableInteractionSource,
-    onClick: () -> Unit,
-) {
-    val own = remember { MutableInteractionSource() }
-    val hovered by own.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (hovered && enabled) 1.14f else 1f, spring(dampingRatio = 0.5f, stiffness = 820f), label = "overlay_glyph")
-    val alpha by animateFloatAsState(
-        when {
-            !enabled -> 0.32f
-            hovered || lit -> 1f
-            else -> 0.62f
-        },
-        tween(140),
-        label = "overlay_glyph_alpha",
-    )
-    Icon(
-        icon,
-        contentDescription = description,
-        tint = Color.White.copy(alpha = alpha),
-        modifier = Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .hoverable(own)
-            .hoverable(hover)
-            .clickable(interactionSource = own, indication = null, enabled = enabled, onClick = onClick),
-    )
 }
 
 /** A hairline until the pointer nears it, then it thickens and grows a knob. Seeks on release. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun OverlayScrubber(
+internal fun OverlayScrubber(
     progress: Float,
     enabled: Boolean,
     /** Only the timeline has one; the volume slider leaves it at nothing. */
@@ -502,10 +175,16 @@ private fun OverlayScrubber(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     preview: ((Float) -> String)? = null,
+    /** Where the song is at its best, as a mark on the line. */
+    mark: Float? = null,
+    onScrub: (Boolean) -> Unit = {},
+    /** Follows the pointer as it drags, rather than waiting for it to let go. */
+    live: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
     var width by remember { mutableIntStateOf(1) }
     var dragging by remember { mutableStateOf(false) }
     var held by remember { mutableFloatStateOf(0f) }
@@ -527,17 +206,23 @@ private fun OverlayScrubber(
                 detectDragGestures(
                     onDragStart = { start ->
                         dragging = true
+                        scrub(true)
                         held = (start.x / width).coerceIn(0f, 1f)
                     },
                     onDrag = { change, _ ->
                         change.consume()
                         held = (change.position.x / width).coerceIn(0f, 1f)
+                        if (live) seek(held)
                     },
                     onDragEnd = {
                         dragging = false
+                        scrub(false)
                         seek(held)
                     },
-                    onDragCancel = { dragging = false },
+                    onDragCancel = {
+                        dragging = false
+                        scrub(false)
+                    },
                 )
             }
             .pointerInput(enabled) {
@@ -554,6 +239,9 @@ private fun OverlayScrubber(
             Box(Modifier.fillMaxWidth(reached).height(thickness).clip(CircleShape).background(Color.White.copy(alpha = 0.34f)))
         }
         Box(Modifier.fillMaxWidth(shown).height(thickness).clip(CircleShape).background(Color.White))
+        if (mark != null) {
+            Box(Modifier.graphicsLayer { translationX = width * mark - 2.5.dp.toPx() }.size(5.dp, thickness + 4.dp).clip(CircleShape).background(Color(0xFFFFD60A)))
+        }
         if (knob > 0.dp) {
             Box(
                 Modifier
@@ -581,20 +269,8 @@ private fun OverlayScrubber(
     }
 }
 
-@Composable
-private fun OverlayTime(text: String) {
-    Text(
-        text,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        color = Color.White.copy(alpha = 0.62f),
-        maxLines = 1,
-    )
-}
-
-
 /** A cursor with nothing in it, for when the chrome has gone and the picture should be alone. */
-private val BlankCursor: Cursor by lazy {
+internal val BlankCursor: Cursor by lazy {
     Toolkit.getDefaultToolkit().createCustomCursor(
         BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB),
         Point(0, 0),
@@ -611,7 +287,7 @@ private val BlankCursor: Cursor by lazy {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VideoCaptions(lyrics: Lyrics?, positionMs: Long, modifier: Modifier = Modifier) {
+internal fun VideoCaptions(lyrics: Lyrics?, positionMs: Long, modifier: Modifier = Modifier) {
     val synced = lyrics as? Lyrics.Synced ?: return
     val index = LyricsParser.currentIndex(synced.lines, positionMs)
     val line = synced.lines.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: return
@@ -663,42 +339,7 @@ private fun VideoCaptions(lyrics: Lyrics?, positionMs: Long, modifier: Modifier 
     }
 }
 
-/** What is playing, as a pill on the bar: "1080p" with a tag for anything sharper than SD. Opens [QualitySheet]. */
-@Composable
-private fun QualityPill(streamInfo: String, open: Boolean, onBounds: (androidx.compose.ui.geometry.Rect) -> Unit, onClick: () -> Unit) {
-    val label = streamInfo.substringAfter("Video · ", streamInfo)
-    val height = label.filter { it.isDigit() }.toIntOrNull()
-    Row(
-        Modifier
-            .onGloballyPositioned { onBounds(it.boundsInWindow()) }
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color.White.copy(alpha = if (open) 0.24f else 0.12f))
-            .clickable(onClick = onClick)
-            .padding(start = 9.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-        heightTag(height)?.let { tag ->
-            Spacer(Modifier.width(5.dp))
-            Text(
-                tag,
-                fontSize = 8.5.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 0.4.sp,
-                color = Color.Black.copy(alpha = 0.85f),
-                modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.85f)).padding(horizontal = 3.dp, vertical = 1.dp),
-            )
-        }
-        Icon(
-            TransportIcons.Collapse,
-            contentDescription = "Change quality",
-            tint = Color.White.copy(alpha = if (open) 1f else 0.6f),
-            modifier = Modifier.padding(start = 3.dp).size(13.dp).graphicsLayer { rotationZ = if (open) 0f else 180f },
-        )
-    }
-}
-
-private fun heightTag(height: Int?): String? = when {
+internal fun heightTag(height: Int?): String? = when {
     height == null -> null
     height >= 2160 -> "4K"
     height >= 1440 -> "2K"
@@ -706,47 +347,10 @@ private fun heightTag(height: Int?): String? = when {
     else -> null
 }
 
-/**
- * Picture quality, and the ceiling it is allowed to reach.
- *
- * Only what this video actually has is offered. The tick follows what is really playing rather than
- * what was last asked for — a video that tops out at 1080p ticks 1080p under a 4K ceiling — and the
- * sharpest sizes say what they cost, since the client that serves them serves them in order only.
- */
-@Composable
-private fun QualitySheet(streamInfo: String?, player: DesktopPlayer, onDismiss: () -> Unit) {
-    val available by player.videoQualities.collectAsState()
-    val chosen = AppSettings.current.videoQuality
-    val playing = streamInfo?.substringAfter("Video · ", "")?.filter { it.isDigit() }?.toIntOrNull()
-    val options = qualityOptions(available)
-    val ticked = tickedOption(chosen, available)
-
-    Column(
-        Modifier
-            .width(236.dp)
-            .glassPlate(RoundedCornerShape(18.dp), base = Color(0xF2121014))
-            .padding(vertical = 8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Quality", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-            playing?.let { Text("Playing ${it}p", fontSize = 10.5.sp, color = Color.White.copy(alpha = 0.5f)) }
-        }
-        options.forEach { option ->
-            QualityRow(option, selected = option.value == ticked) {
-                onDismiss()
-                if (option.value != chosen) {
-                    AppSettings.update { it.copy(videoQuality = option.value) }
-                    player.refreshVideo()
-                }
-            }
-        }
-    }
-}
-
-private data class QualityOption(val value: String, val name: String, val note: String?, val tag: String?)
+internal data class QualityOption(val value: String, val name: String, val note: String?, val tag: String?)
 
 @Composable
-private fun QualityRow(option: QualityOption, selected: Boolean, onClick: () -> Unit) {
+internal fun QualityRow(option: QualityOption, selected: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Row(
@@ -787,7 +391,7 @@ private fun QualityRow(option: QualityOption, selected: Boolean, onClick: () -> 
 }
 
 /** Auto, then every height worth choosing that this video has, sharpest first. */
-private fun qualityOptions(available: List<Int>): List<QualityOption> {
+internal fun qualityOptions(available: List<Int>): List<QualityOption> {
     val best = available.maxOrNull()
     val heights = available.filter { it >= 360 }.sortedDescending().ifEmpty { listOfNotNull(best) }
     return buildList {
@@ -799,42 +403,10 @@ private fun qualityOptions(available: List<Int>): List<QualityOption> {
 }
 
 /** Which row is ticked: Auto, or the sharpest size at or under the ceiling — the one that actually plays. */
-private fun tickedOption(chosen: String, available: List<Int>): String {
+internal fun tickedOption(chosen: String, available: List<Int>): String {
     if (chosen == "AUTO") return "AUTO"
     val ceiling = chosen.toIntOrNull() ?: return "AUTO"
     val offered = available.filter { it >= 360 }
     val fit = offered.filter { it <= ceiling }.maxOrNull() ?: offered.minOrNull() ?: return "AUTO"
     return fit.toString()
-}
-
-/** Loudness, on the picture rather than behind it — the dock is not reachable while watching. */
-@Composable
-private fun VolumeControl(state: PlayerState, player: DesktopPlayer, hover: MutableInteractionSource) {
-    val own = remember { MutableInteractionSource() }
-    val hovered by own.collectIsHoveredAsState()
-    val width by animateDpAsState(if (hovered) 62.dp else 0.dp, spring(dampingRatio = 0.8f, stiffness = 320f), label = "volume_width")
-    val muted = state.volume == 0
-
-    Row(
-        Modifier.hoverable(own).hoverable(hover),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OverlayGlyph(
-            if (muted) TransportIcons.VolumeOff else TransportIcons.VolumeUp,
-            if (muted) "Unmute" else "Mute",
-            18.dp,
-            hover = hover,
-        ) {
-            player.setVolume(if (muted) 100 else 0)
-        }
-        if (width > 0.dp) {
-            Spacer(Modifier.width(8.dp))
-            OverlayScrubber(
-                progress = state.volume / 100f,
-                enabled = true,
-                onSeek = { player.setVolume((it * 100).roundToInt()) },
-                modifier = Modifier.width(width),
-            )
-        }
-    }
 }

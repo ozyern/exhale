@@ -5,11 +5,19 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -18,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -43,6 +52,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposeShader
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -58,10 +68,12 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.SystemFont
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -70,12 +82,14 @@ import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.lyrics.Lyrics
 import com.ozyern.exhale.desktop.player.PlayerState
+import com.ozyern.exhale.desktop.player.SoundLevel
 import com.ozyern.exhale.desktop.ui.LocalWindowAway
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import org.jetbrains.skia.Canvas as SkCanvas
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.MipmapMode
@@ -83,6 +97,7 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.SamplingMode
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -92,12 +107,15 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /** The stage's own clock: seconds gone by, how lively the last word left it, and how far the specks have flown. */
 @Stable
 private class StagePulse {
     var seconds by mutableFloatStateOf(0f)
     var energy by mutableFloatStateOf(0f)
+    /** How loud the song is, eased until it breathes. */
+    var level by mutableFloatStateOf(0.4f)
     var flight by mutableFloatStateOf(0f)
 }
 
@@ -114,18 +132,25 @@ internal fun ImmersiveLyrics(
     position: State<Long>,
     offsetMs: Long,
     metrics: StageMetrics,
+    onPlayPause: () -> Unit,
     onPlain: () -> Unit,
     onExit: () -> Unit,
 ) {
     val song = state.current ?: return
-    val still = LocalSettings.current.reducedMotion
+    val settings = LocalSettings.current
+    val still = settings.reducedMotion || settings.stageCalm
     val lite = Graphics.lite
     val tunnel = remember(lyrics) { (lyrics as? Lyrics.Synced)?.let { WordTunnel.of(it.lines) } }
     val offset by rememberUpdatedState(offsetMs)
     val pulse = rememberPulse(state.isPlaying, tunnel, still) { position.value + offset }
     val specks = remember { List(52) { Speck(Random(it * 6151 + 17)) } }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF07080B))) {
+    val hudHover = remember { MutableInteractionSource() }
+    val overHud by hudHover.collectIsHoveredAsState()
+    val quiet = rememberStageQuiet(held = overHud)
+    StageFullscreen(settings.stageFullscreen)
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).stagePointer(quiet)) {
         Canvas(Modifier.fillMaxSize()) {
             val t = pulse.seconds
             val now = plate.current ?: return@Canvas
@@ -148,34 +173,49 @@ internal fun ImmersiveLyrics(
             )
         }
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color.Black.copy(alpha = (0.20f + 0.75f * plate.luma).coerceAtMost(0.62f)))
-            drawRect(Brush.horizontalGradient(0f to Night.copy(alpha = 0.88f), 0.32f to Night.copy(alpha = 0.14f), 0.66f to Night.copy(alpha = 0.14f), 1f to Night.copy(alpha = 0.90f)))
-            drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)))
+            // Only as much shade as white type needs over this cover; a dark one keeps all of its colour.
+            drawRect(Color.Black.copy(alpha = (0.04f + 0.80f * plate.luma).coerceAtMost(0.56f)))
+            val reach = hypot(size.width, size.height) / 2f
+            drawRect(Brush.radialGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.74f), center = Offset(size.width / 2f, size.height * 0.46f), radius = reach))
         }
-        if (!still) {
-            val light = remember { RuntimeEffect.makeForShader(EdgeLight) }
+        val beams by animateFloatAsState(if (settings.stageBeams) 1f else 0f, tween(420), label = "stage_beams")
+        val tint by animateFloatAsState(if (settings.stageEmerald && settings.doomsday) 1f else 0f, tween(420), label = "stage_tint")
+        if (beams > 0.004f || !still) {
             Canvas(Modifier.fillMaxSize()) {
-                val shader = RuntimeShaderBuilder(light).apply {
+                val shader = RuntimeShaderBuilder(EdgeEffect).apply {
+                    uniform("beams", beams)
+                    uniform("level", pulse.level)
+                    uniform("tint", 1f - 0.42f * tint, 1f, 1f - 0.22f * tint)
                     uniform("size", size.width, size.height)
                     uniform("time", pulse.seconds)
                     uniform("energy", pulse.energy)
                     uniform("unit", metrics.unit * density)
-                    uniform("wisps", if (lite) 0f else 1f)
+                    uniform("wisps", if (lite || still) 0f else 1f)
                 }.makeShader()
                 drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Screen)
             }
-            if (!lite) Canvas(Modifier.fillMaxSize()) { specks.forEach { speck(it, pulse.flight, pulse.energy) } }
+            if (!lite && !still) Canvas(Modifier.fillMaxSize()) { specks.forEach { speck(it, pulse.flight, pulse.energy) } }
         }
 
-        StageTimepiece(metrics)
+        AnimatedVisibility(settings.stageClock, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) { StageTimepiece(metrics) }
 
         if (tunnel != null && tunnel.words.isNotEmpty()) {
             // Stopped, or waiting for the song, a word caught on its way is simply there: nothing is moving to smear.
             val moving = state.isPlaying && !state.isLoading && !state.isBuffering && !still
-            Words(tunnel, metrics, { position.value + offset }, moving, lite)
+            Words(tunnel, metrics, { position.value + offset }, moving, lite, icons = settings.stageIcons, calm = still)
         } else if (lyrics != null) {
-            Box(Modifier.fillMaxSize().padding(top = metrics.height * 0.10f), contentAlignment = Alignment.Center) {
-                Text("No timed lyrics for this song.", style = stageType(metrics.type(34f, 20f), FontWeight.SemiBold), color = Color.White.copy(alpha = 0.7f))
+            Column(
+                Modifier.fillMaxSize().padding(top = metrics.height * 0.10f),
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("No synced lyrics available", style = stageType(metrics.type(34f, 20f), FontWeight.SemiBold), color = Color.White.copy(alpha = 0.7f))
+                Text(
+                    "Back to the player",
+                    style = stageType(metrics.type(19f, 14f), FontWeight.Medium),
+                    color = Color.White,
+                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onExit).padding(horizontal = 20.dp, vertical = 10.dp),
+                )
             }
         }
 
@@ -192,18 +232,20 @@ internal fun ImmersiveLyrics(
                 .clip(shape)
                 .clickable(onClick = onExit),
         )
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = metrics.u(34), bottom = metrics.u(30))
-                .size(maxOf(metrics.u(46), 38.dp))
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f))
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Lyrics beside the player", onClick = onPlain),
-            contentAlignment = Alignment.Center,
+        AnimatedVisibility(
+            visible = !quiet.awake,
+            enter = fadeIn(tween(420, delayMillis = 120)),
+            exit = fadeOut(tween(120)),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = metrics.u(34), bottom = metrics.u(30)),
         ) {
-            Text("Aa", style = stageType(metrics.type(17f, 13f), FontWeight.SemiBold), color = Color.White.copy(alpha = 0.9f))
+            Box(Modifier.size(maxOf(metrics.u(40), 34.dp)).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Text("Aa", style = stageType(metrics.type(15f, 12f), FontWeight.SemiBold), color = Color.White.copy(alpha = 0.9f))
+            }
         }
+        StageHud(
+            quiet, hudHover, state.isPlaying, settings, onPlayPause, onPlain, onExit,
+            Modifier.align(Alignment.BottomEnd).padding(end = metrics.u(30), bottom = metrics.u(26)),
+        )
     }
 }
 
@@ -213,14 +255,20 @@ private val Night = Color(0xFF080B10)
 private fun rememberPulse(playing: Boolean, tunnel: WordTunnel?, still: Boolean, now: () -> Long): StagePulse {
     val pulse = remember { StagePulse() }
     val window = LocalWindowAway.current
+    val heard = remember { SoundLevel() }
+    DisposableEffect(playing && !still && !window.now) {
+        if (playing && !still && !window.now) heard.start()
+        onDispose { heard.stop() }
+    }
     LaunchedEffect(playing, tunnel, still) {
         if (still) return@LaunchedEffect
         var last = -1L
         var word = tunnel?.indexAt(now()) ?: -1
+        var body = 0.4f
         while (true) {
             window.awaitBack()
-            // Paused, the light dies down and then nothing asks for another frame.
-            if (!playing && pulse.energy < 0.01f) return@LaunchedEffect
+            // Paused, it only breathes, and a quarter of the frames are enough for that.
+            if (!playing) delay(28)
             withFrameNanos { frame ->
                 val dt = if (last < 0) 0f else ((frame - last) / 1e9f).coerceAtMost(0.05f)
                 last = frame
@@ -231,14 +279,31 @@ private fun rememberPulse(playing: Boolean, tunnel: WordTunnel?, still: Boolean,
                     val held = tunnel?.words?.getOrNull(index)?.let { it.endMs - it.startMs } ?: 0L
                     pulse.energy = maxOf(pulse.energy, (0.62f + held / 1_600f).coerceAtMost(1f))
                 }
-                val rest = if (playing) 0.40f + 0.08f * sin(pulse.seconds * 1.7f) else 0f
+                val rest = if (playing) 0.40f + 0.08f * sin(pulse.seconds * 1.7f) else 0.12f
                 pulse.energy = rest + (pulse.energy - rest) * exp(-dt * 1.7f)
+
+                // The beat is what stands out of the last second and a half; taken in quickly, let go slowly.
+                val loud = heard.value
+                val target = if (loud < 0f || !playing) {
+                    (if (playing) 0.46f else 0.30f) + 0.12f * sin(pulse.seconds * 1.3f)
+                } else {
+                    body += (loud - body) * (1f - exp(-dt / 1.5f))
+                    (0.30f + 0.36f * body + 1.5f * (loud - body).coerceAtLeast(0f)).coerceIn(0f, 1f)
+                }
+                pulse.level += (target - pulse.level) * (1f - exp(-dt / if (target > pulse.level) 0.07f else 0.34f))
                 pulse.seconds += dt
-                pulse.flight += dt * (0.10f + 0.75f * pulse.energy)
+                pulse.flight += dt * (0.08f + 0.62f * pulse.energy + 0.22f * pulse.level)
             }
         }
     }
     return pulse
+}
+
+/** The optical size of Windows' own serif that is drawn for large type: fine hairlines, tall figures. */
+@OptIn(ExperimentalTextApi::class)
+private val ClockFace: FontFamily by lazy {
+    val names = listOf("Sitka Display", "Constantia")
+    names.firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) } ?: FontFamily.Serif
 }
 
 /** The day over the time, the time in a cut-glass serif: an outline with only a breath of white in it. */
@@ -249,11 +314,11 @@ private fun StageTimepiece(metrics: StageMetrics) {
     val density = LocalDensity.current
     val tall = with(density) { (metrics.height * 0.150f).toSp() }
     val small = with(density) { maxOf(metrics.height * 0.027f, 13.dp).toSp() }
-    val time = remember(now, tall) { measurer.measure(StageTime.digits(now), TextStyle(fontFamily = FontFamily.Serif, fontSize = tall, letterSpacing = (-0.03).em)) }
-    val day = remember(now, small) { measurer.measure(StageTime.day(now), TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = small)) }
+    val time = remember(now, tall) { measurer.measure(StageTime.digits(now), TextStyle(fontFamily = ClockFace, fontFeatureSettings = "lnum", fontSize = tall, letterSpacing = (-0.03).em)) }
+    val day = remember(now, small) { measurer.measure(StageTime.day(now), TextStyle(fontFamily = ClockFace, fontFeatureSettings = "lnum", fontWeight = FontWeight.Bold, fontSize = small)) }
     Canvas(Modifier.fillMaxSize()) {
         val middle = size.height * 0.165f
-        drawText(day, Color.White.copy(alpha = 0.86f), Offset((size.width - day.size.width) / 2f, middle - size.height * 0.066f - day.size.height / 2f))
+        drawText(day, Color.White.copy(alpha = 0.86f), Offset((size.width - day.size.width) / 2f, middle - size.height * 0.080f - day.size.height / 2f))
         val at = Offset((size.width - time.size.width) / 2f, middle - time.size.height / 2f)
         drawText(time, Color.White.copy(alpha = 0.26f), at)
         drawText(time, Color.White.copy(alpha = 0.62f), at, drawStyle = Stroke(1.1.dp.toPx()))
@@ -267,41 +332,44 @@ private const val VanishY = 0.165f
 private const val Shutter = 58L
 
 @Composable
-private fun Words(tunnel: WordTunnel, metrics: StageMetrics, now: () -> Long, moving: Boolean, lite: Boolean) {
+private fun Words(tunnel: WordTunnel, metrics: StageMetrics, now: () -> Long, moving: Boolean, lite: Boolean, icons: Boolean, calm: Boolean) {
     val measurer = rememberTextMeasurer(cacheSize = 24)
     val hero = with(LocalDensity.current) { (metrics.height * 0.185f).toSp() }
-    val style = stageType(hero, FontWeight.Bold).copy(letterSpacing = (-0.045).em)
-    val prints = remember(tunnel, style) { HashMap<Int, WordPrint>() }
-    val icons = remember(tunnel) { tunnel.words.mapNotNull { it.icon }.distinct() }
+    val style = stageType(hero, FontWeight.Bold).copy(letterSpacing = (-0.035).em)
+    val prints = remember(tunnel, style, icons) { HashMap<Int, WordPrint>() }
+    val drawn = remember(tunnel) { tunnel.words.mapNotNull { it.icon }.distinct() }
     val painters = HashMap<ImageVector, VectorPainter>()
-    icons.forEach { icon -> key(icon.name) { painters[icon] = rememberVectorPainter(icon) } }
+    drawn.forEach { icon -> key(icon.name) { painters[icon] = rememberVectorPainter(icon) } }
 
     Canvas(Modifier.fillMaxSize()) {
         val ms = now()
         val camera = tunnel.cameraAt(ms)
         val front = tunnel.indexAt(ms)
         if (prints.size > 24) prints.keys.removeAll { abs(it - front) > 10 }
-        val moved = if (!moving) 0f else abs(camera - tunnel.cameraAt(ms - Shutter))
         fun printOf(j: Int) = prints.getOrPut(j) {
             val word = tunnel.words[j]
-            print(measurer.measure(word.text, style, softWrap = false, maxLines = 1), word.icon?.let(painters::get))
+            print(measurer.measure(word.text, style, softWrap = false, maxLines = 1), word.icon?.takeIf { icons }?.let(painters::get))
         }
+        if (calm) {
+            // No flight: the word being sung takes the place of the one before it, where it stands.
+            for (j in (front - 1).coerceAtLeast(0)..front) {
+                val turn = ((ms - tunnel.words[front].startMs + WordTunnel.Lead) / 220f).coerceIn(0f, 1f)
+                val alpha = if (j == front) turn * tunnel.holdAt(j, ms) else 1f - turn
+                if (alpha > 0.01f) word(tunnel.words[j], printOf(j), 0f, alpha, glow = alpha)
+            }
+            return@Canvas
+        }
+        val moved = if (!moving) 0f else abs(camera - tunnel.cameraAt(ms - Shutter))
         for (j in (camera + 4f).toInt().coerceAtMost(tunnel.words.lastIndex) downTo (camera - 1f).toInt().coerceAtLeast(0)) {
             val word = tunnel.words[j]
             val depth = j - camera
             val presence = wordAlpha(depth) * if (j == front) tunnel.holdAt(j, ms) else 1f
             if (presence <= 0.01f) continue
             val print = printOf(j)
-            val copies = when {
-                moved < 0.012f -> 1
-                lite -> 5
-                // Close enough together that they read as one blur: a word covers more ground the nearer it is.
-                else -> (moved * size.height * 0.5f / (1f + 1.08f * depth).coerceAtLeast(0.3f).let { it * it } / 3.dp.toPx()).toInt().coerceIn(6, 30)
-            }
-            val each = if (copies == 1) presence else 1f - (1f - presence.coerceAtMost(0.97f)).pow(1f / copies)
-            for (k in copies - 1 downTo 0) {
-                val at = if (copies == 1) depth else j - tunnel.cameraAt(ms - Shutter * k / (copies - 1))
-                word(word, print, at, each, glow = if (copies == 1 && j == front) presence else 0f)
+            if (moved < 0.012f) {
+                word(word, print, depth, presence, glow = if (j == front) presence else 0f)
+            } else {
+                smear(word, print, j - tunnel.cameraAt(ms - Shutter), depth, presence, lite)
             }
         }
         // Nothing is moving: the time to set a word that will be wanted soon, one to a frame.
@@ -312,20 +380,22 @@ private fun Words(tunnel: WordTunnel, metrics: StageMetrics, now: () -> Long, mo
 /** Full at the front, dimmer with each place back, and gone soon after it has passed. */
 private fun wordAlpha(depth: Float): Float = when {
     depth >= 4f -> 0f
-    depth >= 3f -> 0.14f * (4f - depth)
-    depth >= 2f -> 0.14f + 0.26f * (3f - depth)
-    depth >= 1f -> 0.40f + 0.40f * (2f - depth)
-    depth >= 0f -> 0.80f + 0.20f * (1f - depth)
-    depth >= -0.2f -> 1f
-    else -> (1f - (-0.2f - depth) / 0.68f).coerceIn(0f, 1f)
+    depth >= 3f -> 0.16f * (4f - depth)
+    depth >= 2f -> 0.16f + 0.24f * (3f - depth)
+    depth >= 1f -> 0.40f + 0.34f * (2f - depth)
+    depth >= 0f -> 0.74f + 0.26f * (1f - depth)
+    depth >= -0.35f -> 1f
+    else -> (1f - (-0.35f - depth) / 0.60f).coerceIn(0f, 1f)
 }
 
 /**
  * A word set once, as a picture: [image] is the type with its icon, [halo] the light around it at a quarter
- * of the size. A smear is the word drawn two dozen times over, which type this large can't be as outlines;
+ * of the size. A smear reads the word two dozen times over, which type this large can't be as outlines;
  * and they are Skia's own images, since Compose uploads an ImageBitmap afresh for every draw of it.
  */
-private class WordPrint(val image: Image, val halo: Image, val width: Float, val height: Float, val bleed: Float)
+private class WordPrint(val image: Image, val halo: Image, val width: Float, val height: Float, val bleed: Float) {
+    val shader = image.makeShader(FilterTileMode.DECAL, FilterTileMode.DECAL, SamplingMode.LINEAR)
+}
 
 private fun DrawScope.print(layout: TextLayoutResult, picture: VectorPainter?): WordPrint {
     val cap = layout.size.height * 0.60f
@@ -344,6 +414,8 @@ private fun DrawScope.print(layout: TextLayoutResult, picture: VectorPainter?): 
                 translate(around, around)
             }) {
                 drawText(layout, Color.White)
+                // Inter's bold, filled out to the weight the stage is set in.
+                drawText(layout, Color.White, drawStyle = Stroke(layout.size.height * 0.019f, join = StrokeJoin.Round))
                 if (picture != null) translate(layout.size.width + gap, (height - cap) / 2f) { with(picture) { draw(Size(cap, cap), 1f, ColorFilter.tint(Color.White)) } }
             }
         }
@@ -353,19 +425,22 @@ private fun DrawScope.print(layout: TextLayoutResult, picture: VectorPainter?): 
     val light = draw(fit * 0.25f, bleed)
     val halo = ImageBitmap(light.width, light.height)
     halo.asSkiaBitmap().let { soft ->
-        SkCanvas(soft).use { it.drawImage(light, 0f, 0f, Paint().apply { imageFilter = ImageFilter.makeBlur(12.dp.toPx() * 0.25f, 12.dp.toPx() * 0.25f, FilterTileMode.DECAL) }) }
+        SkCanvas(soft).use { it.drawImage(light, 0f, 0f, Paint().apply { imageFilter = ImageFilter.makeBlur(14.dp.toPx() * 0.25f, 14.dp.toPx() * 0.25f, FilterTileMode.DECAL) }) }
     }
     light.close()
     return WordPrint(draw(fit, 0f), Image.makeFromBitmap(halo.asSkiaBitmap().setImmutable()), width, height, bleed)
 }
 
+/** How fast a word shrinks with each place back: the next at 0.55 of the size, the one after at 0.38. */
+private const val Recede = 0.82f
+
 /** One word, [depth] places from the camera: the same perspective moves it down, outward and closer at once. */
 private fun DrawScope.word(word: StageWord, print: WordPrint, depth: Float, alpha: Float, glow: Float) {
-    val near = 1f / (1f + 1.08f * depth).coerceAtLeast(0.13f)
+    val near = 1f / (1f + Recede * depth).coerceAtLeast(0.13f)
     val fit = minOf(1f, size.width * 0.70f / print.width)
     val scale = near * fit
     // Long words take the middle; short ones swing out to their side.
-    val swing = word.side * size.width * 0.062f * (1f - 0.8f * print.width * fit / (size.width * 0.70f)) * maxOf(near, 0.75f)
+    val swing = word.side * size.width * 0.056f * (1f - 0.8f * print.width * fit / (size.width * 0.70f)) * maxOf(near, 0.75f)
     val x = size.width / 2f + swing
     val y = size.height * (VanishY + 0.375f * near)
     if (y - print.height * 0.6f * scale > size.height) return
@@ -379,6 +454,82 @@ private fun DrawScope.word(word: StageWord, print: WordPrint, depth: Float, alph
         stretch(print.image, 0f, print.width, print.height, alpha)
     }
 }
+
+/**
+ * The same word while the camera moves: everything it passed through while the shutter was open, from
+ * [before] to [now], gathered along the lines that run out of the vanishing point. One pass over the
+ * ground it covers, so a word flying past the camera costs about what one standing still does.
+ */
+private fun DrawScope.smear(word: StageWord, print: WordPrint, before: Float, now: Float, alpha: Float, lite: Boolean) {
+    fun nearAt(depth: Float) = 1f / (1f + Recede * depth).coerceAtLeast(0.13f)
+    val from = nearAt(before)
+    val to = nearAt(now)
+    val fit = minOf(1f, size.width * 0.70f / print.width)
+    val swing = word.side * size.width * 0.056f * (1f - 0.8f * print.width * fit / (size.width * 0.70f))
+    val slant = if (word.slanted) 0.16f else 0f
+    var left = size.width
+    var top = size.height
+    var right = 0f
+    var bottom = 0f
+    for (near in floatArrayOf(from, to)) {
+        val x = size.width / 2f + swing * maxOf(near, 0.75f)
+        val y = size.height * (VanishY + 0.375f * near)
+        val h = print.height * fit * near / 2f
+        val w = print.width * fit * near / 2f + h * slant
+        left = minOf(left, x - w)
+        right = maxOf(right, x + w)
+        top = minOf(top, y - h)
+        bottom = maxOf(bottom, y + h)
+    }
+    left = left.coerceAtLeast(0f)
+    top = top.coerceAtLeast(0f)
+    right = right.coerceAtMost(size.width)
+    bottom = bottom.coerceAtMost(size.height)
+    if (right <= left || bottom <= top) return
+    val shader = RuntimeShaderBuilder(if (lite) SmearLite else Smear).apply {
+        child("word", print.shader)
+        uniform("vanish", size.width / 2f, size.height * VanishY)
+        uniform("path", swing, size.height * 0.375f)
+        uniform("near", from, to)
+        uniform("span", print.width / 2f, print.height / 2f)
+        uniform("texel", print.image.width / print.width, fit)
+        uniform("slant", slant)
+        uniform("strength", alpha)
+    }.makeShader()
+    drawRect(ShaderBrush(shader.asComposeShader()), Offset(left, top), Size(right - left, bottom - top))
+    shader.close()
+}
+
+private fun smearEffect(taps: Int) = RuntimeEffect.makeForShader(
+    """
+uniform shader word;
+uniform float2 vanish;
+uniform float2 path;
+uniform float2 near;
+uniform float2 span;
+uniform float2 texel;
+uniform float slant;
+uniform float strength;
+
+half4 main(float2 p) {
+    // A different start for every pixel: what would be separate copies of the word becomes grain too fine to see.
+    float start = fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715))));
+    half4 sum = half4(0.0);
+    for (int i = 0; i < $taps; i++) {
+        float t = (float(i) + start) / float($taps);
+        float n = mix(near.x, near.y, t);
+        float2 v = p - vanish - float2(path.x * max(n, 0.75), path.y * n);
+        v.x += slant * v.y;
+        float2 u = v / (n * texel.y) + span;
+        sum += word.eval(u * texel.x);
+    }
+    return sum * half(strength / float($taps));
+}
+""",
+)
+
+private val Smear by lazy { smearEffect(26) }
+private val SmearLite by lazy { smearEffect(12) }
 
 private val Smooth = FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
 
@@ -412,46 +563,79 @@ private fun DrawScope.speck(speck: Speck, flight: Float, energy: Float) {
     )
 }
 
+private val EdgeEffect by lazy { RuntimeEffect.makeForShader(EdgeLight) }
+
 /**
- * Light around the rim of the window. Two crests run round it in opposite directions; where one is, the
- * white edge thickens and swells inward like a wave and its glow reaches further in. `energy` is the last
- * word's impact. The wisps are the same light caught as smoke across the middle.
+ * Light around the rim of the window: two bands of white, opposite each other and always on the move, each
+ * a little over a third of the way round. A band is solid at the very edge, thickest in its middle and
+ * drawn out to nothing at its ends, and its glow falls well into the picture. `level` is the sound, which
+ * the bands and their glow swell with; `energy` is the last word's impact, which the wisps answer to.
  */
 private const val EdgeLight = """
 uniform float2 size;
 uniform float time;
 uniform float energy;
+uniform float level;
+uniform float beams;
 uniform float unit;
 uniform float wisps;
+uniform float3 tint;
 
-float strand(float2 q, float at, float bend, float wide) {
-    float y = at + bend * sin(q.x * 2.3 + time * 0.21) + 0.06 * sin(q.x * 5.1 - time * 0.34 + at * 9.0);
+// Light thrown through moving water: a few bright threads that wander, part and fade.
+float strand(float2 q, float at, float bend, float seed) {
+    float y = at + bend * sin(q.x * 3.1 + time * 0.23 + seed) + 0.11 * sin(q.x * 7.3 - time * 0.31 + seed * 2.0) + 0.035 * sin(q.x * 17.0 + time * 0.47);
     float d = q.y - y;
-    // A bright filament with its smoke trailing off below it.
-    return exp(-abs(d) / (d > 0.0 ? wide : wide * 0.08)) + 1.5 * exp(-abs(d) / 0.010) * (0.5 + 0.5 * sin(q.x * 4.0 + time * 0.5));
+    float alive = smoothstep(0.15, 0.95, 0.5 + 0.5 * sin(q.x * 5.2 + seed * 3.0 - time * 0.29));
+    return (0.55 * exp(-abs(d) / (d > 0.0 ? 0.055 : 0.012)) + 1.25 * exp(-abs(d) / 0.0065)) * alive;
+}
+
+// How far round the rim, 0 to 1, the point lies that p is seen against from the middle.
+float around(float2 q) {
+    float m = max(max(abs(q.x), abs(q.y)), 0.0001);
+    float2 e = q / m * size * 0.5;
+    float w = size.x;
+    float h = size.y;
+    float s;
+    if (abs(q.y) >= abs(q.x)) {
+        s = q.y < 0.0 ? e.x + w * 0.5 : w + h + (w * 0.5 - e.x);
+    } else {
+        s = q.x > 0.0 ? w + e.y + h * 0.5 : 2.0 * w + h + (h * 0.5 - e.y);
+    }
+    return s / (2.0 * (w + h));
+}
+
+float band(float s, float head, float span) {
+    float d = fract(s - head) / span;
+    if (d >= 1.0) return 0.0;
+    return smoothstep(0.0, 0.42, d) * (1.0 - smoothstep(0.58, 1.0, d));
 }
 
 half4 main(float2 p) {
     float2 c = size * 0.5;
     float2 q = (p - c) / c;
     float d = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
-    float a = atan(q.y, abs(q.x) < 0.0001 ? 0.0001 : q.x);
-    float one = pow(max(0.0, 0.5 + 0.5 * cos(a - time * 0.95)), 2.4);
-    float two = pow(max(0.0, 0.5 + 0.5 * cos(a + time * 0.62 + 2.4)), 3.4);
-    float crest = clamp((one + 0.75 * two) * (0.16 + 0.98 * energy), 0.0, 1.25);
-    float swell = 0.62 + 0.38 * sin(a * 6.0 - time * 2.6) * sin(a * 3.0 + time * 1.1);
-    float thick = unit * (1.2 + 15.0 * crest * crest * swell);
-    float core = (1.0 - smoothstep(thick * 0.45, thick, d)) * min(1.0, crest * 1.7);
-    float glow = (exp(-d / (unit * (10.0 + 34.0 * crest))) * 0.62 + exp(-d / (unit * (60.0 + 130.0 * crest))) * 0.24) * crest;
-    float light = clamp(core + glow, 0.0, 1.0);
+    float light = 0.0;
+    if (beams > 0.0) {
+        float s = around(q);
+        float turn = time * 0.062 + 0.02 * sin(time * 0.37);
+        float b = max(band(s, turn, 0.40), band(s, turn + 0.5, 0.37));
+        float swell = 0.80 + 0.20 * sin(s * 40.0 - time * 2.3) * sin(s * 17.0 + time * 1.3);
+        float power = b * (0.72 + 0.28 * level);
+        float thick = unit * (0.8 + (6.0 + 7.0 * level) * b * b * swell);
+        float core = (1.0 - smoothstep(thick * 0.55, thick + unit, d)) * min(1.0, b * 2.4);
+        float glow = exp(-d / (unit * (7.0 + 11.0 * level))) * 0.70
+                   + exp(-d / (unit * (34.0 + 40.0 * level))) * 0.40
+                   + exp(-d / (unit * (130.0 + 90.0 * level))) * 0.17;
+        light = clamp(core + glow * power, 0.0, 1.0) * beams;
+    }
 
     float smoke = 0.0;
     if (wisps > 0.5) {
-        float left = strand(q, 0.28, 0.34, 0.15) * smoothstep(0.1, 0.7, -q.x);
-        float right = strand(q + float2(0.7, 0.0), 0.02, 0.40, 0.17) * smoothstep(0.1, 0.65, q.x);
-        smoke = (left + right) * (0.045 + 0.075 * energy) * (1.0 - smoothstep(0.55, 1.0, abs(q.y)));
+        float left = (strand(q, 0.12, 0.30, 0.7) + 0.7 * strand(q, 0.52, 0.16, 2.9)) * smoothstep(0.35, 0.8, -q.x);
+        float right = (strand(q, 0.30, 0.26, 4.1) + 0.7 * strand(q, -0.22, 0.18, 1.8)) * smoothstep(0.35, 0.8, q.x);
+        smoke = (left + right) * (0.10 + 0.14 * energy) * (1.0 - smoothstep(0.6, 1.0, abs(q.y)));
     }
-    half3 cool = half3(0.93, 0.97, 1.0);
+    half3 cool = half3(0.95, 0.98, 1.0) * half3(mix(tint, float3(1.0), smoothstep(0.75, 1.0, light)));
     float v = clamp(light + smoke, 0.0, 1.0);
     return half4(cool * v, v);
 }

@@ -124,6 +124,14 @@ data class Settings(
     val lyricsSide: String = "RIGHT",
     /** How lyrics open from the dock: BESIDE the player, FULL screen, or IMMERSIVE. */
     val lyricsView: String = "BESIDE",
+    /** The immersive stage's own switches, from the bar in its corner. */
+    val stageBeams: Boolean = true,
+    /** Doomsday's green in the beams, while that theme is on. */
+    val stageEmerald: Boolean = false,
+    val stageClock: Boolean = true,
+    val stageIcons: Boolean = true,
+    val stageCalm: Boolean = false,
+    val stageFullscreen: Boolean = false,
     /** Positive shows lyrics earlier, negative later — for lyrics that run behind or ahead of the audio. */
     val lyricsOffsetMs: Int = 0,
     val lyricsProviderOrder: List<String> = com.ozyern.exhale.desktop.lyrics.LyricsRepository.defaultOrder,
@@ -159,6 +167,18 @@ data class Settings(
     val sourceOrder: String = StreamSource.DefaultOrder,
     /** Home's sections in their order, a dash before the hidden ones. Empty is the usual order. */
     val homeLayout: String = "",
+    /** Keys given to commands in place of their own; empty leaves every one as it comes. */
+    val keyMap: String = "",
+    /** Fills the window with the picture, cutting its edges, rather than showing all of it. */
+    val videoFill: Boolean = false,
+    /** The picture's colours, spilling softly into the black around it. */
+    val videoGlow: Boolean = true,
+    /** The words being sung, over the picture. */
+    val videoCaptions: Boolean = true,
+    /** Draws on the chip in the processor rather than the graphics card, where there are both. */
+    val preferIntegrated: Boolean = true,
+    /** Lets go of what is only held for drawing while the window is minimized. */
+    val shedMemory: Boolean = true,
     /** The keyboard's play/pause, next and previous keys reach Exhale from any window. */
     val mediaKeys: Boolean = true,
     val normalization: Boolean = true,
@@ -249,6 +269,12 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "saavn_fallback_youtube" to saavnFallbackToYouTube.toString(),
     "source_order" to sourceOrder,
     "home_layout" to homeLayout,
+    "key_map" to keyMap,
+    "video_fill" to videoFill.toString(),
+    "video_glow" to videoGlow.toString(),
+    "video_captions" to videoCaptions.toString(),
+    "prefer_integrated" to preferIntegrated.toString(),
+    "shed_memory" to shedMemory.toString(),
     "media_keys" to mediaKeys.toString(),
     "lyrics_style" to lyricsStyle,
     "lyrics_text_size" to lyricsTextSize.toString(),
@@ -258,6 +284,12 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "lyrics_auto_scroll" to lyricsAutoScroll.toString(),
     "lyrics_side" to lyricsSide,
     "lyrics_view" to lyricsView,
+    "stage_beams" to stageBeams.toString(),
+    "stage_emerald" to stageEmerald.toString(),
+    "stage_clock" to stageClock.toString(),
+    "stage_icons" to stageIcons.toString(),
+    "stage_calm" to stageCalm.toString(),
+    "stage_fullscreen" to stageFullscreen.toString(),
     "lyrics_offset_ms" to lyricsOffsetMs.toString(),
     "lyrics_provider_order" to lyricsProviderOrder.joinToString(","),
     "lyrics_disabled" to lyricsDisabled.joinToString(","),
@@ -364,6 +396,12 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         saavnMaxKbps = i("saavn_max_kbps", d.saavnMaxKbps).let { kbps -> listOf(320, 160, 96).firstOrNull { it <= kbps } ?: 96 },
         saavnFallbackToYouTube = b("saavn_fallback_youtube", d.saavnFallbackToYouTube),
         homeLayout = s("home_layout", d.homeLayout),
+        keyMap = s("key_map", d.keyMap),
+        videoFill = b("video_fill", d.videoFill),
+        videoGlow = b("video_glow", d.videoGlow),
+        videoCaptions = b("video_captions", d.videoCaptions),
+        preferIntegrated = b("prefer_integrated", d.preferIntegrated),
+        shedMemory = b("shed_memory", d.shedMemory),
         sourceOrder = StreamSource.normalize(s("source_order", d.sourceOrder)),
         mediaKeys = b("media_keys", d.mediaKeys),
         lyricsStyle = s("lyrics_style", d.lyricsStyle),
@@ -374,6 +412,12 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         lyricsAutoScroll = b("lyrics_auto_scroll", d.lyricsAutoScroll),
         lyricsSide = s("lyrics_side", d.lyricsSide),
         lyricsView = s("lyrics_view", d.lyricsView),
+        stageBeams = b("stage_beams", d.stageBeams),
+        stageEmerald = b("stage_emerald", d.stageEmerald),
+        stageClock = b("stage_clock", d.stageClock),
+        stageIcons = b("stage_icons", d.stageIcons),
+        stageCalm = b("stage_calm", d.stageCalm),
+        stageFullscreen = b("stage_fullscreen", d.stageFullscreen),
         lyricsOffsetMs = i("lyrics_offset_ms", d.lyricsOffsetMs).coerceIn(-3_000, 3_000),
         // Saved before Windows shared the Android app's lyrics engine: old source names become its ids.
         lyricsProviderOrder = withNewSources(

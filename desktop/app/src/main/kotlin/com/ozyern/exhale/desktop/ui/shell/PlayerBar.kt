@@ -78,7 +78,7 @@ import com.ozyern.exhale.desktop.ui.SongActionsMenu
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
-import com.ozyern.exhale.desktop.ui.player.AudioFormatBadges
+import com.ozyern.exhale.desktop.ui.player.AtmosBadge
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.rememberPosition
@@ -218,9 +218,9 @@ private fun NowPlayingSlot(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(current.title, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (state.isLossless || state.immersive != null) {
+                            if (state.immersive != null) {
                                 Spacer(Modifier.width(6.dp))
-                                AudioFormatBadges(state, compact = true, contentColor = MaterialTheme.colorScheme.onSurface)
+                                AtmosBadge(MaterialTheme.colorScheme.onSurface)
                             }
                         }
                         // "artists · On <phone>" while the phone's playback is the one showing: the

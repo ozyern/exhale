@@ -89,6 +89,7 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -137,7 +138,11 @@ import com.ozyern.exhale.desktop.ui.pages.FlacReleaseScreen
 import com.ozyern.exhale.desktop.ui.pages.FlacScreen
 import com.ozyern.exhale.desktop.ui.pages.PlaylistScreen
 import com.ozyern.exhale.desktop.ui.pages.SoundChemScreen
+import com.ozyern.exhale.desktop.ui.player.CoverFlight
+import com.ozyern.exhale.desktop.ui.player.CoverPlate
+import com.ozyern.exhale.desktop.ui.player.CoverPlates
 import com.ozyern.exhale.desktop.ui.player.FullPlayer
+import com.ozyern.exhale.desktop.ui.player.fullBleedCover
 import com.ozyern.exhale.desktop.ui.player.LocalPlayerReveal
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.player.VideoSurfaceHost
@@ -164,6 +169,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -175,11 +181,15 @@ object AppShortcuts {
     /** A page's own shortcuts (Settings' Ctrl+F), tried before the app-wide ones. */
     @Volatile var overlay: ((KeyEvent) -> Boolean)? = null
 
-    /**
-     * Plain keys — Space, N, M — for when nothing on screen has used them. A text field doesn't consume
-     * the keys it types on this platform, so fields say when they hold focus and these stand down.
-     */
-    @Volatile var plain: ((KeyEvent) -> Boolean)? = null
+    /** Carries out a command anywhere in the app; false when there is nothing for it to act on. */
+    @Volatile internal var run: ((Command) -> Boolean)? = null
+
+    /** The open player's own say in a command, before the app's, and whether it is a picture being watched. */
+    @Volatile internal var player: ((Command) -> Boolean)? = null
+    @Volatile internal var watching: Boolean = false
+
+    /** Set while Settings is listening for a new shortcut: every key goes there and nowhere else. */
+    @Volatile internal var capture: ((KeyEvent) -> Unit)? = null
 
     private val fieldsFocused = java.util.concurrent.ConcurrentHashMap.newKeySet<Any>()
 
@@ -218,17 +228,39 @@ object AppShortcuts {
     /** An open menu or card has the keys first: Escape puts it away. */
     @Volatile var modal: ((KeyEvent) -> Boolean)? = null
 
+    /** Before anything on screen sees the key. */
     fun dispatch(event: KeyEvent): Boolean {
-        if (modal?.invoke(event) == true) return true
-        if (event.key == Key.Spacebar && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed &&
-            (event.type == KeyEventType.KeyDown || event.type == KeyEventType.KeyUp)
-        ) {
-            return onSpace(event.type == KeyEventType.KeyDown) { plain?.invoke(event) }
+        capture?.let {
+            it(event)
+            return true
         }
-        return overlay?.invoke(event) == true || handler?.invoke(event) == true
+        if (modal?.invoke(event) == true) return true
+        val chord = Chord.of(event)
+        val down = event.type == KeyEventType.KeyDown
+        if (event.key == Key.Spacebar && (down || event.type == KeyEventType.KeyUp) && KeyMap.usable(event)) {
+            val command = command(chord)
+            if (command != null) return onSpace(down) { perform(command) }
+        }
+        if (overlay?.invoke(event) == true) return true
+        if (!down) return false
+        if (handler?.invoke(event) == true) return true
+        // The open player's keys come before whatever was clicked last in it; a page's lists keep theirs.
+        if (chord.whileTyping || player != null && !typing) return command(chord)?.let(::perform) == true
+        return false
     }
 
-    fun dispatchPlain(event: KeyEvent): Boolean = !typing && plain?.invoke(event) == true
+    /** After it, for a key nothing on screen had a use for. */
+    fun dispatchPlain(event: KeyEvent): Boolean {
+        if (typing || modal != null || event.type != KeyEventType.KeyDown) return false
+        return command(Chord.of(event))?.let(::perform) == true
+    }
+
+    private fun command(chord: Chord): Command? = KeyMap.find(
+        chord,
+        listOfNotNull(KeyScope.Video.takeIf { watching && player != null }, KeyScope.Player.takeIf { player != null }, KeyScope.Anywhere),
+    )
+
+    private fun perform(command: Command): Boolean = player?.invoke(command) == true || run?.invoke(command) == true
 }
 
 /**
@@ -502,15 +534,27 @@ fun ExhaleApp(player: DesktopPlayer) {
     // on wide windows the cover flies between the dock and the player as it does.
     var playerOpen by remember { mutableStateOf(false) }
     var requestedPanel by remember { mutableStateOf(PlayerPanel.None) }
+    var requestedStage by remember { mutableStateOf(false) }
     var pillBounds by remember { mutableStateOf<Rect?>(null) }
     var islandBounds by remember { mutableStateOf<Rect?>(null) }
     var dockArtBounds by remember { mutableStateOf<Rect?>(null) }
     var playerArtBounds by remember { mutableStateOf<Rect?>(null) }
     var rootHeight by remember { mutableFloatStateOf(1f) }
     val morph = remember { Animatable(0f) }
+    // The cover to fly, where the player is that cover and the dock is showing it. Settled as the player
+    // sets off, so one turned back halfway goes back the way it came.
+    val flight = remember { mutableStateOf<CoverPlate?>(null) }
     LaunchedEffect(playerOpen) {
-        val reduced = AppSettings.current.reducedMotion
-        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else PlayerOpenSpring)
+        val now = AppSettings.current
+        val reduced = now.reducedMotion
+        val song = player.state.value.current
+        if (morph.value < 0.001f || morph.value > 0.999f) {
+            flight.value = song?.takeIf { now.fullBleedCover() && !reduced && !player.videoMode.value }?.let {
+                // A moving cover is often another edition of it, and the one the player is left showing.
+                (if (!playerOpen && now.motionCovers) CoverPlates.cached("motion:${it.id}") else null) ?: CoverPlates.cached(it.thumbnail)
+            }
+        }
+        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else if (flight.value != null) CoverFlightSpring else PlayerOpenSpring)
         else morph.animateTo(0f, if (reduced) tween(140) else PlayerCloseSpring)
     }
     LaunchedEffect(hasSong) { if (!hasSong) playerOpen = false }
@@ -522,8 +566,9 @@ fun ExhaleApp(player: DesktopPlayer) {
     // On the way down it stays alive until it's gone, so a closing player doesn't reset under the fold.
     val playerSettled by remember { derivedStateOf { if (playerOpen) morph.value >= 0.85f else morph.value > 0.001f } }
 
-    fun openPlayer(panel: PlayerPanel) {
+    fun openPlayer(panel: PlayerPanel, immersive: Boolean = false) {
         requestedPanel = panel
+        requestedStage = immersive
         playerOpen = true
     }
 
@@ -673,8 +718,8 @@ fun ExhaleApp(player: DesktopPlayer) {
                 page("Favorite Songs", NavIcons.Star, Route.Collection(LibrarySection.Favorites)),
                 page("FLAC Store", NavIcons.HighQuality, Route.Flac),
                 page("Settings", NavIcons.Settings, Route.Settings),
-                QuickAction("Mini player", NavIcons.Split, listOf("Ctrl", "M"), MiniPlayer::toggle),
-                QuickAction("Keyboard shortcuts", NavIcons.Keyboard, listOf("Ctrl", "/")) { shortcuts = true },
+                QuickAction("Mini player", NavIcons.Split, KeyMap.keys(Command.MiniPlayer).firstOrNull()?.caps.orEmpty(), MiniPlayer::toggle),
+                QuickAction("Keyboard shortcuts", NavIcons.Keyboard, KeyMap.keys(Command.ShowKeys).firstOrNull()?.caps.orEmpty()) { shortcuts = true },
             )
         }
         QuickSearch(
@@ -694,53 +739,64 @@ fun ExhaleApp(player: DesktopPlayer) {
         val windowState = LocalWindowState.current
         DisposableEffect(Unit) {
             AppShortcuts.handler = handler@{ event ->
-                if (event.type != KeyEventType.KeyDown) return@handler false
-                when {
-                    event.key == Key.F11 && windowState != null -> {
-                        windowState.placement =
-                            if (windowState.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
-                        true
-                    }
-                    event.key == Key.MediaPlayPause -> { player.togglePlayPause(); true }
-                    event.key == Key.MediaNext -> { player.next(); true }
-                    event.key == Key.MediaPrevious -> { player.previous(); true }
-                    event.isCtrlPressed && event.key == Key.K -> { quickSearch = true; true }
-                    event.isCtrlPressed && event.key == Key.F -> { openSearch(); true }
-                    event.isCtrlPressed && event.key == Key.Slash -> { shortcuts = true; true }
-                    event.isCtrlPressed && event.key == Key.M -> { MiniPlayer.toggle(); true }
-                    event.isCtrlPressed && event.key == Key.P -> { player.togglePlayPause(); true }
-                    // The Music app's Ctrl-Cmd-S: show or hide the sidebar.
-                    event.isCtrlPressed && event.isAltPressed && event.key == Key.S && latestWide -> {
-                        DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) }
-                        true
-                    }
-                    event.isCtrlPressed && event.key == Key.L && player.state.value.current != null -> { openPlayer(PlayerPanel.Lyrics); true }
-                    else -> false
-                }
-            }
-            // Reached only when no field wanted the key, so these need no modifier.
-            AppShortcuts.plain = plain@{ event ->
-                if (event.type != KeyEventType.KeyDown) return@plain false
-                val hasSong = player.state.value.current != null
                 when (event.key) {
-                    Key.Spacebar, Key.K -> if (hasSong) { player.togglePlayPause(); true } else false
-                    Key.N -> if (hasSong) { player.next(); true } else false
-                    Key.P -> if (hasSong) { player.previous(); true } else false
-                    Key.DirectionRight -> if (hasSong) { player.seekBy(AppSettings.current.seekStepSeconds.toDouble()); true } else false
-                    Key.DirectionLeft -> if (hasSong) { player.seekBy(-AppSettings.current.seekStepSeconds.toDouble()); true } else false
-                    Key.L -> if (hasSong) { openPlayer(PlayerPanel.Lyrics); true } else false
-                    Key.Q -> if (hasSong) { openPlayer(PlayerPanel.Queue); true } else false
-                    Key.M -> { player.toggleMute(); true }
-                    Key.S -> { player.toggleShuffle(); true }
-                    Key.Equals, Key.Plus -> { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)); true }
-                    Key.Minus -> { player.setVolume((player.state.value.volume - 5).coerceAtLeast(0)); true }
-                    Key.Slash -> { openSearch(); true }
-                    else -> false
+                    Key.MediaPlayPause -> player.togglePlayPause()
+                    Key.MediaNext -> player.next()
+                    Key.MediaPrevious -> player.previous()
+                    else -> return@handler false
                 }
+                true
+            }
+            AppShortcuts.run = run@{ command ->
+                val song = player.state.value.current
+                when (command) {
+                    Command.Fullscreen -> windowState?.let {
+                        it.placement = if (it.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+                    }
+                    Command.QuickSearch -> quickSearch = true
+                    Command.Search -> openSearch()
+                    Command.ShowKeys -> shortcuts = !shortcuts
+                    Command.MiniPlayer -> MiniPlayer.toggle()
+                    Command.GoHome -> { playerOpen = false; selectRoot(Route.Home) }
+                    Command.GoLibrary -> { playerOpen = false; selectRoot(Route.Library) }
+                    Command.OpenSettings -> { playerOpen = false; if (stack.last() != Route.Settings) push(Route.Settings) }
+                    Command.Sidebar -> if (latestWide) DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) } else return@run false
+                    Command.Mute -> player.toggleMute()
+                    Command.Shuffle -> player.toggleShuffle()
+                    Command.Repeat -> player.cycleRepeat()
+                    Command.VolumeUp, Command.VideoLouder -> player.setVolume((player.state.value.volume + 5).coerceAtMost(100))
+                    Command.VolumeDown, Command.VideoQuieter -> player.setVolume((player.state.value.volume - 5).coerceAtLeast(0))
+                    Command.Faster, Command.Slower -> AppSettings.update {
+                        it.copy(playbackSpeed = ((it.playbackSpeed * 4).roundToInt() + if (command == Command.Faster) 1 else -1).coerceIn(2, 8) / 4f)
+                    }
+                    else -> {
+                        if (song == null) return@run false
+                        when (command) {
+                            Command.PlayPause -> player.togglePlayPause()
+                            Command.Next -> player.next()
+                            Command.Previous -> player.previous()
+                            Command.SeekForward -> player.seekBy(AppSettings.current.seekStepSeconds.toDouble())
+                            Command.SeekBack -> player.seekBy(-AppSettings.current.seekStepSeconds.toDouble())
+                            Command.Restart -> player.seekTo(0.0)
+                            Command.Like -> DesktopPrefs.toggleFavorite(song)
+                            Command.OpenPlayer -> if (playerOpen) playerOpen = false else openPlayer(PlayerPanel.None)
+                            Command.OpenLyrics -> openPlayer(PlayerPanel.Lyrics)
+                            Command.OpenStage -> openPlayer(PlayerPanel.None, immersive = true)
+                            Command.OpenQueue -> openPlayer(PlayerPanel.Queue)
+                            Command.WatchVideo -> if (player.videoMode.value) player.setVideoMode(false) else {
+                                if (!player.videoAvailable.value) return@run false
+                                player.setVideoMode(true)
+                                openPlayer(PlayerPanel.None)
+                            }
+                            else -> return@run false
+                        }
+                    }
+                }
+                true
             }
             onDispose {
                 AppShortcuts.handler = null
-                AppShortcuts.plain = null
+                AppShortcuts.run = null
             }
         }
 
@@ -1108,7 +1164,12 @@ fun ExhaleApp(player: DesktopPlayer) {
                         },
                     ),
             ) {
-            PlayerMorph(progress = { if (warmDraw) 1f else morph.value }, origin = { if (latestWide) islandBounds else pillBounds }) {
+            PlayerMorph(
+                progress = { if (warmDraw) 1f else morph.value },
+                origin = { if (latestWide) islandBounds else pillBounds },
+                flight = { if (warmDraw) null else flight.value },
+                dock = { if (latestWide) dockArtBounds else null },
+            ) {
                 FullPlayer(
                     state = state,
                     player = player,
@@ -1124,6 +1185,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                         }
                     },
                     initialPanel = requestedPanel,
+                    initialImmersive = requestedStage,
                     onArtworkBounds = { playerArtBounds = it },
                     artworkAlpha = { if (latestWide && dockArtBounds != null && morph.value < 0.999f && !warmDraw) 0f else 1f },
                     active = (playerShown && playerSettled) || warmDraw,
@@ -1165,6 +1227,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                 dockArt = { if (wide) dockArtBounds else null },
                 morph = { morph.value },
                 onOpen = { playerOpen = true },
+                onClose = { playerOpen = false },
             )
         }
 
@@ -1182,6 +1245,8 @@ fun ExhaleApp(player: DesktopPlayer) {
 
 /** Opening: settles without a bounce, quick off the mark. Closing: stiffer, so it gets out of the way. */
 private val PlayerOpenSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 210f)
+/** The cover has further to go than the window's edge does: unhurried enough to be followed. */
+private val CoverFlightSpring = spring<Float>(dampingRatio = 1f, stiffness = 118f)
 private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330f)
 
 /**
@@ -1191,9 +1256,18 @@ private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330
  * to fill the window — and the corners relax from the island's radius as it goes. The player's own
  * background is inside the shape from the start; its sections arrive in order through
  * [LocalPlayerReveal] (see FullPlayer).
+ *
+ * With a cover to fly ([flight]) the shape isn't used: the cover itself makes the journey (see
+ * [CoverFlight]) and the player comes in over it once it has landed.
  */
 @Composable
-private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Composable () -> Unit) {
+private fun PlayerMorph(
+    progress: () -> Float,
+    origin: () -> Rect?,
+    flight: () -> CoverPlate? = { null },
+    dock: () -> Rect? = { null },
+    content: @Composable () -> Unit,
+) {
     val density = LocalDensity.current
     val fallbackWidth = with(density) { 440.dp.toPx() }
     val fallbackHeight = with(density) { DockHeight.toPx() }
@@ -1207,11 +1281,21 @@ private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Co
         bottom = height - fallbackBottom,
     )
 
+    Canvas(Modifier.fillMaxSize()) {
+        val p = progress().coerceIn(0f, 1f)
+        val plate = flight() ?: return@Canvas
+        val from = dock() ?: return@Canvas
+        if (p > 0.001f && p < 0.999f) with(CoverFlight) { draw(plate, p, from) }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
                 val p = progress().coerceIn(0f, 1f)
+                if (flight() != null && dock() != null) {
+                    alpha = CoverFlight.player(p)
+                    return@graphicsLayer
+                }
                 val wide = (p * 1.12f).coerceAtMost(1f)
                 val o = originIn(size.width, size.height)
                 val left = lerp(o.left, 0f, wide)
@@ -1230,7 +1314,8 @@ private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Co
                 .graphicsLayer { alpha = (progress() / MorphHandoff).coerceIn(0f, 1f) }
                 .background(Color(0xFF141116)),
         )
-        CompositionLocalProvider(LocalPlayerReveal provides progress) { content() }
+        val reveal: () -> Float = { if (flight() != null && dock() != null) CoverFlight.player(progress()) else progress() }
+        CompositionLocalProvider(LocalPlayerReveal provides reveal) { content() }
     }
 }
 

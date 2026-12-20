@@ -7,27 +7,12 @@ package com.ozyern.exhale.desktop.ui.settings
 
 import com.ozyern.exhale.desktop.ui.pressScale
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,11 +22,9 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -55,42 +38,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -114,14 +83,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
@@ -132,11 +97,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.desktop.appIcon
 import com.ozyern.exhale.desktop.data.AccentPalettes
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.data.AppInfo
@@ -159,10 +122,8 @@ import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.player.DolbyAccess
 import com.ozyern.exhale.desktop.data.ThemeDefault
 import com.ozyern.exhale.desktop.data.ThemeDoomsday
-import com.ozyern.exhale.desktop.ui.AnywhereShortcuts
-import com.ozyern.exhale.desktop.ui.AppShortcuts
-import com.ozyern.exhale.desktop.ui.Keycap
-import com.ozyern.exhale.desktop.ui.PlayerShortcuts
+import com.ozyern.exhale.desktop.ui.Command
+import com.ozyern.exhale.desktop.ui.KeyMap
 import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.glass.GlassDial
 import com.ozyern.exhale.desktop.ui.home.HomeSlot
@@ -176,15 +137,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
-import com.ozyern.exhale.desktop.ui.LocalSharedScopes
 import com.ozyern.exhale.desktop.ui.NavIcons
-import com.ozyern.exhale.desktop.ui.SharedScopes
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.account.SignInBrowser
-import com.ozyern.exhale.desktop.ui.feedIntro
-import com.ozyern.exhale.desktop.ui.home.ChromeInsets
-import com.ozyern.exhale.desktop.ui.home.GlassIconButton
-import com.ozyern.exhale.desktop.ui.home.LargeTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -192,7 +147,7 @@ import kotlin.math.roundToInt
 
 // ── Settings as data, so every row renders the same way and search can reach all of them ──
 
-private sealed class Item {
+internal sealed class Item {
     abstract val title: String
     abstract val subtitle: String?
     open val keywords: String get() = ""
@@ -202,14 +157,14 @@ private sealed class Item {
     var key: String? = null
 }
 
-private fun <T : Item> T.withIcon(icon: ImageVector, key: String? = null): T = apply {
+internal fun <T : Item> T.withIcon(icon: ImageVector, key: String? = null): T = apply {
     this.icon = icon
     this.key = key
 }
 
-private class SwitchItem(override val title: String, override val subtitle: String?, val checked: Boolean, val onChange: (Boolean) -> Unit) : Item()
+internal class SwitchItem(override val title: String, override val subtitle: String?, val checked: Boolean, val onChange: (Boolean) -> Unit) : Item()
 
-private class ChoiceItem(
+internal class ChoiceItem(
     override val title: String,
     override val subtitle: String?,
     val options: List<Pair<String, String>>,
@@ -217,7 +172,7 @@ private class ChoiceItem(
     val onSelect: (String) -> Unit,
 ) : Item()
 
-private class SliderItem(
+internal class SliderItem(
     override val title: String,
     override val subtitle: String?,
     val value: Float,
@@ -227,7 +182,7 @@ private class SliderItem(
     val onChange: (Float) -> Unit,
 ) : Item()
 
-private class ActionItem(
+internal class ActionItem(
     override val title: String,
     override val subtitle: String?,
     val label: String,
@@ -235,16 +190,19 @@ private class ActionItem(
     val onClick: () -> Unit,
 ) : Item()
 
-private class CustomItem(
+internal class CustomItem(
     override val title: String,
     override val subtitle: String? = null,
     override val keywords: String = "",
     val content: @Composable () -> Unit,
 ) : Item()
 
-private class Group(val title: String, val items: List<Item>)
+/** A row that opens a page of its own. */
+internal class LinkItem(override val title: String, override val subtitle: String?, val page: String) : Item()
 
-private class Category(
+internal class Group(val title: String, val items: List<Item>)
+
+internal class Category(
     val id: String,
     val label: String,
     val summary: String,
@@ -272,13 +230,13 @@ private val LocalRowAccent = compositionLocalOf { Color.Unspecified }
 private val LocalRowHue = compositionLocalOf { Color.Unspecified }
 
 /** Keys that differ from their default, for the changed dot and the reset button. */
-private val LocalChangedKeys = compositionLocalOf { emptySet<String>() }
+internal val LocalChangedKeys = compositionLocalOf { emptySet<String>() }
 
 /** Resets one key, running whatever has to follow (a new locale, a new proxy…). */
-private val LocalReset = compositionLocalOf<(String) -> Unit> { {} }
+internal val LocalReset = compositionLocalOf<(String) -> Unit> { {} }
 
 /** What's typed in the settings search, so result rows can light up the match. */
-private val LocalSearchQuery = compositionLocalOf { "" }
+internal val LocalSearchQuery = compositionLocalOf { "" }
 
 private val ContentLanguages = listOf(
     "en" to "English", "en-GB" to "English (UK)", "hi" to "हिन्दी", "es" to "Español", "pt" to "Português",
@@ -308,7 +266,7 @@ private fun offsetLabel(ms: Float): String {
     }
 }
 
-private fun categories(
+internal fun categories(
     s: Settings,
     onSignIn: () -> Unit,
     onEditTaste: () -> Unit,
@@ -383,7 +341,7 @@ private fun categories(
                         s.graphics,
                     ) { v -> update { it.copy(graphics = v) } }.withIcon(NavIcons.Chip, "graphics"),
                     SwitchItem("Liquid glass", "Blur and refraction on the dock, bars and menus. Off uses plain frosted panels.", s.liquidGlass) { v -> update { it.copy(liquidGlass = v) } }.withIcon(NavIcons.Glass, "liquid_glass"),
-                    CustomItem("Glass tint", "Clear to tinted, on every pane at once", keywords = "liquid glass intensity blur opacity clear tinted") { GlassTintRow(s) },
+                    CustomItem("Glass tint", "Clear to tinted, on every pane at once", keywords = "liquid glass intensity blur opacity clear tinted") { Column { GlassTintRow(s) } },
                     SwitchItem("Moving artwork", "The cover's colours drift slowly behind pages and the player. Drawn on the GPU.", s.animatedBackground) { v -> update { it.copy(animatedBackground = v) } }.withIcon(NavIcons.Sparkles, "animated_background"),
                     SwitchItem("Moving covers", "Plays a song's moving cover in the player, from Apple Music or Tidal, where it has one.", s.motionCovers) { v -> update { it.copy(motionCovers = v) } }.withIcon(NavIcons.Image, "motion_covers"),
                     SwitchItem("Ambient glow", "A wash of the artwork's colour behind the page.", s.ambientGlow) { v -> update { it.copy(ambientGlow = v) } }.withIcon(NavIcons.Palette, "ambient_glow"),
@@ -708,13 +666,6 @@ private fun categories(
         ),
     ),
     Category(
-        "shortcuts", "Keyboard shortcuts", "Play, search and lyrics from the keyboard", NavIcons.Keyboard, { it.secondary },
-        listOf(
-            Group("Anywhere", listOf(CustomItem("Anywhere", keywords = "keys hotkeys media f11") { ShortcutTable(AnywhereShortcuts) })),
-            Group("In the player", listOf(CustomItem("In the player", keywords = "keys hotkeys space lyrics sync") { ShortcutTable(PlayerShortcuts) })),
-        ),
-    ),
-    Category(
         "updates", "Updates", "Version ${AppInfo.VERSION}", NavIcons.Update, { it.primary },
         listOf(
             Group(
@@ -732,220 +683,6 @@ private fun categories(
     ),
 )
 
-/**
- * Settings the way the Android app lays it out on a big screen: on the left, the landing — a large
- * title, a real search field (Ctrl+F), the Exhale hero, Essentials as tiles, Integrations as brand
- * pills and every category in a list whose highlight slides to the one open; on the right, that
- * category as grouped glass cards. Changed settings carry a dot and a reset.
- */
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-fun SettingsScreen(
-    insets: ChromeInsets,
-    onBack: (() -> Unit)?,
-    onSignIn: () -> Unit,
-    onEditTaste: () -> Unit,
-    onHomeInputsChanged: () -> Unit,
-    onDiscordLogin: () -> Unit,
-    startPage: String? = null,
-) {
-    val settings = LocalSettings.current
-    // Recomposes with the account too, so signing in or out reshapes the Account page.
-    val account by AccountSession.account.collectAsState()
-    val update by UpdateChecker.available.collectAsState()
-    var selected by remember { mutableStateOf(startPage ?: "appearance") }
-    var query by remember { mutableStateOf("") }
-    val all = remember(settings, account) { categories(settings, onSignIn, onEditTaste, onHomeInputsChanged, onDiscordLogin) }
-    val changed = remember(settings) { AppSettings.changedKeys(settings) }
-    val scheme = MaterialTheme.colorScheme
-    val searchFocus = remember { FocusRequester() }
-
-    val resetKey: (String) -> Unit = { key ->
-        AppSettings.reset(key)
-        when (key) {
-            "content_language", "content_country" -> {
-                ContentLocale.apply()
-                onHomeInputsChanged()
-            }
-            "proxy_enabled", "proxy_type" -> {
-                NetworkProxy.apply()
-                onHomeInputsChanged()
-            }
-            "hide_explicit", "hide_videos" -> onHomeInputsChanged()
-        }
-    }
-
-    DisposableEffect(Unit) {
-        AppShortcuts.overlay = { event ->
-            if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.F) {
-                runCatching { searchFocus.requestFocus() }
-                true
-            } else {
-                false
-            }
-        }
-        onDispose { AppShortcuts.overlay = null }
-    }
-
-    fun open(id: String) {
-        selected = id
-        query = ""
-    }
-
-    CompositionLocalProvider(LocalChangedKeys provides changed, LocalReset provides resetKey) {
-        Row(
-            // Android's grouped page: black, the cards lifted off it in #1C1C1E.
-            Modifier.fillMaxSize().background(if (settings.doomsday) Color.Transparent else SettingsStyle.PageFill).padding(start = insets.start + 20.dp, top = 24.dp, end = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            val landingState = rememberLazyListState()
-            Column(Modifier.width(256.dp).fillMaxHeight().padding(bottom = insets.bottom + 12.dp)) {
-                Row(Modifier.padding(start = 2.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, color = SettingsStyle.Label)
-                }
-                SearchPill(query, searchFocus) { query = it }
-                LazyColumn(
-                    state = landingState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(top = 14.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(key = "profile") { MacProfileRow(selected = selected == "about" && query.isBlank()) { open("about") } }
-                    update?.let { release ->
-                        item(key = "update") { MacUpdateRow(release.tag) { open("updates") } }
-                    }
-                    item(key = "all") {
-                        // One grouped card of places, as the Android settings hub lists them.
-                        Box(Modifier.fillMaxWidth().settingsGroup().padding(4.dp)) {
-                            CategoryList(all.filter { it.id != "about" }, if (query.isBlank() && selected != "about") selected else null, changed, scheme, ::open)
-                        }
-                    }
-                    if (changed.isNotEmpty()) {
-                        item(key = "changed") { ChangedNote(changed.size) }
-                    }
-                }
-            }
-
-            // One transition scope for the pages, so About's picture can grow into Software Update's.
-            SharedTransitionLayout(Modifier.weight(1f).fillMaxHeight()) {
-                val transition = this
-                AnimatedContent(
-                    targetState = if (query.isBlank()) selected else "search:${query.trim()}",
-                    transitionSpec = {
-                        (fadeIn(tween(240)) + slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { it / 16 }) togetherWith fadeOut(tween(140))
-                    },
-                    label = "settings_page",
-                ) { page ->
-                    val pageScopes = SharedScopes(transition, this)
-                    val scroll = rememberScrollState()
-                    val scope = rememberCoroutineScope()
-                    val intro = remember { Animatable(0f) }
-                    LaunchedEffect(Unit) {
-                        if (AppSettings.current.reducedMotion) intro.snapTo(1f) else intro.animateTo(1f, tween(480, easing = LinearOutSlowInEasing))
-                    }
-                    val progress: () -> Float = { intro.value }
-                    // A category's groups are built one per frame rather than all in the first: a big
-                    // category laid out every row and switch at once, a 400 ms freeze on first open.
-                    var shownGroups by remember { mutableIntStateOf(2) }
-                    LaunchedEffect(Unit) {
-                        while (shownGroups < 64) {
-                            withFrameNanos { }
-                            shownGroups++
-                        }
-                    }
-                    var viewportTop by remember { mutableFloatStateOf(0f) }
-                    val groupTops = remember { mutableStateMapOf<Int, Float>() }
-                    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { viewportTop = it.positionInRoot().y }) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(scroll)
-                                .padding(bottom = insets.bottom + 24.dp, end = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (!page.startsWith("search:")) {
-                                val category = all.firstOrNull { it.id == page } ?: all.first()
-                                val accent = category.accent(scheme)
-                                CompositionLocalProvider(LocalSharedScopes provides pageScopes) {
-                                if (category.id == "about") {
-                                    // About is its own page, as on Android — not a list of settings.
-                                    AboutPage(onOpenUpdates = { open("updates") }, onOpen = ::open, progress = progress)
-                                } else if (category.id == "updates") {
-                                    UpdatesPage(progress = progress)
-                                } else {
-                                    val changedHere = category.keys.filter { it in changed }
-                                    CategoryHeader(
-                                        category = category,
-                                        changedCount = changedHere.size,
-                                        onResetAll = { changedHere.forEach(resetKey) },
-                                        modifier = Modifier.settingsColumn().feedIntro(0f, progress),
-                                    )
-                                    Column(
-                                        Modifier.settingsColumn(),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        category.groups.forEachIndexed { index, group ->
-                                            if (index >= shownGroups) return@forEachIndexed
-                                            GroupCard(
-                                                group.title,
-                                                group.items,
-                                                accent,
-                                                categoryHue(category.id) ?: accent,
-                                                Modifier
-                                                    .onGloballyPositioned { groupTops[index] = it.positionInRoot().y - viewportTop + scroll.value }
-                                                    .feedIntro(index + 1f, progress),
-                                            )
-                                        }
-                                    }
-                                }
-                                }
-                            } else {
-                                val q = page.removePrefix("search:").trim().lowercase()
-                                val hits = all.flatMap { category ->
-                                    category.groups.mapNotNull { group ->
-                                        val matching = group.items.filter { it.matches(q) }
-                                        val title = "${category.label} · ${group.title}"
-                                        when {
-                                            matching.isNotEmpty() -> Triple(title, matching, category)
-                                            group.title.lowercase().contains(q) || category.label.lowercase().contains(q) -> Triple(title, group.items, category)
-                                            else -> null
-                                        }
-                                    }
-                                }
-                                Row(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-                                    Text("Results", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        "${hits.sumOf { it.second.size }} for “${page.removePrefix("search:")}”",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(bottom = 5.dp),
-                                    )
-                                }
-                                if (hits.isEmpty()) EmptySearch(page.removePrefix("search:"))
-                                CompositionLocalProvider(LocalSearchQuery provides q) {
-                                    Column(
-                                        Modifier.settingsColumn(),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        hits.forEachIndexed { index, (title, items, category) ->
-                                            GroupCard(title, items, category.accent(scheme), categoryHue(category.id) ?: category.accent(scheme), Modifier.feedIntro(index.toFloat(), progress))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        VerticalScrollbar(
-                            adapter = rememberScrollbarAdapter(scroll),
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(bottom = insets.bottom),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ── The grouped-table material, ported from the Android SettingsSurface ──
 
 /** A tonal floor, glass over it, a diagonal sheen and a rim bright at the top: a plate, not a smudge. */
@@ -953,21 +690,29 @@ fun SettingsScreen(
 internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsStyle.CardRadius)): Modifier =
     // The Android app's inset-grouped card (IosSettingsGroup): one flat secondary-grouped fill on the
     // black page, no rim, no sheen.
-    clip(shape).background(if (LocalSettings.current.doomsday) Doomsday.Gunmetal.copy(alpha = 0.80f) else SettingsStyle.CardFill)
+    LocalSettings.current.let { look ->
+        clip(shape).background(
+            when {
+                look.pureBlack -> SettingsStyle.CardOnBlack
+                look.doomsday -> Doomsday.Gunmetal.copy(alpha = 0.62f)
+                else -> SettingsStyle.CardFill
+            },
+        ).border(if (look.pureBlack) 1.dp else 0.7.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
+    }
 
 /** The Android settings look (iOS inset-grouped, dark), in the desktop app's units. */
 internal object SettingsStyle {
     /** systemGroupedBackground: the page. */
-    val PageFill = Color(0xFF000000)
+    val PageFill = Color(0xFF101012)
     /** secondarySystemGroupedBackground: the cards. */
-    val CardFill = Color(0xFF1C1C1E)
-    val Separator = Color(0x99545458)
+    val CardFill = Color(0xFF1B1B1D)
+    val CardOnBlack = Color(0xFF0C0C0C)
+    val Separator = Color(0x0FFFFFFF)
     val Label = Color.White
     val SecondaryLabel = Color(0xB3EBEBF5)
-    /** Android's 26 dp, scaled to rows a little shorter than a phone's. */
-    val CardRadius = 22.dp
-    val RowHeight = 44.dp
-    val RowHeightWithSubtitle = 54.dp
+    val CardRadius = 15.dp
+    val RowHeight = 46.dp
+    val RowHeightWithSubtitle = 52.dp
     val IconTile = 29.dp
     val IconTileRadius = 7.dp
 }
@@ -993,19 +738,20 @@ internal fun SectionLabel(title: String, modifier: Modifier = Modifier) {
     // Android's section header: sentence case, subheadline, secondary label, over the card's text column.
     Text(
         title,
-        fontSize = 14.sp,
-        letterSpacing = (-0.2).sp,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.1).sp,
         color = SettingsStyle.SecondaryLabel,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 7.dp),
     )
 }
 
 @Composable
-internal fun RowDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent), thickness = 0.5.dp, color = SettingsStyle.Separator)
+internal fun RowDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent), thickness = 1.dp, color = SettingsStyle.Separator)
 
 /** Lights up every place the settings search matched inside [text]. */
 @Composable
-private fun highlighted(text: String): AnnotatedString {
+internal fun highlighted(text: String): AnnotatedString {
     val query = LocalSearchQuery.current
     if (query.isBlank()) return AnnotatedString(text)
     val accent = LocalRowAccent.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.primary
@@ -1025,7 +771,7 @@ private fun highlighted(text: String): AnnotatedString {
 // ── The landing ──
 
 @Composable
-private fun SearchPill(query: String, focus: FocusRequester, onChange: (String) -> Unit) {
+internal fun SearchPill(query: String, focus: FocusRequester, onStep: (Int) -> Unit, onEnter: () -> Unit, onChange: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     val rim by animateColorAsState(if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent, label = "search_rim")
@@ -1033,7 +779,8 @@ private fun SearchPill(query: String, focus: FocusRequester, onChange: (String) 
         Modifier
             .fillMaxWidth()
             .height(34.dp)
-            .settingsGroup(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.07f))
             .border(1.5.dp, rim, RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1055,12 +802,15 @@ private fun SearchPill(query: String, focus: FocusRequester, onChange: (String) 
                     .typingField()
                     .onFocusChanged { focused = it.isFocused }
                     .onPreviewKeyEvent {
-                        if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                            if (query.isNotEmpty()) onChange("") else focusManager.clearFocus()
-                            true
-                        } else {
-                            false
+                        if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (it.key) {
+                            Key.Escape -> if (query.isNotEmpty()) onChange("") else focusManager.clearFocus()
+                            Key.DirectionDown -> onStep(1)
+                            Key.DirectionUp -> onStep(-1)
+                            Key.Enter, Key.NumPadEnter -> onEnter()
+                            else -> return@onPreviewKeyEvent false
                         }
+                        true
                     },
             )
         }
@@ -1072,36 +822,8 @@ private fun SearchPill(query: String, focus: FocusRequester, onChange: (String) 
     }
 }
 
-/** Who this is, at the top of the sidebar the way an account sits at the top of System Settings. */
 @Composable
-private fun MacProfileRow(selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val ink = scheme.onSurface
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(11.dp))
-            .background(if (selected) scheme.primary.copy(alpha = 0.22f) else Color.White.copy(alpha = if (hovered) 0.08f else 0.045f))
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.09f)), contentAlignment = Alignment.Center) {
-            Image(appIcon, contentDescription = null, modifier = Modifier.size(34.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Exhale", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink)
-            Text("About · Version ${AppInfo.VERSION}", fontSize = 11.5.sp, color = ink.copy(alpha = 0.66f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun MacUpdateRow(tag: String, onClick: () -> Unit) {
+internal fun MacUpdateRow(tag: String, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.tertiary
     Row(
         Modifier
@@ -1121,20 +843,6 @@ private fun MacUpdateRow(tag: String, onClick: () -> Unit) {
     }
 }
 
-/** How much has been tuned away from the defaults — each changed row carries a dot and a reset. */
-@Composable
-private fun ChangedNote(count: Int) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            if (count == 1) "1 setting changed" else "$count settings changed",
-            fontSize = 11.5.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 /** A glyph on a solid rounded square, white on the hue — the icon System Settings gives every pane. */
 @Composable
 internal fun IconSquircle(icon: ImageVector, accent: Color, size: Dp = SettingsStyle.IconTile) {
@@ -1151,147 +859,16 @@ internal fun IconSquircle(icon: ImageVector, accent: Color, size: Dp = SettingsS
     }
 }
 
-/** Every category, with one highlight that springs to the open one instead of each row lighting up. */
 @Composable
-private fun CategoryList(all: List<Category>, selected: String?, changed: Set<String>, scheme: ColorScheme, onOpen: (String) -> Unit) {
-    val density = LocalDensity.current
-    val bounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
-    val target = selected?.let { bounds[it] }
-    val y = remember { Animatable(0f) }
-    val h = remember { Animatable(0f) }
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(target) {
-        val t = target ?: return@LaunchedEffect
-        if (!placed) {
-            y.snapTo(t.first)
-            h.snapTo(t.second)
-            placed = true
-        } else {
-            launch { y.animateTo(t.first, spring(dampingRatio = 0.78f, stiffness = 420f)) }
-            h.animateTo(t.second, spring(dampingRatio = 0.78f, stiffness = 420f))
-        }
-    }
-    val accent = all.firstOrNull { it.id == selected }?.accent?.invoke(scheme) ?: scheme.primary
-    val tint by animateColorAsState(accent, label = "category_tint")
-    val shown by animateFloatAsState(if (selected != null) 1f else 0f, tween(200), label = "category_indicator")
-
-    Box(Modifier.fillMaxWidth()) {
-        if (placed) {
-            // The selection is a rounded plate that slides between rows, inset from the box's edges.
-            Box(
-                Modifier
-                    .offset { IntOffset(0, y.value.roundToInt()) }
-                    .fillMaxWidth()
-                    .height(with(density) { h.value.toDp() })
-                    .padding(vertical = 1.dp)
-                    .graphicsLayer { alpha = shown }
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(scheme.primary.copy(alpha = 0.22f)),
-            )
-        }
-        Column {
-            all.forEach { category ->
-                CategoryRow(
-                    category = category,
-                    accent = category.accent(scheme),
-                    selected = selected == category.id,
-                    changedCount = category.keys.count { it in changed },
-                    modifier = Modifier.onGloballyPositioned { bounds[category.id] = it.positionInParent().y to it.size.height.toFloat() },
-                ) { onOpen(category.id) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryRow(category: Category, accent: Color, selected: Boolean, changedCount: Int, modifier: Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    val wash by animateColorAsState(
-        when {
-            pressed -> Color.White.copy(alpha = 0.09f)
-            hovered && !selected -> Color.White.copy(alpha = 0.06f)
-            else -> Color.Transparent
-        },
-        label = "category_wash",
-    )
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
-            .background(wash)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val glyph = categoryGlyph(category.id)
-        if (glyph != null) SettingsGlyph(glyph, 26.dp) else Icon(category.icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(11.dp))
-        // One line, the way a sidebar names a place. What the page is for belongs on the page.
-        Text(
-            category.label,
-            fontSize = 15.sp,
-            color = SettingsStyle.Label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (changedCount > 0) {
-            Text(
-                "$changedCount",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = accent,
-                modifier = Modifier.clip(CircleShape).background(accent.copy(alpha = 0.16f)).padding(horizontal = 7.dp, vertical = 2.dp),
-            )
-            Spacer(Modifier.width(2.dp))
-        }
-    }
-}
-
-// ── A category page ──
-
-@Composable
-private fun CategoryHeader(category: Category, changedCount: Int, onResetAll: () -> Unit, modifier: Modifier) {
-    Row(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Android's large title.
-        Text(
-            category.label,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.8).sp,
-            color = SettingsStyle.Label,
-            modifier = Modifier.weight(1f),
-        )
-        if (changedCount > 0) {
-            TextButton(onClick = onResetAll) {
-                Text(if (changedCount == 1) "Reset 1 change" else "Reset $changedCount changes")
-            }
-        }
-    }
-}
-
-/** A settings pane is a column of lists, held to a width a line of text can be read across. */
-private fun Modifier.settingsColumn(): Modifier = fillMaxWidth().widthIn(max = 720.dp)
-
-/** A chip per group, so a long category is one click from any part of it. */
-@OptIn(ExperimentalLayoutApi::class)
-
-
-
-@Composable
-private fun GroupCard(title: String, items: List<Item>, accent: Color, hue: Color = accent, modifier: Modifier = Modifier) {
+internal fun GroupCard(title: String, items: List<Item>, accent: Color, hue: Color = accent, modifier: Modifier = Modifier) {
     val ink = if (LocalSettings.current.doomsday) MaterialTheme.colorScheme.primary else accent
     CompositionLocalProvider(LocalRowAccent provides ink, LocalRowHue provides if (ink == accent) hue else ink) {
-        Column(modifier.fillMaxWidth()) {
+        Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             SectionLabel(title)
             Column(Modifier.fillMaxWidth().settingsGroup()) {
                 items.forEachIndexed { index, item ->
                     if (index > 0) RowDivider(if (item.icon != null) 58.dp else 16.dp)
-                    ItemRow(item)
+                    Box(Modifier.fillMaxWidth().arrival(item.title)) { ItemRow(item) }
                 }
             }
         }
@@ -1299,7 +876,7 @@ private fun GroupCard(title: String, items: List<Item>, accent: Color, hue: Colo
 }
 
 @Composable
-private fun EmptySearch(query: String) {
+internal fun EmptySearch(query: String) {
     Column(
         Modifier.fillMaxWidth().settingsGroup().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1391,6 +968,7 @@ private fun GlassTintRow(s: Settings) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     LaunchedEffect(s.glassIntensity) { GlassDial.preview(s.glassIntensity) }
+    if (s.liquidGlass) GlassSample(s.doomsday)
     Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = 16.dp, vertical = 12.dp).graphicsLayer { alpha = if (s.liquidGlass) 1f else 0.45f }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingsGlyph("opacity")
@@ -1453,8 +1031,8 @@ private fun RowShell(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(highlighted(title), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
-            subtitle?.let { Text(highlighted(it), fontSize = 13.sp, lineHeight = 17.sp, color = SettingsStyle.SecondaryLabel) }
+            Text(highlighted(title), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.Label)
+            subtitle?.let { Text(highlighted(it), fontSize = 12.5.sp, lineHeight = 16.sp, color = SettingsStyle.SecondaryLabel) }
         }
         ResetMark(settingKey, hovered)
         trailing?.let {
@@ -1492,6 +1070,15 @@ private fun ItemRow(item: Item) {
                 )
             }
         }
+        is LinkItem -> {
+            val open = LocalOpenPane.current
+            RowShell(item.title, null, item.icon, onClick = { open(item.page) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    item.subtitle?.let { Text(it, fontSize = 13.sp, color = SettingsStyle.SecondaryLabel, maxLines = 1) }
+                    Icon(NavIcons.ChevronRight, contentDescription = null, tint = SettingsStyle.SecondaryLabel.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp).size(18.dp))
+                }
+            }
+        }
         is CustomItem -> item.content()
     }
 }
@@ -1506,22 +1093,23 @@ private fun ChoiceControl(item: ChoiceItem, accent: Color) {
     Box {
         Row(
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.09f))
-                .border(0.7.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                .border(0.7.dp, Color.White.copy(alpha = 0.08f), CircleShape)
                 .clickable { expanded = true }
-                .padding(start = 11.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                .padding(start = 13.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 item.options.firstOrNull { it.first == item.selected }?.second ?: item.selected,
-                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 220.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Icon(TransportIcons.Collapse, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Icon(UpDownIcon, contentDescription = null, tint = SettingsStyle.SecondaryLabel, modifier = Modifier.size(14.dp))
         }
         com.ozyern.exhale.desktop.ui.OptionsMenu(expanded = expanded, onDismiss = { expanded = false }) {
             item.options.forEach { (value, label) ->
@@ -1543,6 +1131,7 @@ private fun GlassSegmented(options: List<Pair<String, String>>, selected: String
         selected = options.indexOfFirst { it.first == selected },
         onSelect = { onSelect(options[it].first) },
         accent = accent,
+        height = 32.dp,
     )
 }
 
@@ -1559,8 +1148,8 @@ private fun SliderRow(item: SliderItem, accent: Color) {
                 Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(highlighted(item.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                item.subtitle?.let { Text(highlighted(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(highlighted(item.title), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.Label)
+                item.subtitle?.let { Text(highlighted(it), fontSize = 12.5.sp, lineHeight = 16.sp, color = SettingsStyle.SecondaryLabel) }
             }
             ResetMark(item.key, hovered)
             Spacer(Modifier.width(8.dp))
@@ -1764,7 +1353,7 @@ private fun LyricsViewPicker(s: Settings) {
     OptionsRow(
         icon = NavIcons.Fullscreen,
         title = "Open lyrics as",
-        subtitle = "From the dock's lyrics button. In the player, F is full screen and I is immersive.",
+        subtitle = "From the dock's lyrics button. In the player, ${KeyMap.hint(Command.FullLyrics) ?: "no key"} is full screen and ${KeyMap.hint(Command.OpenStage) ?: "no key"} is immersive.",
         settingKey = "lyrics_view",
     ) {
         LayoutOption("Beside the player", s.lyricsView == "BESIDE", accent, onClick = { update { it.copy(lyricsView = "BESIDE") } }) { modifier ->
@@ -1819,21 +1408,6 @@ private fun OptionsRow(icon: ImageVector, title: String, subtitle: String, setti
         Spacer(Modifier.height(14.dp))
         FlowRow(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             options()
-        }
-    }
-}
-
-@Composable
-private fun ShortcutTable(rows: List<Pair<String, List<String>>>) {
-    Column {
-        rows.forEachIndexed { index, (action, keys) ->
-            if (index > 0) RowDivider()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(highlighted(action), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    keys.forEach { Keycap(it) }
-                }
-            }
         }
     }
 }

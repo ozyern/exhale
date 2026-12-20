@@ -800,7 +800,7 @@ internal fun DockIconButton(icon: ImageVector, description: String, enabled: Boo
 }
 
 @Composable
-private fun DockTooltip(text: String) {
+internal fun DockTooltip(text: String) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         text,

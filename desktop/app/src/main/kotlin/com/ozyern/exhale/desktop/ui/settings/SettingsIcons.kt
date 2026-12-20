@@ -12,7 +12,16 @@ import androidx.compose.ui.graphics.Color
  * it is in a phone's own settings, so these are fixed and vivid rather than taken from the accent.
  */
 internal fun categoryHue(id: String): Color? = when (id) {
-    "account" -> Color(0xFF3D8BFF)
+    "general", "account" -> Color(0xFF8C94A6)
+    "audio" -> Color(0xFF34C759)
+    "playback" -> Color(0xFFFF453A)
+    "video" -> Color(0xFF5E5CE6)
+    "stage" -> Color(0xFFE0479E)
+    "sources" -> Color(0xFFF2A33A)
+    "devices" -> Color(0xFF30B0C7)
+    "listen_together" -> Color(0xFF3D8BFF)
+    "performance" -> Color(0xFF5AB55E)
+    "equalizer" -> Color(0xFF34C759)
     "appearance" -> Color(0xFFFF8A3D)
     "player" -> Color(0xFF34C759)
     "lyrics" -> Color(0xFFB45CF0)
