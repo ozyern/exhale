@@ -257,6 +257,7 @@ private fun NowPlayingSlot(
                 duration = duration,
                 onSeek = { if (duration > 0) player.seekTo(it * duration) },
                 fillColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                ink = dockInk(song.thumbnail),
                 over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)

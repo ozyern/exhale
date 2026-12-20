@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -59,7 +61,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -74,15 +75,16 @@ import com.ozyern.exhale.desktop.lyrics.Lyrics
 import com.ozyern.exhale.desktop.lyrics.LyricsParser
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
+import com.ozyern.exhale.desktop.ui.CoverInk
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.glass.GlassHost
-import kotlinx.coroutines.delay
 import java.awt.Cursor
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** The whole player around a picture at [surface] on the screen, in the same units. */
 private fun stageAround(surface: Rectangle): Rectangle {
@@ -180,6 +182,8 @@ internal fun OverlayScrubber(
     onScrub: (Boolean) -> Unit = {},
     /** Follows the pointer as it drags, rather than waiting for it to let go. */
     live: Boolean = false,
+    /** Colours for the part already played; white without. */
+    ink: CoverInk? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -238,7 +242,10 @@ internal fun OverlayScrubber(
         if (reached > shown) {
             Box(Modifier.fillMaxWidth(reached).height(thickness).clip(CircleShape).background(Color.White.copy(alpha = 0.34f)))
         }
-        Box(Modifier.fillMaxWidth(shown).height(thickness).clip(CircleShape).background(Color.White))
+        Box(
+            Modifier.fillMaxWidth(shown).height(thickness).clip(CircleShape)
+                .then(if (ink == null) Modifier.background(Color.White) else Modifier.drawBehind { drawRect(ink.brush(width.toFloat())) }),
+        )
         if (mark != null) {
             Box(Modifier.graphicsLayer { translationX = width * mark - 2.5.dp.toPx() }.size(5.dp, thickness + 4.dp).clip(CircleShape).background(Color(0xFFFFD60A)))
         }

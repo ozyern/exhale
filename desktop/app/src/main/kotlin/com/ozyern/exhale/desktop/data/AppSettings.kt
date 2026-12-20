@@ -108,6 +108,8 @@ data class Settings(
     val graphics: String = "AUTO",
     /** Apple Music's moving covers in the player, where a song has one. */
     val motionCovers: Boolean = true,
+    /** Progress lines filled with the cover's colours instead of one. */
+    val gradientProgress: Boolean = true,
     /** Exhale's icon in the notification area, with the song and its controls. */
     val trayIcon: Boolean = true,
     /** Closing the window keeps the music playing from the notification area instead of quitting. */
@@ -258,6 +260,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "animated_background" to animatedBackground.toString(),
     "graphics" to graphics,
     "motion_covers" to motionCovers.toString(),
+    "gradient_progress" to gradientProgress.toString(),
     "tray_icon" to trayIcon.toString(),
     "close_to_tray" to closeToTray.toString(),
     "card_tilt" to cardTilt.toString(),
@@ -387,6 +390,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         animatedBackground = b("animated_background", d.animatedBackground),
         graphics = s("graphics", d.graphics),
         motionCovers = b("motion_covers", d.motionCovers),
+        gradientProgress = b("gradient_progress", d.gradientProgress),
         trayIcon = b("tray_icon", d.trayIcon),
         closeToTray = b("close_to_tray", d.closeToTray),
         cardTilt = b("card_tilt", d.cardTilt),

@@ -54,12 +54,14 @@ import com.ozyern.exhale.desktop.lyrics.Lyrics
 import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.lyrics.LyricsSync
 import com.ozyern.exhale.desktop.player.DesktopPlayer
+import com.ozyern.exhale.desktop.ui.CoverInk
 import com.ozyern.exhale.desktop.ui.ExhaleTheme
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.ThemeSeed
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
 import com.ozyern.exhale.desktop.ui.player.LyricTicker
+import com.ozyern.exhale.desktop.ui.rememberCoverInk
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import java.awt.GraphicsEnvironment
@@ -174,6 +176,7 @@ private fun MiniPlayerPane(player: DesktopPlayer, onExpand: () -> Unit) {
                     onCommit = { if (lengthKnown) player.seekTo(it * state.durationSeconds) },
                     enabled = lengthKnown,
                     restHeight = 3.dp,
+                    ink = rememberCoverInk(song?.thumbnail, Color.White),
                     modifier = Modifier.fillMaxWidth().height(14.dp),
                 )
             }

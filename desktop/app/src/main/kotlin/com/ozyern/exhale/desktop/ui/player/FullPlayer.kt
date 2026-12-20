@@ -5,22 +5,6 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.platform.LocalDensity
-import com.ozyern.exhale.desktop.ui.BenchAction
-import com.ozyern.exhale.desktop.ui.pressToOpen
-import com.ozyern.exhale.desktop.ui.rememberDragReorder
-import com.ozyern.exhale.desktop.ui.reorderHandle
-import com.ozyern.exhale.desktop.ui.reorderable
-import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
-import com.ozyern.exhale.desktop.ui.glass.pageGlass
-import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import androidx.compose.ui.unit.sp
-import com.ozyern.exhale.desktop.ui.itemMenu
-import com.ozyern.exhale.desktop.ui.pressScale
-
-import com.ozyern.exhale.desktop.data.DesktopPrefs
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -38,6 +22,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -54,6 +39,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -74,24 +60,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.ozyern.exhale.desktop.ui.LocalWindowState
-import com.ozyern.exhale.desktop.ui.Command
-import com.ozyern.exhale.desktop.ui.AppShortcuts
-import androidx.compose.ui.window.WindowPlacement
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -106,9 +85,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -120,19 +103,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.WindowPlacement
 import coil3.compose.AsyncImage
-import androidx.compose.runtime.key
-import androidx.compose.foundation.Canvas
-import androidx.compose.runtime.derivedStateOf
-import com.ozyern.exhale.desktop.player.MotionCovers
-import com.ozyern.exhale.desktop.player.MotionCoverRenderer
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.AppSettings
+import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
@@ -142,13 +125,20 @@ import com.ozyern.exhale.desktop.lyrics.LyricsSync
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.DolbyAccess
+import com.ozyern.exhale.desktop.player.MotionCoverRenderer
+import com.ozyern.exhale.desktop.player.MotionCovers
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.AmbientGlow
+import com.ozyern.exhale.desktop.ui.AppShortcuts
+import com.ozyern.exhale.desktop.ui.BenchAction
+import com.ozyern.exhale.desktop.ui.Command
+import com.ozyern.exhale.desktop.ui.CoverInk
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.FluidArtwork
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.LocalNavigator
+import com.ozyern.exhale.desktop.ui.LocalWindowState
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.OptionsHeader
 import com.ozyern.exhale.desktop.ui.OptionsMenu
@@ -158,19 +148,31 @@ import com.ozyern.exhale.desktop.ui.PlayPauseIcon
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.fluidBackgroundAvailable
 import com.ozyern.exhale.desktop.ui.formatTime
+import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.glass.pageGlass
+import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
+import com.ozyern.exhale.desktop.ui.itemMenu
+import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.pressToOpen
 import com.ozyern.exhale.desktop.ui.rememberArtworkColors
+import com.ozyern.exhale.desktop.ui.rememberCoverInk
+import com.ozyern.exhale.desktop.ui.rememberDragReorder
 import com.ozyern.exhale.desktop.ui.rememberPosition
+import com.ozyern.exhale.desktop.ui.reorderHandle
+import com.ozyern.exhale.desktop.ui.reorderable
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import com.ozyern.exhale.innertube.models.SongItem
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.URI
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class PlayerPanel { None, Lyrics, Queue, Artist }
 
@@ -778,6 +780,7 @@ internal fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings
         },
         enabled = !state.isLoading && duration > 0,
         restHeight = height,
+        ink = rememberCoverInk(state.current?.thumbnail, Color.White),
         modifier = Modifier.fillMaxWidth(),
         over = { MixGlow(player, Color.White, Modifier.fillMaxSize()) },
     )
@@ -799,6 +802,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
         onCommit = { player.seekTo(it * duration) },
         enabled = !state.isLoading && duration > 0,
         restHeight = 5.dp,
+        ink = rememberCoverInk(state.current?.thumbnail, Color.White),
         modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         over = { MixGlow(player, Color.White, Modifier.fillMaxSize()) },
     )
@@ -1002,6 +1006,8 @@ fun GlassTrack(
     onChange: ((Float) -> Unit)? = null,
     enabled: Boolean = true,
     restHeight: Dp = 7.dp,
+    /** Colours for the filled part; white without. */
+    ink: CoverInk? = null,
     over: (@Composable () -> Unit)? = null,
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -1057,7 +1063,12 @@ fun GlassTrack(
     ) {
         // A plain translucent capsule, the elapsed part a brighter white that stops square inside it.
         Box(Modifier.fillMaxWidth().height(height).clip(shape).background(Color.White.copy(alpha = 0.2f))) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(alpha = if (drag != null || hovered) 0.98f else 0.88f)))
+            val strength = if (drag != null || hovered) 0.98f else 0.88f
+            if (ink == null) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(alpha = strength)))
+            } else {
+                Canvas(Modifier.fillMaxSize()) { drawRect(ink.brush(size.width), size = Size(size.width * fraction, size.height), alpha = strength) }
+            }
             over?.invoke()
         }
     }

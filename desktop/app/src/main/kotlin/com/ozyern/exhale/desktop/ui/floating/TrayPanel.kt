@@ -59,6 +59,7 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
+import com.ozyern.exhale.desktop.ui.CoverInk
 import com.ozyern.exhale.desktop.ui.ExhaleTheme
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.OptionsDivider
@@ -67,6 +68,7 @@ import com.ozyern.exhale.desktop.ui.OptionsMenuRow
 import com.ozyern.exhale.desktop.ui.ThemeSeed
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.rememberCoverInk
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import java.awt.GraphicsEnvironment
@@ -246,6 +248,7 @@ private fun NowPlaying(player: DesktopPlayer, state: PlayerState) {
         onCommit = { if (length > 0) player.seekTo(it * length) },
         enabled = length > 0,
         restHeight = 4.dp,
+        ink = rememberCoverInk(song.thumbnail, Color.White),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp).fillMaxWidth(),
     )
     Row(

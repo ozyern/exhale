@@ -342,6 +342,7 @@ internal fun categories(
                     CustomItem("Glass tint", "Clear to tinted, on every pane at once", keywords = "liquid glass intensity blur opacity clear tinted") { Column { GlassTintRow(s) } },
                     SwitchItem("Moving artwork", "The cover's colours drift slowly behind pages and the player. Drawn on the GPU.", s.animatedBackground) { v -> update { it.copy(animatedBackground = v) } }.withIcon(NavIcons.Sparkles, "animated_background"),
                     SwitchItem("Moving covers", "Plays a song's moving cover in the player, from Apple Music or Tidal, where it has one.", s.motionCovers) { v -> update { it.copy(motionCovers = v) } }.withIcon(NavIcons.Image, "motion_covers"),
+                    SwitchItem("Gradient progress bar", "Fills the song's progress line with the colours of its cover.", s.gradientProgress) { v -> update { it.copy(gradientProgress = v) } }.withIcon(NavIcons.Palette, "gradient_progress"),
                     SwitchItem("Ambient glow", "A wash of the artwork's colour behind the page.", s.ambientGlow) { v -> update { it.copy(ambientGlow = v) } }.withIcon(NavIcons.Palette, "ambient_glow"),
                     SwitchItem("Tilt cards under the pointer", "Covers lean toward the mouse and catch the light.", s.cardTilt) { v -> update { it.copy(cardTilt = v) } }.withIcon(NavIcons.Image, "card_tilt"),
                     ChoiceItem(

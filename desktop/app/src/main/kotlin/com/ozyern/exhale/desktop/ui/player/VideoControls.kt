@@ -85,6 +85,7 @@ import com.ozyern.exhale.desktop.ui.AppShortcuts
 import com.ozyern.exhale.desktop.ui.AudioOutputMenu
 import com.ozyern.exhale.desktop.ui.BenchAction
 import com.ozyern.exhale.desktop.ui.Command
+import com.ozyern.exhale.desktop.ui.CoverInk
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.LocalWindowState
 import com.ozyern.exhale.desktop.ui.NavIcons
@@ -94,8 +95,11 @@ import com.ozyern.exhale.desktop.ui.formatTime
 import com.ozyern.exhale.desktop.ui.glass.LiquidSegmented
 import com.ozyern.exhale.desktop.ui.glass.LiquidToggle
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.rememberCoverInk
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.innertube.models.SongItem
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
@@ -104,8 +108,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** What was just asked of the picture, shown in the middle of it for a moment. */
 internal class Burst(val icon: ImageVector, val text: String? = null)
@@ -401,6 +403,7 @@ private fun Timeline(state: PlayerState, player: DesktopPlayer, song: SongItem, 
             modifier = Modifier.weight(1f),
             preview = { formatTime(it * duration) },
             mark = best?.let { share(it / 1000.0) },
+            ink = rememberCoverInk(song.thumbnail, Color.White),
         )
         Time(if (duration > 0) "−${formatTime((duration - position).coerceAtLeast(0.0))}" else formatTime(0.0), Alignment.CenterEnd)
     }

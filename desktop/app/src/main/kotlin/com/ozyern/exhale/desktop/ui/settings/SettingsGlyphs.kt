@@ -92,7 +92,7 @@ private val KeyGlyphs = mapOf(
     "dynamic_theme" to "system_colors", "pure_black" to "moon", "ui_scale" to "density",
     "default_tab" to "home", "grid_size" to "grid", "artwork_corner" to "corner",
     "graphics" to "model", "liquid_glass" to "glass", "glass_intensity" to "opacity",
-    "animated_background" to "canvas", "motion_covers" to "video", "ambient_glow" to "bright",
+    "animated_background" to "canvas", "motion_covers" to "video", "gradient_progress" to "gradient", "ambient_glow" to "bright",
     "card_tilt" to "depth", "player_background" to "bg", "reduced_motion" to "motion",
     "audio_quality" to "quality", "audio_codec" to "wave", "stream_client" to "server",
     "prefer_lossless" to "gem", "saavn_streaming" to "streams", "saavn_max_kbps" to "level",
