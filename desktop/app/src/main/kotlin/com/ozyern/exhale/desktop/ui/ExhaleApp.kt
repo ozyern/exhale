@@ -489,6 +489,10 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
     val route = stack.last()
+    LaunchedEffect(Unit) {
+        // Home says for itself when it has something to show; setup and every other page draw at once.
+        if (route != Route.Home || !DesktopPrefs.onboardingCompleted) com.ozyern.exhale.desktop.EarlyStart.ready()
+    }
     LaunchedEffect(route) {
         dockCollapsed = false
         route.saved()?.let { DesktopPrefs.putAll(mapOf(LastPageKey to it)) }

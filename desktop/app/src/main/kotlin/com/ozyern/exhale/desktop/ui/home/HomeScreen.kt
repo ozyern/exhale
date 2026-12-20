@@ -399,7 +399,10 @@ fun HomeScreen(
 
     val intro = remember { Animatable(0f) }
     LaunchedEffect(feed.isEmpty) {
-        if (!feed.isEmpty) androidx.compose.runtime.withFrameNanos { com.ozyern.exhale.desktop.StartupTrace.mark(com.ozyern.exhale.desktop.StartupTrace.READY) }
+        if (!feed.isEmpty) androidx.compose.runtime.withFrameNanos {
+            com.ozyern.exhale.desktop.StartupTrace.mark(com.ozyern.exhale.desktop.StartupTrace.READY)
+            com.ozyern.exhale.desktop.EarlyStart.ready()
+        }
         if (!feed.isEmpty && intro.value == 0f) {
             if (AppSettings.current.reducedMotion) intro.snapTo(1f)
             else intro.animateTo(1f, tween(Motion.FeedIntroDurationMs + 280, easing = LinearOutSlowInEasing))

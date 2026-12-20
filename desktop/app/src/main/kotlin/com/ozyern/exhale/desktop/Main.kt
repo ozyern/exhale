@@ -22,6 +22,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -255,12 +256,6 @@ fun main(args: Array<String>) {
 
             if (settled) player?.getOrNull()?.let { TaskbarControls(it, window) }
 
-            // Drawn, and on screen over the shell that stood in for it.
-            LaunchedEffect(Unit) {
-                repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-                LaunchWindow.close()
-            }
-
             // The tray, the mini player or another start of Exhale asked for this window: show it,
             // restore it, bring it forward.
             LaunchedEffect(Unit) {
@@ -312,15 +307,23 @@ fun main(args: Array<String>) {
                 com.ozyern.exhale.desktop.ui.LocalWindowAway provides away,
             ) {
                 ExhaleTheme(settings, artworkSeed) {
+                    val ground = MaterialTheme.colorScheme.background
+                    LaunchedEffect(ground) { window.groundColor(java.awt.Color(ground.toArgb())) }
                     // Surface rather than a background modifier: it also sets LocalContentColor,
                     // without which any Text that doesn't pass a colour renders black.
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         Box(Modifier.fillMaxSize()) {
-                            if (player == null) LaunchShell(settings)
                             player?.fold(
                                 onSuccess = { com.ozyern.exhale.desktop.ui.glass.GlassHost { ExhaleApp(it) } },
-                                onFailure = { error -> PlayerUnavailable(error) },
+                                onFailure = { error ->
+                                    PlayerUnavailable(error)
+                                    LaunchedEffect(Unit) {
+                                        EarlyStart.ready()
+                                        EarlyStart.shellDrawn()
+                                    }
+                                },
                             )
+                            LaunchSplash(window)
                             ExhaleTitleBar(titleBar, windowState, onClose = closeWindow)
                             if (!WindowChrome.nativeSupported && windowState.placement == WindowPlacement.Floating) {
                                 ResizeHandles(window)

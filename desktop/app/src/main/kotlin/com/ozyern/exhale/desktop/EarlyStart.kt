@@ -27,17 +27,35 @@ object EarlyStart {
         settled.first { it }
     }
 
+    private val _drawn = MutableStateFlow(false)
+    private val _ready = MutableStateFlow(false)
+
+    /** True once the app itself, rather than the splash, has been drawn. */
+    val drawn: StateFlow<Boolean> = _drawn.asStateFlow()
+
+    /** True once the page it opens on has something in it: the splash has nothing left to cover. */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
+    fun ready() {
+        _ready.value = true
+    }
+
     /** Called when the app itself has been drawn, with room for Home to finish arriving. */
     suspend fun shellDrawn() {
+        _drawn.value = true
         delay(1_500)
         _settled.value = true
     }
+
+    /** Open once Skia can be drawn with: its own loading lets a second caller through before it is done. */
+    val skia = java.util.concurrent.CountDownLatch(1)
 
     /** First thing in main: each of these is waited for by the window, and none of them needs its thread. */
     fun begin() {
         thread(name = "exhale-warm-graphics", isDaemon = true) {
             runCatching {
                 org.jetbrains.skiko.Library.load()
+                skia.countDown()
                 ShaderCache.install()
             }.onFailure { println("Exhale: shaders are compiled each launch — $it") }
             runCatching { warmFonts() }
