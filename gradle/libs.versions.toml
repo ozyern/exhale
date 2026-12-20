@@ -12,6 +12,7 @@ media3 = "1.7.1"
 mediarouter = "1.8.1"
 castFramework = "22.2.0"
 playServicesWearable = "20.0.1"
+playServicesAuth = "21.6.0"
 wearCompose = "1.7.2"
 wearRemoteInteractions = "1.2.0"
 libadbAndroid = "3.1.1"
@@ -138,6 +139,7 @@ nextlib-media3ext = { module = "io.github.anilbeesetti:nextlib-media3ext", versi
 
 mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "castFramework" }
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
 coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesCore" }
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }

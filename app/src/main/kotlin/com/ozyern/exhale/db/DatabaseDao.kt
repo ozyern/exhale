@@ -1472,7 +1472,7 @@ interface DatabaseDao {
     fun allSearchablePlaylists(localOnly: Boolean = false): Flow<List<Playlist>>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC")
     fun events(): Flow<List<EventWithSong>>
 
     @Transaction
@@ -1488,7 +1488,7 @@ interface DatabaseDao {
             JOIN artist ON artist.id = song_artist_map.artistId
             WHERE song_artist_map.songId = event.songId AND artist.name LIKE '%' || :query || '%'
         ))
-        ORDER BY rowId DESC LIMIT :limit OFFSET :offset""",
+        ORDER BY timestamp DESC, rowId DESC LIMIT :limit OFFSET :offset""",
     )
     suspend fun historyEventsPage(
         limit: Int,
@@ -1499,17 +1499,28 @@ interface DatabaseDao {
 
     /** Newest [limit] plays, for Home's Recently Played — bounded so it never loads the whole event table. */
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT :limit")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC LIMIT :limit")
     fun recentEvents(limit: Int): Flow<List<EventWithSong>>
 
     /** Latest play only — hot paths (quick picks seed, explore seed) must not load the full event table. */
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC LIMIT 1")
     fun latestEvent(): Flow<EventWithSong?>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp ASC, rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
+
+    /** Plays written after row [id], in the order they were written. */
+    @Transaction
+    @Query("SELECT * FROM event WHERE id > :id ORDER BY id ASC LIMIT :limit")
+    fun eventsAfter(id: Long, limit: Int): List<EventWithSong>
+
+    @Query("SELECT COALESCE(MAX(id), 0) FROM event")
+    fun newestEventId(): Long
+
+    @Query("DELETE FROM event WHERE songId = :songId AND timestamp = :timestamp")
+    fun deleteEvent(songId: String, timestamp: LocalDateTime)
 
     @Query("SELECT COUNT(*) FROM event")
     fun eventCount(): Flow<Int>

@@ -124,6 +124,10 @@ private val TitleGlyphs = mapOf(
     "Your Music Taste" to "thumb",
     "Replay App Setup" to "wand",
     "Clear listen history" to "history_clear",
+    "Google Cloud Sync" to "cloud",
+    "Sync automatically" to "sync",
+    "Export Sound Chem" to "export",
+    "Import Sound Chem" to "import",
     "Clear search history" to "search_off",
 )
 

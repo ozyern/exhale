@@ -100,6 +100,7 @@ data class Settings(
     /** Clear (0) to Tinted (1), for every pane of glass at once. */
     val glassIntensity: Float = 0.35f,
     val ambientGlow: Boolean = true,
+    /** ARTWORK (the cover fills the player), COLOURS (its colours, moving), BLUR, GRADIENT, GLOW or SOLID. */
     val playerBackground: String = "ARTWORK",
     val reducedMotion: Boolean = false,
     val animatedBackground: Boolean = true,
@@ -121,7 +122,7 @@ data class Settings(
     val lyricsAutoScroll: Boolean = true,
     /** Which side of the player the lyrics panel opens on: RIGHT (player left) or LEFT (player right). */
     val lyricsSide: String = "RIGHT",
-    /** How lyrics open from the dock: BESIDE the player, or FULL screen. */
+    /** How lyrics open from the dock: BESIDE the player, FULL screen, or IMMERSIVE. */
     val lyricsView: String = "BESIDE",
     /** Positive shows lyrics earlier, negative later — for lyrics that run behind or ahead of the audio. */
     val lyricsOffsetMs: Int = 0,

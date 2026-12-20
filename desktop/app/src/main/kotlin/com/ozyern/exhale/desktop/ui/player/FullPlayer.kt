@@ -7,6 +7,8 @@ package com.ozyern.exhale.desktop.ui.player
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalDensity
+import com.ozyern.exhale.desktop.ui.BenchAction
+import com.ozyern.exhale.desktop.ui.pressToOpen
 import com.ozyern.exhale.desktop.ui.rememberDragReorder
 import com.ozyern.exhale.desktop.ui.reorderHandle
 import com.ozyern.exhale.desktop.ui.reorderable
@@ -27,7 +29,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -40,13 +41,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -58,12 +57,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,11 +68,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,6 +82,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +103,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -121,27 +115,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import androidx.compose.runtime.key
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.graphics.FilterQuality
 import com.ozyern.exhale.desktop.player.MotionCovers
 import com.ozyern.exhale.desktop.player.MotionCoverRenderer
-import androidx.compose.runtime.DisposableEffect
 import com.ozyern.exhale.desktop.data.AppSettings
+import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.lyrics.Lyrics
@@ -150,7 +136,6 @@ import com.ozyern.exhale.desktop.lyrics.LyricsSync
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.DolbyAccess
-import com.ozyern.exhale.desktop.player.ImmersiveFormat
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.AmbientGlow
@@ -181,7 +166,17 @@ import java.awt.datatransfer.StringSelection
 import java.net.URI
 import kotlin.math.roundToInt
 
-enum class PlayerPanel { None, Lyrics, Queue }
+enum class PlayerPanel { None, Lyrics, Queue, Artist }
+
+/** How the lyrics are laid out: beside the cover, across the whole player, or word by word in depth. */
+enum class LyricsLayout { Beside, Full, Immersive }
+
+/** Settings → Lyrics → Open lyrics as. */
+private fun Settings.lyricsLayout(): LyricsLayout = when (lyricsView) {
+    "FULL" -> LyricsLayout.Full
+    "IMMERSIVE" -> LyricsLayout.Immersive
+    else -> LyricsLayout.Beside
+}
 
 /** The player's open/close progress, so its sections can arrive one after another as it grows out of the dock. */
 val LocalPlayerReveal = compositionLocalOf<() -> Float> { { 1f } }
@@ -194,11 +189,11 @@ val LocalPlayerActive = compositionLocalOf { true }
 
 /** A marquee only while the player is on screen: a running one asks for frames even when unseen. */
 @Composable
-private fun Modifier.playerMarquee(): Modifier = if (LocalPlayerActive.current) basicMarquee() else this
+internal fun Modifier.playerMarquee(): Modifier = if (LocalPlayerActive.current) basicMarquee() else this
 
 /** Fades and rises a section in once the player is [start] of the way open; reversed on the way out. */
 @Composable
-private fun Modifier.reveal(start: Float, rise: Dp): Modifier {
+internal fun Modifier.reveal(start: Float, rise: Dp): Modifier {
     val progress = LocalPlayerReveal.current
     return graphicsLayer {
         val t = FastOutSlowInEasing.transform(((progress() - start) / (1f - start)).coerceIn(0f, 1f))
@@ -208,12 +203,13 @@ private fun Modifier.reveal(start: Float, rise: Dp): Modifier {
 }
 
 /**
- * The full-screen player: the cover's own colours moving slowly behind everything, a
- * large cover that sits back when paused, the title, a hairline progress bar that thickens under
- * the pointer, bare white transport glyphs, and volume. Lyrics and Up Next open beside it.
- * Drag the top bar or the cover down to put it back in the dock.
+ * The full-screen player. The cover is the whole window, with the time, the title and bare white controls
+ * on it (see [PlayerStage]); lyrics, Up Next and the artist open beside it as it slides over. Lyrics also
+ * come full screen, and as a stage of their own ([ImmersiveLyrics]). Drag the cover down, or click the
+ * handle at the top, to put the player back in the dock.
  *
- * Esc closes (the open panel first), Space plays/pauses, L lyrics, Q up next, ←/→ seek.
+ * Esc closes (the open panel first), Space plays/pauses, L lyrics, Q up next, A the artist, F full-screen
+ * lyrics, I immersive lyrics, ←/→ seek.
  */
 @Composable
 fun FullPlayer(
@@ -240,18 +236,27 @@ fun FullPlayer(
     val smoothPosition = rememberSmoothPositionMs(state, player.position, active = active && panel == PlayerPanel.Lyrics)
     var menuOpen by remember { mutableStateOf(false) }
     // Settings → Lyrics → Open lyrics as: full screen starts lyrics that way when opened from the dock.
-    var fullLyrics by remember { mutableStateOf(initialPanel == PlayerPanel.Lyrics && settings.lyricsView == "FULL") }
+    var layout by remember { mutableStateOf(if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside) }
+    var outputOpen by remember { mutableStateOf(false) }
+    // A button that was clicked has the focus, and takes it along when its layout or panel goes: without it
+    // back here the player's keys would stop answering.
+    LaunchedEffect(focused, layout, panel, outputOpen) {
+        if (!active || focused || menuOpen) return@LaunchedEffect
+        delay(60)
+        runCatching { focus.requestFocus() }
+    }
     // The player stays composed between opens (building it at the start of the morph was the hitch), so
     // each open starts it fresh here, and each close puts it away: panels shut, keyboard handed back.
     LaunchedEffect(active, initialPanel) {
         if (active) {
             panel = initialPanel
-            fullLyrics = initialPanel == PlayerPanel.Lyrics && settings.lyricsView == "FULL"
+            layout = if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside
             runCatching { focus.requestFocus() }
         } else {
             panel = PlayerPanel.None
-            fullLyrics = false
+            layout = LyricsLayout.Beside
             menuOpen = false
+            outputOpen = false
             if (focused) focusManager.clearFocus()
         }
     }
@@ -277,16 +282,22 @@ fun FullPlayer(
 
     fun toggle(target: PlayerPanel) {
         panel = if (panel == target) PlayerPanel.None else target
+        layout = LyricsLayout.Beside
+        outputOpen = false
     }
 
-    fun toggleFull() {
-        if (panel != PlayerPanel.Lyrics) {
-            panel = PlayerPanel.Lyrics
-            fullLyrics = true
-        } else {
-            fullLyrics = !fullLyrics
-        }
+    fun toggleLayout(target: LyricsLayout) {
+        layout = if (panel == PlayerPanel.Lyrics && layout == target) LyricsLayout.Beside else target
+        panel = PlayerPanel.Lyrics
+        outputOpen = false
     }
+
+    BenchAction("player output") { outputOpen = !outputOpen }
+    BenchAction("player more") { menuOpen = !menuOpen }
+    BenchAction("player lyrics") { toggle(PlayerPanel.Lyrics) }
+    BenchAction("player queue") { toggle(PlayerPanel.Queue) }
+    BenchAction("player artist") { toggle(PlayerPanel.Artist) }
+    BenchAction("player immersive") { toggleLayout(LyricsLayout.Immersive) }
 
     fun nudge(deltaMs: Long) {
         LyricsSync.nudge(song.id, deltaMs)
@@ -317,7 +328,8 @@ fun FullPlayer(
                     Key.Escape -> {
                         when {
                             menuOpen -> menuOpen = false
-                            fullLyrics && panel == PlayerPanel.Lyrics -> fullLyrics = false
+                            outputOpen -> outputOpen = false
+                            layout != LyricsLayout.Beside && panel == PlayerPanel.Lyrics -> layout = LyricsLayout.Beside
                             panel != PlayerPanel.None -> panel = PlayerPanel.None
                             else -> onClose()
                         }
@@ -326,7 +338,9 @@ fun FullPlayer(
                     Key.Spacebar -> { player.togglePlayPause(); true }
                     Key.L -> { toggle(PlayerPanel.Lyrics); true }
                     Key.Q -> { toggle(PlayerPanel.Queue); true }
-                    Key.F -> { toggleFull(); true }
+                    Key.A -> { toggle(PlayerPanel.Artist); true }
+                    Key.F -> { toggleLayout(LyricsLayout.Full); true }
+                    Key.I -> { toggleLayout(LyricsLayout.Immersive); true }
                     Key.LeftBracket -> { nudge(100); true }
                     Key.RightBracket -> { nudge(-100); true }
                     Key.Backslash -> {
@@ -342,78 +356,108 @@ fun FullPlayer(
             // Swallow clicks so nothing underneath reacts.
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        // Watching: nothing is drawn behind the picture. The artwork background is a canvas redrawn
-        // frame by frame under a 96dp blur, and every one of those frames would be spent underneath an
-        // opaque picture, taking the graphics card away from the thing actually being watched.
-        if (videoMode) {
-            Box(Modifier.fillMaxSize().background(Color.Black))
-        } else {
-            Box(Modifier.fillMaxSize().recordBackdrop(ground)) { PlayerBackground(song.thumbnail, colors, settings, paused = !active || !state.isPlaying) }
-        }
+        val lyricsLeft = settings.lyricsSide == "LEFT"
+        val plate = rememberCoverPlate(song.thumbnail, enabled = settings.fullBleedCover() || layout == LyricsLayout.Immersive, hurry = active)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val bar = LocalTitleBarHeight.current
+            val metrics = remember(maxWidth, maxHeight, bar) { StageMetrics(maxWidth, maxHeight, bar) }
+            val shown = if (panel == PlayerPanel.Lyrics) layout else LyricsLayout.Beside
+            val motion = rememberStageMotion(metrics, panel, lyricsLeft)
+            val veil by animateFloatAsState(if (shown == LyricsLayout.Full) 1f else 0f, tween(340), label = "lyrics_veil")
 
-        Column(Modifier.fillMaxSize().padding(top = LocalTitleBarHeight.current)) {
-            val videoAvailable by player.videoAvailable.collectAsState()
-            PlayerTopBar(
-                videoAvailable = videoAvailable,
-                onVideo = { player.setVideoMode(true) },
-                panel = panel,
-                fullLyrics = fullLyrics && panel == PlayerPanel.Lyrics,
-                video = videoMode,
-                onClose = onClose,
-                onToggle = ::toggle,
-                onToggleFull = ::toggleFull,
-                onMore = { menuOpen = true },
-                onLeaveVideo = { player.setVideoMode(false) },
-                modifier = dismissGesture.reveal(0.35f, (-10).dp),
-            )
-
-            // Watching takes the whole player: the picture, and the chrome that floats over it.
+            // Watching: nothing is drawn behind the picture. Every frame of it would be spent underneath an
+            // opaque picture, taking the graphics card away from the thing actually being watched.
             if (videoMode) {
-                VideoStage(state, player, Modifier.weight(1f).fillMaxWidth())
+                Box(Modifier.fillMaxSize().background(Color.Black))
             } else {
-            AnimatedContent(
-                targetState = fullLyrics && panel == PlayerPanel.Lyrics,
-                transitionSpec = {
-                    (fadeIn(tween(340)) + scaleIn(spring(dampingRatio = 0.86f, stiffness = 240f), initialScale = 0.96f)) togetherWith
-                        (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 1.03f))
-                },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                label = "lyrics_full",
-            ) { full ->
-                if (full) {
-                    FullScreenLyrics(
-                        state = state,
-                        player = player,
-                        lyrics = lyrics,
-                        position = smoothPosition,
-                        lyricOffset = lyricOffset,
-                        nudged = songNudge != 0L,
-                        onNudge = ::nudge,
-                        onResetNudge = { LyricsSync.reset(song.id) },
-                        onArtworkBounds = onArtworkBounds,
-                        artworkAlpha = artworkAlpha,
-                        onExit = { fullLyrics = false },
-                    )
-                } else {
-                    SplitPlayer(
-                        state = state,
-                        player = player,
-                        panel = panel,
-                        lyrics = lyrics,
-                        position = smoothPosition,
-                        lyricOffset = lyricOffset,
-                        nudged = songNudge != 0L,
-                        onNudge = ::nudge,
-                        onResetNudge = { LyricsSync.reset(song.id) },
-                        lyricsLeft = settings.lyricsSide == "LEFT",
-                        dismissGesture = dismissGesture,
-                        onArtworkBounds = onArtworkBounds,
-                        artworkAlpha = artworkAlpha,
-                        onToggle = ::toggle,
-                        onMore = { menuOpen = true },
-                    )
+                Box(Modifier.fillMaxSize().recordBackdrop(ground)) {
+                    if (settings.fullBleedCover()) {
+                        FullBleedCover(
+                            song, plate,
+                            playing = active && state.isPlaying && shown != LyricsLayout.Immersive,
+                            shift = { motion.shift },
+                            panel = { motion.open },
+                            panelFrom = { motion.panelFrom },
+                            panelLeft = lyricsLeft,
+                            veil = { veil },
+                        )
+                    } else {
+                        PlayerBackground(song.thumbnail, colors, settings, paused = !active || !state.isPlaying)
+                    }
                 }
             }
+
+            if (videoMode) {
+                // Watching takes the whole player: the picture, and the chrome that floats over it.
+                Column(Modifier.fillMaxSize().padding(top = bar)) {
+                    VideoTopBar(onClose, { player.setVideoMode(false) }, dismissGesture.reveal(0.35f, (-10).dp))
+                    VideoStage(state, player, Modifier.weight(1f).fillMaxWidth())
+                }
+            } else {
+                val videoAvailable by player.videoAvailable.collectAsState()
+                AnimatedContent(
+                    targetState = shown,
+                    transitionSpec = {
+                        (fadeIn(tween(340)) + scaleIn(spring(dampingRatio = 0.9f, stiffness = 240f), initialScale = 0.97f)) togetherWith
+                            (fadeOut(tween(220)) + scaleOut(tween(240), targetScale = 1.03f))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "lyrics_layout",
+                ) { which ->
+                    when (which) {
+                        LyricsLayout.Full -> FullScreenLyrics(
+                            state = state,
+                            player = player,
+                            lyrics = lyrics,
+                            position = smoothPosition,
+                            lyricOffset = lyricOffset,
+                            nudged = songNudge != 0L,
+                            onNudge = ::nudge,
+                            onResetNudge = { LyricsSync.reset(song.id) },
+                            onExit = { layout = LyricsLayout.Beside },
+                            modifier = Modifier.padding(top = bar + 12.dp),
+                        )
+                        LyricsLayout.Immersive -> ImmersiveLyrics(
+                            state = state,
+                            plate = plate,
+                            lyrics = lyrics,
+                            position = smoothPosition,
+                            offsetMs = lyricOffset,
+                            metrics = metrics,
+                            onPlain = { layout = LyricsLayout.Beside },
+                            onExit = {
+                                layout = LyricsLayout.Beside
+                                panel = PlayerPanel.None
+                            },
+                        )
+                        LyricsLayout.Beside -> PlayerStage(
+                            state = state,
+                            player = player,
+                            metrics = metrics,
+                            motion = motion,
+                            panel = panel,
+                            lyrics = lyrics,
+                            position = smoothPosition,
+                            lyricOffset = lyricOffset,
+                            nudged = songNudge != 0L,
+                            onNudge = ::nudge,
+                            onResetNudge = { LyricsSync.reset(song.id) },
+                            lyricsLeft = lyricsLeft,
+                            dismissGesture = dismissGesture,
+                            onArtworkBounds = onArtworkBounds,
+                            artworkAlpha = artworkAlpha,
+                            onToggle = ::toggle,
+                            onMore = { menuOpen = true },
+                            onFullLyrics = { toggleLayout(LyricsLayout.Full) },
+                            onImmersive = { toggleLayout(LyricsLayout.Immersive) },
+                            // Only for a song YouTube actually has a video of.
+                            onVideo = if (videoAvailable) ({ player.setVideoMode(true) }) else null,
+                            onClose = onClose,
+                            outputOpen = outputOpen,
+                            onOutput = { outputOpen = it },
+                        )
+                    }
+                }
             }
         }
 
@@ -431,105 +475,6 @@ fun FullPlayer(
 }
 
 /**
- * The player with a side panel. The panel opens on whichever side Settings → Lyrics → Lyrics
- * position says, sliding in from that edge while the now-playing column makes room.
- */
-@Composable
-private fun SplitPlayer(
-    state: PlayerState,
-    player: DesktopPlayer,
-    panel: PlayerPanel,
-    lyrics: Lyrics?,
-    position: State<Long>,
-    lyricOffset: Long,
-    nudged: Boolean,
-    onNudge: (Long) -> Unit,
-    onResetNudge: () -> Unit,
-    lyricsLeft: Boolean,
-    dismissGesture: Modifier,
-    onArtworkBounds: (Rect) -> Unit,
-    artworkAlpha: () -> Float,
-    onToggle: (PlayerPanel) -> Unit,
-    onMore: () -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, bottom = 36.dp)) {
-        val panelOpen = panel != PlayerPanel.None
-        val panelFraction by animateFloatAsState(
-            if (panelOpen) 1f else 0f,
-            spring(dampingRatio = 0.86f, stiffness = 240f),
-            label = "player_panel",
-        )
-        var shownPanel by remember { mutableStateOf(PlayerPanel.Lyrics) }
-        if (panelOpen && shownPanel != panel) shownPanel = panel
-
-        val columnWidth = (maxWidth * (1f / (1f + 1.15f * panelFraction)) - 24.dp).coerceIn(300.dp, 560.dp)
-        // What sits under the cover — title, progress, transport, volume, the row of panel buttons —
-        // needs about 360dp.
-        val art = minOf(columnWidth, maxHeight - 376.dp).coerceIn(200.dp, 560.dp)
-
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            if (lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = true)
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                // Title, progress, controls and volume line up under the cover, as the Music app sets them.
-                NowPlayingColumn(state, player, art, art, dismissGesture, onArtworkBounds, artworkAlpha, panel, onToggle, onMore, lyrics, position, lyricOffset)
-            }
-            if (!lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = false)
-        }
-    }
-}
-
-@Composable
-private fun RowScope.PanelSlot(
-    panelFraction: Float,
-    shownPanel: PlayerPanel,
-    state: PlayerState,
-    player: DesktopPlayer,
-    lyrics: Lyrics?,
-    position: State<Long>,
-    lyricOffset: Long,
-    nudged: Boolean,
-    onNudge: (Long) -> Unit,
-    onResetNudge: () -> Unit,
-    leading: Boolean,
-) {
-    if (panelFraction <= 0.01f) return
-    if (!leading) Spacer(Modifier.width(48.dp * panelFraction))
-    Box(
-        Modifier
-            .weight((1.15f * panelFraction).coerceAtLeast(0.0001f))
-            .fillMaxHeight()
-            .reveal(0.5f, 16.dp)
-            .graphicsLayer {
-                alpha = panelFraction.coerceIn(0f, 1f)
-                translationX = (1f - panelFraction) * 64.dp.toPx() * if (leading) -1f else 1f
-            },
-    ) {
-        AnimatedContent(
-            targetState = shownPanel,
-            transitionSpec = {
-                (fadeIn(tween(220)) + slideInVertically(spring(0.85f, 380f)) { it / 20 }) togetherWith fadeOut(tween(120))
-            },
-            label = "panel_content",
-        ) { shown ->
-            when (shown) {
-                PlayerPanel.Queue -> QueuePanel(state, player, Modifier.fillMaxSize())
-                else -> LyricsPanel(
-                    lyrics = lyrics,
-                    position = position,
-                    onSeek = player::seekTo,
-                    modifier = Modifier.fillMaxSize(),
-                    offsetMs = lyricOffset,
-                    nudged = nudged,
-                    onNudge = onNudge,
-                    onResetNudge = onResetNudge,
-                )
-            }
-        }
-    }
-    if (leading) Spacer(Modifier.width(48.dp * panelFraction))
-}
-
-/**
  * Lyrics as the whole player: large type across the width of the window, with what's playing
  * reduced to a glass bar along the bottom — cover, title, progress and transport.
  */
@@ -544,13 +489,12 @@ private fun FullScreenLyrics(
     nudged: Boolean,
     onNudge: (Long) -> Unit,
     onResetNudge: () -> Unit,
-    onArtworkBounds: (Rect) -> Unit,
-    artworkAlpha: () -> Float,
     onExit: () -> Unit,
+    modifier: Modifier,
 ) {
     val song = state.current ?: return
     val duration = state.durationSeconds.coerceAtLeast(0.0)
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth().reveal(0.4f, 24.dp), contentAlignment = Alignment.TopCenter) {
             LyricsPanel(
                 lyrics = lyrics,
@@ -579,8 +523,6 @@ private fun FullScreenLyrics(
             Box(
                 Modifier
                     .size(56.dp)
-                    .onGloballyPositioned { onArtworkBounds(it.boundsInRoot()) }
-                    .graphicsLayer { alpha = artworkAlpha() }
                     .shadow(10.dp, RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.06f)),
@@ -633,11 +575,11 @@ private fun SyncToast(offsetMs: Long) {
 private fun PlayerBackground(thumbnail: String, colors: List<Color>, settings: Settings, paused: Boolean) {
     val style = settings.playerBackground
     val base = colors.firstOrNull() ?: MaterialTheme.colorScheme.primary
-    val fluid = style == "ARTWORK" && settings.animatedBackground && fluidBackgroundAvailable && !com.ozyern.exhale.desktop.data.Graphics.lite
+    val fluid = style == "COLOURS" && settings.animatedBackground && fluidBackgroundAvailable && !com.ozyern.exhale.desktop.data.Graphics.lite
     when {
         // Nothing sits over the player's background, so it drifts smoothly at the display's own rate.
         fluid -> FluidArtwork(thumbnail.resizedThumbnail(120), Modifier.fillMaxSize(), brightness = 0.95f, paused = paused, smooth = true)
-        style == "ARTWORK" || style == "BLUR" -> Crossfade(targetState = thumbnail, animationSpec = tween(700), modifier = Modifier.fillMaxSize(), label = "backdrop") { url ->
+        style == "COLOURS" || style == "BLUR" -> Crossfade(targetState = thumbnail, animationSpec = tween(700), modifier = Modifier.fillMaxSize(), label = "backdrop") { url ->
             AsyncImage(
                 model = url.resizedThumbnail(544),
                 contentDescription = null,
@@ -659,181 +601,35 @@ private fun PlayerBackground(thumbnail: String, colors: List<Color>, settings: S
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.5f)))))
 }
 
+/** Over a video: fold the player away, or go back to the cover. The rest of the chrome is on the picture itself. */
 @Composable
-private fun PlayerTopBar(
-    videoAvailable: Boolean,
-    onVideo: () -> Unit,
-    panel: PlayerPanel,
-    fullLyrics: Boolean,
-    video: Boolean,
-    onClose: () -> Unit,
-    onToggle: (PlayerPanel) -> Unit,
-    onToggleFull: () -> Unit,
-    onMore: () -> Unit,
-    onLeaveVideo: () -> Unit,
-    modifier: Modifier,
-) {
-    // The Music app's Now Playing keeps its top clear: the chevron that folds it away, and nothing else
-    // but what only this moment offers (the song's video, full-screen lyrics while they're open). Lyrics,
-    // AirPlay and Up Next sit under the controls; ⋯ sits beside the title.
-    Box(modifier.fillMaxWidth().height(if (video) 46.dp else 64.dp).padding(horizontal = 28.dp)) {
+private fun VideoTopBar(onClose: () -> Unit, onLeave: () -> Unit, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().height(46.dp).padding(horizontal = 28.dp)) {
         PlayerCircleButton(TransportIcons.Collapse, "Close player", active = false, modifier = Modifier.align(Alignment.CenterStart), onClick = onClose)
-        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (video) {
-                // Lyrics and the queue open beside the artwork, and there is no artwork here — the
-                // picture has the room, and it is a window of its own that nothing can be drawn over.
-                // What belongs to watching lives on the picture itself; what is left is the way back.
-                PlayerCircleButton(NavIcons.Image, "Back to the artwork", active = true, onClick = onLeaveVideo)
-            } else {
-                // Only for a song YouTube actually has a video of.
-                if (videoAvailable) PlayerCircleButton(NavIcons.Video, "Watch the video", active = false, onClick = onVideo)
-                if (panel == PlayerPanel.Lyrics) {
-                    PlayerCircleButton(if (fullLyrics) NavIcons.FullscreenExit else NavIcons.Fullscreen, "Full-screen lyrics", active = fullLyrics, onClick = onToggleFull)
-                }
-            }
-        }
+        PlayerCircleButton(NavIcons.Image, "Back to the artwork", active = true, modifier = Modifier.align(Alignment.CenterEnd), onClick = onLeave)
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** What went wrong, with the stream log one click away for a report. */
 @Composable
-private fun NowPlayingColumn(
-    state: PlayerState,
-    player: DesktopPlayer,
-    art: Dp,
-    width: Dp,
-    dismissGesture: Modifier,
-    onArtworkBounds: (Rect) -> Unit,
-    artworkAlpha: () -> Float,
-    panel: PlayerPanel,
-    onToggle: (PlayerPanel) -> Unit,
-    onMore: () -> Unit,
-    lyrics: Lyrics?,
-    position: State<Long>,
-    lyricOffset: Long,
-) {
-    val song = state.current ?: return
-    val settings = LocalSettings.current
-    val videoMode by player.videoMode.collectAsState()
-    Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box {
-            Artwork(song, art, playing = state.isPlaying || state.isLoading, modifier = dismissGesture, onBounds = onArtworkBounds, alpha = artworkAlpha)
-            BestPartButton(
-                song.id,
-                (state.durationSeconds * 1000).toLong(),
-                lyrics,
-                position,
-                player::seekTo,
-                Modifier.align(Alignment.BottomEnd).padding(14.dp).reveal(0.7f, 12.dp),
-            )
-        }
-
-        Spacer(Modifier.height(26.dp))
-
-        AnimatedContent(
-            targetState = song,
-            contentKey = { it.id },
-            transitionSpec = {
-                (fadeIn(tween(240)) + slideInVertically(spring(0.8f, 320f)) { it / 3 }) togetherWith
-                    (fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 3 })
-            },
-            modifier = Modifier.reveal(0.45f, 18.dp),
-            label = "player_title",
-        ) { current ->
-            Column(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        current.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.02).em),
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f).playerMarquee(),
-                    )
-                    FavoriteStar(current)
-                    Spacer(Modifier.width(8.dp))
-                    TitleButton(NavIcons.More, "More", onClick = onMore)
-                }
-                // Artists and the album are links to their pages; the player folds away as one opens.
-                val nav = LocalNavigator.current
-                Text(
-                    remember(current, nav) {
-                        buildAnnotatedString {
-                            val hover = TextLinkStyles(hoveredStyle = SpanStyle(color = Color.White, textDecoration = TextDecoration.Underline))
-                            current.artists.forEachIndexed { i, artist ->
-                                if (i > 0) append(", ")
-                                val id = artist.id
-                                if (id != null && nav != null) {
-                                    withLink(LinkAnnotation.Clickable("artist:$id", hover) { nav.openArtist(id, artist.name, null) }) { append(artist.name) }
-                                } else {
-                                    append(artist.name)
-                                }
-                            }
-                            current.album?.let { album ->
-                                if (current.artists.isNotEmpty()) append(" — ")
-                                if (nav != null) {
-                                    withLink(LinkAnnotation.Clickable("album:${album.id}", hover) { nav.openAlbum(album.id, album.name, current.thumbnail) }) { append(album.name) }
-                                } else {
-                                    append(album.name)
-                                }
-                            }
-                        }
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.62f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        LyricTicker(
-            lyrics.takeIf { panel != PlayerPanel.Lyrics && LocalPlayerActive.current },
-            position,
-            lyricOffset,
-            onOpen = { onToggle(PlayerPanel.Lyrics) },
-            modifier = Modifier.reveal(0.48f, 20.dp),
+internal fun PlaybackError(message: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
+        Text(
+            "Copy details",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White.copy(alpha = 0.75f),
+            modifier = Modifier.clip(CircleShape).clickable {
+                runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(com.ozyern.exhale.desktop.player.StreamLog.text()), null) }
+            }.padding(vertical = 4.dp),
         )
-        Spacer(Modifier.height(6.dp))
-        Column(Modifier.reveal(0.5f, 20.dp)) { ProgressSection(state, player, settings) }
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().reveal(0.56f, 22.dp)) {
-            Box(Modifier.align(Alignment.Center)) { TransportRow(state, player) }
-        }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.reveal(0.62f, 22.dp)) { VolumeRow(state, player) }
-        Spacer(Modifier.height(18.dp))
-        // The Music app's row under the controls: lyrics, where the sound goes, and what's next.
-        Row(
-            Modifier.reveal(0.68f, 22.dp),
-            horizontalArrangement = Arrangement.spacedBy(64.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PanelButton(TransportIcons.Lyrics, "Lyrics", active = panel == PlayerPanel.Lyrics) { onToggle(PlayerPanel.Lyrics) }
-            AirPlayButton(player)
-            PanelButton(TransportIcons.Queue, "Up Next", active = panel == PlayerPanel.Queue) { onToggle(PlayerPanel.Queue) }
-        }
-        Box(Modifier.reveal(0.7f, 22.dp)) { OutputDeviceLine(player) }
-
-        state.error?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
-            Text(
-                "Copy details",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.75f),
-                modifier = Modifier.clip(CircleShape).clickable {
-                    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(com.ozyern.exhale.desktop.player.StreamLog.text()), null) }
-                }.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
     }
 }
 
 /** The Music app's star beside the title: Favorite Songs, kept on this PC. */
 @Composable
-private fun FavoriteStar(song: SongItem) {
+internal fun FavoriteStar(song: SongItem) {
     val favorites by DesktopPrefs.favorites.collectAsState()
     val on = favorites.any { it.id == song.id }
     val interaction = remember { MutableInteractionSource() }
@@ -857,7 +653,7 @@ private fun FavoriteStar(song: SongItem) {
 
 /** The cover. The cue for a paused song: it sits back, and its shadow comes in close. */
 @Composable
-private fun Artwork(song: SongItem, size: Dp, playing: Boolean, modifier: Modifier, onBounds: (Rect) -> Unit, alpha: () -> Float) {
+internal fun Artwork(song: SongItem, size: Dp, playing: Boolean, modifier: Modifier, onBounds: (Rect) -> Unit, alpha: () -> Float) {
     val thumbnail = song.thumbnail
     val rest by animateFloatAsState(if (playing) 1f else 0.82f, spring(dampingRatio = 0.62f, stiffness = 180f), label = "art_rest")
     val elevation by animateDpAsState(if (playing) 48.dp else 14.dp, spring(0.8f, 200f), label = "art_shadow")
@@ -892,49 +688,51 @@ private fun Artwork(song: SongItem, size: Dp, playing: Boolean, modifier: Modifi
  * in on its first frame, paused with the song. Nothing at all for a song that hasn't one.
  */
 @Composable
-private fun MotionCoverLayer(song: SongItem, playing: Boolean, modifier: Modifier) {
+internal fun MotionCoverLayer(song: SongItem, playing: Boolean, modifier: Modifier, onStart: (org.jetbrains.skia.Image) -> Unit = {}, draw: DrawScope.(org.jetbrains.skia.Image) -> Unit = { drawFrame(it) }) {
     var url by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { url = runCatching { MotionCovers.find(song) }.getOrNull() }
     val source = url ?: return
     // Loading libmpv and starting a second core takes a while: never on the thread that draws.
     val renderer by produceState<MotionCoverRenderer?>(null, source) {
-        val made = withContext(Dispatchers.IO) { runCatching { MotionCoverRenderer(720).also { it.play(source) } }.getOrNull() }
+        val made = withContext(Dispatchers.IO) { runCatching { MotionCoverRenderer(if (Graphics.lite) 720 else 1080).also { it.play(source) } }.getOrNull() }
         value = made
         // Closing waits for mpv to wind down; not on the thread that draws the window either.
         awaitDispose { if (made != null) Thread { runCatching { made.close() } }.apply { isDaemon = true }.start() }
     }
     val cover = renderer ?: return
-    MotionCoverFrames(cover, playing, modifier)
+    MotionCoverFrames(cover, playing, modifier, onStart, draw)
 }
 
 @Composable
-private fun MotionCoverFrames(renderer: MotionCoverRenderer, playing: Boolean, modifier: Modifier) {
+private fun MotionCoverFrames(renderer: MotionCoverRenderer, playing: Boolean, modifier: Modifier, onStart: (org.jetbrains.skia.Image) -> Unit, draw: DrawScope.(org.jetbrains.skia.Image) -> Unit) {
     // The player stays composed while it's closed; the cover rests then rather than decoding unseen.
     val visible = LocalPlayerActive.current
     LaunchedEffect(renderer, playing, visible) { renderer.setPaused(!playing || !visible) }
     val started by remember(renderer) { derivedStateOf { renderer.frames.intValue > 0 } }
+    LaunchedEffect(started) { if (started) renderer.current?.let(onStart) }
     val shown by animateFloatAsState(if (started) 1f else 0f, tween(700), label = "motion_cover")
     if (shown <= 0f) return
     Canvas(modifier.graphicsLayer { alpha = shown }) {
         // Read so every new frame redraws this, and only this.
         renderer.frames.intValue
-        val frame = renderer.current ?: return@Canvas
-        // The frame as it is, straight to Skia: its texture is reused until the next one arrives.
-        drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawImageRect(
-                frame,
-                org.jetbrains.skia.Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
-                org.jetbrains.skia.Rect.makeWH(size.width, size.height),
-                org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.NONE),
-                null,
-                true,
-            )
-        }
+        renderer.current?.let { draw(it) }
     }
 }
 
+/** The frame as it is, straight to Skia: its texture is reused until the next one arrives. */
+private fun DrawScope.drawFrame(frame: org.jetbrains.skia.Image) = drawIntoCanvas { canvas ->
+    canvas.nativeCanvas.drawImageRect(
+        frame,
+        org.jetbrains.skia.Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
+        org.jetbrains.skia.Rect.makeWH(size.width, size.height),
+        org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.NONE),
+        null,
+        true,
+    )
+}
+
 @Composable
-private fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings: Settings) {
+internal fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings: Settings, height: Dp, times: TextUnit) {
     val duration = state.durationSeconds.coerceAtLeast(0.0)
     var preview by remember { mutableStateOf<Float?>(null) }
     val position by player.rememberPosition(LocalPlayerActive.current)
@@ -949,13 +747,13 @@ private fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings:
             player.seekTo(it * duration)
         },
         enabled = !state.isLoading && duration > 0,
-        restHeight = 6.dp,
+        restHeight = height,
         modifier = Modifier.fillMaxWidth(),
     )
     Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+        Text(formatTime(shown), style = stageType(times, FontWeight.Medium), color = Color.White.copy(alpha = 0.6f))
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { QualityBadge(state, player, settings) }
-        Text(if (duration > 0) "-" + formatTime(duration - shown) else "--:--", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+        Text(if (duration > 0) "-" + formatTime(duration - shown) else "--:--", style = stageType(times, FontWeight.Medium), color = Color.White.copy(alpha = 0.6f))
     }
 }
 
@@ -1042,34 +840,9 @@ private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Se
     }
 }
 
-private data class SoundTag(val icon: ImageVector?, val label: String)
-
-@Composable
-private fun TransportRow(state: PlayerState, player: DesktopPlayer) {
-    // The Music app's transport: back, play/pause and forward alone, centred and spaced wide. Shuffle and
-    // repeat live at the top of Up Next, where the Music app keeps them.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        GlyphButton(62.dp, onClick = player::previous, nudge = -1f) {
-            Icon(TransportIcons.Previous, "Previous", tint = Color.White, modifier = Modifier.size(38.dp))
-        }
-        Spacer(Modifier.width(34.dp))
-        GlyphButton(80.dp, onClick = player::togglePlayPause, enabled = !state.isLoading) {
-            if ((state.isLoading || state.isBuffering) && LocalPlayerActive.current) {
-                LoadingRing(Modifier.size(40.dp), color = Color.White, stroke = 3.dp)
-            } else {
-                PlayPauseIcon(state.isPlaying, Color.White, Modifier.size(50.dp))
-            }
-        }
-        Spacer(Modifier.width(34.dp))
-        GlyphButton(62.dp, onClick = player::next, enabled = state.hasNext, nudge = 1f) {
-            Icon(TransportIcons.Next, "Next", tint = Color.White.copy(alpha = if (state.hasNext) 1f else 0.35f), modifier = Modifier.size(38.dp))
-        }
-    }
-}
-
 /** A small round button beside the title — ⋯, and the star's twin in shape. */
 @Composable
-private fun TitleButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+internal fun TitleButton(icon: ImageVector, description: String, opens: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -1084,104 +857,30 @@ private fun TitleButton(icon: ImageVector, description: String, onClick: () -> U
             .clip(CircleShape)
             .background(Color.White.copy(alpha = if (hovered) 0.2f else 0.12f))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .then(if (opens) Modifier.pressToOpen(interaction, onOpen = onClick) else Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
-/**
- * Lyrics or Up Next, under the controls: a grey symbol at rest; while its panel is open, the symbol
- * goes white on a soft rounded plate, as the Music app marks it.
- */
 @Composable
-private fun PanelButton(icon: ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
-    val scale by pressScale(pressed, pressedScale = 0.86f)
-    val fill by animateColorAsState(if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent, label = "panel_button_fill")
-    val tint by animateColorAsState(if (active || hovered) Color.White else Color.White.copy(alpha = 0.6f), label = "panel_button_tint")
-    Box(
-        Modifier
-            .size(38.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(10.dp))
-            .background(fill)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** AirPlay's place in the row: every output Windows offers, the one in use ticked. */
-@Composable
-private fun AirPlayButton(player: DesktopPlayer) {
-    var open by remember { mutableStateOf(false) }
-    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
-    Box {
-        PanelButton(TransportIcons.AirPlay, "Audio output", active = open) {
-            outputs = player.audioOutputs()
-            open = true
-        }
-        com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
-    }
-}
-
-/**
- * The output picked for this session, in one quiet line under the row; a click opens the same
- * output menu. Nothing on Windows' default, which mpv does not name.
- */
-@Composable
-private fun OutputDeviceLine(player: DesktopPlayer) {
-    val name by player.chosenOutputName.collectAsState()
-    val device = name ?: return
-    var open by remember { mutableStateOf(false) }
-    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
-    Box {
-        Text(
-            text = device,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(top = 10.dp)
-                .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .clickable {
-                    outputs = player.audioOutputs()
-                    open = true
-                }
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-        com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
-    }
-}
-
-@Composable
-private fun VolumeRow(state: PlayerState, player: DesktopPlayer) {
+internal fun VolumeRow(state: PlayerState, player: DesktopPlayer, height: Dp) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (state.volume == 0) TransportIcons.VolumeOff else TransportIcons.VolumeDown,
             contentDescription = "Mute",
-            tint = Color.White.copy(alpha = 0.6f),
+            tint = Color.White.copy(alpha = 0.5f),
             modifier = Modifier.size(20.dp).clip(CircleShape).clickable(onClick = player::toggleMute),
         )
         GlassTrack(
             value = state.volume / 100f,
             onChange = { player.setVolume((it * 100).roundToInt()) },
             onCommit = { player.setVolume((it * 100).roundToInt()) },
-            restHeight = 5.dp,
+            restHeight = height,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
-        Icon(TransportIcons.VolumeUp, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+        Icon(TransportIcons.VolumeUp, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1190,7 +889,7 @@ private fun VolumeRow(state: PlayerState, player: DesktopPlayer) {
  * behind it under the pointer, it dips when pressed, and skip glyphs nudge the way they point.
  */
 @Composable
-private fun GlyphButton(size: Dp, onClick: () -> Unit, enabled: Boolean = true, nudge: Float = 0f, content: @Composable () -> Unit) {
+internal fun GlyphButton(size: Dp, onClick: () -> Unit, enabled: Boolean = true, nudge: Float = 0f, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -1321,15 +1020,10 @@ fun GlassTrack(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        // The Music app's scrubber: a plain translucent capsule, the elapsed part a brighter white.
-        Box(Modifier.fillMaxWidth().height(height).clip(shape).background(Color.White.copy(alpha = 0.2f)))
-        Box(
-            Modifier
-                .fillMaxWidth(fraction)
-                .height(height)
-                .clip(shape)
-                .background(Color.White.copy(alpha = if (drag != null || hovered) 0.95f else 0.78f)),
-        )
+        // A plain translucent capsule, the elapsed part a brighter white that stops square inside it.
+        Box(Modifier.fillMaxWidth().height(height).clip(shape).background(Color.White.copy(alpha = 0.2f))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(alpha = if (drag != null || hovered) 0.98f else 0.88f)))
+        }
     }
 }
 
@@ -1357,7 +1051,7 @@ private fun PlayerCircleButton(icon: ImageVector, description: String, active: B
 }
 
 @Composable
-private fun QueuePanel(state: PlayerState, player: DesktopPlayer, modifier: Modifier) {
+internal fun QueuePanel(state: PlayerState, player: DesktopPlayer, modifier: Modifier) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (state.index - 1).coerceAtLeast(0))
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {

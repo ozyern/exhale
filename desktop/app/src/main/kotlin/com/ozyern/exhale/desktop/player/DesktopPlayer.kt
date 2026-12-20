@@ -961,6 +961,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     /** Every output mpv can play to, Windows' default first. */
+    /** The outputs as last listed, for a menu to open on at once while [audioOutputs] asks again. */
+    @Volatile var knownOutputs: List<AudioOutput> = emptyList()
+        private set
+
     fun audioOutputs(): List<AudioOutput> = runCatching {
         val list = org.json.JSONArray(mpv.getProperty("audio-device-list") ?: "[]")
         (0 until list.length()).mapNotNull { i ->
@@ -970,7 +974,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             if (name != "auto" && !name.startsWith("wasapi/")) return@mapNotNull null
             AudioOutput(name, if (name == "auto") "Windows default" else entry.optString("description").ifBlank { name })
         }
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList()).also { knownOutputs = it }
 
     fun currentAudioOutput(): String = audioDevice ?: "auto"
 

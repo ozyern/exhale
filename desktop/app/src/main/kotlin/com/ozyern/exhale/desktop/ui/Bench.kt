@@ -12,7 +12,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import com.ozyern.exhale.desktop.ui.glass.GlassDial
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -40,6 +43,9 @@ object Bench {
     @Volatile var homeList: LazyListState? = null
     @Volatile var pageList: LazyListState? = null
 
+    /** What the screens on show let the bench do to them, by name. */
+    internal val actions = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
     class Phase(val name: String) {
         val frames = ArrayList<Float>()
     }
@@ -55,6 +61,17 @@ fun BenchList(state: LazyListState, home: Boolean) {
             if (home && Bench.homeList === state) Bench.homeList = null
             if (!home && Bench.pageList === state) Bench.pageList = null
         }
+    }
+}
+
+/** Lets the bench press a button: a menu, a panel of the player, the window's own. Nothing unless it is running. */
+@Composable
+fun BenchAction(name: String, act: () -> Unit) {
+    if (!Bench.enabled) return
+    val latest by rememberUpdatedState(act)
+    DisposableEffect(name) {
+        Bench.actions[name] = { latest() }
+        onDispose { Bench.actions.remove(name) }
     }
 }
 
@@ -101,6 +118,42 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             repeat(2) { round ->
                 for ((name, open) in pages) measure("$name #${round + 1}") { open(); delay(1_200) }
             }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "record") {
+            // Everything a listener can open, once, at both sizes of the window: what the installer's build
+            // records its classes and shaders from, so that none of it is a first time on their PC.
+            suspend fun press(name: String, wait: Long = 700) = measure(name) { Bench.actions[name]?.invoke(); delay(wait) }
+            suspend fun tour() {
+                repeat(2) { press("more"); press("more"); press("output"); press("output") }
+                for ((name, open) in pages) measure(name) { open(); delay(1_200) }
+                pages.first().second()
+                delay(900)
+                measure("scroll Home") { scroll(Bench.homeList, 3_000f) }
+                measure("artist") { openArtist(); delay(2_500); scroll(Bench.pageList, 2_000f); back(); delay(900) }
+                measure("player") { openPlayer(); delay(1_600) }
+                repeat(2) { press("player output"); press("player output"); press("player more"); press("player more") }
+                for (panel in listOf("player lyrics", "player queue", "player artist", "player artist", "player immersive")) press(panel, 1_500)
+                measure("close the player") { closePlayer(); delay(1_300) }
+            }
+            // A song on, for the covers, the player and its lyrics; and an artist to open, the song's own.
+            press("play", 8_000)
+            tour()
+            // Doomsday's hall and steel are drawn by shaders of their own.
+            press("doomsday", 2_500)
+            tour()
+            press("maximize", 1_500)
+            tour()
+            press("doomsday", 2_500)
+            tour()
+            // Each width of blur is a shader of its own: the whole of the Clear to Tinted slider.
+            val dial = GlassDial.intensity
+            press("more")
+            measure("glass slider") { for (i in 0..40) { GlassDial.preview(i / 40f); delay(70) } }
+            GlassDial.preview(dial)
+            press("more")
+            repeat(2) { press("restore", 1_200); press("maximize", 1_200) }
+            press("restore", 1_200)
             writeReport(phases)
         }
         if (System.getenv("EXHALE_BENCH_MODE") == "player") {

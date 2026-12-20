@@ -149,6 +149,7 @@ class BackupRestoreViewModel(
 
                 AtomicFileReplacement.commit(stagedFiles.values.toList())
                 restoreCommitted = true
+                com.ozyern.exhale.soundchem.SoundChemCloud.historyReplaced(appContext)
             } finally {
                 stagedFiles.values.forEach { replacement ->
                     replacement.stagedFile.delete()

@@ -96,7 +96,7 @@ object MotionCovers {
             ?: variants.maxByOrNull { it.side })?.uri ?: master
     }
 
-    private const val MinimumSide = 600
+    private const val MinimumSide = 900
 }
 
 @Suppress("FunctionName")
@@ -167,7 +167,9 @@ class MotionCoverRenderer(private val size: Int = 720, logFile: String? = null, 
             "audio" to "no",
             "mute" to "yes",
             "loop-file" to "inf",
-            "hwdec" to "auto-copy",
+            // A square this small costs the processor next to nothing; decoding it on a GPU woke the graphics
+            // card, and its frames had to come back to memory anyway.
+            "hwdec" to "no",
             "ytdl" to "no",
             "idle" to "yes",
             "terminal" to "no",

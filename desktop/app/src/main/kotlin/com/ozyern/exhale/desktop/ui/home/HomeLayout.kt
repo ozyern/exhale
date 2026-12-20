@@ -67,6 +67,7 @@ import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.GlassChip
+import com.ozyern.exhale.desktop.ui.glass.GlassChipRow
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.desktop.ui.itemMenu
@@ -111,8 +112,12 @@ fun List<HomeSlot>.saved(): String = joinToString(",") { if (it.shown) it.sectio
 /** The moods YouTube Music offers over its home page. */
 @Composable
 internal fun MoodChips(chips: List<HomePage.Chip>, start: Dp, onOpen: (HomePage.Chip) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(modifier, contentPadding = PaddingValues(start = start, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(chips, key = { it.title }) { chip -> GlassChip(chip.title, selected = false) { onOpen(chip) } }
+    Box(modifier) {
+        GlassChipRow {
+            LazyRow(contentPadding = PaddingValues(start = start, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(chips, key = { it.title }) { chip -> GlassChip(chip.title, selected = false) { onOpen(chip) } }
+            }
+        }
     }
 }
 

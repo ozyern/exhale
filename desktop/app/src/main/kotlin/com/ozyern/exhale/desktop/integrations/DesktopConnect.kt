@@ -337,18 +337,14 @@ object DesktopConnect {
     /** Brings this PC's likes and history in line with what the phone sent. */
     private fun applyLibrary(message: ConnectMessage.Library) {
         val sync = library ?: return
+        // Sound Chem counts from everything the phone told: what it already has, from here or from Google
+        // Drive, it knows by itself.
+        SoundChemCloud.receive(message.plays)
         val merge = sync.merge(message)
         if (merge.isEmpty) return
         merge.like.forEach { track -> if (!DesktopPrefs.isFavorite(track.id)) DesktopPrefs.toggleFavorite(track.toSongItem()) }
         merge.unlike.forEach { id -> DesktopPrefs.favorites.value.firstOrNull { it.id == id }?.let(DesktopPrefs::toggleFavorite) }
         if (merge.plays.isNotEmpty()) {
-            // The phone's plays count toward this PC's listening time, for as long as it heard them
-            // (an older phone build sends no time: the song's length stands in).
-            ListeningLog.recordFromPeer(
-                merge.plays.map { play ->
-                    ListeningLog.Event(play.atMs, play.listenedMs.takeIf { it > 0 } ?: play.track.durationMs, play.track.toSongItem())
-                },
-            )
             // History in play order across both devices; what was here before pairing follows it.
             // This PC's own record of a song where it has one (it carries artist and album ids).
             val own = DesktopPrefs.history.value.associateBy { it.id }

@@ -88,7 +88,10 @@ fun String.isPlaceholderArtwork(): Boolean = "playlist-empty-state" in this
 
 /** YouTube serves thumbnails at whatever size the URL asks for; the feed asks for tiny ones. */
 fun String.resizedThumbnail(px: Int): String =
-    replace(Regex("=w\\d+-h\\d+"), "=w$px-h$px").replace(Regex("=s\\d+(?=[-&]|$)"), "=s$px")
+    replace(SizeByBox, "=w$px-h$px").replace(SizeBySide, "=s$px")
+
+private val SizeByBox = Regex("=w\\d+-h\\d+")
+private val SizeBySide = Regex("=s\\d+(?=[-&]|$)")
 
 fun YTItem.subtitle(): String? = when (this) {
     is SongItem -> artists.joinToString { it.name }

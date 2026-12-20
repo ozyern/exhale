@@ -1592,6 +1592,39 @@
 
     <!-- Your Music Chem (the monthly listening capsule) -->
     <string name="music_chem">Your Music Chem</string>
+    <string name="sound_chem_cloud_group">Google Cloud Sync (Music Chem)</string>
+    <string name="sound_chem_cloud">Google Cloud Sync</string>
+    <string name="sound_chem_sign_in">Sign in with Google</string>
+    <string name="sound_chem_cloud_about">Keeps every month of Your Music Chem in a private folder of your Google Drive, the same on your phone and PC. Uninstalling Exhale doesn\'t touch it.</string>
+    <string name="sound_chem_not_configured">This build was made without a Google client ID, so it can\'t sign in. Export and import work without one.</string>
+    <string name="sound_chem_signing_in">Waiting for Google. Finish there, then come back to Exhale.</string>
+    <string name="sound_chem_sign_in_again">Google ended the last sign-in. Sign in again to keep syncing.</string>
+    <string name="sound_chem_sync_now">Sync now</string>
+    <string name="sound_chem_auto">Sync automatically</string>
+    <string name="sound_chem_auto_about">A few minutes after you\'ve listened, and when you open or leave Exhale.</string>
+    <string name="sound_chem_sign_out">Sign out</string>
+    <string name="sound_chem_sign_out_about">What is in Google Drive stays there.</string>
+    <string name="sound_chem_export">Export Music Chem</string>
+    <string name="sound_chem_import">Import Music Chem</string>
+    <string name="sound_chem_import_about">Adds the file\'s plays to what\'s here. Nothing is replaced or counted twice.</string>
+    <string name="sound_chem_exported">Saved.</string>
+    <string name="sound_chem_export_failed">Couldn\'t export: %1$s</string>
+    <string name="sound_chem_import_failed">Couldn\'t import: %1$s</string>
+    <string name="sound_chem_import_not_one">That isn\'t a Music Chem file.</string>
+    <string name="sound_chem_import_nothing_new">Everything in that file was already here.</string>
+    <plurals name="sound_chem_imported">
+        <item quantity="one">Added %1$d play.</item>
+        <item quantity="other">Added %1$d plays.</item>
+    </plurals>
+    <string name="sound_chem_syncing">Syncing</string>
+    <string name="sound_chem_offline">Offline, will sync later</string>
+    <string name="sound_chem_failed">Sync didn\'t work, will try again</string>
+    <string name="sound_chem_never">Not synced yet</string>
+    <string name="sound_chem_just_now">Last synced just now</string>
+    <string name="sound_chem_last_synced">Last synced %1$s</string>
+    <string name="sound_chem_clear_everywhere">It is removed from your Google Drive and your other devices too.</string>
+    <string name="sound_chem_cancelled">Sign-in was cancelled.</string>
+    <string name="sound_chem_no_browser">There is no browser to sign in with.</string>
     <string name="music_chem_time_listened">Time listened</string>
     <string name="music_chem_minutes_value">%1$s minutes</string>
     <string name="music_chem_minutes_of_music">minutes of music</string>

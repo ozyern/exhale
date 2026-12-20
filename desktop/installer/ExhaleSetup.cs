@@ -140,6 +140,9 @@ namespace ExhaleSetup
         [DllImport("msi.dll", CharSet = CharSet.Unicode)]
         static extern uint MsiGetProductInfo(string product, string property, StringBuilder value, ref int length);
 
+        [DllImport("shell32.dll")]
+        static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
         const uint ErrorNoMoreItems = 259;
 
         public static Stream Resource(string name)
@@ -399,6 +402,8 @@ namespace ExhaleSetup
                 key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 key.SetValue("EstimatedSize", (int)(DirectorySize(dir) / 1024), RegistryValueKind.DWord);
             }
+            // SHCNE_ASSOCCHANGED: Explorer caches icons by path, so an upgrade would keep showing the old one.
+            SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
             progress(1, "Done", "");
         }
 
@@ -503,15 +508,16 @@ namespace ExhaleSetup
 
     // ───────────────────────────── The look ─────────────────────────────
 
+    /** The app's Doomsday palette (Doomsday.kt). */
     static class Theme
     {
-        public static readonly Color Ink = Color.FromRgb(0xF6, 0xF1, 0xF8);
-        public static readonly Color Dim = Color.FromArgb(0xA8, 0xF6, 0xF1, 0xF8);
-        public static readonly Color Faint = Color.FromArgb(0x5A, 0xF6, 0xF1, 0xF8);
-        public static readonly Color Hairline = Color.FromArgb(0x26, 0xF6, 0xF1, 0xF8);
-        public static readonly Color Accent = Color.FromRgb(0xF4, 0x9D, 0xC4);
-        public static readonly Color Gold = Color.FromRgb(0xF7, 0xC6, 0x62);
-        public static readonly Color Violet = Color.FromRgb(0x7B, 0x4D, 0xF2);
+        public static readonly Color Ink = Color.FromRgb(0xF2, 0xF6, 0xF4);
+        public static readonly Color Dim = Color.FromArgb(0xC0, 0xF2, 0xF6, 0xF4);
+        public static readonly Color Faint = Color.FromArgb(0x84, 0xF2, 0xF6, 0xF4);
+        public static readonly Color Hairline = Color.FromArgb(0x26, 0xF2, 0xF6, 0xF4);
+        public static readonly Color Accent = Color.FromRgb(0x22, 0xD3, 0x6B);
+        public static readonly Color Gold = Color.FromRgb(0xE9, 0xBE, 0x6B);
+        public static readonly Color Forest = Color.FromRgb(0x0B, 0x4F, 0x2A);
 
         public static FontFamily Font = new FontFamily("Segoe UI Variable Display, Segoe UI");
         public static FontFamily BodyFont = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -556,13 +562,15 @@ namespace ExhaleSetup
             };
         }
 
-        public static ImageSource Logo()
+        public static ImageSource Logo() { return Picture("exhale.png"); }
+
+        public static ImageSource Picture(string resource)
         {
             try
             {
                 var image = new BitmapImage();
                 image.BeginInit();
-                image.StreamSource = Installer.Resource("exhale.png");
+                image.StreamSource = Installer.Resource(resource);
                 image.CacheOption = BitmapCacheOption.OnLoad;
                 image.EndInit();
                 image.Freeze();
@@ -695,7 +703,7 @@ namespace ExhaleSetup
             tick = new Path
             {
                 Data = Geometry.Parse("M 5,11.5 L 9.5,16 L 17.5,7"),
-                Stroke = Theme.Brush(Color.FromRgb(0x1A, 0x0F, 0x22)),
+                Stroke = Theme.Brush(Color.FromRgb(0x04, 0x14, 0x0A)),
                 StrokeThickness = 2.4,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
@@ -742,85 +750,92 @@ namespace ExhaleSetup
         }
     }
 
-    /** The glowing arc behind everything: it breathes in and out and turns very slowly, strewn with sparks. */
-    class Aurora : Grid
+    /** The app's Doomsday ground: the candlelit hall, haze turning over in the light, gold dust rising. */
+    class Hall : Grid
     {
-        public Aurora()
+        public Hall()
         {
             IsHitTestVisible = false;
-            Background = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromRgb(0x06, 0x05, 0x10), 0),
-                    new GradientStop(Color.FromRgb(0x13, 0x0A, 0x28), 0.52),
-                    new GradientStop(Color.FromRgb(0x2A, 0x0C, 0x31), 1),
-                },
-                new Point(0, 0), new Point(1, 1));
+            Background = Theme.Brush(Color.FromRgb(0x08, 0x05, 0x02));
+            var picture = Theme.Picture("doomsday_hall.jpg");
+            if (picture != null) Children.Add(new Image { Source = picture, Stretch = Stretch.UniformToFill });
 
-            // A violet bloom low on the left, and a warmer one where the arc is brightest.
-            Children.Add(Bloom(760, -300, 260, Color.FromArgb(0x60, 0x5A, 0x2C, 0xD6)));
-            Children.Add(Bloom(620, 470, -260, Color.FromArgb(0x38, 0xF4, 0x9D, 0xC4)));
+            Children.Add(Haze(620, 330, -330, 0x46, 46, 9000));
+            Children.Add(Haze(520, 90, -300, 0x2C, -60, 12500));
 
-            const double size = 820;
-            var ring = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(400, -330, 0, 0) };
-            var arc = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x00, 0xF4, 0x9D, 0xC4), 0.10),
-                    new GradientStop(Color.FromArgb(0xFF, 0xF4, 0x9D, 0xC4), 0.42),
-                    new GradientStop(Color.FromArgb(0xFF, 0xF7, 0xC6, 0x62), 0.62),
-                    new GradientStop(Color.FromArgb(0x00, 0x7B, 0x4D, 0xF2), 0.95),
-                },
-                new Point(0, 0.2), new Point(0.8, 1));
-            ring.Children.Add(new Ellipse { Stroke = arc, StrokeThickness = 22, Opacity = 0.55, Effect = new BlurEffect { Radius = 34 } });
-            ring.Children.Add(new Ellipse { Stroke = arc, StrokeThickness = 6, Opacity = 0.8, Effect = new BlurEffect { Radius = 6 } });
-            ring.Children.Add(new Ellipse { Stroke = arc, StrokeThickness = 1.6 });
+            // The page sits right of the rail, over the brightest part of the picture.
+            Children.Add(Shade(new Point(0, 0), new Point(0, 1), 0x50, 0xA4, 0xA8, 0x8C));
+            Children.Add(Shade(new Point(0, 0), new Point(1, 0), 0x70, 0x40, 0x58, 0x18));
 
-            // Sparks riding the arc.
-            var random = new Random(17);
-            var sparks = new Canvas();
-            for (int i = 0; i < 70; i++)
-            {
-                double angle = (40 + random.NextDouble() * 200) * Math.PI / 180;
-                double radius = size / 2 + (random.NextDouble() - 0.5) * 46;
-                double d = 1.2 + random.NextDouble() * 2.6;
-                var spark = new Ellipse { Width = d, Height = d, Fill = Theme.Brush(random.NextDouble() < 0.5 ? Theme.Ink : Theme.Gold), Opacity = 0 };
-                Canvas.SetLeft(spark, size / 2 + Math.Cos(angle) * radius - d / 2);
-                Canvas.SetTop(spark, size / 2 + Math.Sin(angle) * radius - d / 2);
-                var twinkle = new DoubleAnimation(0, 0.4 + random.NextDouble() * 0.6, TimeSpan.FromMilliseconds(900 + random.Next(2400)))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    BeginTime = TimeSpan.FromMilliseconds(random.Next(3000)),
-                    EasingFunction = Theme.InOut,
-                };
-                spark.BeginAnimation(OpacityProperty, twinkle);
-                sparks.Children.Add(spark);
-            }
-            ring.Children.Add(sparks);
-
-            var breathe = new ScaleTransform(1, 1, size / 2, size / 2);
-            var turn = new RotateTransform(0, size / 2, size / 2);
-            ring.RenderTransform = new TransformGroup { Children = { breathe, turn } };
-            // Exhale: in for five and a half seconds, out for five and a half.
-            var breath = new DoubleAnimation(1, 1.045, TimeSpan.FromMilliseconds(5500)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Theme.InOut };
-            breathe.BeginAnimation(ScaleTransform.ScaleXProperty, breath);
-            breathe.BeginAnimation(ScaleTransform.ScaleYProperty, breath);
-            turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(140)) { RepeatBehavior = RepeatBehavior.Forever });
-            Children.Add(ring);
+            Children.Add(Embers());
         }
 
-        static Ellipse Bloom(double size, double left, double top, Color color)
+        static Rectangle Shade(Point from, Point to, byte start, byte early, byte late, byte end)
         {
-            return new Ellipse
+            return new Rectangle
+            {
+                Fill = new LinearGradientBrush(
+                    new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(start, 0, 0, 0), 0),
+                        new GradientStop(Color.FromArgb(early, 0, 0, 0), 0.24),
+                        new GradientStop(Color.FromArgb(late, 0, 0, 0), 0.74),
+                        new GradientStop(Color.FromArgb(end, 0, 0, 0), 1),
+                    },
+                    from, to),
+            };
+        }
+
+        static Ellipse Haze(double size, double left, double top, byte alpha, double drift, int millis)
+        {
+            var glow = new Ellipse
             {
                 Width = size,
                 Height = size,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(left, top, 0, 0),
-                Fill = new RadialGradientBrush(color, Color.FromArgb(0, color.R, color.G, color.B)),
+                Fill = new RadialGradientBrush(Color.FromArgb(alpha, 0xF0, 0xB4, 0x5A), Color.FromArgb(0, 0xF0, 0xB4, 0x5A)),
             };
+            var move = new TranslateTransform();
+            glow.RenderTransform = move;
+            move.BeginAnimation(TranslateTransform.XProperty, Sway(0, drift, millis));
+            glow.BeginAnimation(OpacityProperty, Sway(0.6, 1, millis * 2 / 3));
+            return glow;
+        }
+
+        static DoubleAnimation Sway(double from, double to, int millis)
+        {
+            return new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(millis)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = Theme.InOut };
+        }
+
+        static Canvas Embers()
+        {
+            var random = new Random(17);
+            var embers = new Canvas();
+            for (int i = 0; i < 34; i++)
+            {
+                double d = 1.4 + random.NextDouble() * 2;
+                var ember = new Ellipse { Width = d, Height = d, Fill = Theme.Brush(random.NextDouble() < 0.8 ? Theme.Gold : Theme.Accent), Opacity = 0 };
+                Canvas.SetLeft(ember, random.NextDouble() * 880);
+                Canvas.SetTop(ember, 610);
+                var move = new TranslateTransform();
+                ember.RenderTransform = move;
+
+                var life = TimeSpan.FromSeconds(14 + random.NextDouble() * 16);
+                // Started part-way through, so the air is already full when the window opens.
+                var begin = TimeSpan.FromSeconds(-random.NextDouble() * life.TotalSeconds);
+                double peak = 0.3 + random.NextDouble() * 0.5;
+                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -210 - random.NextDouble() * 400, life) { BeginTime = begin, RepeatBehavior = RepeatBehavior.Forever });
+                move.BeginAnimation(TranslateTransform.XProperty, Sway(-8, 8 + random.NextDouble() * 12, 3000 + random.Next(3000)));
+                var glow = new DoubleAnimationUsingKeyFrames { Duration = life, BeginTime = begin, RepeatBehavior = RepeatBehavior.Forever };
+                glow.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+                glow.KeyFrames.Add(new LinearDoubleKeyFrame(peak, KeyTime.FromPercent(0.4)));
+                glow.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+                ember.BeginAnimation(OpacityProperty, glow);
+                embers.Children.Add(ember);
+            }
+            return embers;
         }
     }
 
@@ -911,7 +926,7 @@ namespace ExhaleSetup
             if (logo != null) Icon = logo;
 
             var frame = new Grid { Clip = new RectangleGeometry(new Rect(0, 0, 880, 600), 14, 14) };
-            frame.Children.Add(new Aurora());
+            frame.Children.Add(new Hall());
             frame.Children.Add(new Border { BorderBrush = Theme.Brush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), IsHitTestVisible = false });
             // Dragged by its header and the rail, never from the page, where a drag would swallow clicks.
             frame.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
@@ -1319,7 +1334,7 @@ namespace ExhaleSetup
                 CornerRadius = new CornerRadius(3),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Width = 0,
-                Background = new LinearGradientBrush(Theme.Violet, Theme.Accent, 0),
+                Background = new LinearGradientBrush(Theme.Forest, Theme.Accent, 0),
                 Effect = new DropShadowEffect { Color = Theme.Accent, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.8 },
             };
             // A glint that keeps travelling along the bar so it never looks stuck on a big file.

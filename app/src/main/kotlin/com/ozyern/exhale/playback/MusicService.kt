@@ -4464,6 +4464,7 @@ class MusicService :
                                 playTime = playbackStats.totalPlayTimeMs,
                             ),
                         )
+                        com.ozyern.exhale.soundchem.SoundChemCloud.heard()
                     } catch (_: SQLException) {
                         // A track can be removed between playback and event insertion.
                     }

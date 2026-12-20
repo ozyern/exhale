@@ -167,6 +167,11 @@ private fun animate(target: ColorScheme): ColorScheme {
  * (SF itself is only licensed for Apple's platforms). Real weights, so a regular label is regular —
  * the Linotte file this replaced came in Bold only, and every line of the app was set bold with it.
  */
+/** Reads the app's typeface ahead of the first text, off the UI thread. */
+internal fun warmFonts() {
+    Inter
+}
+
 private val Inter: FontFamily by lazy {
     fun face(file: String, weight: FontWeight): FontFace {
         val bytes = object {}.javaClass.getResourceAsStream("/font/$file.ttf")!!.use { it.readAllBytes() }

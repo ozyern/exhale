@@ -246,10 +246,10 @@ fun ArtistScreen(
     }
 }
 
-private fun ArtistSection.isVideos(): Boolean = items.all { it is SongItem } && title.contains("video", ignoreCase = true)
+internal fun ArtistSection.isVideos(): Boolean = items.all { it is SongItem } && title.contains("video", ignoreCase = true)
 
 /** The newest album, single or EP on the page, by year; YouTube lists each shelf newest first. */
-private fun latestRelease(sections: List<ArtistSection>): AlbumItem? {
+internal fun latestRelease(sections: List<ArtistSection>): AlbumItem? {
     val releases = sections.filter { section -> section.items.all { it is AlbumItem } }.mapNotNull { it.items.firstOrNull() as? AlbumItem }
     return releases.maxByOrNull { it.year ?: 0 } ?: releases.firstOrNull()
 }

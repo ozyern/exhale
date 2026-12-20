@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.desktop.ui
 
+import com.ozyern.exhale.innertube.models.SongItem
+import com.ozyern.exhale.desktop.data.ThemeDoomsday
+import com.ozyern.exhale.desktop.data.ThemeDefault
 import com.ozyern.exhale.desktop.ui.library.LibrarySectionScreen
 import com.ozyern.exhale.desktop.ui.library.LibrarySection
 import androidx.compose.animation.AnimatedContent
@@ -93,6 +96,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -374,6 +378,7 @@ fun ExhaleApp(player: DesktopPlayer) {
 
     LaunchedEffect(Unit) {
         androidx.compose.runtime.withFrameNanos { com.ozyern.exhale.desktop.StartupTrace.mark("app shell first frame") }
+        com.ozyern.exhale.desktop.EarlyStart.shellDrawn()
     }
     LaunchedEffect(Unit) {
         // The saved session is checked before Home asks for anything with it: a dead one would fail
@@ -570,7 +575,7 @@ fun ExhaleApp(player: DesktopPlayer) {
         if (item != null) navigator.open(item, player)
     }
 
-    // Development aid: EXHALE_PLAYER=open (or lyrics / queue) opens the full player once a song is loaded.
+    // Development aid: EXHALE_PLAYER=open (or lyrics / queue / artist) opens the full player once a song is loaded.
     LaunchedEffect(hasSong) {
         val want = System.getenv("EXHALE_PLAYER")?.lowercase() ?: return@LaunchedEffect
         if (!hasSong) return@LaunchedEffect
@@ -579,6 +584,7 @@ fun ExhaleApp(player: DesktopPlayer) {
             when (want) {
                 "lyrics" -> PlayerPanel.Lyrics
                 "queue" -> PlayerPanel.Queue
+                "artist" -> PlayerPanel.Artist
                 else -> PlayerPanel.None
             },
         )
@@ -597,10 +603,16 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
 
+    BenchAction("play") {
+        home.page?.sections.orEmpty().firstNotNullOfOrNull { section -> section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() } }?.let { player.play(it, 0) }
+    }
+    BenchAction("doomsday") { AppSettings.update { it.copy(theme = if (it.doomsday) ThemeDefault else ThemeDoomsday) } }
     BenchRunner(
         openArtist = {
             val artist = DesktopPrefs.artists.value.firstOrNull()
+            val playing = player.state.value.current?.artists?.firstOrNull()
             if (artist != null) navigator.openArtist(artist.id, artist.name, artist.thumbnail)
+            else playing?.id?.let { navigator.openArtist(it, playing.name, null) }
         },
         back = { pop() },
         openPlayer = { openPlayer(PlayerPanel.None) },
@@ -631,7 +643,10 @@ fun ExhaleApp(player: DesktopPlayer) {
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
     ItemMenuHost(player) {
-    BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { rootHeight = it.height.toFloat().coerceAtLeast(1f) }) {
+    BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged {
+        rootHeight = it.height.toFloat().coerceAtLeast(1f)
+        UiMotion.touched()
+    }) {
         val wide = maxWidth >= WideDockMinWidth
         val latestWide by rememberUpdatedState(wide)
 
@@ -768,7 +783,7 @@ fun ExhaleApp(player: DesktopPlayer) {
         // where nothing of them shows and no click reaches them. A page's first draw — its code compiled,
         // its icons parsed and rasterised, its text shaped for the first time — cost a 100–400 ms freeze
         // on its first open; this pays it while nobody is waiting, one page at a time, and only while
-        // nothing is scrolling or changing page.
+        // nothing is moving and no hand is on the mouse or keyboard: a click that met one waited for it.
         var warming by remember { mutableStateOf<Route?>(null) }
         var warmingPlayer by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -790,14 +805,14 @@ fun ExhaleApp(player: DesktopPlayer) {
             // blur, lyrics and artwork layers on the spot. Drawn once, fully grown and all but
             // transparent, while nobody is waiting.
             if (player.state.value.current != null) {
-                while (UiMotion.busy) delay(400)
+                UiMotion.awaitIdle()
                 warmingPlayer = true
                 delay(900)
                 warmingPlayer = false
                 delay(1_200)
             }
             for (page in pages) {
-                while (UiMotion.busy) delay(400)
+                UiMotion.awaitIdle()
                 warming = page
                 // Long enough for the artist's page to load and draw its photo, not just its skeleton.
                 delay(if (page is Route.Artist) 3_500 else 700)
@@ -1047,7 +1062,9 @@ fun ExhaleApp(player: DesktopPlayer) {
             }
         }
 
-        if (hasSong) {
+        // Built once the launch is over, or the moment it's asked for: nobody waits for a closed player.
+        val settled by com.ozyern.exhale.desktop.EarlyStart.settled.collectAsState()
+        if (hasSong && (settled || playerShown)) {
             // The page recedes behind the player as it opens.
             if (playerShown) Box(Modifier.fillMaxSize().graphicsLayer { alpha = morph.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.5f)))
             // The player stays composed for as long as there's a song: building it at the start of the
@@ -1056,9 +1073,22 @@ fun ExhaleApp(player: DesktopPlayer) {
             // Warming: drawn in place, fully grown, at 1% — invisible, but every layer meets the GPU — and
             // deaf to the pointer, so a click in that moment still lands on the page.
             val warmDraw = warmingPlayer && !playerShown
+            // Closed, it keeps the size it had while the window is being resized and takes the new one once
+            // that's over: laying out a whole unseen player was part of every maximise.
+            val room = constraints
+            val hidden = !playerShown && !warmDraw
+            var hiddenRoom by remember { mutableStateOf(room) }
+            LaunchedEffect(room, hidden) {
+                if (hidden) delay(700)
+                hiddenRoom = room
+            }
             Box(
                 Modifier
                     .fillMaxSize()
+                    .layout { measurable, given ->
+                        val placeable = measurable.measure(if (hidden) hiddenRoom else given)
+                        layout(given.maxWidth, given.maxHeight) { placeable.place(0, 0) }
+                    }
                     .offset { if (playerShown || warmDraw) IntOffset.Zero else IntOffset(0, rootHeight.toInt() * 4) }
                     .drawWithContent { if (playerShown || warmDraw) drawContent() }
                     .graphicsLayer { alpha = if (warmDraw) 0.01f else 1f }
@@ -1096,14 +1126,17 @@ fun ExhaleApp(player: DesktopPlayer) {
                 )
             }
             }
-            if (wide && playerShown) {
+            // With the cover as the player's whole background there is no tile for it to land on: it opens out of
+            // the dock with the player itself.
+            val flies = settings.playerBackground != "ARTWORK"
+            if (wide && playerShown && flies) {
                 FlyingArtwork(
                     url = state.current!!.thumbnail,
                     from = { dockArtBounds },
                     to = { playerArtBounds },
                     progress = { morph.value },
                 )
-            } else if (wide && warmingPlayer && dockArtBounds != null) {
+            } else if (wide && flies && warmingPlayer && dockArtBounds != null) {
                 // Warmed with the player: the cover in mid-flight, all but transparent. Its large copy of the
                 // artwork was being decoded and sent to the GPU in the first frames of the first open.
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.01f }) {

@@ -163,6 +163,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         SearchableSetting(stringResource(R.string.clear_all_downloads), null, "Privacy & storage", "settings/storage"),
         SearchableSetting(stringResource(R.string.backup_restore), null, "Privacy & storage", "settings/backup_restore"),
         SearchableSetting("Import from Spotify", null, "Privacy & storage", "settings/spotify"),
+        SearchableSetting(stringResource(R.string.sound_chem_cloud_group), null, "Accounts & services", "settings/backup_restore", keywords = "google drive cloud sync sound chem music chem account history export import"),
         SearchableSetting("Import from local file", null, "Privacy & storage", "settings/backup_restore"),
         SearchableSetting(stringResource(R.string.integrations), null, "Accounts & services", "settings/integrations"),
         SearchableSetting(stringResource(R.string.listen_together), null, "Accounts & services", "settings/integrations/listen_together"),

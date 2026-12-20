@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import com.ozyern.exhale.desktop.ui.settings.soundChemStatus
+import com.ozyern.exhale.desktop.integrations.SoundChemCloud
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -277,12 +279,15 @@ private fun ChemHeader(
         }
     }
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            "YOUR SOUND CHEM",
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.16.em),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "YOUR SOUND CHEM",
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.16.em),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            SyncChip(Modifier.padding(start = 14.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(
                 targetState = month to year,
@@ -321,6 +326,28 @@ private fun ChemHeader(
                 }
             }
         }
+    }
+}
+
+/** How the copy in the listener's Google Drive is doing. Clicked, it syncs now. Not there while signed out. */
+@Composable
+private fun SyncChip(modifier: Modifier = Modifier) {
+    val status by SoundChemCloud.status.collectAsState()
+    if (!status.signedIn) return
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (hovered) 0.12f else 0.07f))
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, enabled = !status.syncing) { SoundChemCloud.syncNow() }
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(NavIcons.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(soundChemStatus(status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

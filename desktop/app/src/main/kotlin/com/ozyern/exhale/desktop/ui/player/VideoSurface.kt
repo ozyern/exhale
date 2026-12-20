@@ -124,6 +124,10 @@ fun VideoSurface(
             if (handed != 0L) reportGone(handed)
         }
     }
+    DisposableEffect(canvas) {
+        com.ozyern.exhale.desktop.HiddenPaint.surfaces++
+        onDispose { com.ozyern.exhale.desktop.HiddenPaint.surfaces-- }
+    }
     SwingPanel(background = Color.Black, factory = { canvas }, modifier = modifier)
 }
 

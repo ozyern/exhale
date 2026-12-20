@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.setup
 
+import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.Settings
@@ -14,15 +15,24 @@ import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.player.LosslessKind
 import com.ozyern.exhale.desktop.player.LosslessLibrary
 import com.ozyern.exhale.desktop.player.LosslessSource
+import kotlin.math.abs
 
 /** The steps of first-run setup, in order. */
-enum class SetupStep { Welcome, Sources, Audio, Look, Connect, Finishing }
+enum class SetupStep { Welcome, Sources, Audio, Look, Glass, Connect, Finishing }
 
 /** How much sound a song gets, as one choice over the settings that decide it. */
 enum class PlaybackQuality(val title: String, val detail: String) {
     Lossless("Lossless", "FLAC whenever one of your lossless sources has the song"),
     High("High", "The best compressed stream: 256 kbps where YouTube Music has it, 320 kbps on JioSaavn"),
     Balanced("Balanced", "Smaller streams that start quickly and save data on a slow connection"),
+}
+
+/** The glass to pick from: three stops along the Clear to Tinted slider, and none at all. */
+enum class GlassChoice(val title: String, val detail: String, val intensity: Float?) {
+    Clear("Clear", "Almost nothing but the bend", 0f),
+    Liquid("Liquid", "Exhale's own: soft and bright", ExhaleGlassTokens.DefaultIntensity),
+    Tinted("Tinted", "Deep frost, easiest to read", 1f),
+    Solid("Solid", "Still panels, lightest to draw", null),
 }
 
 /**
@@ -40,6 +50,7 @@ data class SetupChoices(
     val pureBlack: Boolean,
     val liquidGlass: Boolean,
     val glassIntensity: Float,
+    val graphics: String,
     val animatedBackground: Boolean,
     val closeToTray: Boolean,
     /** Music folders picked during setup, added as lossless sources when it finishes. */
@@ -70,6 +81,22 @@ data class SetupChoices(
         sources = sources.map { (s, on) -> s to if (s == StreamSource.LOSSLESS) value == PlaybackQuality.Lossless else on },
     )
 
+    /** The glass this PC will show, [detectedLite] being what Auto graphics made of it; between stops, the nearest. */
+    fun glass(detectedLite: Boolean): GlassChoice = when {
+        !liquidGlass || graphics == "LITE" || (graphics != "FULL" && detectedLite) -> GlassChoice.Solid
+        else -> GlassChoice.entries.filter { it.intensity != null }.minBy { abs(it.intensity!! - glassIntensity) }
+    }
+
+    /** Live glass picked by hand wins over Lite graphics, which would draw it as still panels. */
+    fun withGlass(value: GlassChoice, detectedLite: Boolean): SetupChoices {
+        val intensity = value.intensity ?: return copy(liquidGlass = false)
+        return copy(
+            liquidGlass = true,
+            glassIntensity = intensity,
+            graphics = if (graphics == "LITE" || (graphics != "FULL" && detectedLite)) "FULL" else graphics,
+        )
+    }
+
     fun enabled(source: StreamSource): Boolean = sources.firstOrNull { it.first == source }?.second == true
 
     /** These choices over [base]; settings setup doesn't show are kept as they are. */
@@ -89,6 +116,7 @@ data class SetupChoices(
             pureBlack = pureBlack,
             liquidGlass = liquidGlass,
             glassIntensity = glassIntensity,
+            graphics = graphics,
             animatedBackground = animatedBackground,
             ambientGlow = animatedBackground,
             closeToTray = closeToTray,
@@ -129,6 +157,7 @@ data class SetupChoices(
                 pureBlack = settings.pureBlack,
                 liquidGlass = settings.liquidGlass,
                 glassIntensity = settings.glassIntensity,
+                graphics = settings.graphics,
                 animatedBackground = settings.animatedBackground,
                 closeToTray = settings.closeToTray,
             )

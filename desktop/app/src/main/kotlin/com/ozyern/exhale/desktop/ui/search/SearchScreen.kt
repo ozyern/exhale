@@ -132,6 +132,7 @@ import com.ozyern.exhale.desktop.ui.rememberItemOpener
 import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.glass.GlassChip
+import com.ozyern.exhale.desktop.ui.glass.GlassChipRow
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.glass.specularRim
@@ -435,9 +436,11 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
             else -> SearchMode.Recent
         }
         if (mode == SearchMode.Results) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SearchTab.entries.forEach { tab -> GlassChip(tab.label, selected = tab == model.tab) { model.selectTab(tab) } }
-                GlassChip("Library", selected = false) { model.selectWhere(SearchScope.Library) }
+            GlassChipRow {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchTab.entries.forEach { tab -> GlassChip(tab.label, selected = tab == model.tab) { model.selectTab(tab) } }
+                    GlassChip("Library", selected = false) { model.selectWhere(SearchScope.Library) }
+                }
             }
             if (model.typingAhead && model.suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))

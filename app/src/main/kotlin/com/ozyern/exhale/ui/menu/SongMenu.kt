@@ -602,6 +602,7 @@ fun SongMenu(
                                     onDismiss()
                                     database.query {
                                         delete(event)
+                                        com.ozyern.exhale.soundchem.SoundChemCloud.removed(event)
                                     }
                                 }
                             )

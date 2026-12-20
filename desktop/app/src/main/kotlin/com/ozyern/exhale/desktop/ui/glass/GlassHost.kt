@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -20,6 +19,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.SubcomposeLayout
+import com.ozyern.exhale.desktop.ui.UiMotion
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -55,12 +56,16 @@ val LocalGlassHost = staticCompositionLocalOf<GlassHostState?> { null }
 @Composable
 fun GlassHost(solid: Boolean = false, content: @Composable () -> Unit) {
     val host = remember { GlassHostState(solid) }
-    val window = rememberLayerBackdrop()
+    val window = rememberLayerBackdrop {
+        // Asked while drawing, so the frame a menu first appears in already has the window to bend.
+        if (host.overlays.isNotEmpty() && !solid && !glassOff()) drawContent()
+    }
     Box(
         Modifier.fillMaxSize().pointerInput(host) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
+                    UiMotion.touched()
                     if (event.type == PointerEventType.Press) {
                         host.press = event.changes.first().position
                         host.pressWasSecondary = event.buttons.isSecondaryPressed
@@ -70,10 +75,15 @@ fun GlassHost(solid: Boolean = false, content: @Composable () -> Unit) {
         },
     ) {
         CompositionLocalProvider(LocalGlassHost provides host) {
-            Box(Modifier.fillMaxSize().then(if (host.overlays.isNotEmpty() && !solid && !glassOff()) Modifier.layerBackdrop(window) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if (solid) Modifier else Modifier.layerBackdrop(window))) {
                 content()
             }
-            host.overlays.forEach { overlay -> key(overlay) { overlay.content(window) } }
+            // Composed while the window is laid out, which comes after the click's own recomposition in the same
+            // frame; composed here in the ordinary way, what was shown would wait for the next.
+            SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+                val shown = host.overlays.toList().flatMap { overlay -> subcompose(overlay) { overlay.content(window) } }.map { it.measure(constraints) }
+                layout(constraints.maxWidth, constraints.maxHeight) { shown.forEach { it.place(0, 0) } }
+            }
         }
     }
 }

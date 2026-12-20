@@ -6,6 +6,11 @@
 package com.ozyern.exhale.desktop.ui.shell
 
 import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.pressToOpen
+import com.ozyern.exhale.desktop.ui.BenchAction
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -239,7 +244,8 @@ private fun NowPlayingSlot(
             }
             Box {
                 var menu by remember { mutableStateOf(false) }
-                BarButton(NavIcons.More, "More", enabled = song != null) { menu = true }
+                BenchAction("more") { menu = !menu }
+                BarButton(NavIcons.More, "More", enabled = song != null, opens = true) { menu = true }
                 if (song != null) SongActionsMenu(song, player, expanded = menu, onDismiss = { menu = false })
             }
         }
@@ -263,10 +269,12 @@ private fun NowPlayingSlot(
 @Composable
 private fun OutputButton(player: DesktopPlayer) {
     var open by remember { mutableStateOf(false) }
-    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
+    var outputs by remember { mutableStateOf(player.knownOutputs) }
+    BenchAction("output") { open = !open }
+    LaunchedEffect(open) { if (open) outputs = withContext(Dispatchers.IO) { player.audioOutputs() } }
     Box {
-        BarButton(TransportIcons.AirPlay, "Audio output") {
-            outputs = player.audioOutputs()
+        BarButton(TransportIcons.AirPlay, "Audio output", opens = true) {
+            outputs = player.knownOutputs
             open = true
         }
         com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
@@ -297,7 +305,7 @@ private fun VolumeButton(state: PlayerState, player: DesktopPlayer) {
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, opens: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -313,7 +321,7 @@ private fun BarButton(icon: ImageVector, description: String, enabled: Boolean =
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+            .then(if (opens) Modifier.pressToOpen(interaction, enabled, onClick) else Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(iconSize.dp))

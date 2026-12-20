@@ -389,8 +389,8 @@ private fun categories(
                     SwitchItem("Ambient glow", "A wash of the artwork's colour behind the page.", s.ambientGlow) { v -> update { it.copy(ambientGlow = v) } }.withIcon(NavIcons.Palette, "ambient_glow"),
                     SwitchItem("Tilt cards under the pointer", "Covers lean toward the mouse and catch the light.", s.cardTilt) { v -> update { it.copy(cardTilt = v) } }.withIcon(NavIcons.Image, "card_tilt"),
                     ChoiceItem(
-                        "Player background", null,
-                        listOf("ARTWORK" to "Artwork", "BLUR" to "Blur", "GRADIENT" to "Gradient", "GLOW" to "Glow", "SOLID" to "Solid"),
+                        "Player background", "Artwork fills the window with the cover. The others show the cover over its colours.",
+                        listOf("ARTWORK" to "Artwork", "COLOURS" to "Colours", "BLUR" to "Blur", "GRADIENT" to "Gradient", "GLOW" to "Glow", "SOLID" to "Solid"),
                         s.playerBackground,
                     ) { v -> update { it.copy(playerBackground = v) } }.withIcon(NavIcons.Image, "player_background"),
                     SwitchItem("Reduce motion", "Skip the page intro and other decorative animation.", s.reducedMotion) { v -> update { it.copy(reducedMotion = v) } }.withIcon(NavIcons.Speed, "reduced_motion"),
@@ -672,7 +672,10 @@ private fun categories(
     ),
     Category(
         "backup", "Backup & restore", "Take Exhale to another PC", NavIcons.Backup, { it.tertiary },
-        listOf(Group("Backup", listOf(CustomItem("Export and import", "Settings, taste, history and sessions", keywords = "backup restore export import") { BackupRows(onHomeInputsChanged) }))),
+        listOf(
+            Group("Google Cloud Sync (Sound Chem)", listOf(CustomItem("Google Cloud Sync", "Your Sound Chem in your Google Account", keywords = "sound chem google drive cloud sync account listening history backup") { SoundChemRows() })),
+            Group("Backup", listOf(CustomItem("Export and import", "Settings, taste, history and sessions", keywords = "backup restore export import") { BackupRows(onHomeInputsChanged) })),
+        ),
     ),
     Category(
         "integrations", "Integrations", "Discord, Last.fm, ListenBrainz", NavIcons.Link, { DiscordBlurple },
@@ -1761,7 +1764,7 @@ private fun LyricsViewPicker(s: Settings) {
     OptionsRow(
         icon = NavIcons.Fullscreen,
         title = "Open lyrics as",
-        subtitle = "From the dock's lyrics button. In the player, F switches either way.",
+        subtitle = "From the dock's lyrics button. In the player, F is full screen and I is immersive.",
         settingKey = "lyrics_view",
     ) {
         LayoutOption("Beside the player", s.lyricsView == "BESIDE", accent, onClick = { update { it.copy(lyricsView = "BESIDE") } }) { modifier ->
@@ -1780,6 +1783,16 @@ private fun LyricsViewPicker(s: Settings) {
                     Row(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
                         Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)))
+                    }
+                }
+            }
+        }
+        LayoutOption("Immersive", s.lyricsView == "IMMERSIVE", accent, onClick = { update { it.copy(lyricsView = "IMMERSIVE") } }) { modifier ->
+            DiagramFrame(accent, modifier) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Words coming forward: each nearer, wider and brighter than the one behind it.
+                    listOf(14 to 0.25f, 26 to 0.5f, 62 to 1f).forEach { (width, light) ->
+                        Box(Modifier.size(width.dp, (width * 0.22f).dp).clip(CircleShape).background(Color.White.copy(alpha = light)))
                     }
                 }
             }
@@ -2090,6 +2103,120 @@ private fun StorageRows() {
                 enabled = !SignInBrowser.isRunning && browserSize > 0,
             ) { Text("Remove") }
         }
+    }
+}
+
+/** Sound Chem's copy in the listener's Google Drive, and the same as a file for those without it. */
+@Composable
+private fun SoundChemRows() {
+    val scope = rememberCoroutineScope()
+    val cloud = com.ozyern.exhale.desktop.integrations.SoundChemCloud
+    val status by cloud.status.collectAsState()
+    var signingIn by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    Column {
+        RowShell(
+            "Google Cloud Sync",
+            when {
+                !cloud.isConfigured -> "This build was made without a Google client ID, so it can't sign in. Export and Import work without one."
+                signingIn != null -> "Finish signing in in your browser."
+                !status.signedIn && status.problem != null -> "Google ended the last sign-in. Sign in again to keep syncing."
+                !status.signedIn -> "Keeps every month of Your Sound Chem in a private folder of your Google Drive, the same on your phone and PC. Uninstalling Exhale doesn't touch it."
+                else -> listOfNotNull(status.account, soundChemStatus(status)).joinToString(" · ")
+            },
+            NavIcons.Backup,
+        ) {
+            when {
+                !cloud.isConfigured -> Unit
+                signingIn != null -> OutlinedButton(onClick = { signingIn?.cancel() }) { Text("Cancel") }
+                !status.signedIn -> Button(onClick = {
+                    note = null
+                    signingIn = scope.launch {
+                        try {
+                            cloud.signIn(SystemShell::open)
+                        } catch (e: java.io.IOException) {
+                            note = e.message
+                        } finally {
+                            signingIn = null
+                        }
+                    }
+                }) { Text("Sign in with Google") }
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { scope.launch { cloud.signOut() } }) { Text("Sign out") }
+                    FilledTonalButton(onClick = { cloud.syncNow() }, enabled = !status.syncing) { Text(if (status.syncing) "Syncing" else "Sync now") }
+                }
+            }
+        }
+        if (status.signedIn) {
+            RowDivider(66.dp)
+            RowShell("Sync automatically", "A few minutes after you've listened, and when Exhale opens and closes.", NavIcons.Update, onClick = { cloud.setAuto(!status.auto) }) {
+                com.ozyern.exhale.desktop.ui.glass.LiquidToggle(
+                    checked = status.auto,
+                    onCheckedChange = cloud::setAuto,
+                    modifier = Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f },
+                )
+            }
+        }
+        RowDivider(66.dp)
+        RowShell("Export Sound Chem", "Every month in one file. Exhale on your phone and on Windows can both import it.", NavIcons.Backup) {
+            FilledTonalButton(onClick = {
+                val target = SystemShell.chooseFile("Export Your Sound Chem", save = true, suggestedName = "exhale-sound-chem.json") ?: return@FilledTonalButton
+                scope.launch {
+                    note = runCatching {
+                        val bytes = cloud.export()
+                        withContext(Dispatchers.IO) { target.writeBytes(bytes) }
+                    }.fold({ "Saved to ${target.name}." }, { "Couldn't export: ${it.message}" })
+                }
+            }) { Text("Export") }
+        }
+        RowDivider(66.dp)
+        RowShell("Import Sound Chem", "Adds the file's plays to what's here. Nothing is replaced or counted twice.", NavIcons.Update) {
+            FilledTonalButton(onClick = {
+                val source = SystemShell.chooseFile("Import a Sound Chem file", save = false) ?: return@FilledTonalButton
+                scope.launch {
+                    note = runCatching { cloud.import(withContext(Dispatchers.IO) { source.readBytes() }) }.fold(
+                        { added ->
+                            when (added) {
+                                null -> "${source.name} isn't a Sound Chem file."
+                                0 -> "Everything in ${source.name} was already here."
+                                1 -> "Added 1 play."
+                                else -> "Added $added plays."
+                            }
+                        },
+                        { "Couldn't import: ${it.message}" },
+                    )
+                }
+            }) { Text("Import") }
+        }
+        note?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 66.dp, end = 16.dp, bottom = 14.dp))
+        }
+    }
+}
+
+/** "Last synced 4 min ago", kept current while it is on screen; or what is in the way. */
+@Composable
+internal fun soundChemStatus(status: com.ozyern.exhale.connect.soundchem.ChemStatus): String {
+    val now by produceState(System.currentTimeMillis(), status) {
+        while (true) {
+            value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    val minutes = (now - status.lastSyncedAt).coerceAtLeast(0) / 60_000
+    val synced = when {
+        status.lastSyncedAt == 0L -> "Not synced yet"
+        minutes < 1 -> "Last synced just now"
+        minutes < 60 -> "Last synced $minutes min ago"
+        minutes < 24 * 60 -> "Last synced ${minutes / 60} hr ago"
+        else -> "Last synced " + java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm")
+            .format(java.time.Instant.ofEpochMilli(status.lastSyncedAt).atZone(java.time.ZoneId.systemDefault()))
+    }
+    return when {
+        status.syncing -> "Syncing"
+        status.problem == com.ozyern.exhale.connect.soundchem.ChemStatus.Problem.OFFLINE -> "Offline, will sync later"
+        status.problem != null -> "Sync didn't work, will try again"
+        else -> synced
     }
 }
 

@@ -90,6 +90,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                 put("video", "auto")
                 put("vo", "gpu")
                 put("hwdec", "auto-safe")
+                // Videos on the integrated chip as well, not whichever card Windows lists first.
+                com.ozyern.exhale.desktop.data.Graphics.integratedGpu?.let { put("d3d11-adapter", it) }
                 put("keepaspect", "yes")
                 put("video-unscaled", "no")
             } else {

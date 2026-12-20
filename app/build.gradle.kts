@@ -65,6 +65,13 @@ android {
         val jamendoClientId = localProperties.getProperty("JAMENDO_CLIENT_ID") ?: System.getenv("JAMENDO_CLIENT_ID") ?: ""
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoClientId\"")
 
+        // The clients of Exhale's Google Cloud project, for Music Chem's copy in Google Drive: GMS builds
+        // go by the "Android" one, FOSS builds sign in through the browser with the "Desktop app" one. See
+        // docs/google-cloud-sync.md. Without them the sign-in is left out.
+        listOf("GOOGLE_ANDROID_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET").forEach { name ->
+            buildConfigField("String", name, "\"${localProperties.getProperty(name) ?: System.getenv(name) ?: ""}\"")
+        }
+
         // The short commit the build came from, shown on the Software update card.
         val gitCommit = runCatching {
             providers.exec { commandLine("git", "rev-parse", "--short=8", "HEAD") }
@@ -371,6 +378,8 @@ dependencies {
     "gmsImplementation"(libs.cast.framework)
     // Exhale for Wear OS talks to the phone over the Data Layer, which needs Play services.
     "gmsImplementation"(libs.play.services.wearable)
+    // Google's own consent sheet for Music Chem's copy in Google Drive; FOSS builds go through the browser.
+    "gmsImplementation"(libs.play.services.auth)
     "gmsImplementation"(libs.coroutines.play.services)
     // Opens the watch app after sending it an update, so its install prompt is on screen.
     "gmsImplementation"(libs.wear.remote.interactions)

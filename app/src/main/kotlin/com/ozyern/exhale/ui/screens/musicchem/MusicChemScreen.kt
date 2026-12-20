@@ -231,6 +231,8 @@ fun MusicChemScreen(
                     )
                 }
 
+                item(key = "sync") { ChemSyncChip(ink, Modifier.padding(start = ChemGutter, bottom = 14.dp)) }
+
                 if (!hasData) {
                     item(key = "empty") {
                         ChemEmptyState(ink = ink, modifier = Modifier.padding(horizontal = ChemGutter))

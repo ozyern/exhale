@@ -60,6 +60,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -92,6 +94,7 @@ import com.ozyern.exhale.desktop.data.ContentLanguageFilter
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.PreferredArtist
 import com.ozyern.exhale.desktop.player.DesktopPlayer
+import com.ozyern.exhale.desktop.data.HomeSnapshot
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.ItemCard
@@ -151,6 +154,18 @@ data class Shelf(
     val roundThumbnail: Boolean = false,
 )
 
+/** Last time's Home, read while the window comes up and handed to the first [HomeFeed] made. */
+object HomeSnapshots {
+    private val read = java.util.concurrent.CompletableFuture<HomeSnapshot?>()
+
+    /** Once the language and the account are set, off the UI thread. */
+    fun load() {
+        read.complete(HomeSnapshot.read())
+    }
+
+    internal fun take(): HomeSnapshot? = read.getNow(null)
+}
+
 /** Alternates two lists — a personal pick, then one of YouTube's, and so on. */
 private fun <T> interleave(a: List<T>, b: List<T>): List<T> = buildList {
     for (i in 0 until maxOf(a.size, b.size)) {
@@ -185,6 +200,31 @@ class HomeFeed(private val scope: CoroutineScope) {
 
     private var loadJob: Job? = null
 
+    /** Showing last time's Home; the fresh one takes its place in one step, once it is all here. */
+    private var restored = false
+
+    init {
+        HomeSnapshots.take()?.let { saved ->
+            recommended = saved.recommended.mapNotNull { pick -> (pick.item.toYTItem() as? SongItem)?.let { Recommendation(it, pick.reason) } }
+            topPicks = saved.topPicks.map { TopPick(it.eyebrow, it.title, it.image, it.item.toYTItem()) }
+            tasteShelves = saved.shelves.map { Shelf(it.key, it.label, it.title, it.items.map(HomeSnapshot.Item::toYTItem), it.thumbnail, it.round) }
+            similarArtists = saved.similarArtists.mapNotNull { it.toYTItem() as? ArtistItem }
+            releases = saved.releases.mapNotNull { it.toYTItem() as? AlbumItem }
+            page = HomePage(null, saved.sections.map { HomePage.Section(it.title, it.label, it.thumbnail, it.endpoint, it.items.map(HomeSnapshot.Item::toYTItem)) })
+            restored = !isEmpty
+        }
+    }
+
+    private fun snapshot() = HomeSnapshot(
+        signature = HomeSnapshot.signature(),
+        recommended = recommended.map { HomeSnapshot.Song(HomeSnapshot.of(it.song), it.reason) },
+        topPicks = topPicks.map { HomeSnapshot.Pick(it.eyebrow, it.title, it.image, HomeSnapshot.of(it.item)) },
+        shelves = tasteShelves.map { HomeSnapshot.Row(it.key, it.label, it.title, it.items.map(HomeSnapshot::of), it.thumbnail, it.roundThumbnail) },
+        similarArtists = similarArtists.map(HomeSnapshot::of),
+        releases = releases.take(24).map(HomeSnapshot::of),
+        sections = page?.sections.orEmpty().take(8).map { HomeSnapshot.Row("", it.label, it.title, it.items.map(HomeSnapshot::of), it.thumbnail, endpoint = it.endpoint) },
+    )
+
     val isEmpty: Boolean
         get() = recommended.isEmpty() && topPicks.isEmpty() && tasteShelves.isEmpty() && releases.isEmpty() && page?.sections.isNullOrEmpty()
 
@@ -204,7 +244,7 @@ class HomeFeed(private val scope: CoroutineScope) {
                     }
                 }
 
-                topPicks = pages.mapNotNull { (artist, artistPage) ->
+                val freshPicks = pages.mapNotNull { (artist, artistPage) ->
                     val station = artistPage?.artist ?: return@mapNotNull null
                     TopPick("Featuring ${artist.name}", "${artist.name} Radio", station.thumbnail ?: artist.thumbnail, station)
                 }
@@ -221,23 +261,32 @@ class HomeFeed(private val scope: CoroutineScope) {
                 // Shown now: everything the first round of requests gave. Home used to wait for the
                 // mix's radios below as well, a second round of requests one after the first, before
                 // it drew anything at all, which was seconds of an empty page at every launch.
-                tasteShelves = artistShelves
+                if (!restored) {
+                    topPicks = freshPicks
+                    tasteShelves = artistShelves
+                }
 
                 val languages = DesktopPrefs.languages.toSet()
                 val pickedIds = artists.mapTo(HashSet()) { it.id }
-                similarArtists = ContentLanguageFilter.filterItems(
+                val freshSimilar = ContentLanguageFilter.filterItems(
                     pages.flatMap { (_, artistPage) -> artistPage?.sections.orEmpty().flatMap { it.items }.filterIsInstance<ArtistItem>() }
                         .filterNot { it.id in pickedIds }.distinctBy { it.id },
                     languages,
                 ).shuffled().take(18)
 
-                releases = ContentLanguageFilter.filterItems(newReleases.clean(), languages)
-                page = home?.let { homePage ->
+                val freshReleases = ContentLanguageFilter.filterItems(newReleases.clean(), languages)
+                val freshPage = home?.let { homePage ->
                     val cleaned = homePage.sections.map { it.copy(items = it.items.clean()) }.filter { it.items.isNotEmpty() }
                     homePage.copy(sections = ContentLanguageFilter.filterHomeSections(cleaned, languages))
                 }
 
-                val homeSongs = page?.sections.orEmpty().flatMap { section ->
+                if (!restored) {
+                    similarArtists = freshSimilar
+                    releases = freshReleases
+                    page = freshPage
+                }
+
+                val homeSongs = freshPage?.sections.orEmpty().flatMap { section ->
                     section.items.filterIsInstance<SongItem>().map { Recommendation(it, section.title) }
                 }
                 // Drawn from here: every section shows as soon as it has something. The big cards,
@@ -253,12 +302,22 @@ class HomeFeed(private val scope: CoroutineScope) {
                             .flatten()
                     }
                 }.distinctBy { it.id }.clean().shuffled().take(30)
+                // Nothing came back, offline most likely: last time's Home is better than an empty one.
+                if (restored && freshPicks.isEmpty() && freshPage == null) return@launch
+                if (restored) {
+                    restored = false
+                    topPicks = freshPicks
+                    similarArtists = freshSimilar
+                    releases = freshReleases
+                    page = freshPage
+                }
                 // The first songs of the mix become the big cards, so the shelf starts where they end.
                 tasteShelves = listOfNotNull(mix.drop(6).takeIf { it.isNotEmpty() }?.let { Shelf("made_for_you", "Made for you", "Your Mix", it) }) + artistShelves
                 recommended = interleave(mix.take(6).map { Recommendation(it, "From your mix") }, homeSongs)
                     .distinctBy { it.song.id }
                     .take(10)
 
+                if (freshPage != null && !isEmpty) snapshot().let { saved -> scope.launch(Dispatchers.IO) { HomeSnapshot.write(saved) } }
                 if (isEmpty) error = "Couldn't reach YouTube Music. Check your connection and try again."
             } catch (e: CancellationException) {
                 throw e
@@ -323,6 +382,16 @@ fun HomeScreen(
     val expired by AccountSession.expired.collectAsState()
     val listState = rememberLazyListState()
     BenchList(listState, home = true)
+    // Opened at the top, the shelves are built one a frame, under the page's own fade: a window full of them
+    // at once held a single frame for a tenth of a second on every return to Home. Scrolled further down,
+    // the whole list has to be there for the page to come back to where it was.
+    var built by remember { mutableIntStateOf(if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) 1 else Int.MAX_VALUE) }
+    LaunchedEffect(Unit) {
+        while (built < HomeSection.entries.size) {
+            withFrameNanos { }
+            built++
+        }
+    }
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to listState.layoutInfo.totalItemsCount }
             .collect { (last, total) -> if (last != null && last >= total - 3) feed.loadMore() }
@@ -444,7 +513,7 @@ fun HomeScreen(
                 )
             }
 
-            layout.filter { it.shown }.forEach { slot ->
+            layout.filter { it.shown }.take(built).forEach { slot ->
                 when (slot.section) {
                     HomeSection.Moods -> feed.page?.chips?.filter { it.endpoint != null }?.takeIf { it.isNotEmpty() }?.let { chips ->
                         item(key = "moods") {

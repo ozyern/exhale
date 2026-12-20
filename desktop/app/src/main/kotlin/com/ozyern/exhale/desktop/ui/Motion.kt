@@ -57,6 +57,21 @@ object UiMotion {
     fun poke(millis: Long = 500) {
         busyUntil = System.nanoTime() + millis * 1_000_000L
     }
+
+    @Volatile private var touchedAt = System.nanoTime()
+
+    /** The pointer moved, a key went down or the window changed size. */
+    fun touched() {
+        touchedAt = System.nanoTime()
+    }
+
+    /**
+     * Waits for a moment nobody would notice a long frame in: nothing moving, and no hand on the mouse or
+     * the keyboard for [millis].
+     */
+    suspend fun awaitIdle(millis: Long = 4_000) {
+        while (busy || System.nanoTime() - touchedAt < millis * 1_000_000L) kotlinx.coroutines.delay(400)
+    }
 }
 
 /** The Android app's MotionTokens: tap physics and emphasized springs. */

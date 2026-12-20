@@ -191,13 +191,17 @@ compose.desktop {
             // Compile hot code after a third of the usual calls, so the first scroll through Home and
             // the first open of the player stop running interpreted sooner.
             "-XX:CompileThresholdScaling=0.33",
-            // No per-install app class archive (-XX:+AutoCreateSharedArchive): recording it made the first
+            // The class archives are recorded by scripts/build-installer.ps1 and shipped, and it names the
+            // app's own in Exhale.cfg. Not -XX:+AutoCreateSharedArchive: recording it on the PC made the first
             // launch after every install take ~14 s instead of ~2 s (measured), and setup replaces the app
-            // folder on each update, so that slow launch came back every time. The runtime's base archive
-            // (bin/server/classes.jsa, dumped by scripts/build-installer.ps1) is used on every launch.
+            // folder on each update, so that slow launch came back every time.
             "-Dfile.encoding=UTF-8",
             "-Dexhale.lastfm.key=${secret("LASTFM_API_KEY")}",
             "-Dexhale.lastfm.secret=${secret("LASTFM_SECRET")}",
+            // The "Desktop app" client of Exhale's Google Cloud project, for Sound Chem's copy in Google
+            // Drive; see docs/google-cloud-sync.md. Without it the sign-in is left out.
+            "-Dexhale.google.client=${secret("GOOGLE_DESKTOP_CLIENT_ID")}",
+            "-Dexhale.google.secret=${secret("GOOGLE_DESKTOP_CLIENT_SECRET")}",
             "-Dexhale.jamendo.id=${secret("JAMENDO_CLIENT_ID")}",
         )
 
