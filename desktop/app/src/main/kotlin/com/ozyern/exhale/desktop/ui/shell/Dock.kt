@@ -153,6 +153,8 @@ import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.player.MeltingCover
+import com.ozyern.exhale.desktop.ui.player.MixGlow
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import kotlinx.coroutines.delay
@@ -514,9 +516,7 @@ private fun NowPlayingIsland(
                     .background(Color.White.copy(alpha = 0.06f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(targetState = song.thumbnail, animationSpec = tween(380), label = "island_art") { url ->
-                    AsyncImage(url.resizedThumbnail(1200), contentDescription = "Open player", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+                MeltingCover(song.thumbnail.resizedThumbnail(1200), song.id, Modifier.fillMaxSize(), "Open player")
                 if (state.isLoading) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                         LoadingRing(Modifier.size(20.dp), color = Color.White, stroke = 2.dp)
@@ -551,6 +551,7 @@ private fun NowPlayingIsland(
                     duration = duration,
                     onSeek = { if (duration > 0) player.seekTo(it * duration) },
                     modifier = Modifier.fillMaxWidth().collapseHeight { openness },
+                    over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -586,6 +587,7 @@ internal fun DockProgress(
     onSeek: (Float) -> Unit,
     modifier: Modifier,
     fillColor: Color? = null,
+    over: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -641,6 +643,7 @@ internal fun DockProgress(
             }
             if (knob > 0.01f) drawCircle(Color.White, radius = 5.dp.toPx() * knob, center = Offset(end, y))
         }
+        if (over != null) Box(Modifier.fillMaxWidth().height(thickness).clip(CircleShape)) { over() }
         val scrubbing = scrub
         val x = if (scrubbing != null) scrubbing * widthPx else pointerX
         if (engaged && x >= 0f && duration > 0) {

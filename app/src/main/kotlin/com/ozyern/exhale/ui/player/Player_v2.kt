@@ -485,10 +485,10 @@ private fun PlayerV2Content(
     val maxSystemVolume = remember { audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() }
 
     var systemVolume by remember { mutableFloatStateOf(audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maxSystemVolume) }
-    // Direct USB output answers to the DAC's volume, not the phone's.
-    val dacLevel by com.ozyern.exhale.playback.audio.bitperfect.DacVolume.level.collectAsStateWithLifecycle()
+    // The PC's or a DAC's volume, while the sound is there.
+    val outputLevel by com.ozyern.exhale.phoneconnect.OutputVolume.level.collectAsStateWithLifecycle()
     val animatedVolume by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = dacLevel ?: systemVolume,
+        targetValue = outputLevel ?: systemVolume,
         animationSpec = androidx.compose.animation.core.tween(
             durationMillis = 150,
             easing = androidx.compose.animation.core.FastOutLinearInEasing
@@ -974,7 +974,7 @@ private fun PlayerV2Content(
         }
             }
         // The lyrics and queue header's menu button: the lyrics menu, or with the queue up the song's options.
-        val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
+        val pageMenuButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
                                         IconButton(
                                             modifier = Modifier.size(40.dp),
                                             onClick = {
@@ -1031,6 +1031,12 @@ private fun PlayerV2Content(
                                                 )
                                             }
                                         }
+        }
+        val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isQueue) com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsButton(currentLyrics?.lyrics, tint = adaptivePrimary)
+                pageMenuButton(isQueue)
+            }
         }
         // The queue, as the queue page shows it.
         val queuePanel: @Composable () -> Unit = {
@@ -2650,8 +2656,8 @@ private fun PlayerV2Content(
                         com.ozyern.exhale.ui.player.controls.VolumeRow(
                             value = { animatedVolume },
                             onValueChange = { newValue ->
-                                if (dacLevel != null) {
-                                    com.ozyern.exhale.playback.audio.bitperfect.DacVolume.set(newValue)
+                                if (outputLevel != null) {
+                                    com.ozyern.exhale.phoneconnect.OutputVolume.set(newValue)
                                 } else if (!hideVolumeBar) {
                                     systemVolume = newValue
                                     audioManager.setStreamVolume(

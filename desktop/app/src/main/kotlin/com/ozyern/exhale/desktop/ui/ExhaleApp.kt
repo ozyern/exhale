@@ -139,7 +139,7 @@ import com.ozyern.exhale.desktop.ui.pages.FlacScreen
 import com.ozyern.exhale.desktop.ui.pages.PlaylistScreen
 import com.ozyern.exhale.desktop.ui.pages.SoundChemScreen
 import com.ozyern.exhale.desktop.ui.player.CoverFlight
-import com.ozyern.exhale.desktop.ui.player.CoverPlate
+import com.ozyern.exhale.desktop.ui.player.CoverPlateState
 import com.ozyern.exhale.desktop.ui.player.CoverPlates
 import com.ozyern.exhale.desktop.ui.player.FullPlayer
 import com.ozyern.exhale.desktop.ui.player.fullBleedCover
@@ -543,28 +543,39 @@ fun ExhaleApp(player: DesktopPlayer) {
     val morph = remember { Animatable(0f) }
     // The cover to fly, where the player is that cover and the dock is showing it. Settled as the player
     // sets off, so one turned back halfway goes back the way it came.
-    val flight = remember { mutableStateOf<CoverPlate?>(null) }
+    val flight = remember { CoverPlateState() }
+    val flightWarmth = remember { CoverPlateState() }
     LaunchedEffect(playerOpen) {
         val now = AppSettings.current
         val reduced = now.reducedMotion
         val song = player.state.value.current
         if (morph.value < 0.001f || morph.value > 0.999f) {
-            flight.value = song?.takeIf { now.fullBleedCover() && !reduced && !player.videoMode.value }?.let {
+            val flown = song?.takeIf { now.fullBleedCover() && !reduced && !player.videoMode.value }?.let {
                 // A moving cover is often another edition of it, and the one the player is left showing.
                 (if (!playerOpen && now.motionCovers) CoverPlates.cached("motion:${it.id}") else null) ?: CoverPlates.cached(it.thumbnail)
+                    // A song only just put on: it flies as the dock has it, and the full cover takes over on the way.
+                    ?: CoverPlates.standIn(it.thumbnail).also { stand ->
+                        scope.launch { CoverPlates.load(it.thumbnail)?.let { plate -> if (flight.current === stand) flight.show(plate, fade = 200) } }
+                    }
             }
+            flight.put(flown)
         }
-        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else if (flight.value != null) CoverFlightSpring else PlayerOpenSpring)
+        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else if (flight.current != null) CoverFlightSpring else PlayerOpenSpring)
         else morph.animateTo(0f, if (reduced) tween(140) else PlayerCloseSpring)
     }
     LaunchedEffect(hasSong) { if (!hasSong) playerOpen = false }
     val playerShown by remember { derivedStateOf { playerOpen || morph.value > 0.001f } }
     // The player fills the window: whatever animates behind it can stop.
     val playerCovering by remember { derivedStateOf { morph.value >= 0.999f } }
+    // Asked in the draw of the page and the dock, so each is a yes or no that changes once, not a place in the
+    // animation: that had the whole page laid down again on every frame of it. The flying cover's own ground
+    // hides them well before it lands.
+    val pageHidden by remember { derivedStateOf { morph.value >= if (flight.current != null) CoverFlight.GroundSolid else 0.999f } }
+    val dockHidden by remember { derivedStateOf { morph.value >= if (flight.current != null) CoverFlight.GroundSolid else 0.3f } }
     // The player comes alive — its clocks, lookups and live readouts — as the open lands, not on its first
     // frame: waking it all at once in the middle of the morph was most of the first open's stall.
     // On the way down it stays alive until it's gone, so a closing player doesn't reset under the fold.
-    val playerSettled by remember { derivedStateOf { if (playerOpen) morph.value >= 0.85f else morph.value > 0.001f } }
+    val playerSettled by remember { derivedStateOf { if (playerOpen) morph.value >= 0.985f else morph.value > 0.001f } }
 
     fun openPlayer(panel: PlayerPanel, immersive: Boolean = false) {
         requestedPanel = panel
@@ -866,6 +877,10 @@ fun ExhaleApp(player: DesktopPlayer) {
             // transparent, while nobody is waiting.
             if (player.state.value.current != null) {
                 UiMotion.awaitIdle()
+                // The cover's flight too: its shaders were otherwise met in the first frames of the first open.
+                player.state.value.current?.takeIf { AppSettings.current.fullBleedCover() && flight.current == null }?.let { song ->
+                    flightWarmth.put(CoverPlates.cached(song.thumbnail) ?: CoverPlates.standIn(song.thumbnail))
+                }
                 warmingPlayer = true
                 delay(900)
                 warmingPlayer = false
@@ -903,7 +918,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                 .fillMaxSize()
                 // Once the player covers the window, the page under it isn't drawn at all: no glass, no
                 // moving background, nothing redrawn behind a player that hides it anyway.
-                .drawWithContent { if (morph.value < 0.999f) drawContent() }
+                .drawWithContent { if (!pageHidden) drawContent() }
                 .then(if (Bench.off("backdrop")) Modifier else Modifier.recordBackdrop(appBackdrop)),
         ) {
             PageBackdropHost(
@@ -1060,7 +1075,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                         // used to fade, which put its glass inside a translucent layer for the first frames
                         // of every open — the one moment that combination was ever drawn, and the GPU paid
                         // for meeting it there, mid-animation.
-                        .drawWithContent { if (morph.value < 0.3f) drawContent() }
+                        .drawWithContent { if (!dockHidden) drawContent() }
                         .padding(start = sidebarSpace + 16.dp, end = 24.dp, bottom = 20.dp)
                         // Centred in what the pages have: it moves half as far as they do.
                         .graphicsLayer { translationX = sidebarSlide() / 2f },
@@ -1083,7 +1098,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                         .align(Alignment.BottomCenter)
                         .widthIn(max = DockMaxWidth)
                         .fillMaxWidth()
-                        .drawWithContent { if (morph.value < 0.3f) drawContent() }
+                        .drawWithContent { if (!dockHidden) drawContent() }
                         .graphicsLayer { alpha = 1f - (morph.value / 0.3f).coerceIn(0f, 1f) }
                         .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1167,8 +1182,9 @@ fun ExhaleApp(player: DesktopPlayer) {
             PlayerMorph(
                 progress = { if (warmDraw) 1f else morph.value },
                 origin = { if (latestWide) islandBounds else pillBounds },
-                flight = { if (warmDraw) null else flight.value },
+                flight = { flight.takeIf { !warmDraw && it.current != null } },
                 dock = { if (latestWide) dockArtBounds else null },
+                warming = { flightWarmth.takeIf { warmDraw && it.current != null } },
             ) {
                 FullPlayer(
                     state = state,
@@ -1189,6 +1205,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                     onArtworkBounds = { playerArtBounds = it },
                     artworkAlpha = { if (latestWide && dockArtBounds != null && morph.value < 0.999f && !warmDraw) 0f else 1f },
                     active = (playerShown && playerSettled) || warmDraw,
+                    summoned = playerOpen,
                 )
             }
             }
@@ -1246,7 +1263,7 @@ fun ExhaleApp(player: DesktopPlayer) {
 /** Opening: settles without a bounce, quick off the mark. Closing: stiffer, so it gets out of the way. */
 private val PlayerOpenSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 210f)
 /** The cover has further to go than the window's edge does: unhurried enough to be followed. */
-private val CoverFlightSpring = spring<Float>(dampingRatio = 1f, stiffness = 118f)
+private val CoverFlightSpring = spring<Float>(dampingRatio = 1f, stiffness = 140f, visibilityThreshold = 0.0005f)
 private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330f)
 
 /**
@@ -1264,8 +1281,10 @@ private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330
 private fun PlayerMorph(
     progress: () -> Float,
     origin: () -> Rect?,
-    flight: () -> CoverPlate? = { null },
+    flight: () -> CoverPlateState? = { null },
     dock: () -> Rect? = { null },
+    /** A cover to draw along the whole way at once, unseen, before the first real flight. */
+    warming: () -> CoverPlateState? = { null },
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1283,6 +1302,10 @@ private fun PlayerMorph(
 
     Canvas(Modifier.fillMaxSize()) {
         val p = progress().coerceIn(0f, 1f)
+        warming()?.let { cover ->
+            val tile = dock() ?: Rect(20f, size.height - 60f, 60f, size.height - 20f)
+            with(CoverFlight) { for (at in listOf(0.1f, 0.3f, 0.5f, 0.75f, 0.95f)) draw(cover, at, tile) }
+        }
         val plate = flight() ?: return@Canvas
         val from = dock() ?: return@Canvas
         if (p > 0.001f && p < 0.999f) with(CoverFlight) { draw(plate, p, from) }
@@ -1329,8 +1352,12 @@ private fun FlyingArtwork(url: String, from: () -> Rect?, to: () -> Rect?, progr
     val canvasPx = 600f
     val canvas = with(LocalDensity.current) { canvasPx.toDp() }
     Box(Modifier.fillMaxSize()) {
+        // The large copy may still be on its way for a song just put on; what the dock shows flies until then.
+        val model = remember(url) {
+            coil3.request.ImageRequest.Builder(coil3.PlatformContext.INSTANCE).data(url.resizedThumbnail(1200)).placeholderMemoryCacheKey(CoverPlates.inMemory(url)).build()
+        }
         AsyncImage(
-            model = url.resizedThumbnail(1200),
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

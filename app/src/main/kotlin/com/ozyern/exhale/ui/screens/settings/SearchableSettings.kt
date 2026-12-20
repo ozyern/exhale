@@ -65,6 +65,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         SearchableSetting(stringResource(R.string.content_language), null, "Library & content", "settings/content"),
         SearchableSetting(stringResource(R.string.content_country), null, "Library & content", "settings/content"),
         SearchableSetting("Suggestions Region", null, "Library & content", "settings/content"),
+        SearchableSetting(stringResource(R.string.immersive_lyrics), stringResource(R.string.immersive_lyrics_desc), "Lyrics", "settings/lyrics", keywords = "3d full screen beams clock word icons fly stage immersive lyrics"),
         SearchableSetting("AI translation", "Choose a translation provider, model and target language", "Library & content", "settings/ai", keywords = "lyrics translate translation language api model key"),
         SearchableSetting("Scan local music", "Find and refresh songs stored on this device", "Library & content", "settings/scan_music", keywords = "scan rescan refresh index local files songs"),
         SearchableSetting("Music folders", "Choose local folders to scan and browse", "Library & content", "settings/player/local_folders", keywords = "folder directory local storage device"),

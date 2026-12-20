@@ -375,6 +375,7 @@ fun LyricsMenu(
         lyricsOffset = songProvider()?.lyricsOffset ?: 0
     }
 
+    val stage = com.ozyern.exhale.ui.lyricsflow.immersive.LocalImmersiveLyrics.current
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
@@ -457,6 +458,18 @@ fun LyricsMenu(
         item {
             IosMenuGroup(
                 items = buildList {
+                    if (stage != null && lyricsProvider()?.lyrics?.trimStart()?.startsWith("[") == true) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(stringResource(R.string.immersive_lyrics)) },
+                                icon = { SymbolIcon(symbol = sf("sparkles"), contentDescription = null) },
+                                onClick = {
+                                    onDismiss()
+                                    stage.show()
+                                },
+                            )
+                        )
+                    }
                     if (hasApiKey) {
                         add(
                             IosMenuItemData(

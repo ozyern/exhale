@@ -132,6 +132,49 @@ fun LyricsSettingsScreen(navController: NavController) {
                 ),
             ))
         }
+        var stageBeams by rememberPreference(com.ozyern.exhale.constants.ImmersiveBeamsKey, defaultValue = true)
+        var stageEmerald by rememberPreference(com.ozyern.exhale.constants.ImmersiveEmeraldKey, defaultValue = true)
+        var stageClock by rememberPreference(com.ozyern.exhale.constants.ImmersiveClockKey, defaultValue = true)
+        var stageIcons by rememberPreference(com.ozyern.exhale.constants.ImmersiveWordIconsKey, defaultValue = true)
+        var stageCalm by rememberPreference(com.ozyern.exhale.constants.ImmersiveCalmKey, defaultValue = false)
+        val doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current
+        IosSettingsGroup(title = stringResource(R.string.immersive_lyrics), items = listOfNotNull(
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_ring),
+                title = { Text(stringResource(R.string.immersive_beams)) },
+                description = { Text(stringResource(R.string.immersive_beams_desc)) },
+                trailingContent = { Switch(checked = stageBeams, onCheckedChange = { stageBeams = it }) },
+                onClick = { stageBeams = !stageBeams },
+            ),
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_gem),
+                title = { Text(stringResource(R.string.immersive_emerald)) },
+                description = { Text(stringResource(R.string.immersive_emerald_desc)) },
+                trailingContent = { Switch(checked = stageEmerald, onCheckedChange = { stageEmerald = it }) },
+                onClick = { stageEmerald = !stageEmerald },
+            ).takeIf { doomsday && stageBeams },
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_timer),
+                title = { Text(stringResource(R.string.immersive_clock)) },
+                description = { Text(stringResource(R.string.immersive_clock_desc)) },
+                trailingContent = { Switch(checked = stageClock, onCheckedChange = { stageClock = it }) },
+                onClick = { stageClock = !stageClock },
+            ),
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_heart),
+                title = { Text(stringResource(R.string.immersive_icons)) },
+                description = { Text(stringResource(R.string.immersive_icons_desc)) },
+                trailingContent = { Switch(checked = stageIcons, onCheckedChange = { stageIcons = it }) },
+                onClick = { stageIcons = !stageIcons },
+            ),
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_motion),
+                title = { Text(stringResource(R.string.immersive_calm)) },
+                description = { Text(stringResource(R.string.immersive_calm_desc)) },
+                trailingContent = { Switch(checked = stageCalm, onCheckedChange = { stageCalm = it }) },
+                onClick = { stageCalm = !stageCalm },
+            ),
+        ))
         val (onMediaCard, setOnMediaCard) = rememberPreference(com.ozyern.exhale.constants.LyricsOnMediaCardKey, defaultValue = true)
         val (liveSpace, setLiveSpace) = rememberPreference(com.ozyern.exhale.constants.EnableLockScreenLyricsKey, defaultValue = true)
         val (overlay, setOverlay) = rememberPreference(com.ozyern.exhale.constants.LockScreenLyricsOverlayKey, defaultValue = true)

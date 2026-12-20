@@ -56,6 +56,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.Graphics
+import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.ui.AppShortcuts
@@ -70,61 +71,87 @@ import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import kotlinx.coroutines.delay
 
-/** One place in the sidebar's list, under a heading with its neighbours. */
-internal class PaneSection(val title: String, val panes: List<Category>)
+/** Places listed together on one card of the sidebar. */
+internal class PaneSection(val panes: List<Category>)
 
-/** Pages that sit inside another: reached by a row on it, and highlighted as it in the sidebar. */
-internal val PaneParents = mapOf("home_sections" to "appearance", "equalizer" to "audio", "lyrics_sources" to "lyrics", "network" to "content")
+/** Pages that sit inside another: reached by a row on it, and lit as it in the sidebar. */
+internal val PaneParents = mapOf(
+    "home_sections" to "appearance",
+    "equalizer" to "audio",
+    "video" to "audio",
+    "lyrics_sources" to "lyrics",
+    "content" to "sources",
+    "network" to "content",
+    "devices" to "connect",
+    "listen_together" to "connect",
+    "backup" to "connect",
+    "integrations" to "connect",
+    "privacy" to "connect",
+    "updates" to "about",
+)
 
-/** Where a page that has since been divided or renamed is now. */
+/** The place in the sidebar a page belongs to, however deep in it. */
+internal fun rootOf(id: String): String = PaneParents[id]?.let(::rootOf) ?: id
+
+/** Where a page that has since been joined to another or renamed is now. */
 internal fun currentPane(id: String): String = when (id) {
-    "player" -> "audio"
-    "account" -> "general"
+    "player", "playback" -> "audio"
+    "general" -> "account"
+    "stage" -> "lyrics"
+    "storage" -> "sources"
     else -> id
 }
 
 /**
- * The pages of Settings as the sidebar lists them. Every row of [all] is kept: groups are only dealt out
- * to the page somebody would look for them on, and the long editors given one of their own.
+ * The pages of Settings: the eight places the sidebar lists, the account its first card opens, and the
+ * pages inside them. Every row of [all] is dealt out to one of them.
  */
 internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
     val by = all.associateBy { it.id }
     fun page(id: String) = by.getValue(id)
-    val dealt = mutableSetOf<Group>()
-    fun take(id: String, vararg titles: String): List<Group> = page(id).groups.filter { it.title in titles }.onEach { dealt += it }
-    fun rest(id: String): List<Group> = page(id).groups.filterNot { it in dealt }
+    fun group(id: String, title: String) = page(id).groups.single { it.title == title }
+    fun rest(id: String, vararg but: String) = page(id).groups.filterNot { it.title in but }
 
-    val layout = take("appearance", "Layout")
-    val home = take("appearance", "Home")
-    val effects = take("appearance", "Effects").single()
-    val graphics = effects.items.filter { it.key == "graphics" || it.key == "reduced_motion" }
-    val equalizer = take("player", "Equalizer")
-    val streaming = take("player", "Streaming").single()
-    val lossless = take("player", "Lossless")
-    val video = streaming.items.filter { it.key == "video_quality" }
-    val sources = take("lyrics", "Sources")
-    val network = take("content", "Network")
-    val queue = take("player", "Queue")
-    val tray = take("player", "Notification area")
+    val theme = group("appearance", "Theme").items
+    val effects = group("appearance", "Effects").items
+    val layout = group("appearance", "Layout").items
+    val streaming = group("player", "Streaming").items
+    val themeRows = theme.filter { it.title == "App theme" || it.key == "pure_black" }
+    val glass = effects.filter { it.key == "liquid_glass" || it.title == "Glass tint" }
+    val graphics = effects.filter { it.key == "graphics" || it.key == "reduced_motion" }
+    val video = streaming.filter { it.key == "video_quality" }
+    val opening = layout.filter { it.key == "default_tab" }
 
-    val general = Category(
-        "general", "General", "Account, start-up and the notification area", NavIcons.Artists, { it.primary },
-        rest("account") + layout + tray,
+    val account = Category(
+        "account", "Account", "Google Account and Sound Chem", NavIcons.Artists, { it.primary },
+        page("account").groups + Group("Sync", listOf(LinkItem("Backup and Sound Chem", "Google Cloud Sync", "backup").withIcon(NavIcons.Backup))),
     )
     val appearance = Category(
         "appearance", "Appearance", "Theme, glass and motion", NavIcons.Palette, { it.primary },
-        rest("appearance") + Group("Effects", effects.items - graphics.toSet()) +
-            Group("Home", listOf(LinkItem("Home sections", "Their order, and which of them show", "home_sections").withIcon(NavIcons.Home))),
+        listOf(
+            Group("Theme", themeRows),
+            Group("Liquid Glass", glass),
+            Group("Colour and size", theme - themeRows.toSet()),
+            Group("Covers and cards", group("appearance", "Preview").items + (layout - opening.toSet())),
+            Group("Effects", effects - glass.toSet() - graphics.toSet()),
+            Group("Home", opening + LinkItem("Home sections", "Order and visibility", "home_sections").withIcon(NavIcons.Home)),
+        ),
     )
     val audio = Category(
-        "audio", "Audio", "Output, spatial audio and sound", NavIcons.Headphones, { it.tertiary },
+        "audio", "Audio & Playback", "Output, sound and song transitions", NavIcons.Headphones, { it.tertiary },
         listOf(Group("Output", listOf(CustomItem("Audio pipeline", keywords = "output device wasapi bit-perfect exclusive sample rate") { PipelineCard(s) }))) +
-            rest("player") +
-            Group("Equalizer", listOf(LinkItem("Equalizer", if (s.equalizerEnabled) s.equalizerPreset.lowercase().replaceFirstChar { it.uppercase() } else "Off", "equalizer").withIcon(TransportIcons.Equalizer, "equalizer_enabled"))),
+            rest("player", "Streaming", "Lossless", "Equalizer", "Queue", "Notification area") +
+            Group(
+                "More",
+                listOf(
+                    LinkItem("Equalizer", if (s.equalizerEnabled) s.equalizerPreset.lowercase().replaceFirstChar { it.uppercase() } else "Off", "equalizer").withIcon(TransportIcons.Equalizer, "equalizer_enabled"),
+                    LinkItem("Music videos", "Quality, size and captions", "video").withIcon(NavIcons.Video),
+                ),
+            ) +
+            group("player", "Queue"),
     )
-    val playback = Category("playback", "Playback", "The queue, and seeking", TransportIcons.Queue, { it.tertiary }, queue)
     val watching = Category(
-        "video", "Video", "How music videos are shown", NavIcons.Video, { it.tertiary },
+        "video", "Music videos", "How they are shown", NavIcons.Video, { it.tertiary },
         listOf(
             Group(
                 "Picture",
@@ -137,14 +164,10 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
         ),
     )
     val lyrics = Category(
-        "lyrics", "Lyrics", "Layout, karaoke and timing", TransportIcons.Lyrics, { it.secondary },
-        rest("lyrics") + Group("Sources", listOf(LinkItem("Lyrics sources", "Which are asked, and in what order", "lyrics_sources").withIcon(NavIcons.Backup))),
-    )
-    val stage = Category(
-        "stage", "Immersive Lyrics", "The full-screen stage", NavIcons.Sparkles, { it.secondary },
-        listOf(
+        "lyrics", "Lyrics & Immersive", "Layout, timing and the stage", TransportIcons.Lyrics, { it.secondary },
+        rest("lyrics", "Sources") + listOf(
             Group(
-                "Stage",
+                "Immersive Lyrics",
                 listOf(
                     SwitchItem("Edge beams", "Arcs of light round the window, moving with the music.", s.stageBeams) { v -> AppSettings.update { it.copy(stageBeams = v) } }.withIcon(NavIcons.Sparkles, "stage_beams"),
                     SwitchItem("Emerald beams", "With the Doomsday theme.", s.stageEmerald) { v -> AppSettings.update { it.copy(stageEmerald = v) } }.withIcon(NavIcons.Palette, "stage_emerald"),
@@ -154,62 +177,87 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
                     SwitchItem("Gentle motion", "Words cross-fade instead of flying past.", s.stageCalm) { v -> AppSettings.update { it.copy(stageCalm = v) } }.withIcon(NavIcons.Speed, "stage_calm"),
                 ),
             ),
+            Group("Sources", listOf(LinkItem("Lyrics sources", "Order and preloading", "lyrics_sources").withIcon(NavIcons.Backup))),
         ),
     )
-    val origins = Category(
-        "sources", "Sources", "Where songs are played from", NavIcons.HighQuality, { it.tertiary },
-        listOf(Group("Streaming", streaming.items - video.toSet())) + lossless,
+    val sources = Category(
+        "sources", "Music Sources & Downloads", "Where songs come from", NavIcons.HighQuality, { it.tertiary },
+        listOf(Group("Streaming", streaming - video.toSet()), group("player", "Lossless")) + page("storage").groups +
+            Group("Content", listOf(LinkItem("Language, region and filters", null, "content").withIcon(NavIcons.Language))),
     )
     val content = Category(
-        "content", "Content", "Language, region and filters", NavIcons.Language, { it.secondary },
-        rest("content") + Group("Network", listOf(LinkItem("Proxy", if (s.proxyEnabled) "On" else "Off", "network").withIcon(NavIcons.Lock, "proxy_enabled"))),
+        "content", "Language, region and filters", "", NavIcons.Language, { it.secondary },
+        rest("content", "Network") + Group("Network", listOf(LinkItem("Proxy", if (s.proxyEnabled) "On" else "Off", "network").withIcon(NavIcons.Lock, "proxy_enabled"))),
+    )
+    val connect = Category(
+        "connect", "Exhale Connect & Sync", "Devices, friends and services", NavIcons.Link, { it.tertiary },
+        listOf(
+            Group(
+                "Together",
+                listOf(
+                    LinkItem("Connected devices", "Your phone", "devices").withIcon(NavIcons.Link),
+                    LinkItem("Listen Together", "Play in sync with friends", "listen_together").withIcon(NavIcons.Link),
+                ),
+            ),
+            Group(
+                "Your data",
+                listOf(
+                    LinkItem("Backup and Sound Chem", "Google Cloud Sync", "backup").withIcon(NavIcons.Backup),
+                    LinkItem("Privacy", "Listen and search history", "privacy").withIcon(NavIcons.Lock),
+                ),
+            ),
+            Group("Services", listOf(LinkItem("Integrations", "Discord, Last.fm, ListenBrainz", "integrations").withIcon(NavIcons.Link))),
+        ),
     )
     val performance = Category(
-        "performance", "Performance", "Graphics, power and memory", NavIcons.Speed, { it.secondary },
+        "performance", "Performance & GPU", "Graphics, power and memory", NavIcons.Speed, { it.secondary },
         listOf(
             Group("Renderer", listOf(CustomItem("Renderer", keywords = "gpu graphics directx d3d12 integrated igpu dgpu") { RendererCard(s) })),
             Group(
                 "Graphics",
-                graphics + SwitchItem("Prefer the integrated GPU", "Leaves the graphics card asleep. Applies after restarting Exhale.", s.preferIntegrated) { v ->
-                    AppSettings.update { it.copy(preferIntegrated = v) }
-                }.withIcon(NavIcons.Chip, "prefer_integrated"),
+                listOf(
+                    SwitchItem("Prefer integrated GPU", "Leaves the graphics card asleep. Applies after restarting Exhale.", s.preferIntegrated) { v ->
+                        AppSettings.update { it.copy(preferIntegrated = v) }
+                    }.withIcon(NavIcons.Chip, "prefer_integrated"),
+                ) + graphics,
             ),
             Group(
                 "In the background",
                 listOf(
-                    SwitchItem("Give memory back when minimized", "Covers held for drawing are let go a few seconds after the window is put away, and loaded again when it returns.", s.shedMemory) { v ->
+                    SwitchItem("Minimized memory shedding", "Covers held for drawing are let go a few seconds after the window is put away, and loaded again when it returns.", s.shedMemory) { v ->
                         AppSettings.update { it.copy(shedMemory = v) }
                     }.withIcon(NavIcons.Storage, "shed_memory"),
-                ),
+                ) + group("player", "Notification area").items,
             ),
         ),
     )
     val keys = Category(
-        "shortcuts", "Keyboard shortcuts", "What every key does, and changing it", NavIcons.Keyboard, { it.secondary },
+        "shortcuts", "Shortcuts", "What every key does, and changing it", NavIcons.Keyboard, { it.secondary },
         KeyScope.entries.map { scope ->
             Group(scope.title, Command.entries.filter { it.scope == scope }.map { command -> CustomItem(command.label, keywords = "keys hotkeys shortcut ${command.name}") { KeyRow(command) } })
         } + Group("All shortcuts", listOf(ActionItem("Put every shortcut back", null, "Reset") { KeyMap.resetAll() }.withIcon(NavIcons.Reset))),
     )
+    val about = Category("about", "About & Software Update", "Exhale ${com.ozyern.exhale.desktop.data.AppInfo.VERSION}", NavIcons.Info, { it.onSurfaceVariant }, page("about").groups)
     return listOf(
-        PaneSection("General & Appearance", listOf(general, appearance, content)),
-        PaneSection("Audio & Playback", listOf(audio, playback, watching)),
-        PaneSection("Lyrics & Immersive", listOf(lyrics, stage)),
-        PaneSection("Sources & Downloads", listOf(origins, page("storage"))),
-        PaneSection("Sync & Exhale Connect", listOf(page("devices"), page("listen_together"), page("backup"), page("integrations"), page("privacy"))),
-        PaneSection("Performance & Shortcuts", listOf(performance, keys)),
-        PaneSection("About & Software Update", listOf(page("updates"), page("about"))),
-        // Not listed: each opens from a row on the page it belongs to.
+        PaneSection(listOf(appearance, audio, lyrics)),
+        PaneSection(listOf(sources, connect)),
+        PaneSection(listOf(performance, keys)),
+        PaneSection(listOf(about)),
+        // Not listed: each opens from the account card or from a row on the page it belongs to.
         PaneSection(
-            "",
             listOf(
-                Category("home_sections", "Home sections", "", NavIcons.Home, { it.primary }, home),
-                Category("equalizer", "Equalizer", "", TransportIcons.Equalizer, { it.tertiary }, equalizer),
-                Category("lyrics_sources", "Lyrics sources", "", NavIcons.Backup, { it.secondary }, sources),
-                Category("network", "Proxy", "", NavIcons.Lock, { it.secondary }, network),
+                account, watching, content, page("devices"), page("listen_together"), page("backup"), page("integrations"), page("privacy"), page("updates"),
+                Category("home_sections", "Home sections", "", NavIcons.Home, { it.primary }, listOf(group("appearance", "Home"))),
+                Category("equalizer", "Equalizer", "", TransportIcons.Equalizer, { it.tertiary }, listOf(group("player", "Equalizer"))),
+                Category("lyrics_sources", "Lyrics sources", "", NavIcons.Backup, { it.secondary }, listOf(group("lyrics", "Sources"))),
+                Category("network", "Proxy", "", NavIcons.Lock, { it.secondary }, listOf(group("content", "Network"))),
             ),
         ),
     )
 }
+
+/** The places the sidebar lists: all but the last section, whose pages are opened from others. */
+internal val List<PaneSection>.listed: List<PaneSection> get() = dropLast(1)
 
 /** Glass over a picture, as thick as the slider under it says. */
 @Composable
@@ -294,19 +342,16 @@ private fun RendererCard(s: Settings) {
         Column(Modifier.weight(1f)) {
             Text(chip ?: "Checking this PC's graphics", fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = SettingsStyle.Label)
             Text(
-                listOfNotNull(if (Graphics.lite) "Lite effects" else "Full effects", asleep?.let { "$it stays asleep" }).joinToString(" · "),
+                listOfNotNull(if (Graphics.lite) "Lite effects" else "Full effects", asleep?.let { "$it is left asleep" }).joinToString(" · "),
                 fontSize = 12.5.sp,
                 lineHeight = 16.sp,
                 color = SettingsStyle.SecondaryLabel,
             )
         }
-        Text(
-            api,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF34C759),
-            modifier = Modifier.clip(CircleShape).background(Color(0xFF34C759).copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+        val good = if (LocalSettings.current.doomsday) com.ozyern.exhale.desktop.ui.Doomsday.Emerald else Color(0xFF34C759)
+        // Nothing of Exhale's runs on the other chip, so its share of that one is none.
+        if (asleep != null) StatusPill("0% dGPU", good, Modifier.padding(end = 6.dp))
+        StatusPill(if (integrated) "Integrated · $api" else api, good)
     }
 }
 
@@ -358,11 +403,11 @@ internal fun KeyRow(command: Command) {
             .background(if (listening != null) LocalAccent().copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f * out))
             .hoverable(interaction)
             .clickable(interaction, indication = null, onClickLabel = "Change the shortcut") { listening = if (listening == null) false else null }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = SettingsStyle.RowPadding, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(highlighted(command.label), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.Label)
+            Text(highlighted(command.label), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
             note?.let { Text(it, fontSize = 12.sp, lineHeight = 15.sp, color = LocalAccent()) }
         }
         if (listening != null) {
@@ -394,4 +439,3 @@ internal fun LocalAccent(): Color = MaterialTheme.colorScheme.primary
 
 private val PlusIcon by lazy { com.ozyern.exhale.desktop.ui.fillIcon("Key.Plus", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z") }
 internal val UpDownIcon by lazy { com.ozyern.exhale.desktop.ui.fillIcon("Settings.UpDown", "M12,5.2l3.9,3.9 1.3,-1.3L12,2.6 6.8,7.8l1.3,1.3zM12,18.8l-3.9,-3.9 -1.3,1.3L12,21.4l5.2,-5.2 -1.3,-1.3z") }
-internal val SidebarIcon by lazy { com.ozyern.exhale.desktop.ui.fillIcon("Settings.Sidebar", "M19,4H5C3.9,4 3,4.9 3,6v12c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM5,18V6h4v12H5zM19,18h-8V6h8v12z") }

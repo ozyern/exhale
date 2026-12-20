@@ -134,48 +134,76 @@ fun rememberSmoothPositionMs(state: PlayerState, playerPosition: StateFlow<Doubl
     // Read straight from the flow inside the frame loop: the clock follows it without recomposing anything.
     val source by rememberUpdatedState(playerPosition)
     val running by rememberUpdatedState(state.isPlaying && !state.isLoading && !state.isBuffering)
+    val songId by rememberUpdatedState(state.current?.id)
+    val opening by rememberUpdatedState(state.isLoading || state.isBuffering)
     val speed by rememberUpdatedState(com.ozyern.exhale.desktop.player.AudioEffects.effectiveSpeed(LocalSettings.current).toDouble())
     val window = LocalWindowAway.current
     LaunchedEffect(Unit) {
-        var clock = position.longValue.toDouble()
-        var shown = clock
-        var lastFrame = -1L
-        var lastReported = Double.NaN
+        val clock = LyricsClock(position.longValue.toDouble())
         while (true) {
             window.awaitBack()
             // No lyrics on screen: follow the song at the position's own pace instead of every frame.
             if (!isActive) {
-                clock = source.value * 1000.0
-                shown = clock
-                position.longValue = shown.toLong()
-                lastFrame = -1L
+                position.longValue = clock.settle(source.value * 1000.0)
                 delay(200)
                 continue
             }
             withFrameNanos { now ->
-                val reported = source.value
-                val dt = if (lastFrame < 0) 0.0 else (now - lastFrame) / 1_000_000.0
-                lastFrame = now
-                val target = reported * 1000.0
-                if (running) clock += dt.coerceAtMost(250.0) * speed
-                if (reported != lastReported) {
-                    lastReported = reported
-                    val error = target - clock
-                    if (!running || abs(error) > 400) clock = target else clock += error * 0.25
-                } else if (!running) {
-                    clock = target
-                }
-                // Hold small backward corrections instead of showing them.
-                shown = if (running && clock < shown && shown - clock < 150) shown else clock
-                position.longValue = shown.toLong()
+                position.longValue = clock.frame(now / 1_000_000.0, source.value * 1000.0, running, opening, speed, songId)
             }
-            if (!running) {
-                lastFrame = -1L
-                delay(90)
-            }
+            if (!running) delay(90)
         }
     }
     return position
+}
+
+/**
+ * The arithmetic of [rememberSmoothPositionMs], in milliseconds. It runs on between the player's reports,
+ * never without them: a song that is open but not yet sounding has nothing to report, and the lyrics
+ * used to set off without it.
+ */
+internal class LyricsClock(start: Double) {
+    private var clock = start
+    private var shown = start
+    private var lastFrame = Double.NaN
+    private var lastReport = Double.NaN
+    private var reportedAt = Double.NaN
+    private var song: String? = null
+
+    /** Whether the song has been heard moving since it was opened or last ran dry. */
+    private var sounding = false
+
+    fun settle(reported: Double): Long {
+        clock = reported
+        shown = reported
+        lastFrame = Double.NaN
+        reportedAt = Double.NaN
+        return shown.toLong()
+    }
+
+    fun frame(now: Double, reported: Double, running: Boolean, opening: Boolean, speed: Double, songId: String?): Long {
+        val moved = reported != lastReport
+        if (opening || songId != song) sounding = false else if (moved && running) sounding = true
+        song = songId
+        lastReport = reported
+        if (!running) return settle(reported)
+        val dt = if (lastFrame.isNaN()) 0.0 else now - lastFrame
+        lastFrame = now
+        if (moved || reportedAt.isNaN()) reportedAt = now
+        if (sounding && now - reportedAt < LongestGapMs) clock += dt.coerceAtMost(250.0) * speed
+        if (moved) {
+            val error = reported - clock
+            if (abs(error) > 400) clock = reported else clock += error * 0.25
+        }
+        // Hold small backward corrections instead of showing them.
+        shown = if (clock < shown && shown - clock < 150) shown else clock
+        return shown.toLong()
+    }
+
+    private companion object {
+        /** The player reports some five times a second; silence much longer than that is a stall. */
+        const val LongestGapMs = 700.0
+    }
 }
 
 /** Fades a list out at its top and bottom edges instead of cutting it off. */

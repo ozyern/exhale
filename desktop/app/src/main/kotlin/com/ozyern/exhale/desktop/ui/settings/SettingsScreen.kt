@@ -126,6 +126,7 @@ import com.ozyern.exhale.desktop.ui.Command
 import com.ozyern.exhale.desktop.ui.KeyMap
 import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.glass.GlassDial
+import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.home.HomeSlot
 import com.ozyern.exhale.desktop.ui.home.homeLayout
 import com.ozyern.exhale.desktop.ui.home.saved
@@ -225,9 +226,6 @@ private val DolbyViolet = Color(0xFF9D8CFF)
 
 /** The accent of the category a row belongs to, for its icon puck. */
 private val LocalRowAccent = compositionLocalOf { Color.Unspecified }
-
-/** The fixed hue of the page a row is on, for its icon. */
-private val LocalRowHue = compositionLocalOf { Color.Unspecified }
 
 /** Keys that differ from their default, for the changed dot and the reset button. */
 internal val LocalChangedKeys = compositionLocalOf { emptySet<String>() }
@@ -332,12 +330,12 @@ internal fun categories(
                 "Effects",
                 listOf(
                     ChoiceItem(
-                        "Graphics",
+                        "Low-spec performance mode",
                         // What Auto found, so the choice it made isn't a mystery.
-                        "Lite keeps the look with still frosted panels, for older PCs. Auto picked " +
-                            (if (com.ozyern.exhale.desktop.data.Graphics.detectedLite) "Lite" else "Full") +
+                        "Keeps the look with still frosted panels, for older PCs. Auto turned it " +
+                            (if (com.ozyern.exhale.desktop.data.Graphics.detectedLite) "on" else "off") +
                             (com.ozyern.exhale.desktop.data.Graphics.detectedGpu?.let { " for $it." } ?: "."),
-                        listOf("AUTO" to "Auto", "FULL" to "Full", "LITE" to "Lite"),
+                        listOf("AUTO" to "Auto", "LITE" to "On", "FULL" to "Off"),
                         s.graphics,
                     ) { v -> update { it.copy(graphics = v) } }.withIcon(NavIcons.Chip, "graphics"),
                     SwitchItem("Liquid glass", "Blur and refraction on the dock, bars and menus. Off uses plain frosted panels.", s.liquidGlass) { v -> update { it.copy(liquidGlass = v) } }.withIcon(NavIcons.Glass, "liquid_glass"),
@@ -442,8 +440,18 @@ internal fun categories(
                     ) { v -> update { it.copy(mediaKeys = v) } }.withIcon(TransportIcons.Play, "media_keys"),
                     SwitchItem("Audio normalization", "Even out loudness between songs, using YouTube's loudness data.", s.normalization) { v -> update { it.copy(normalization = v) } }.withIcon(TransportIcons.VolumeDown, "normalization"),
                     SwitchItem("Skip silence", "Cut long silent stretches.", s.skipSilence) { v -> update { it.copy(skipSilence = v) } }.withIcon(TransportIcons.Next, "skip_silence"),
-                    SliderItem("Fade between songs", null, s.crossfadeSeconds.toFloat(), 0f..12f, 11, { if (it < 0.5f) "Off" else "${it.roundToInt()} s" }) { v ->
-                        update { it.copy(crossfadeSeconds = v.roundToInt()) }
+                    ChoiceItem(
+                        "Song transitions",
+                        when {
+                            s.exclusiveAudio || s.dolbyPassthrough -> "The output is carrying one song at a time, so songs can't overlap."
+                            s.songMix == "AUTOMIX" -> "Songs transition at the perfect moment, based on analysis of the tempo and beats of the music."
+                            else -> "AutoMix blends songs on the beat; Crossfade overlaps them for a set time."
+                        },
+                        listOf("OFF" to "Off", "AUTOMIX" to "AutoMix", "CROSSFADE" to "Crossfade"),
+                        s.songMix,
+                    ) { v -> update { it.copy(songMix = v) } }.withIcon(NavIcons.Timer, "song_mix"),
+                    SliderItem("Crossfade", null, s.crossfadeSeconds.toFloat(), 1f..12f, 10, { "${it.roundToInt()} s" }) { v ->
+                        update { it.copy(crossfadeSeconds = v.roundToInt(), songMix = "CROSSFADE") }
                     }.withIcon(NavIcons.Timer, "crossfade_seconds"),
                     SliderItem("Playback speed", null, s.playbackSpeed, 0.5f..2f, 29, { String.format("%.2f×", it) }) { v ->
                         update { it.copy(playbackSpeed = (v * 20).roundToInt() / 20f) }
@@ -683,44 +691,49 @@ internal fun categories(
     ),
 )
 
-// ── The grouped-table material, ported from the Android SettingsSurface ──
+// ── The ColorOS 17 cards, in the desktop app's units ──
 
-/** A tonal floor, glass over it, a diagonal sheen and a rim bright at the top: a plate, not a smudge. */
+/** The plate a group of rows sits on. No blur of its own: a page of them has to scroll on any GPU. */
 @Composable
-internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsStyle.CardRadius)): Modifier =
-    // The Android app's inset-grouped card (IosSettingsGroup): one flat secondary-grouped fill on the
-    // black page, no rim, no sheen.
-    LocalSettings.current.let { look ->
-        clip(shape).background(
-            when {
-                look.pureBlack -> SettingsStyle.CardOnBlack
-                look.doomsday -> Doomsday.Gunmetal.copy(alpha = 0.62f)
-                else -> SettingsStyle.CardFill
-            },
-        ).border(if (look.pureBlack) 1.dp else 0.7.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
+internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsStyle.CardRadius)): Modifier {
+    val look = LocalSettings.current
+    val fill = when {
+        look.pureBlack -> SettingsStyle.CardOnBlack
+        look.doomsday -> Doomsday.Gunmetal.copy(alpha = 0.62f)
+        else -> SettingsStyle.CardFill
     }
-
-/** The Android settings look (iOS inset-grouped, dark), in the desktop app's units. */
-internal object SettingsStyle {
-    /** systemGroupedBackground: the page. */
-    val PageFill = Color(0xFF101012)
-    /** secondarySystemGroupedBackground: the cards. */
-    val CardFill = Color(0xFF1B1B1D)
-    val CardOnBlack = Color(0xFF0C0C0C)
-    val Separator = Color(0x0FFFFFFF)
-    val Label = Color.White
-    val SecondaryLabel = Color(0xB3EBEBF5)
-    val CardRadius = 15.dp
-    val RowHeight = 46.dp
-    val RowHeightWithSubtitle = 52.dp
-    val IconTile = 29.dp
-    val IconTileRadius = 7.dp
+    val rimmed = clip(shape).background(fill).pointerGlow(shape, radius = 190.dp, strength = 0.045f)
+    if (!look.doomsday) return rimmed.border(0.8.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
+    // Brushed steel along the edge, lit from the top left, as the Android app forges it.
+    return rimmed.border(
+        0.8.dp,
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.26f),
+            0.35f to Doomsday.Steel.copy(alpha = 0.10f),
+            0.7f to Doomsday.Steel.copy(alpha = 0.06f),
+            1f to Doomsday.Steel.copy(alpha = 0.22f),
+        ),
+        shape,
+    )
 }
 
-/** The rounded-square plate a glyph sits on: brighter top, dimmer bottom, a rim in the same hue. */
-internal fun Modifier.puck(accent: Color, shape: Shape = RoundedCornerShape(12.dp)): Modifier = clip(shape)
-    .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.11f))))
-    .border(0.7.dp, Brush.verticalGradient(listOf(accent.copy(alpha = 0.38f), accent.copy(alpha = 0.06f))), shape)
+/** The measures and colours of the ColorOS 17 settings. */
+internal object SettingsStyle {
+    val PageFill = Color(0xFF101012)
+    /** White at 5.5% over the page, flattened: the glyphs are mixed toward it. */
+    val CardFill = Color(0xFF1D1D1F)
+    val CardOnBlack = Color(0xFF0D0D0D)
+    val Separator = Color(0x0FFFFFFF)
+    val Label = Color.White
+    val SecondaryLabel = Color(0x99EBEBF5)
+    val CardRadius = 22.dp
+    val RowHeight = 56.dp
+    val RowHeightWithSubtitle = 60.dp
+    val RowPadding = 18.dp
+    val IconGap = 14.dp
+    val IconSize = 26.dp
+    val TextStart = RowPadding + IconSize + IconGap
+}
 
 @Composable
 internal fun Chevron() {
@@ -732,22 +745,21 @@ internal fun Chevron() {
     )
 }
 
-/** A quiet, tracked label over a plate — it names the group, it doesn't compete with it. */
+/** The quiet name over a card. */
 @Composable
 internal fun SectionLabel(title: String, modifier: Modifier = Modifier) {
-    // Android's section header: sentence case, subheadline, secondary label, over the card's text column.
     Text(
         title,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.1).sp,
+        fontSize = 13.5.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
         color = SettingsStyle.SecondaryLabel,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 7.dp),
+        modifier = modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 8.dp),
     )
 }
 
 @Composable
-internal fun RowDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent), thickness = 1.dp, color = SettingsStyle.Separator)
+internal fun RowDivider(indent: Dp = SettingsStyle.RowPadding) = HorizontalDivider(Modifier.padding(start = indent, end = SettingsStyle.RowPadding), thickness = 1.dp, color = SettingsStyle.Separator)
 
 /** Lights up every place the settings search matched inside [text]. */
 @Composable
@@ -778,17 +790,17 @@ internal fun SearchPill(query: String, focus: FocusRequester, onStep: (Int) -> U
     Row(
         Modifier
             .fillMaxWidth()
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.5.dp, rim, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp),
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.075f))
+            .border(1.2.dp, rim, CircleShape)
+            .padding(start = 15.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(NavIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
+        Icon(NavIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text("Search", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (query.isEmpty()) Text("Search settings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
@@ -823,51 +835,14 @@ internal fun SearchPill(query: String, focus: FocusRequester, onStep: (Int) -> U
 }
 
 @Composable
-internal fun MacUpdateRow(tag: String, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.tertiary
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = 0.16f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(NavIcons.Update, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Update available", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(tag, fontSize = 11.sp, color = accent, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-/** A glyph on a solid rounded square, white on the hue — the icon System Settings gives every pane. */
-@Composable
-internal fun IconSquircle(icon: ImageVector, accent: Color, size: Dp = SettingsStyle.IconTile) {
-    // Android's settings tile: the glyph in white on a flat fill of the accent, not a gradient.
-    val ink = if (accent.luminance() > 0.62f) Color.Black.copy(alpha = 0.78f) else Color.White
-    Box(
-        Modifier
-            .size(size)
-            .clip(RoundedCornerShape(SettingsStyle.IconTileRadius * (size / SettingsStyle.IconTile)))
-            .background(accent.copy(alpha = 0.9f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.62f))
-    }
-}
-
-@Composable
-internal fun GroupCard(title: String, items: List<Item>, accent: Color, hue: Color = accent, modifier: Modifier = Modifier) {
+internal fun GroupCard(title: String, items: List<Item>, accent: Color, modifier: Modifier = Modifier) {
     val ink = if (LocalSettings.current.doomsday) MaterialTheme.colorScheme.primary else accent
-    CompositionLocalProvider(LocalRowAccent provides ink, LocalRowHue provides if (ink == accent) hue else ink) {
+    CompositionLocalProvider(LocalRowAccent provides ink) {
         Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             SectionLabel(title)
             Column(Modifier.fillMaxWidth().settingsGroup()) {
                 items.forEachIndexed { index, item ->
-                    if (index > 0) RowDivider(if (item.icon != null) 58.dp else 16.dp)
+                    if (index > 0) RowDivider(if (item.icon != null) SettingsStyle.TextStart else SettingsStyle.RowPadding)
                     Box(Modifier.fillMaxWidth().arrival(item.title)) { ItemRow(item) }
                 }
             }
@@ -922,7 +897,7 @@ private fun ResetMark(settingKey: String?, hovered: Boolean) {
 @Composable
 private fun RowIcon(icon: ImageVector, key: String?, title: String, accent: Color) {
     val glyph = rowGlyph(key, title)
-    if (glyph != null) SettingsGlyph(glyph) else Icon(icon, contentDescription = null, tint = LocalRowHue.current.takeIf { it.isSpecified } ?: accent, modifier = Modifier.size(24.dp))
+    if (glyph != null) SettingsGlyph(glyph) else Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
 }
 
 /** Home's sections, dragged into order by the grip and switched off one by one. */
@@ -945,13 +920,13 @@ private fun HomeSectionsRow(s: Settings) {
                             .reorderable(reorder, slot.section)
                             .fillMaxWidth()
                             .height(rowHeight)
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = SettingsStyle.RowPadding),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SettingsGlyph(slot.section.glyph)
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(SettingsStyle.IconGap))
                         Text(slot.section.title, fontSize = 15.sp, color = if (slot.shown) SettingsStyle.Label else SettingsStyle.SecondaryLabel, modifier = Modifier.weight(1f))
-                        com.ozyern.exhale.desktop.ui.glass.LiquidToggle(slot.shown, onCheckedChange = { shown -> save(slots.map { if (it.section == slot.section) it.copy(shown = shown) else it }) }, accent = LocalRowAccent.current)
+                        GlassSwitch(slot.shown, onCheckedChange = { shown -> save(slots.map { if (it.section == slot.section) it.copy(shown = shown) else it }) }, accent = LocalRowAccent.current)
                         Spacer(Modifier.width(12.dp))
                         Box(Modifier.reorderHandle(reorder, slot.section, index, slots.lastIndex, rowPx))
                     }
@@ -969,19 +944,19 @@ private fun GlassTintRow(s: Settings) {
     val hovered by interaction.collectIsHoveredAsState()
     LaunchedEffect(s.glassIntensity) { GlassDial.preview(s.glassIntensity) }
     if (s.liquidGlass) GlassSample(s.doomsday)
-    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = 16.dp, vertical = 12.dp).graphicsLayer { alpha = if (s.liquidGlass) 1f else 0.45f }) {
+    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp).graphicsLayer { alpha = if (s.liquidGlass) 1f else 0.45f }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingsGlyph("opacity")
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
             Column(Modifier.weight(1f)) {
                 Text(highlighted("Glass tint"), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
                 Text(highlighted("Clear to tinted, on every pane at once"), fontSize = 13.sp, lineHeight = 17.sp, color = SettingsStyle.SecondaryLabel)
             }
             ResetMark("glass_intensity", hovered)
         }
-        Row(Modifier.padding(start = 42.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = 40.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Clear", fontSize = 12.sp, color = SettingsStyle.SecondaryLabel)
-            com.ozyern.exhale.desktop.ui.glass.LiquidSlider(
+            PillSlider(
                 value = GlassDial.intensity,
                 onValueChange = GlassDial::preview,
                 onValueChangeFinished = GlassDial::commit,
@@ -1006,11 +981,11 @@ private fun RowShell(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
-    val wash by animateFloatAsState(
+    val wash = animateFloatAsState(
         when {
-            onClick == null -> if (hovered) 0.025f else 0f
-            pressed -> 0.09f
-            hovered -> 0.045f
+            onClick == null -> if (hovered) 0.02f else 0f
+            pressed -> 0.08f
+            hovered -> 0.04f
             else -> 0f
         },
         spring(stiffness = Spring.StiffnessHigh),
@@ -1020,19 +995,19 @@ private fun RowShell(
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (subtitle != null) SettingsStyle.RowHeightWithSubtitle else SettingsStyle.RowHeight)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
+            .drawBehind { drawRect(Color.White.copy(alpha = wash.value)) }
             .hoverable(interaction)
-            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick).elasticPress(interaction) else Modifier)
+            .padding(horizontal = SettingsStyle.RowPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             RowIcon(icon, settingKey, title, accent)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(highlighted(title), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.Label)
-            subtitle?.let { Text(highlighted(it), fontSize = 12.5.sp, lineHeight = 16.sp, color = SettingsStyle.SecondaryLabel) }
+            Text(highlighted(title), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
+            subtitle?.let { Text(highlighted(it), fontSize = 12.5.sp, lineHeight = 17.sp, color = SettingsStyle.SecondaryLabel) }
         }
         ResetMark(settingKey, hovered)
         trailing?.let {
@@ -1047,18 +1022,12 @@ private fun ItemRow(item: Item) {
     val accent = LocalRowAccent.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.primary
     when (item) {
         is SwitchItem -> RowShell(item.title, item.subtitle, item.icon, item.key, onClick = { item.onChange(!item.checked) }) {
-            // The Android app's liquid glass switch: a drop of glass for a thumb, dragged or tapped.
-            com.ozyern.exhale.desktop.ui.glass.LiquidToggle(
-                checked = item.checked,
-                onCheckedChange = item.onChange,
-                accent = accent,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = 0.82f
-                    scaleY = 0.82f
-                },
-            )
+            GlassSwitch(item.checked, item.onChange, accent)
         }
-        is ChoiceItem -> RowShell(item.title, item.subtitle, item.icon, item.key) { ChoiceControl(item, accent) }
+        is ChoiceItem -> {
+            var open by remember { mutableStateOf(false) }
+            RowShell(item.title, item.subtitle, item.icon, item.key, onClick = { open = true }) { ChoicePicker(item, open) { open = it } }
+        }
         is SliderItem -> SliderRow(item, accent)
         is ActionItem -> RowShell(item.title, item.subtitle, item.icon) {
             com.ozyern.exhale.desktop.ui.glass.LiquidButton(onClick = item.onClick) {
@@ -1084,91 +1053,33 @@ private fun ItemRow(item: Item) {
 }
 
 @Composable
-private fun ChoiceControl(item: ChoiceItem, accent: Color) {
-    if (item.options.size <= 5 && item.options.sumOf { it.second.length } <= 42) {
-        GlassSegmented(item.options, item.selected, accent, item.onSelect)
-        return
-    }
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.09f))
-                .border(0.7.dp, Color.White.copy(alpha = 0.08f), CircleShape)
-                .clickable { expanded = true }
-                .padding(start = 13.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                item.options.firstOrNull { it.first == item.selected }?.second ?: item.selected,
-                fontSize = 13.5.sp,
-                lineHeight = 18.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 220.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(UpDownIcon, contentDescription = null, tint = SettingsStyle.SecondaryLabel, modifier = Modifier.size(14.dp))
-        }
-        com.ozyern.exhale.desktop.ui.OptionsMenu(expanded = expanded, onDismiss = { expanded = false }) {
-            item.options.forEach { (value, label) ->
-                com.ozyern.exhale.desktop.ui.OptionsMenuRow(label, checked = value == item.selected) {
-                    expanded = false
-                    item.onSelect(value)
-                }
-            }
-        }
-    }
-}
-
-/** A segmented control whose selection is one pill that springs between the options. */
-@Composable
-private fun GlassSegmented(options: List<Pair<String, String>>, selected: String, accent: Color, onSelect: (String) -> Unit) {
-    // A pill that springs between the options, and becomes a drop of glass when held and dragged.
-    com.ozyern.exhale.desktop.ui.glass.LiquidSegmented(
-        labels = options.map { it.second },
-        selected = options.indexOfFirst { it.first == selected },
-        onSelect = { onSelect(options[it].first) },
-        accent = accent,
-        height = 32.dp,
-    )
-}
-
-@Composable
 private fun SliderRow(item: SliderItem, accent: Color) {
     // The slider moves freely while dragged and only writes the setting when released.
     var local by remember(item.value) { mutableFloatStateOf(item.value) }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             item.icon?.let { icon ->
                 RowIcon(icon, item.key, item.title, accent)
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(SettingsStyle.IconGap))
             }
             Column(Modifier.weight(1f)) {
-                Text(highlighted(item.title), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.Label)
+                Text(highlighted(item.title), fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
                 item.subtitle?.let { Text(highlighted(it), fontSize = 12.5.sp, lineHeight = 16.sp, color = SettingsStyle.SecondaryLabel) }
             }
             ResetMark(item.key, hovered)
             Spacer(Modifier.width(8.dp))
-            Text(
-                item.format(local),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = accent,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
-            )
+            Text(item.format(local), fontSize = 14.sp, lineHeight = 19.sp, color = SettingsStyle.SecondaryLabel)
         }
-        com.ozyern.exhale.desktop.ui.glass.LiquidSlider(
+        PillSlider(
             value = local,
             onValueChange = { local = it },
             onValueChangeFinished = { item.onChange(local) },
             valueRange = item.range,
             steps = item.steps,
             accent = accent,
-            modifier = Modifier.padding(start = if (item.icon != null) 42.dp else 0.dp, top = 6.dp),
+            modifier = Modifier.padding(start = if (item.icon != null) 40.dp else 0.dp, top = 6.dp),
         )
     }
 }
@@ -1176,7 +1087,7 @@ private fun SliderRow(item: SliderItem, accent: Color) {
 @Composable
 private fun TextSettingRow(title: String, placeholder: String, value: String, action: String, secret: Boolean = false, onSave: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
@@ -1395,10 +1306,10 @@ private fun OptionsRow(icon: ImageVector, title: String, subtitle: String, setti
     val accent = LocalRowAccent.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.primary
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(SettingsStyle.RowPadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(icon, settingKey, title, accent)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
             Column(Modifier.weight(1f)) {
                 Text(highlighted(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(highlighted(subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1406,7 +1317,7 @@ private fun OptionsRow(icon: ImageVector, title: String, subtitle: String, setti
             ResetMark(settingKey, hovered)
         }
         Spacer(Modifier.height(14.dp))
-        FlowRow(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(Modifier.padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             options()
         }
     }
@@ -1427,7 +1338,7 @@ private fun SpatialAudioCard(s: Settings) {
             "Dolby Atmos already processes Exhale's stereo. Spatial audio gives it a 5.1 or 7.1 upmix to place around you instead."
         else -> null
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(NavIcons.Headphones, contentDescription = null, tint = DolbyViolet, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(14.dp))
@@ -1450,9 +1361,9 @@ private fun SpatialAudioCard(s: Settings) {
             }
         }
         warning?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 50.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 40.dp))
         }
-        Row(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { DolbyAccess.open() }) { Text(if (installed) "Open Dolby Access" else "Get Dolby Access") }
             OutlinedButton(onClick = { DolbyAccess.openSoundSettings() }) { Text("Windows sound settings") }
         }
@@ -1468,16 +1379,16 @@ private fun AccountCard(onSignIn: () -> Unit, onHomeInputsChanged: () -> Unit) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
                 Icon(NavIcons.Artists, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
             Column(Modifier.weight(1f)) {
                 Text("Sign in to YouTube Music", style = MaterialTheme.typography.titleMedium)
                 Text("Your library, likes and a Home built from your account instead of your location.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
             Button(onClick = onSignIn) { Text("Sign in") }
         } else {
             AsyncImage(current?.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)))
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(SettingsStyle.IconGap))
             Column(Modifier.weight(1f)) {
                 Text(current?.name ?: "Signed in", style = MaterialTheme.typography.titleMedium)
                 listOfNotNull(current?.handle, current?.email).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
@@ -1497,7 +1408,7 @@ private fun AccountCard(onSignIn: () -> Unit, onHomeInputsChanged: () -> Unit) {
 private fun PalettePicker(s: Settings) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().hoverable(interaction).padding(SettingsStyle.RowPadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val accent = MaterialTheme.colorScheme.primary
             SettingsGlyph("palette")
@@ -1508,8 +1419,8 @@ private fun PalettePicker(s: Settings) {
             Text(if (s.dynamicTheme) "From artwork" else AccentPalettes.byId(s.accent).label, style = MaterialTheme.typography.labelLarge, color = accent)
         }
         Spacer(Modifier.height(14.dp))
-        // macOS's accent picker is one row of dots. The first row shows here, with the chosen colour always
-        // among them; the rest wait behind "Show All Colours" — and aren't built until asked for, which
+        // The first row shows here, with the chosen colour always
+        // among them; the rest wait behind "Show all colours" — and aren't built until asked for, which
         // was most of what the Appearance page cost to open.
         var showAll by remember { mutableStateOf(false) }
         val row = 14
@@ -1519,7 +1430,7 @@ private fun PalettePicker(s: Settings) {
             chosen >= row -> AccentPalettes.all.take(row - 1) + AccentPalettes.all[chosen]
             else -> AccentPalettes.all.take(row)
         }
-        FlowRow(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             shown.forEach { palette ->
                 val selected = palette.id == s.accent && !s.dynamicTheme
                 val swatchInteraction = remember { MutableInteractionSource() }
@@ -1544,17 +1455,16 @@ private fun PalettePicker(s: Settings) {
                         .clickable(interactionSource = swatchInteraction, indication = null) { update { it.copy(accent = palette.id, dynamicTheme = false) } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // macOS marks the chosen accent with a small white dot in it.
                     if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(if (palette.primary.luminance() > 0.6f) Color.Black else Color.White))
                 }
             }
         }
         Text(
-            if (showAll) "Show Fewer Colours" else "Show All Colours",
+            if (showAll) "Show fewer colours" else "Show all colours",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
-                .padding(start = 46.dp, top = 8.dp)
+                .padding(start = 36.dp, top = 8.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .clickable { showAll = !showAll }
                 .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -1566,7 +1476,7 @@ private fun PalettePicker(s: Settings) {
 @Composable
 private fun EqualizerEditor(s: Settings) {
     val accent = LocalRowAccent.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 14.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             EqualizerPresets.presets.forEach { (name, gains) ->
                 val selected = s.equalizerPreset == name
@@ -1593,7 +1503,7 @@ private fun EqualizerEditor(s: Settings) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(64.dp),
                 )
-                com.ozyern.exhale.desktop.ui.glass.LiquidSlider(
+                PillSlider(
                     value = local,
                     onValueChange = { local = it },
                     onValueChangeFinished = {
@@ -1620,7 +1530,7 @@ private fun EqualizerEditor(s: Settings) {
 private fun ProviderOrderEditor(s: Settings) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         s.lyricsProviderOrder.forEachIndexed { index, name ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${index + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
                 Text(LyricsRepository.displayName(name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 fun move(to: Int) {
@@ -1637,8 +1547,8 @@ private fun ProviderOrderEditor(s: Settings) {
                 TextButton(onClick = { move(index + 1) }, enabled = index < s.lyricsProviderOrder.lastIndex) {
                     Icon(TransportIcons.Collapse, contentDescription = "Move down", modifier = Modifier.size(18.dp))
                 }
-                com.ozyern.exhale.desktop.ui.glass.LiquidToggle(
-                    modifier = Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f },
+                GlassSwitch(
+                    accent = MaterialTheme.colorScheme.primary,
                     checked = name !in s.lyricsDisabled,
                     onCheckedChange = { on ->
                         update { it.copy(lyricsDisabled = if (on) it.lyricsDisabled - name else it.lyricsDisabled + name) }
@@ -1661,11 +1571,11 @@ private fun StorageRows() {
                 refresh++
             }) { Text("Clear") }
         }
-        RowDivider(66.dp)
+        RowDivider(SettingsStyle.TextStart)
         RowShell("Lyrics cache", "Lyrics already found (and songs with none), kept for a week.", TransportIcons.Lyrics) {
             OutlinedButton(onClick = { LyricsRepository.clearCache() }) { Text("Clear") }
         }
-        RowDivider(66.dp)
+        RowDivider(SettingsStyle.TextStart)
         RowShell(
             "Sign-in browser",
             "${AppStorage.format(browserSize)} · Chromium for YouTube Music and Discord sign-in. " +
@@ -1722,16 +1632,16 @@ private fun SoundChemRows() {
             }
         }
         if (status.signedIn) {
-            RowDivider(66.dp)
+            RowDivider(SettingsStyle.TextStart)
             RowShell("Sync automatically", "A few minutes after you've listened, and when Exhale opens and closes.", NavIcons.Update, onClick = { cloud.setAuto(!status.auto) }) {
-                com.ozyern.exhale.desktop.ui.glass.LiquidToggle(
+                GlassSwitch(
                     checked = status.auto,
                     onCheckedChange = cloud::setAuto,
-                    modifier = Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f },
+                    accent = MaterialTheme.colorScheme.primary,
                 )
             }
         }
-        RowDivider(66.dp)
+        RowDivider(SettingsStyle.TextStart)
         RowShell("Export Sound Chem", "Every month in one file. Exhale on your phone and on Windows can both import it.", NavIcons.Backup) {
             FilledTonalButton(onClick = {
                 val target = SystemShell.chooseFile("Export Your Sound Chem", save = true, suggestedName = "exhale-sound-chem.json") ?: return@FilledTonalButton
@@ -1743,7 +1653,7 @@ private fun SoundChemRows() {
                 }
             }) { Text("Export") }
         }
-        RowDivider(66.dp)
+        RowDivider(SettingsStyle.TextStart)
         RowShell("Import Sound Chem", "Adds the file's plays to what's here. Nothing is replaced or counted twice.", NavIcons.Update) {
             FilledTonalButton(onClick = {
                 val source = SystemShell.chooseFile("Import a Sound Chem file", save = false) ?: return@FilledTonalButton
@@ -1763,7 +1673,7 @@ private fun SoundChemRows() {
             }) { Text("Import") }
         }
         note?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 66.dp, end = 16.dp, bottom = 14.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = SettingsStyle.TextStart, end = SettingsStyle.RowPadding, bottom = 14.dp))
         }
     }
 }
@@ -1804,7 +1714,7 @@ private fun BackupRows(onHomeInputsChanged: () -> Unit) {
                 status = runCatching { DesktopPrefs.exportTo(target) }.fold({ "Saved to ${target.name}." }, { "Couldn't export: ${it.message}" })
             }) { Text("Export") }
         }
-        RowDivider(66.dp)
+        RowDivider(SettingsStyle.TextStart)
         RowShell("Import", "Replaces everything on this PC with the backup.", NavIcons.Update) {
             FilledTonalButton(onClick = {
                 val source = SystemShell.chooseFile("Import Exhale backup", save = false) ?: return@FilledTonalButton
@@ -1818,7 +1728,7 @@ private fun BackupRows(onHomeInputsChanged: () -> Unit) {
             }) { Text("Import") }
         }
         status?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 66.dp, end = 16.dp, bottom = 14.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = SettingsStyle.TextStart, end = SettingsStyle.RowPadding, bottom = 14.dp))
         }
     }
 }

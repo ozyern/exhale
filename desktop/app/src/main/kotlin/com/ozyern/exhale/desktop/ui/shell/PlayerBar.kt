@@ -80,6 +80,8 @@ import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.player.AtmosBadge
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.player.MeltingCover
+import com.ozyern.exhale.desktop.ui.player.MixGlow
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
@@ -194,7 +196,7 @@ private fun NowPlayingSlot(
                 contentAlignment = Alignment.Center,
             ) {
                 if (song != null) {
-                    AsyncImage(song.thumbnail.resizedThumbnail(240), contentDescription = "Open player", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    MeltingCover(song.thumbnail.resizedThumbnail(240), song.id, Modifier.fillMaxSize(), "Open player")
                     if (state.isLoading || state.isBuffering) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                             LoadingRing(Modifier.size(16.dp), color = Color.White, stroke = 2.dp)
@@ -255,6 +257,7 @@ private fun NowPlayingSlot(
                 duration = duration,
                 onSeek = { if (duration > 0) player.seekTo(it * duration) },
                 fillColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()

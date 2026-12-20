@@ -188,7 +188,6 @@ import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectMode
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectRoutingSink
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectSettings
-import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
 import com.ozyern.exhale.playback.audio.bitperfect.usb.UsbDirectDevices
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
@@ -442,6 +441,11 @@ class MusicService :
 
     private var crossfade: CrossfadeController? = null
     private var trackAnalyzer: TrackAnalyzer? = null
+
+    /** The measured beat of [mediaId], for pictures that move with the song; null until it has been worked out. */
+    fun songBeat(mediaId: String): com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat? =
+        trackAnalyzer?.analysisFor(mediaId)?.takeIf { it.isUsable && it.beatConfidence >= 0.5 && it.beatInterval > 0 }
+            ?.let { com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat(it.downbeats, it.firstBeat, it.beatInterval) }
 
     private var sparePlayer: ExoPlayer? = null
     // Keep sibling service tasks alive if one coroutine fails.
@@ -745,9 +749,9 @@ class MusicService :
         }.distinctUntilChanged().drop(1).onEach { reopenAudioOutput() }.launchIn(scope)
         scope.launch {
             var available = false
-            DacVolume.level.collect { level ->
+            com.ozyern.exhale.phoneconnect.OutputVolume.level.collect { level ->
                 val now = level != null
-                com.ozyern.exhale.phoneconnect.PcMirror.dacVolumeChanged(routeChanged = now != available)
+                com.ozyern.exhale.phoneconnect.PcMirror.outputVolumeChanged(routeChanged = now != available)
                 available = now
             }
         }

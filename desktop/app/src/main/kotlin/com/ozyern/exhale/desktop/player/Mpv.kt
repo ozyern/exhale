@@ -172,14 +172,15 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "start", value)
     }
 
-    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false) {
+    /** [cued] holds the song ready at [startSeconds], silent and still, until it is told to play: the next deck of a mix. */
+    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false, cued: Boolean = false) {
         setStart(startSeconds)
         // A short cushion, so the song starts as soon as it reasonably can. Most connections never touch
         // it again. One that runs dry gets a bigger one each time: see DesktopPlayer.onBuffering.
         // A hot-swap (same song, picked up at its place) carries straight on: the old stream covered it.
         // A lossless song from the top waits for a real cushion too: started on 0.2 s, a FLAC stream at
         // four to ten times YouTube's bitrate ran dry in its first seconds and stuttered.
-        val hotSwap = startSeconds != null
+        val hotSwap = startSeconds != null && !cued
         lib.mpv_set_property_string(ctx, "cache-pause-initial", if (hotSwap) "no" else "yes")
         lib.mpv_set_property_string(
             ctx,
@@ -201,7 +202,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "referrer", headers.referer.orEmpty())
         // http-header-fields is a comma-separated list, so only comma-free values go here.
         lib.mpv_set_property_string(ctx, "http-header-fields", headers.origin?.let { "Origin: $it" }.orEmpty())
-        lib.mpv_set_property_string(ctx, "pause", "no")
+        lib.mpv_set_property_string(ctx, "pause", if (cued) "yes" else "no")
         loadsPending++
         if (!command("loadfile", url, "replace")) loadsPending--
     }
@@ -268,6 +269,11 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         } finally {
             lib.mpv_free(data)
         }
+    }
+
+    /** Turns a filter already in the chain, by its label, without the chain being rebuilt. */
+    fun turnFilter(label: String, setting: String, value: String, filter: String) {
+        lib.mpv_command(ctx, arrayOf("af-command", label, setting, value, filter))
     }
 
     /** Reopens the audio device, so channel layout and exclusive mode changes apply mid-song. */

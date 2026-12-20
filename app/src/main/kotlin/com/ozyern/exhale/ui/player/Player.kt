@@ -495,7 +495,9 @@ fun BottomSheetPlayer(
     val systemVolumeHolder = rememberSystemVolume()
     val audioManager = systemVolumeHolder.audioManager
     val maxSystemVolume = systemVolumeHolder.max
-    val systemVolume by systemVolumeHolder.volume
+    val phoneVolume by systemVolumeHolder.volume
+    val outputLevel by com.ozyern.exhale.phoneconnect.OutputVolume.level.collectAsStateWithLifecycle()
+    val systemVolume = outputLevel ?: phoneVolume
 
     val defaultGradientColors = listOf(AppTheme.colorScheme.surface, AppTheme.colorScheme.surfaceVariant)
     val fallbackColor = AppTheme.colorScheme.surface.toArgb()
@@ -3047,6 +3049,8 @@ fun BottomSheetPlayer(
                                     dragVolume = newVolume
                                     if (isCasting) {
                                         castHandler?.setVolume(newVolume)
+                                    } else if (outputLevel != null) {
+                                        com.ozyern.exhale.phoneconnect.OutputVolume.set(newVolume)
                                     } else {
                                         // Non-blocking update to prevent "fast swipe" lag
                                         scope.launch(Dispatchers.Default) {

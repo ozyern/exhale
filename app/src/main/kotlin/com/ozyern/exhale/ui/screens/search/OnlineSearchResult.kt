@@ -54,6 +54,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -257,8 +258,11 @@ fun OnlineSearchResult(
     val lead = if (scope == SearchScope.ALL) results?.top?.thumbnail else page?.items?.firstOrNull()?.thumbnail
     var heroUrl by remember { mutableStateOf(lead) }
     LaunchedEffect(lead) { if (lead != null) heroUrl = lead }
-    val tint = rememberHeroTint(heroUrl)
-    val onTint = AppleTokens.onColor(tint)
+    // The colour the page really has behind its text, not the cover's own: a bright cover under the shade,
+    // or one Doomsday's ground hides altogether, would ask for black type on a dark page.
+    val heroTint = rememberHeroTint(heroUrl)
+    val pageColor = rememberAppBackgroundColor(AppTheme.colorScheme.background)
+    val tint = if (hasCustomHomeBackground() || LocalDoomsday.current || heroUrl == null) pageColor else shadedHero(heroTint, pageColor)
 
     // The suggestions/"hint" overlay below (shown while re-typing on this results
     // page) tints from the app's home background image, not this page's own
@@ -299,14 +303,14 @@ fun OnlineSearchResult(
                         // drawn under two (screen + glass capture) every frame.
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .blur(120.dp)
-                        .graphicsLayer { alpha = 0.55f }
+                        .graphicsLayer { alpha = HeroStrength }
                 )
             }
             // Smooth uniform dark overlay for clean contrast across entire screen
             if (!LocalDoomsday.current) Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = HeroShade))
             )
         }
 
@@ -517,3 +521,10 @@ private fun LazyListScope.librarySongs(
         )
     }
 }
+
+private const val HeroStrength = 0.55f
+private const val HeroShade = 0.45f
+
+/** What is left of a cover's colour on this page: part of it over [page], under the shade. */
+internal fun shadedHero(hero: Color, page: Color): Color =
+    Color.Black.copy(alpha = HeroShade).compositeOver(hero.copy(alpha = HeroStrength).compositeOver(page))

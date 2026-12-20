@@ -229,6 +229,8 @@ fun FullPlayer(
     initialImmersive: Boolean = false,
     onArtworkBounds: (Rect) -> Unit = {},
     artworkAlpha: () -> Float = { 1f },
+    /** Asked for, if not here yet: what it opens on had better be made now. */
+    summoned: Boolean = false,
     active: Boolean = true,
 ) {
     val song = state.current ?: return
@@ -400,7 +402,7 @@ fun FullPlayer(
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         val lyricsLeft = settings.lyricsSide == "LEFT"
-        val plate = rememberCoverPlate(song.thumbnail, enabled = settings.fullBleedCover() || layout == LyricsLayout.Immersive, hurry = active)
+        val plate = rememberCoverPlate(song.thumbnail, song.id, enabled = settings.fullBleedCover() || layout == LyricsLayout.Immersive, hurry = active || summoned)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val bar = LocalTitleBarHeight.current
             val metrics = remember(maxWidth, maxHeight, bar) { StageMetrics(maxWidth, maxHeight, bar) }
@@ -703,9 +705,7 @@ internal fun Artwork(song: SongItem, size: Dp, playing: Boolean, modifier: Modif
             .clip(shape)
             .background(Color.White.copy(alpha = 0.06f)),
     ) {
-        Crossfade(targetState = thumbnail, animationSpec = tween(450), label = "artwork") { url ->
-            AsyncImage(url.resizedThumbnail(1200), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
+        MeltingCover(thumbnail.resizedThumbnail(1200), song.id, Modifier.fillMaxSize())
         if (LocalSettings.current.motionCovers && !com.ozyern.exhale.desktop.ui.Bench.off("motioncover")) {
             // Keyed on the song, so the next one starts from its still cover and fades its own in.
             key(song.id) { MotionCoverLayer(song, playing, Modifier.fillMaxSize()) }
@@ -779,6 +779,7 @@ internal fun ProgressSection(state: PlayerState, player: DesktopPlayer, settings
         enabled = !state.isLoading && duration > 0,
         restHeight = height,
         modifier = Modifier.fillMaxWidth(),
+        over = { MixGlow(player, Color.White, Modifier.fillMaxSize()) },
     )
     Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(formatTime(shown), style = stageType(times, FontWeight.Medium), color = Color.White.copy(alpha = 0.6f))
@@ -799,6 +800,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
         enabled = !state.isLoading && duration > 0,
         restHeight = 5.dp,
         modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+        over = { MixGlow(player, Color.White, Modifier.fillMaxSize()) },
     )
     Text(if (duration > 0) "-" + formatTime(duration - elapsed) else "--:--", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
 }
@@ -1000,6 +1002,7 @@ fun GlassTrack(
     onChange: ((Float) -> Unit)? = null,
     enabled: Boolean = true,
     restHeight: Dp = 7.dp,
+    over: (@Composable () -> Unit)? = null,
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val interaction = remember { MutableInteractionSource() }
@@ -1055,6 +1058,7 @@ fun GlassTrack(
         // A plain translucent capsule, the elapsed part a brighter white that stops square inside it.
         Box(Modifier.fillMaxWidth().height(height).clip(shape).background(Color.White.copy(alpha = 0.2f))) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(alpha = if (drag != null || hovered) 0.98f else 0.88f)))
+            over?.invoke()
         }
     }
 }

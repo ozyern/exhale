@@ -232,7 +232,7 @@ class AnalysisStore(private val context: Context) {
          * re-analysis costs seconds, and a beat grid interpreted under the wrong
          * assumptions is silently wrong for the life of the file.
          */
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
 
         /** Sized so a whole library analysed in one pass is not evicted as it is written. */
         const val MAX_ENTRIES = 6_000

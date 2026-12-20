@@ -1841,4 +1841,22 @@
     <string name="setup_import_file">Playlists from a file</string>
     <string name="setup_import_file_desc">Restore a backup or import a CSV</string>
     <string name="setup_skip">Skip</string>
+
+    <!-- Immersive lyrics -->
+    <string name="immersive_lyrics">Immersive lyrics</string>
+    <string name="immersive_lyrics_desc">Words fly towards you as they are sung</string>
+    <string name="immersive_lyrics_none">No synced lyrics for this song</string>
+    <string name="immersive_lyrics_back">Back to the player</string>
+    <string name="immersive_beams">Edge beams</string>
+    <string name="immersive_beams_desc">Light runs around the screen and swells with the song</string>
+    <string name="immersive_emerald">Emerald beams</string>
+    <string name="immersive_emerald_desc">The light takes the Doomsday theme\'s colour</string>
+    <string name="immersive_clock">Clock</string>
+    <string name="immersive_clock_desc">The time and date above the words</string>
+    <string name="immersive_icons">Word icons</string>
+    <string name="immersive_icons_desc">A small picture beside words like love, night and fire</string>
+    <string name="immersive_calm">Reduced motion</string>
+    <string name="immersive_calm_desc">Words fade in place instead of flying past</string>
+    <string name="immersive_on">On</string>
+    <string name="immersive_off">Off</string>
 </resources>

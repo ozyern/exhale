@@ -1,5 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -25,9 +28,43 @@ kotlin {
         kotlin.srcDir("../../feature/search/domain/src/commonMain/kotlin")
         // Where a song's best part is: the Android app's own arithmetic, without its Android half.
         kotlin.srcDir("../../app/src/main/kotlin/com/ozyern/exhale/bestpart")
+        // Where and how two songs are mixed: the Android app's own AutoMix planner and fade curves.
+        kotlin.srcDir("../../feature/playback/domain/src/commonMain/kotlin/com/ozyern/exhale/playback")
+        kotlin.exclude(
+            "audio/**", "dj/**", "Playback*.kt", "AppearanceSettings.kt", "AudioStreamResolver.kt",
+            "Equalizer*.kt", "PlayerCustomization.kt", "ShuffleOrderPolicy.kt", "TrackAnalysisGenerator.kt",
+        )
         kotlin.exclude("**/BestParts.kt")
         kotlin.exclude("**/search/SearchHistory*.kt", "**/search/SearchSuggestionPolicy.kt", "**/providers/TextNormalization.kt", "**/providers/TextNormalization.jvm.kt")
     }
+}
+
+val onnxruntimeAll: Configuration by configurations.creating { isTransitive = false }
+
+/** Copies a jar, leaving out the native libraries of every platform but Windows. */
+abstract class SlimNatives : DefaultTask() {
+    @get:InputFiles abstract val source: ConfigurableFileCollection
+    @get:OutputFile abstract val slim: RegularFileProperty
+
+    @TaskAction
+    fun copy() {
+        ZipOutputStream(slim.get().asFile.outputStream().buffered()).use { out ->
+            ZipFile(source.singleFile).use { jar ->
+                for (entry in jar.entries()) {
+                    val name = entry.name
+                    val foreign = "/native/" in name && "/native/win-x64/" !in name
+                    if (entry.isDirectory || foreign || name.startsWith("_manifest/") || name.endsWith(".pdb") || name.endsWith(".lib")) continue
+                    out.putNextEntry(ZipEntry(name))
+                    jar.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+val slimOnnxruntime = tasks.register<SlimNatives>("slimOnnxruntime") {
+    source.from(onnxruntimeAll)
+    slim.set(layout.buildDirectory.file("onnxruntime/onnxruntime-win-x64.jar"))
 }
 
 dependencies {
@@ -75,6 +112,11 @@ dependencies {
     // Chromium for the YouTube Music sign-in window. Natives (~100 MB) download on first sign-in.
     implementation("me.friwi:jcefmaven:146.0.10")
 
+    // The beat tracker AutoMix listens with. Its jar carries every platform's library, a hundred
+    // megabytes of them; only Windows' own is kept.
+    onnxruntimeAll("com.microsoft.onnxruntime:onnxruntime:1.22.0")
+    implementation(files(slimOnnxruntime.flatMap { it.slim }))
+
     testImplementation(libs.junit)
 }
 
@@ -121,6 +163,11 @@ val writeBuildInfo = tasks.register("writeBuildInfo") {
 }
 sourceSets.main { resources.srcDir(buildInfoDir) }
 tasks.named<ProcessResources>("processResources") {
+    // The Android app's own beat and vocal models, read from its assets rather than kept twice.
+    from("../../app/src/main/assets") {
+        include("beat_this_u8.onnx", "uvr_mdxnet_9482.onnx")
+        into("mix")
+    }
     dependsOn(writeBuildInfo)
     // The settings icons and theme pictures are the Android app's own files, so the two never drift apart.
     val android = rootProject.file("../app/src/main/res")
@@ -148,6 +195,7 @@ tasks.test {
     // -PexhaleAppData=<folder>.
     val testAppData = (findProperty("exhaleAppData") as String?) ?: layout.buildDirectory.dir("test-appdata/roaming").get().asFile.absolutePath
     environment("APPDATA", testAppData)
+    systemProperty("compose.application.resources.dir", rootProject.file("resources/windows").absolutePath)
     environment("LOCALAPPDATA", layout.buildDirectory.dir("test-appdata/local").get().asFile.absolutePath)
     (findProperty("exhaleMpvLog") as String?)?.let { environment("EXHALE_MPV_LOG", it) }
     testLogging { showStandardStreams = true }

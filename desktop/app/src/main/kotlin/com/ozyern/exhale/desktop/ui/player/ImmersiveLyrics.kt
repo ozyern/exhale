@@ -153,10 +153,7 @@ internal fun ImmersiveLyrics(
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).stagePointer(quiet)) {
         Canvas(Modifier.fillMaxSize()) {
             val t = pulse.seconds
-            val now = plate.current ?: return@Canvas
-            val sway = sin(t * 0.13f) * size.width * 0.03f
-            plate.previous?.let { drawPlate(it.soft, sway, zoom = 1.2f) }
-            drawPlate(now.soft, sway, plate.blend.value, zoom = 1.2f)
+            plate.draw(this, sin(t * 0.13f) * size.width * 0.03f, zoom = 1.2f) { it.soft }
         }
         // The cover itself comes into focus at the top of the stage and sinks out of it again.
         Canvas(Modifier.fillMaxSize()) {

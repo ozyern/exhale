@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.toBitmap
 import com.ozyern.exhale.desktop.data.Graphics
@@ -51,10 +53,14 @@ import com.ozyern.exhale.desktop.ui.LocalWindowAway
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.innertube.models.SongItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas as SkCanvas
@@ -113,9 +119,54 @@ internal object CoverPlates {
 
     fun cached(url: String): CoverPlate? = synchronized(cache) { cache[url] }
 
+    private val underWay = HashMap<String, Deferred<CoverPlate?>>()
+
+    /** The plate for [url]; asked for twice at once, as by the flight and the player it lands in, it is made once. */
     suspend fun load(url: String): CoverPlate? {
         cached(url)?.let { return it }
-        return withContext(Dispatchers.IO) {
+        return synchronized(underWay) {
+            underWay.getOrPut(url) {
+                retirement.async { make(url) }.also { work -> work.invokeOnCompletion { synchronized(underWay) { underWay.remove(url, work) } } }
+            }
+        }.await()
+    }
+
+    /** The largest copy of [url]'s picture already decoded for something else: the row it was played from, or the dock. */
+    fun inMemory(url: String): MemoryCache.Key? {
+        val cache = SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache ?: return null
+        val same = url.resizedThumbnail(1)
+        return cache.keys.filter { it.key.resizedThumbnail(1) == same }.maxByOrNull { key -> cache[key]?.image?.let { it.width * it.height } ?: 0 }
+    }
+
+    @Volatile
+    private var lastStandIn: Pair<String, CoverPlate>? = null
+
+    /** Something to show for [url] at once, while its plate is still to come: the cover as it stands elsewhere, or a bare one. */
+    suspend fun standIn(url: String): CoverPlate {
+        lastStandIn?.takeIf { it.first == url }?.let { return it.second }
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val found = inMemory(url)?.let { SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.get(it) } ?: return@runCatching null
+                small(Image.makeFromBitmap(found.image.toBitmap())).also { lastStandIn = url to it }
+            }.getOrNull() ?: blank
+        }
+    }
+
+    private val blank by lazy {
+        val (grey, canvas) = canvasOf(16, 16)
+        canvas.clear(0xFF1C1C20.toInt())
+        canvas.close()
+        small(Image.makeFromBitmap(grey.setImmutable()))
+    }
+
+    private fun small(cover: Image): CoverPlate = try {
+        build(cover, Side / 3)
+    } finally {
+        cover.close()
+    }
+
+    private suspend fun make(url: String): CoverPlate? =
+        withContext(Dispatchers.IO) {
             runCatching {
                 val context = PlatformContext.INSTANCE
                 val request = ImageRequest.Builder(context).data(url.resizedThumbnail(1200)).build()
@@ -128,7 +179,6 @@ internal object CoverPlates {
                 }
             }.getOrNull()?.also { synchronized(cache) { cache[url] = it } }
         }
-    }
 
     /** A plate from a moving cover's own [frame], copied before the next one takes its place. */
     suspend fun fromFrame(key: String, frame: Image): CoverPlate? {
@@ -182,10 +232,10 @@ internal object CoverPlates {
         return Image.makeFromBitmap(soft.setImmutable()).also { soft.close() }
     }
 
-    private fun build(cover: Image): CoverPlate {
-        val (out, canvas) = canvasOf(Side * 3, Side)
-        val whole = Rect.makeWH(Side * 3f, Side.toFloat())
-        mirrored(cover, Side, 0f).let { sharp ->
+    private fun build(cover: Image, side: Int = Side): CoverPlate {
+        val (out, canvas) = canvasOf(side * 3, side)
+        val whole = Rect.makeWH(side * 3f, side.toFloat())
+        mirrored(cover, side, 0f).let { sharp ->
             canvas.drawImage(sharp, 0f, 0f)
             sharp.close()
         }
@@ -193,7 +243,7 @@ internal object CoverPlates {
         // a third of a cover out. Each is blurred small and drawn up, which a blur forgives.
         for ((divide, sigma, from) in listOf(Triple(2, 3.5f, -0.05f), Triple(4, 5f, 0.03f), Triple(8, 7f, 0.13f))) {
             val to = from + if (divide == 8) 0.24f else 0.12f
-            val soft = mirrored(cover, Side / divide, sigma)
+            val soft = mirrored(cover, side / divide, sigma * side / Side)
             canvas.saveLayer(whole, null)
             canvas.drawImageRect(soft, Rect.makeWH(soft.width.toFloat(), soft.height.toFloat()), whole, SamplingMode.LINEAR, null, true)
             val clear = Color4f(0f, 0f, 0f, 0f)
@@ -214,7 +264,7 @@ internal object CoverPlates {
         }
         canvas.close()
 
-        val glow = mirrored(cover, Side / 12, 6.5f)
+        val glow = mirrored(cover, side / 12, 6.5f * side / Side)
         val (soft, over) = canvasOf(glow.width, glow.height)
         over.drawImage(glow, 0f, 0f)
         over.close()
@@ -222,7 +272,8 @@ internal object CoverPlates {
         // How bright the cover is: white type over a pale one needs more held back behind it.
         var light = 0f
         var count = 0
-        for (y in 0 until soft.height step 6) for (x in soft.width / 3 until soft.width * 2 / 3 step 6) {
+        val step = (side / 180).coerceAtLeast(1)
+        for (y in 0 until soft.height step step) for (x in soft.width / 3 until soft.width * 2 / 3 step step) {
             val c = soft.getColor(x, y)
             light += ((c shr 16 and 0xFF) * 0.299f + (c shr 8 and 0xFF) * 0.587f + (c and 0xFF) * 0.114f) / 255f
             count++
@@ -244,26 +295,68 @@ internal class CoverPlateState {
             return before + (now - before) * blend.value
         }
 
-    suspend fun show(plate: CoverPlate) {
+    /** How long the change under way takes, or 0 for a plain fade: the same song's cover from another source. */
+    private var melting = 0
+
+    /** [plate] at once, with nothing before it. */
+    suspend fun put(plate: CoverPlate?) {
+        previous = null
+        current = plate
+        blend.snapTo(1f)
+    }
+
+    suspend fun show(plate: CoverPlate, millis: Int = 0, fade: Int = 700) {
         if (plate === current) return
         previous = current
         current = plate
+        melting = if (Graphics.lite) 0 else millis
         blend.snapTo(if (previous == null) 1f else 0f)
-        blend.animateTo(1f, tween(700))
+        blend.animateTo(1f, if (melting > 0) tween(melting, easing = { it }) else tween(fade))
         previous = null
+    }
+
+    /** The plate, or the two of them on the way from one to the next, by the picture [of] each. */
+    fun draw(scope: DrawScope, shift: Float, zoom: Float = 1f, rise: Float = 0f, of: (CoverPlate) -> ImageBitmap) = with(scope) {
+        val now = current ?: return@with
+        val before = previous
+        if (before != null && melting > 0) {
+            CoverMelt.draw(this, laid(of(before), shift, zoom, rise), laid(of(now), shift, zoom, rise), blend.value, melting, before.hashCode() * 31 + now.hashCode())
+            return@with
+        }
+        before?.let { drawPlate(of(it), shift, zoom = zoom, rise = rise) }
+        drawPlate(of(now), shift, blend.value, zoom, rise)
     }
 }
 
 @Composable
-internal fun rememberCoverPlate(url: String, enabled: Boolean, hurry: Boolean): CoverPlateState {
+internal fun rememberCoverPlate(url: String, songId: String, enabled: Boolean, hurry: Boolean): CoverPlateState {
     val state = remember { CoverPlateState() }
+    val mixing = LocalMixing.current
+    val id by rememberUpdatedState(songId)
     val now by rememberUpdatedState(hurry)
+    val reveal by rememberUpdatedState(LocalPlayerReveal.current)
     LaunchedEffect(url, enabled) {
         if (!enabled) return@LaunchedEffect
+        // Out of sight, a cover is simply there: the player must not come in still changing from the last one.
+        suspend fun change(plate: CoverPlate, millis: Int) = if (reveal() <= 0.01f) state.put(plate) else state.show(plate, millis)
         // Put away, the player waits for the skipping to stop before it works on a cover nobody is looking at.
-        if (!now && CoverPlates.cached(url) == null && state.current != null) delay(1_200)
-        val plate = CoverPlates.load(url) ?: return@LaunchedEffect
-        state.show(plate)
+        if (!now && CoverPlates.cached(url) == null && state.current != null) {
+            withTimeoutOrNull(1_200) { snapshotFlow { now }.first { it } }
+        }
+        val ready = CoverPlates.cached(url)
+        if (ready != null) {
+            change(ready, mixing.coverMillis(id, skip = 700))
+            return@LaunchedEffect
+        }
+        val loading = async { CoverPlates.load(url) }
+        // Asked for while its cover is still on the way, the player opens on what there is of it.
+        if (reveal() <= 0.01f) {
+            snapshotFlow { now }.first { it || loading.isCompleted }
+            if (!loading.isCompleted) state.put(CoverPlates.standIn(url))
+            loading.await()?.let { change(it, 0) }
+        } else {
+            loading.await()?.let { change(it, mixing.coverMillis(id, skip = 700)) }
+        }
     }
     return state
 }
@@ -284,6 +377,14 @@ internal fun DrawScope.drawPlate(image: ImageBitmap, shift: Float, alpha: Float 
     if (gap > 0) {
         drawImage(image, srcOffset = IntOffset(image.width - 1, 0), srcSize = IntSize(1, image.height), dstOffset = IntOffset(right, top), dstSize = IntSize(gap, height), alpha = alpha)
     }
+}
+
+/** [image] as [drawPlate] lays it, for a shader to read. */
+private fun DrawScope.laid(image: ImageBitmap, shift: Float, zoom: Float, rise: Float): Shader {
+    val scale = size.height * zoom / image.height
+    val left = (size.width - image.width * scale) / 2f + shift
+    val top = (size.height - image.height * scale) / 2f + rise
+    return image.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, Matrix33(scale, 0f, left, 0f, scale, top, 0f, 0f, 1f))
 }
 
 /**
@@ -401,9 +502,7 @@ internal fun FullBleedCover(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = maxHeight
         Canvas(Modifier.fillMaxSize()) {
-            val now = plate.current ?: return@Canvas
-            plate.previous?.let { drawPlate(it.wide, shift().toPx()) }
-            drawPlate(now.wide, shift().toPx(), plate.blend.value)
+            plate.draw(this, shift().toPx()) { it.wide }
         }
         if (settings.motionCovers && !com.ozyern.exhale.desktop.ui.Bench.off("motioncover")) {
             // Keyed on the song, so the next one starts from its still cover and fades its own in.
@@ -442,13 +541,12 @@ internal fun FullBleedCover(
             val over = panel()
             val all = veil()
             if (over <= 0.005f && all <= 0.005f) return@Canvas
-            val now = plate.current ?: return@Canvas
+            if (plate.current == null) return@Canvas
             val t = drift.floatValue
             val sway = shift().toPx() + sin(t * 0.23f) * size.width * 0.035f
             val rise = cos(t * 0.17f) * size.height * 0.03f
             val zoom = 1.14f + 0.04f * sin(t * 0.11f)
-            plate.previous?.let { drawPlate(it.soft, sway, zoom = zoom, rise = rise) }
-            drawPlate(now.soft, sway, plate.blend.value, zoom, rise)
+            plate.draw(this, sway, zoom, rise) { it.soft }
             drawRect(Color.Black.copy(alpha = (0.30f + 0.45f * plate.luma).coerceAtMost(0.72f)))
             val from = panelFrom()
             val strength = maxOf(over, all)

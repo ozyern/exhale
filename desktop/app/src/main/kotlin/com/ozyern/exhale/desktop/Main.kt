@@ -99,6 +99,11 @@ fun main(args: Array<String>) {
     // Direct3D 12 on Windows: the glass, the moving artwork shader and the blurred lyric lines all
     // render on the GPU at the display's refresh rate. `-Dskiko.renderApi=OPENGL` still overrides it.
     if (System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
+    // Never a frame more than the display shows: 60 a second on a 60 Hz one. The second holds the same limit
+    // where the picture is drawn without a graphics chip, which has no display to wait for by itself.
+    for (limit in listOf("skiko.vsync.enabled", "skiko.vsync.framelimit.fallback.enabled")) {
+        if (System.getProperty(limit) == null) System.setProperty(limit, "true")
+    }
     // On a laptop with two GPUs, the integrated one: a music app has no business waking the graphics card.
     // `-Dskiko.directx.gpu.priority=discrete` asks for the fast one instead.
     if (System.getProperty("skiko.directx.gpu.priority") == null) {
@@ -308,6 +313,7 @@ fun main(args: Array<String>) {
                 LocalWindowState provides windowState,
                 LocalTitleBarHeight provides TitleBarHeight,
                 com.ozyern.exhale.desktop.ui.LocalWindowAway provides away,
+                com.ozyern.exhale.desktop.ui.player.LocalMixing provides (player?.getOrNull()?.mixing ?: com.ozyern.exhale.desktop.ui.player.NoMixing),
             ) {
                 ExhaleTheme(settings, artworkSeed) {
                     val ground = MaterialTheme.colorScheme.background

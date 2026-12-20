@@ -142,11 +142,12 @@ class BeatTracker(private val context: Context) {
     }
 
     /**
-     * Runs the model over the spectrogram in chunks, writing logits into the output arrays.
+     * Runs the model over the spectrogram in steps, writing logits into the output arrays.
      *
-     * The model reads 1500-frame chunks and has no context at their edges, so [BORDER_FRAMES] are
-     * discarded from each side and chunks advance by the difference. The first and last chunk keep
-     * their outer border, since there is no neighbouring chunk to supply it.
+     * This export only keeps its place for its first [HEARD_FRAMES] frames: given a longer chunk it
+     * returned nothing past six seconds, and the grid was built on those alone. Each step is given
+     * [STEP_FRAMES], the rest being context, and only the heard frames inside [BORDER_FRAMES] of
+     * either edge are kept.
      */
     @Suppress("UNCHECKED_CAST")
     private fun infer(
@@ -158,16 +159,13 @@ class BeatTracker(private val context: Context) {
         val environment = OrtEnvironment.getEnvironment()
         val mels = spectrogram.mels
         val name = session.inputNames.first()
-        val stride = CHUNK_FRAMES - 2 * BORDER_FRAMES
+        val shape = longArrayOf(1, STEP_FRAMES.toLong(), mels.toLong())
 
         var start = 0
         while (start < spectrogram.frames) {
-            val length = min(CHUNK_FRAMES, spectrogram.frames - start)
-            // A chunk shorter than the border padding carries no usable centre.
-            if (length <= 2 * BORDER_FRAMES && start > 0) break
-
-            val chunk = spectrogram.values.copyOfRange(start * mels, (start + length) * mels)
-            val shape = longArrayOf(1, length.toLong(), mels.toLong())
+            val chunk = FloatArray(STEP_FRAMES * mels)
+            val from = start * mels
+            spectrogram.values.copyInto(chunk, 0, from, min(from + chunk.size, spectrogram.frames * mels))
 
             OnnxTensor.createTensor(environment, FloatBuffer.wrap(chunk), shape).use { tensor ->
                 session.run(mapOf(name to tensor)).use { outputs ->
@@ -175,18 +173,14 @@ class BeatTracker(private val context: Context) {
                     val downbeat = (outputs.get(1).value as Array<FloatArray>)[0]
 
                     val keepFrom = if (start == 0) 0 else BORDER_FRAMES
-                    val keepTo = if (start + length >= spectrogram.frames) length else length - BORDER_FRAMES
+                    val keepTo = min(HEARD_FRAMES - BORDER_FRAMES, spectrogram.frames - start)
                     for (index in keepFrom until keepTo) {
-                        val target = start + index
-                        if (target >= beatLogits.size) break
-                        beatLogits[target] = beat[index]
-                        downbeatLogits[target] = downbeat[index]
+                        beatLogits[start + index] = beat[index]
+                        downbeatLogits[start + index] = downbeat[index]
                     }
                 }
             }
-
-            if (start + length >= spectrogram.frames) break
-            start += stride
+            start += HEARD_FRAMES - 2 * BORDER_FRAMES
         }
         true
     }.onFailure { Log.w(TAG, "Beat inference failed", it) }.getOrDefault(false)
@@ -210,15 +204,13 @@ class BeatTracker(private val context: Context) {
         private const val STALE_MODEL_ASSET = "beat_this_int8.onnx"
         private const val INFERENCE_THREADS = 1
 
-        /** The window the model was trained on, and the margin discarded from each chunk's edges. */
-        const val CHUNK_FRAMES = 1500
-        const val BORDER_FRAMES = 6
+        /** How far into a chunk this export still hears, what it is given, and what is dropped at each edge. */
+        private const val HEARD_FRAMES = 300
+        private const val STEP_FRAMES = 450
+        private const val BORDER_FRAMES = 20
 
-        /**
-         * Window length that costs exactly one inference. A window longer than this splits into
-         * two chunks that mostly overlap, paying twice for barely more audio.
-         */
-        const val WINDOW_SECONDS = (CHUNK_FRAMES - 2 * BORDER_FRAMES) / 50.0
+        /** How much of each end of a track is tracked. */
+        const val WINDOW_SECONDS = 1488 / 50.0
 
         /** A frame is a beat when it is the maximum of a seven-frame window and its logit positive. */
         private const val PEAK_WINDOW = 7

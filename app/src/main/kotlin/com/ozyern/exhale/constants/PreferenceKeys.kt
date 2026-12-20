@@ -899,6 +899,13 @@ enum class LyricsAnimationStyle {
     MELODY,
 }
 
+/** The immersive lyrics stage: light round the rim, the clock, pictures beside words, and no flight. */
+val ImmersiveBeamsKey = booleanPreferencesKey("immersiveBeams")
+val ImmersiveEmeraldKey = booleanPreferencesKey("immersiveEmerald")
+val ImmersiveClockKey = booleanPreferencesKey("immersiveClock")
+val ImmersiveWordIconsKey = booleanPreferencesKey("immersiveWordIcons")
+val ImmersiveCalmKey = booleanPreferencesKey("immersiveCalm")
+
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")
 val LyricsCustomFontKey = stringPreferencesKey("lyricsCustomFont")

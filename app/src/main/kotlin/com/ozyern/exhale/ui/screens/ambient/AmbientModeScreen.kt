@@ -637,7 +637,10 @@ fun AmbientModeScreen(navController: NavController) {
                                             } else {
                                                 AudioManager.ADJUST_LOWER
                                             }
-                                            repeat(abs(stepsToApply).coerceAtMost(20)) {
+                                            val output = com.ozyern.exhale.phoneconnect.OutputVolume
+                                            if (output.level.value != null) repeat(abs(stepsToApply).coerceAtMost(20)) {
+                                                output.step(if (stepsToApply < 0) 1 else -1)
+                                            } else repeat(abs(stepsToApply).coerceAtMost(20)) {
                                                 audioManager.adjustStreamVolume(
                                                     AudioManager.STREAM_MUSIC,
                                                     direction,

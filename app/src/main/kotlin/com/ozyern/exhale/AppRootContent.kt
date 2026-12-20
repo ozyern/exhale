@@ -181,6 +181,7 @@ import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.menu.YouTubeSongMenu
+import com.ozyern.exhale.ui.lyricsflow.immersive.restUnderStage
 import com.ozyern.exhale.ui.player.BottomSheetPlayer
 import com.ozyern.exhale.ui.component.skipWhenCovered
 import com.ozyern.exhale.ui.player.InstallPlayerMorphLayers
@@ -806,7 +807,9 @@ internal fun AppRootContent(
             val sheetPresentationState = remember { SheetPresentationState() }
 
             val fullscreenVideo = remember { com.ozyern.exhale.ui.player.FullscreenVideoState() }
+            val immersiveLyrics = remember { com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsState() }
             CompositionLocalProvider(
+                com.ozyern.exhale.ui.lyricsflow.immersive.LocalImmersiveLyrics provides immersiveLyrics,
                 com.ozyern.exhale.ui.player.LocalFullscreenVideo provides fullscreenVideo,
                 LocalOverscrollFactory provides
                     if (iosOverscroll) iosOverscrollFactory else LocalOverscrollFactory.current,
@@ -1248,7 +1251,7 @@ internal fun AppRootContent(
                             }
 
                             Box(
-                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f),
+                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f).restUnderStage(immersiveLyrics),
                             ) {
                                 ForcedDarkScope {
                                     CompositionLocalProvider(com.ozyern.exhale.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
@@ -1443,6 +1446,7 @@ internal fun AppRootContent(
                         },
                     )
                 }
+                com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsOverlay(immersiveLyrics)
                 com.ozyern.exhale.ui.player.FullscreenVideoOverlay(fullscreenVideo)
             }
         }
