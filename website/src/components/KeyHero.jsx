@@ -26,8 +26,8 @@ import './keyhero.css'
 const SURROUNDING_DEVICES = [
   {
     id: 'tablet-left',
-    src: '/hero/oppo_dev_laptop-601.png',
-    alt: 'Exhale 1.0.703 on laptop: Home, Top Picks for You.',
+    src: '/hero/oppo_dev_laptop-703.png',
+    alt: 'Exhale 1.0.703 on laptop: full-bleed player.',
     x: '3.6%',
     y: '33.2%',
     w: '36.6%',
@@ -56,8 +56,8 @@ const SURROUNDING_DEVICES = [
   },
   {
     id: 'phone-top',
-    src: '/hero/oppo_dev_phone_top.png',
-    alt: 'Exhale word-synced lyrics on landscape showcase phone',
+    src: '/hero/oppo_dev_phone_top-703.png',
+    alt: 'Exhale immersive lyrics on landscape showcase phone',
     x: '16.04%',
     y: '-4%',
     w: '33.32%',
