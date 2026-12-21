@@ -13,6 +13,11 @@ on:
         description: 'Release tag (e.g. v1.0.703)'
         required: true
         type: string
+      windows_only:
+        description: 'Only build and attach the Windows setup installer to an existing release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -20,6 +25,7 @@ permissions:
 jobs:
   release:
     name: Build Android APK and publish release
+    if: ${{ !inputs.windows_only }}
     runs-on: ubuntu-latest
 
     steps:
@@ -151,6 +157,7 @@ jobs:
   windows:
     name: Build Windows setup installer
     needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.windows_only) }}
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -221,6 +228,7 @@ jobs:
   fdroid:
     name: Rebuild website and F-Droid repository
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

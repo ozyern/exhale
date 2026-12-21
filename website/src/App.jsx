@@ -586,7 +586,7 @@ export default function App() {
           version="703"
           fullVersion={VERSION_703}
           line="One world. Every detail rebuilt."
-          midSrc="/hero/oppo_dev_phone_middle-601.png"
+          midSrc="/hero/oppo_dev_phone_middle-703.png"
           title="One world. Every detail rebuilt."
           body="Dark emerald and candlelit gold, bit-perfect audio output, a reborn desktop player, and Immersive Lyrics. Open source, for Android 8.0 and newer."
           primary={

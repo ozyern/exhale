@@ -177,6 +177,8 @@ sh.exe.stackdump
 # Release notes read by CI
 !.github/release-notes/
 !.github/release-notes/*.md
+!desktop/scripts/
+!desktop/scripts/*.ps1
 
 # Local data and tooling files
 /Exhale*.csv
