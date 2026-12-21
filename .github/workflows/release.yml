@@ -1,5 +1,8 @@
 name: Stable Release Build
 
+# Push a v* tag and GitHub Actions builds and publishes the whole release:
+# Android APK (with bundled Wear OS app) + updater.json, Windows setup installer,
+# shared SHA256SUMS.txt, and triggers the website/F-Droid rebuild.
 on:
   push:
     tags:
@@ -7,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.0.703)'
         required: true
         type: string
 
@@ -15,14 +18,26 @@ permissions:
   contents: write
 
 jobs:
-  build_stable:
-    name: Build GitHub APK variants
+  release:
+    name: Build Android APK and publish release
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Resolve tag and verify version.properties
+        id: tag
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
+          echo "tag=$TAG version=$VERSION"
+          test "${TAG#v}" = "$VERSION"
+          VERSION_CODE=$(python3 -c 'import sys; a,b,c=(int(v) for v in sys.argv[1].split(".")); print((a*10000+b*100+c)*10000+9999)' "$VERSION")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -79,24 +94,139 @@ jobs:
           export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
           ./gradlew assembleUniversalGmsRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
-      - name: Prepare APKs and updater metadata
+      - name: Prepare APKs, checksums, notes, and updater metadata
         env:
           UPDATER_IMAGE_URL: ${{ vars.UPDATER_IMAGE_URL }}
         run: |
-          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          test "${TAG#v}" = "$VERSION"
-          VERSION_CODE=$(python3 -c 'import sys; a,b,c=(int(v) for v in sys.argv[1].split(".")); print((a*10000+b*100+c)*10000+9999)' "$VERSION")
-          cp app/build/outputs/apk/universalGms/release/*.apk exhale-universal-gms.apk
-          cp exhale-universal-gms.apk "Exhale-$VERSION.apk"
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          VERSION_CODE="${{ steps.tag.outputs.version_code }}"
+          mkdir -p out
+          cp app/build/outputs/apk/universalGms/release/*.apk out/exhale-universal-gms.apk
+          cp out/exhale-universal-gms.apk "out/Exhale-$VERSION.apk"
+          (cd out && sha256sum -b "Exhale-$VERSION.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
           IMAGE_ARGS=()
           if [ -n "${UPDATER_IMAGE_URL:-}" ]; then IMAGE_ARGS+=(--image "$UPDATER_IMAGE_URL"); fi
-          python3 tools/publish_updater_metadata.py --version "$VERSION" --version-code "$VERSION_CODE" --release-notes ".github/release-notes/$TAG.md" --output updater.json "${IMAGE_ARGS[@]}" exhale-universal-gms.apk
+          python3 tools/publish_updater_metadata.py \
+            --version "$VERSION" \
+            --version-code "$VERSION_CODE" \
+            --release-notes ".github/release-notes/$TAG.md" \
+            --output out/updater.json \
+            "${IMAGE_ARGS[@]}" \
+            out/exhale-universal-gms.apk
+          {
+            printf '## [%s] — %s\n\n' "$VERSION" "$(date -u +%Y-%m-%d)"
+            if [ -f ".github/release-notes/$TAG.md" ]; then
+              cat ".github/release-notes/$TAG.md"
+            else
+              printf 'Exhale %s.\n' "$VERSION"
+            fi
+          } > out/NOTES.md
 
-      - name: Upload APKs and updater metadata to Release
+      - name: Publish GitHub Release with Android assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "out/Exhale-$VERSION.apk" \
+              out/exhale-universal-gms.apk \
+              out/SHA256SUMS.txt \
+              out/updater.json \
+              --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" \
+              --repo "${{ github.repository }}" \
+              --title "Exhale $VERSION" \
+              --notes-file out/NOTES.md \
+              --latest \
+              "out/Exhale-$VERSION.apk" \
+              out/exhale-universal-gms.apk \
+              out/SHA256SUMS.txt \
+              out/updater.json
+          fi
+
+  windows:
+    name: Build Windows setup installer
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Resolve tag and verify version.properties
+        id: tag
+        shell: bash
+        run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          gh release upload "$TAG" "Exhale-$VERSION.apk" exhale-universal-gms.apk updater.json --repo "${{ github.repository }}" --clobber
+          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
+          echo "tag=$TAG version=$VERSION"
+          test "${TAG#v}" = "$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # JetBrains Runtime SDK (with jpackage): keeps the custom title bar on Windows.
+      - name: Set up JetBrains Runtime JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: '21'
+          java-package: jdk
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Fetch libmpv
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./desktop/scripts/fetch-libmpv.ps1
+
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          EXHALE_PACKAGE_JDK: ${{ env.JAVA_HOME }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
+        run: ./desktop/scripts/build-installer.ps1
+
+      - name: Attach Windows setup and update SHA256SUMS.txt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          SETUP="Exhale-Setup-$VERSION.exe"
+          mkdir -p out
+          cp "desktop/build/installer/$SETUP" out/
+          cd out
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern SHA256SUMS.txt --clobber
+          # Strip any prior entry for this setup so re-runs stay clean.
+          (grep -v " \*$SETUP$" SHA256SUMS.txt || true) > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt
+          sha256sum -b "$SETUP" >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" --repo "${{ github.repository }}" --clobber "$SETUP" SHA256SUMS.txt
+
+  fdroid:
+    name: Rebuild website and F-Droid repository
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+      - name: Dispatch website.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "${{ github.repository }}" --ref master
