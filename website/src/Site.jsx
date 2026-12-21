@@ -4,6 +4,7 @@ import { updateHeadMeta } from './lib/meta.js'
 import { useRoute } from './router.jsx'
 
 const ReleaseRoute = lazy(() => import('./pages/ReleaseRoute.jsx'))
+const Release703 = lazy(() => import('./pages/Release703.jsx'))
 const Support = lazy(() => import('./pages/Support.jsx'))
 const OpenInApp = lazy(() => import('./pages/OpenInApp.jsx'))
 
@@ -19,6 +20,8 @@ const isAppLink = (path) =>
  * path that is neither a release nor support is the home page, which is what a
  * marketing site should do with a typo.
  */
+const is703 = (path) => path === '/703' || path === '/release/1.0.703' || path === '/release/703'
+const is601 = (path) => path === '/601'
 const isRelease = (path) => path === '/release' || path.startsWith('/release/')
 const isSupport = (path) => path === '/support' || path.startsWith('/support/')
 
@@ -34,6 +37,13 @@ const HEAD = {
     path: '/',
     type: 'website',
   },
+  release703: {
+    title: 'Exhale 703 — What’s new in 1.0.703',
+    description:
+      'Discover Exhale 1.0.703: dark emerald and candlelit gold theme, bit-perfect audio output, reborn desktop player, floating cinema video, Immersive Lyrics, and synced Sound Chem.',
+    path: '/703',
+    type: 'article',
+  },
   support: {
     title: 'Exhale — support',
     description:
@@ -45,11 +55,27 @@ const HEAD = {
 
 export default function Site() {
   const path = useRoute()
-  const page = isAppLink(path) ? 'open' : isRelease(path) ? 'release' : isSupport(path) ? 'support' : 'home'
+  const page = isAppLink(path)
+    ? 'open'
+    : is703(path)
+      ? 'release703'
+      : is601(path) || isRelease(path)
+        ? 'release'
+        : isSupport(path)
+          ? 'support'
+          : 'home'
 
   useEffect(() => {
     if (page !== 'release' && page !== 'open') updateHeadMeta(HEAD[page])
   }, [page])
+
+  if (page === 'release703') {
+    return (
+      <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
+        <Release703 />
+      </Suspense>
+    )
+  }
 
   if (page === 'open') {
     return (
@@ -62,7 +88,7 @@ export default function Site() {
   if (page === 'release') {
     return (
       <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
-        <ReleaseRoute path={path} />
+        <ReleaseRoute path={is601(path) ? '/release/1.0.601' : path} />
       </Suspense>
     )
   }

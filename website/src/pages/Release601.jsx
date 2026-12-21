@@ -174,6 +174,28 @@ function Opening({ release }) {
   )
 }
 
+function Film601() {
+  return (
+    <section className="r6-sec r6-film" id="film">
+      <header className="r6-sec-head">
+        <p className="r6-kicker">Launch film</p>
+        <h2 className="r6-h2">The 1.0.601 film.</h2>
+        <p className="r6-lede">The original release film for Exhale 1.0.601, archived right beside the release it introduced.</p>
+      </header>
+      <div className="r6-film-frame">
+        <video
+          src="/media/film-601.mp4"
+          poster="/media/film-601-poster.jpg"
+          controls
+          playsInline
+          preload="metadata"
+          aria-label="The original Exhale 1.0.601 launch film."
+        />
+      </div>
+    </section>
+  )
+}
+
 export function Connect({ data }) {
   const shots = Object.fromEntries(data.stations.map((s) => [s.kind, s]))
   return (
@@ -360,6 +382,7 @@ export default function Release601({ release }) {
       <Header release={release} />
       <main>
         <Opening release={release} />
+        <Film601 />
         <Connect data={p.relay} />
         <WatchSequence data={p.watch} />
         <Bento player={p.player} sound={p.sound} />

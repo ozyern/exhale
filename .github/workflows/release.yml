@@ -53,10 +53,16 @@ jobs:
 
       - name: Decode release keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          DATA="${KEYSTORE:-$KEYSTORE_BASE64}"
+          if [ -z "$DATA" ]; then
+            echo "::error::Neither KEYSTORE nor KEYSTORE_BASE64 is set."
+            exit 1
+          fi
           mkdir -p app/keystore
-          echo "$KEYSTORE_BASE64" | base64 -d > app/keystore/release.keystore
+          echo "$DATA" | base64 -d > app/keystore/release.keystore
 
       - name: Build Universal GMS Release APK
         env:
@@ -65,11 +71,13 @@ jobs:
           GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.GOOGLE_ANDROID_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          FALLBACK_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew assembleUniversalGmsRelease assembleArm32GmsRelease assembleUniversalFossRelease assembleArm32FossRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
+          export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
+          ./gradlew assembleUniversalGmsRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
       - name: Prepare APKs and updater metadata
         env:
@@ -80,16 +88,15 @@ jobs:
           test "${TAG#v}" = "$VERSION"
           VERSION_CODE=$(python3 -c 'import sys; a,b,c=(int(v) for v in sys.argv[1].split(".")); print((a*10000+b*100+c)*10000+9999)' "$VERSION")
           cp app/build/outputs/apk/universalGms/release/*.apk exhale-universal-gms.apk
-          cp app/build/outputs/apk/arm32Gms/release/*.apk exhale-arm32-gms.apk
-          cp app/build/outputs/apk/universalFoss/release/*.apk exhale-universal-foss.apk
-          cp app/build/outputs/apk/arm32Foss/release/*.apk exhale-arm32-foss.apk
+          cp exhale-universal-gms.apk "Exhale-$VERSION.apk"
           IMAGE_ARGS=()
           if [ -n "${UPDATER_IMAGE_URL:-}" ]; then IMAGE_ARGS+=(--image "$UPDATER_IMAGE_URL"); fi
-          python3 tools/publish_updater_metadata.py --version "$VERSION" --version-code "$VERSION_CODE" --release-notes ".github/release-notes/$TAG.md" --output updater.json "${IMAGE_ARGS[@]}" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk
+          python3 tools/publish_updater_metadata.py --version "$VERSION" --version-code "$VERSION_CODE" --release-notes ".github/release-notes/$TAG.md" --output updater.json "${IMAGE_ARGS[@]}" exhale-universal-gms.apk
 
       - name: Upload APKs and updater metadata to Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          gh release upload "$TAG" exhale-universal-gms.apk exhale-arm32-gms.apk exhale-universal-foss.apk exhale-arm32-foss.apk updater.json --repo "${{ github.repository }}" --clobber
+          VERSION="${TAG#v}"
+          gh release upload "$TAG" "Exhale-$VERSION.apk" exhale-universal-gms.apk updater.json --repo "${{ github.repository }}" --clobber

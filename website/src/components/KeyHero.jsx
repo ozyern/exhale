@@ -27,7 +27,7 @@ const SURROUNDING_DEVICES = [
   {
     id: 'tablet-left',
     src: '/hero/oppo_dev_laptop-601.png',
-    alt: 'Exhale 1.0.601 for Windows on a ROG Strix gaming laptop: Home, Top Picks for You.',
+    alt: 'Exhale 1.0.703 on laptop: Home, Top Picks for You.',
     x: '3.6%',
     y: '33.2%',
     w: '36.6%',

@@ -29,6 +29,7 @@ import {
   SHOTS,
   VERSION,
 } from './content.js'
+import { APK_703_URL, VERSION_703 } from './release703.js'
 import { useHeroScroll, useOnScreen, useReveals, prefersReducedMotion } from './hooks.js'
 import { Link } from './router.jsx'
 
@@ -173,13 +174,13 @@ function Film({ running }) {
         <div className="film-frame">
           <video
             ref={video}
-            src="/media/film-601.mp4"
-            poster="/media/film-601-poster.jpg"
+            src="/media/promo_703.mp4"
+            poster="/hero/hero_703_bg.webp"
             muted
             loop
             playsInline
             preload="metadata"
-            aria-label="The Exhale 1.0.601 promo film."
+            aria-label="The Exhale 1.0.703 promo film."
           />
           <button type="button" className="film-watch" onClick={watch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
@@ -582,19 +583,19 @@ export default function App() {
         </div>
         <KeyHero
           id="overview"
-          version="601"
-          fullVersion={VERSION}
-          line="One library. Every screen you own."
+          version="703"
+          fullVersion={VERSION_703}
+          line="One world. Every detail rebuilt."
           midSrc="/hero/oppo_dev_phone_middle-601.png"
-          title="One library. Every screen you own."
-          body="Your phone, your PC and now your watch play as one, lyrics in step on all three. Open source, for Android 8.0 and newer."
+          title="One world. Every detail rebuilt."
+          body="Dark emerald and candlelit gold, bit-perfect audio output, a reborn desktop player, and Immersive Lyrics. Open source, for Android 8.0 and newer."
           primary={
-            <a className="kh-pill kh-pill-primary" href={APK_URL} target="_blank" rel="noreferrer">
+            <a className="kh-pill kh-pill-primary" href={APK_703_URL} target="_blank" rel="noreferrer">
               Download Exhale
             </a>
           }
           secondary={
-            <Link className="kh-pill kh-pill-secondary" to={RELEASE_PATH}>
+            <Link className="kh-pill kh-pill-secondary" to="/703">
               What’s new ›
             </Link>
           }

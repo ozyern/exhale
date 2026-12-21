@@ -1,0 +1,33 @@
+{
+  "video": "/media/promo_703.mp4",
+  "poster": "/hero/hero_703_bg.webp",
+  "heroPoster": "/hero/hero_703_bg.webp",
+  "stills": [
+    {
+      "src": "/promo703/cycles_emblem.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "src": "/promo703/cycles_ribbons.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "src": "/promo703/cycles_hall.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "src": "/promo703/cycles_shatter.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "src": "/promo703/cycles_amber.webp",
+      "width": 1920,
+      "height": 1080
+    }
+  ],
+  "deltaSynced": true
+}
