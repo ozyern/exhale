@@ -34,8 +34,8 @@ And since 1.0.506 there's **Exhale for Windows** too — the same library, lyric
 <p align="center">
   <img src="assets/screenshots/home.jpg" width="19%" alt="Home" />
   <img src="assets/screenshots/player.jpg" width="19%" alt="Now playing" />
-  <img src="assets/screenshots/artist.jpg" width="19%" alt="Artist page" />
-  <img src="assets/screenshots/about.jpg" width="19%" alt="About" />
+  <img src="assets/screenshots/lyrics.jpg" width="19%" alt="Synced lyrics" />
+  <img src="assets/screenshots/immersive-lyrics.jpg" width="19%" alt="Immersive lyrics" />
   <img src="assets/screenshots/software-update.jpg" width="19%" alt="Software update" />
 </p>
 
@@ -49,8 +49,8 @@ And since 1.0.506 there's **Exhale for Windows** too — the same library, lyric
   <img src="assets/screenshots/desktop-lyrics.jpg" width="49%" alt="Exhale for Windows: Synced lyrics" />
 </p>
 <p align="center">
-  <img src="assets/screenshots/desktop-artist.jpg" width="49%" alt="Exhale for Windows: Artist page" />
-  <img src="assets/screenshots/desktop-about.jpg" width="49%" alt="Exhale for Windows: Settings, About" />
+  <img src="assets/screenshots/desktop-immersive-lyrics.jpg" width="49%" alt="Exhale for Windows: Immersive lyrics" />
+  <img src="assets/screenshots/desktop-about.jpg" width="49%" alt="Exhale for Windows: Settings, Software Update" />
 </p>
 
 ## Features
