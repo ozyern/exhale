@@ -71,7 +71,7 @@ const SURROUNDING_DEVICES = [
   },
   {
     id: 'phone-bottom',
-    src: '/hero/oppo_dev_phone_bottom.png',
+    src: '/hero/oppo_dev_phone_bottom-703.png',
     alt: 'Exhale music player on landscape showcase phone',
     x: '62.43%',
     y: '66.38%',
