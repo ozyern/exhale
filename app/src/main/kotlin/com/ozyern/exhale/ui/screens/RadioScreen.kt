@@ -1,6 +1,6 @@
 package com.ozyern.exhale.ui.screens
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.component.sf
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -173,7 +173,7 @@ fun RadioScreen(
             .fillMaxSize()
             .background(IosTheme.colors.systemBackground),
     ) {
-        DoomsdayGround(IosTheme.colors.systemBackground)
+        SignatureGround(IosTheme.colors.systemBackground)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = RadioCardMinWidth),
             state = gridState,

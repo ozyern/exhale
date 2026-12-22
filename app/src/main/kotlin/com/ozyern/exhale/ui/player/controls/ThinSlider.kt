@@ -283,6 +283,27 @@ fun ThinSlider(
                 if (filled <= 0f) return@Canvas
                 val full = GRADIENT_FILL_ALPHA
                 val alpha = if (dragging) full else mixPulse?.alpha(full) ?: full
+                // The played part lit from within: a soft halo of its own colours just past its edges,
+                // brighter under the finger. Built up in two feathered layers rather than blurred, so it
+                // costs nothing beyond the bar's own redraw.
+                val lit = PLAYED_GLOW_REST + (1f - PLAYED_GLOW_REST) * glow.value
+                val tipWidth = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
+                PlayedGlowLayers.forEach { (reach, share) ->
+                    val spread = size.height * reach
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                from.value.copy(alpha = alpha * share * lit),
+                                to.value.copy(alpha = alpha * share * lit),
+                            ),
+                            startX = 0f,
+                            endX = size.width,
+                        ),
+                        topLeft = Offset(-spread, -spread),
+                        size = Size(tipWidth + spread * 2f, size.height + spread * 2f),
+                        cornerRadius = CornerRadius(size.height / 2f + spread),
+                    )
+                }
                 drawRoundRect(
                     // Spread over the whole bar, not the filled part, so a colour belongs to a
                     // place in the song and the fill's tip does not change hue as it grows.
@@ -344,6 +365,12 @@ data class BarGradient(val start: Color, val end: Color)
 private const val COVER_COLOUR_MS = 600
 
 private val GLOW_REACH = 26.dp
+
+/** How lit the played part's halo is at rest; it comes up to full under the finger. */
+private const val PLAYED_GLOW_REST = 0.55f
+
+/** The halo's layers: how far past the bar each reaches, in bar heights, and its share of the light. */
+private val PlayedGlowLayers = listOf(0.9f to 0.07f, 0.4f to 0.11f)
 
 private const val SHEEN_BAND_FRACTION = 0.34f
 

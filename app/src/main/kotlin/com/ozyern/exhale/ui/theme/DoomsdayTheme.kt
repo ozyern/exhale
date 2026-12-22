@@ -5,12 +5,11 @@
 
 package com.ozyern.exhale.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.ozyern.exhale.ui.component.GlassMetal
-import com.ozyern.exhale.ui.ios.foundation.IosColors
-import com.ozyern.exhale.ui.ios.foundation.darkIosColors
+import androidx.compose.ui.graphics.ColorMatrix
+import com.ozyern.exhale.ui.component.DoomsdayBackdrop
 
 /**
  * Avengers: Doomsday. Forged gunmetal, brushed steel, and emerald kept for what is active: the
@@ -55,51 +54,39 @@ object Doomsday {
     )
 }
 
-/** Whether the Doomsday theme dresses everything below. */
+/** Whether Doomsday itself is the theme, for what belongs to its picture alone: the embers, the emerald stage. */
 val LocalDoomsday = staticCompositionLocalOf { false }
 
-fun doomsdayColors(pureBlack: Boolean): IosColors {
-    val canvas = if (pureBlack) Color.Black else Doomsday.CanvasTop
-    return darkIosColors(Doomsday.Emerald).copy(
-        label = Doomsday.Text,
-        secondaryLabel = Doomsday.TextSecondary,
-        tertiaryLabel = Doomsday.TextSecondary.copy(alpha = 0.62f),
-        quaternaryLabel = Doomsday.TextSecondary.copy(alpha = 0.36f),
-        placeholderText = Doomsday.TextSecondary.copy(alpha = 0.62f),
-        systemFill = Doomsday.Steel.copy(alpha = 0.30f),
-        secondarySystemFill = Doomsday.Steel.copy(alpha = 0.24f),
-        tertiarySystemFill = Doomsday.Steel.copy(alpha = 0.18f),
-        quaternarySystemFill = Doomsday.Steel.copy(alpha = 0.12f),
-        systemGreen = Doomsday.Emerald,
-        systemMint = Doomsday.Emerald,
-        systemTeal = Doomsday.Emerald,
-        systemCyan = Doomsday.Emerald,
-        systemBlue = Doomsday.Emerald,
-        systemIndigo = Doomsday.Steel,
-        systemPurple = Doomsday.Steel,
-        systemPink = Doomsday.Steel,
-        systemGray = Doomsday.Steel,
-        // The tracks of switches and sliders at rest.
-        systemGray5 = Doomsday.Track,
-        separator = Doomsday.Steel.copy(alpha = 0.22f),
-        opaqueSeparator = Doomsday.GunmetalLight,
-        systemBackground = canvas,
-        systemGroupedBackground = canvas,
-        secondarySystemBackground = Doomsday.Surface,
-        secondarySystemGroupedBackground = Doomsday.Surface,
-        tertiarySystemBackground = Doomsday.SurfaceRaised,
-        tertiarySystemGroupedBackground = Doomsday.SurfaceRaised,
-    )
-}
-
-/** Steel for the quiet roles the accent would otherwise fill, so emerald marks only what is active. */
-fun ColorScheme.forged(): ColorScheme = copy(
-    onPrimary = Doomsday.OnEmerald,
-    primaryContainer = Doomsday.Forest,
-    onPrimaryContainer = Doomsday.Text,
-    secondary = Doomsday.TextSecondary,
-    onSecondary = Doomsday.OnEmerald,
-    tertiary = Doomsday.Steel,
-    onTertiary = Doomsday.OnEmerald,
-    surfaceTint = Doomsday.Steel,
+val DoomsdaySignature = SignatureTheme(
+    id = Doomsday.Id,
+    accent = Doomsday.Emerald,
+    accentDeep = Doomsday.EmeraldDeep,
+    onAccent = Doomsday.OnEmerald,
+    container = Doomsday.Forest,
+    text = Doomsday.Text,
+    textSecondary = Doomsday.TextSecondary,
+    metal = Doomsday.Steel,
+    track = Doomsday.Track,
+    control = Doomsday.Gunmetal,
+    controlLight = Doomsday.GunmetalLight,
+    canvas = Doomsday.CanvasTop,
+    surface = Doomsday.Surface,
+    surfaceRaised = Doomsday.SurfaceRaised,
+    glass = Doomsday.Glass,
+    plate = Color(0xFF151B19).copy(alpha = 0.70f),
+    oledPlate = Color(0xFF0D1210),
+    rimLit = Color.White,
+    rimReturn = Doomsday.Steel,
+    glyphLight = Color(0xFFE6ECE9),
+    // The artwork's reds and blues carry its light, so those two become the brightness of the steel.
+    artworkTone = ColorMatrix(
+        floatArrayOf(
+            0.90f, 0f, 0.90f, 0f, 0f,
+            0.93f, 0f, 0.93f, 0f, 0f,
+            0.91f, 0f, 0.91f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+    avatarGround = listOf(Color(0xFF7C8885), Color(0xFF232B29)),
+    ground = { pureBlack, modifier, dim -> DoomsdayBackdrop(pureBlack = pureBlack, modifier = modifier, dim = dim) },
 )

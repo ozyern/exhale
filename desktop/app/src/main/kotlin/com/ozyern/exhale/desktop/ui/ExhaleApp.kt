@@ -305,7 +305,7 @@ private val TabRoots = listOf(Route.Home, Route.Mood, Route.Library)
 /** Windows at least this wide get the desktop dock; narrower ones keep the Android dock. */
 private val WideDockMinWidth = 1040.dp
 
-/** ColorOS 17's page springs: a hair under critical, so a page lands soft with no visible bounce. */
+/** Page springs: a hair under critical, so a page lands soft with no visible bounce. */
 private val ColorOsPageSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 340f)
 private val ColorOsSlideSpring = spring<IntOffset>(dampingRatio = 0.92f, stiffness = 340f, visibilityThreshold = IntOffset(1, 1))
 
@@ -927,8 +927,9 @@ fun ExhaleApp(player: DesktopPlayer) {
                 background = {
                     val ground = MaterialTheme.colorScheme.background
                     Box(Modifier.fillMaxSize().background(ground))
-                    if (settings.doomsday) {
-                        DoomsdayBackdrop(settings.pureBlack, Modifier.fillMaxSize(), paused = playerCovering)
+                    val signature = settings.signature
+                    if (signature != null) {
+                        signature.ground(settings.pureBlack, Modifier.fillMaxSize(), playerCovering, 1f)
                     } else if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
                         // What's playing, moving slowly under every page — and under the glass, which bends it.
                         FluidArtwork(state.current?.thumbnail?.resizedThumbnail(120), Modifier.fillMaxSize(), brightness = 0.5f, paused = playerCovering)

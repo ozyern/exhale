@@ -1264,7 +1264,7 @@ private fun SearchField(
     val hovered by interaction.collectIsHoveredAsState()
     val ink = Color.White
     val shape = CircleShape
-    // macOS's focus ring: the accent around the field while it has the keyboard, nothing otherwise.
+    // The focus ring: the accent around the field while it has the keyboard, nothing otherwise.
     val ring by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "search_ring")
     val rim by animateFloatAsState(if (hovered) 0.16f else 0.1f, tween(160), label = "search_rim")
     val backdrop = LocalPageBackdrop.current

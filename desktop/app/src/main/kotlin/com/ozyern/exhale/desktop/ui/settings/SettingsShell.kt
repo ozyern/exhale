@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -167,7 +168,7 @@ private val PaneWidth = 740.dp
 private val HeaderHeight = 60.dp
 
 /**
- * Settings as ColorOS 17 lays them out on a wide screen: its title, one search over every setting, the
+ * Settings laid out for a wide screen: its title, one search over every setting, the
  * account and the places on cards down the left, and the place chosen in a column of its own beside them.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -249,7 +250,7 @@ fun SettingsScreen(
     val ground = when {
         // Pure black means it, whatever theme is over it: nothing of the hall shows through.
         black -> Color.Black
-        settings.doomsday -> Color.Transparent
+        settings.signature != null -> Color.Transparent
         else -> SettingsStyle.PageFill
     }
     CompositionLocalProvider(LocalChangedKeys provides changed, LocalReset provides resetKey, LocalRowTarget provides target, LocalOpenPane provides { open(it) }) {
@@ -411,7 +412,7 @@ private const val SidebarHits = 14
 private fun AccountCard(account: com.ozyern.exhale.desktop.data.YouTubeAccount?, selected: Boolean, onClick: () -> Unit) {
     val sync by SoundChemCloud.status.collectAsState()
     val scheme = MaterialTheme.colorScheme
-    val tint = if (LocalSettings.current.doomsday) Doomsday.Emerald else Color.White
+    val tint = LocalSettings.current.signature?.accent ?: Color.White
     val shape = RoundedCornerShape(SettingsStyle.CardRadius)
     val interaction = remember { MutableInteractionSource() }
     val on = animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "account_card")
@@ -438,7 +439,7 @@ private fun AccountCard(account: com.ozyern.exhale.desktop.data.YouTubeAccount?,
             Spacer(Modifier.height(5.dp))
             when {
                 sync.syncing -> StatusPill("Syncing", scheme.primary)
-                sync.signedIn -> StatusPill("Sound Chem synced", if (LocalSettings.current.doomsday) Doomsday.Emerald else Color(0xFF34C759))
+                sync.signedIn -> StatusPill("Sound Chem synced", LocalSettings.current.signature?.accent ?: Color(0xFF34C759))
                 else -> StatusPill("Sound Chem on this PC only", SettingsStyle.SecondaryLabel)
             }
         }
@@ -473,7 +474,7 @@ private fun SidebarRow(selected: Boolean, onClick: () -> Unit, modifier: Modifie
     val hovered by interaction.collectIsHoveredAsState()
     val on = animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "sidebar_row")
     val over = animateFloatAsState(if (hovered) 1f else 0f, tween(120), label = "sidebar_hover")
-    val tint = if (LocalSettings.current.doomsday) Doomsday.Emerald else Color.White
+    val tint = LocalSettings.current.signature?.accent ?: Color.White
     val shape = RoundedCornerShape(17.dp)
     Row(
         modifier

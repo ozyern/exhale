@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.library.apple
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.utils.sharedArtworkSource
 
 import com.ozyern.exhale.ui.component.sf
@@ -162,7 +162,7 @@ internal fun AppleSubpage(
             .fillMaxSize()
             .background(colors.systemBackground),
     ) {
-        DoomsdayGround(colors.systemBackground)
+        SignatureGround(colors.systemBackground)
         LazyColumn(
             state = state,
             modifier = Modifier

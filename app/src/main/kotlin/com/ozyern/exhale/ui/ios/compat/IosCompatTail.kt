@@ -59,8 +59,6 @@ import zone.ien.hig.CupertinoSegmentedControlDefaults
 import zone.ien.hig.CupertinoSegmentedControlTab
 import com.ozyern.exhale.ui.component.PresentingSheetEffect
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.theme.Doomsday
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
@@ -229,11 +227,11 @@ fun SingleChoiceSegmentedButtonRow(
     CupertinoSegmentedControl(
         selectedTabIndex = selectedIndex.intValue.coerceAtLeast(0),
         modifier = modifier,
-        colors = if (LocalDoomsday.current) {
-            CupertinoSegmentedControlDefaults.colors(containerColor = Doomsday.Gunmetal.copy(alpha = 0.72f), indicatorColor = Doomsday.Track)
-        } else {
-            CupertinoSegmentedControlDefaults.colors()
-        }.let {
+        colors = (
+            com.ozyern.exhale.ui.theme.LocalSignature.current?.let { theme ->
+                CupertinoSegmentedControlDefaults.colors(containerColor = theme.control.copy(alpha = 0.72f), indicatorColor = theme.track)
+            } ?: CupertinoSegmentedControlDefaults.colors()
+        ).let {
             if (selectedIndex.intValue != NoSegment) it
             else CupertinoSegmentedControlDefaults.colors(containerColor = it.containerColor, indicatorColor = Color.Transparent)
         },

@@ -5,12 +5,13 @@
 
 package com.ozyern.exhale.desktop.ui.setup
 
+import com.ozyern.exhale.desktop.ui.Signatures
+import com.ozyern.exhale.desktop.ui.Signature
 import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.data.ThemeDefault
-import com.ozyern.exhale.desktop.data.ThemeDoomsday
 import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.player.LosslessKind
 import com.ozyern.exhale.desktop.player.LosslessLibrary
@@ -46,7 +47,8 @@ data class SetupChoices(
     val audioOutput: String,
     val exclusiveAudio: Boolean,
     val dolbyPassthrough: Boolean,
-    val doomsday: Boolean,
+    /** [com.ozyern.exhale.desktop.data.ThemeDefault] or a signature theme's id. */
+    val theme: String,
     val pureBlack: Boolean,
     val liquidGlass: Boolean,
     val glassIntensity: Float,
@@ -56,6 +58,8 @@ data class SetupChoices(
     /** Music folders picked during setup, added as lossless sources when it finishes. */
     val newFolders: List<String> = emptyList(),
 ) {
+    val signature: Signature? get() = Signatures.firstOrNull { it.id == theme }
+
     fun moved(source: StreamSource, by: Int): SetupChoices {
         val from = sources.indexOfFirst { it.first == source }
         val to = (from + by).coerceIn(0, sources.lastIndex)
@@ -112,7 +116,7 @@ data class SetupChoices(
             audioOutput = audioOutput,
             exclusiveAudio = exclusiveAudio,
             dolbyPassthrough = dolbyPassthrough,
-            theme = if (doomsday) ThemeDoomsday else ThemeDefault,
+            theme = theme,
             pureBlack = pureBlack,
             liquidGlass = liquidGlass,
             glassIntensity = glassIntensity,
@@ -153,7 +157,7 @@ data class SetupChoices(
                 audioOutput = settings.audioOutput,
                 exclusiveAudio = settings.exclusiveAudio,
                 dolbyPassthrough = settings.dolbyPassthrough,
-                doomsday = settings.doomsday,
+                theme = settings.theme,
                 pureBlack = settings.pureBlack,
                 liquidGlass = settings.liquidGlass,
                 glassIntensity = settings.glassIntensity,

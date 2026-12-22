@@ -27,7 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -54,11 +54,11 @@ private val gradientCache = android.util.LruCache<String, NowPlayingGradient>(64
  *
  * [pixels] is a small ARGB decode, [w] × [h].
  */
-fun nowPlayingGradient(pixels: IntArray, w: Int, h: Int, hero: Boolean): NowPlayingGradient {
+fun nowPlayingGradient(pixels: IntArray, w: Int, h: Int, hero: Boolean, vivid: Int? = null): NowPlayingGradient {
     require(w > 0 && h > 0 && w.toLong() * h <= pixels.size) { "Invalid artwork dimensions" }
     val band = (h * 0.15f).toInt().coerceAtLeast(1)
-    val topEdge = averageRows(pixels, w, 0, band)
-    val bottomEdge = averageRows(pixels, w, h - band, h)
+    val topEdge = cleanEdge(averageRows(pixels, w, 0, band), vivid)
+    val bottomEdge = cleanEdge(averageRows(pixels, w, h - band, h), vivid)
     return if (hero) {
         // Carried on from the cover rather than sunk under it, as the reference design's player does: the ground
         // under the transport stays this cover's colour, only a little deeper.
@@ -96,6 +96,37 @@ internal fun vividColours(pixels: IntArray): Pair<Int?, Int?> {
         apart >= 2 && weight[bin] >= weight[first] * 0.22f
     }.maxByOrNull { weight[it] }
     return colour(first) to next?.let(::colour)
+}
+
+/**
+ * An edge that averages to a muddy mid tone (a greyed brown, olive or khaki) is what made dark
+ * grounds read as dirty. It takes the cover's clean colour when there is one, at its own depth;
+ * otherwise it drops to a neutral graphite, which reads as shadow rather than as dirt.
+ */
+internal fun cleanEdge(argb: Int, vivid: Int?): Int {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb, hsv)
+    val muddy = hsv[1] in 0.08f..0.42f && hsv[2] in 0.12f..0.78f && hsv[0] in 15f..75f
+    if (!muddy) return argb
+    if (vivid != null) {
+        val clean = FloatArray(3)
+        android.graphics.Color.colorToHSV(vivid, clean)
+        val apart = kotlin.math.abs(clean[0] - hsv[0]).let { minOf(it, 360f - it) }
+        // Close in hue, the cover's own colour is the edge without its grey; far, a lean towards it.
+        val pull = if (apart < 40f) 0.8f else 0.45f
+        hsv[0] = mixHue(hsv[0], clean[0], pull)
+        hsv[1] = hsv[1] + (clean[1].coerceAtMost(0.8f) - hsv[1]) * pull
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+    hsv[1] *= 0.35f
+    return android.graphics.Color.HSVToColor(hsv)
+}
+
+private fun mixHue(from: Float, to: Float, t: Float): Float {
+    var d = to - from
+    if (d > 180f) d -= 360f
+    if (d < -180f) d += 360f
+    return (from + d * t + 360f) % 360f
 }
 
 private const val HUE_BINS = 18
@@ -178,7 +209,7 @@ internal fun rememberNowPlayingGradient(
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             val (vivid, second) = vividColours(pixels)
-            nowPlayingGradient(pixels, bitmap.width, bitmap.height, hero).copy(vivid = vivid, second = second)
+            nowPlayingGradient(pixels, bitmap.width, bitmap.height, hero, vivid).copy(vivid = vivid, second = second)
                 .also { gradientCache.put(key, it) }
         } ?: value
     }
@@ -207,24 +238,32 @@ fun NowPlayingBackground(
      * since those pages have no hero for the mesh to carry on from.
      */
     pageShowing: () -> Boolean = { false },
+    /**
+     * Pure Black in a dark theme: the cover's colour melts into true #000000 across the controls,
+     * with no grey fog left between them.
+     */
+    pureBlack: Boolean = false,
 ) {
     val gradient by rememberNowPlayingGradient(artworkUrl, hero, videoLook)
-    val top by animateColorAsState(
+    val top = animateColorAsState(
         Color(gradient?.top ?: 0xFF2C2C2E.toInt()),
         tween(transitionMillis),
         label = "nowPlayingTop",
     )
-    val bottom by animateColorAsState(
-        Color(gradient?.bottom ?: 0xFF121214.toInt()),
+    val bottom = animateColorAsState(
+        if (pureBlack) Color.Black else Color(gradient?.bottom ?: 0xFF121214.toInt()),
         tween(transitionMillis),
         label = "nowPlayingBottom",
     )
-    // Colours read in the draw phase: a track change redraws, never recomposes.
+    // Colours read in the draw phase: a track change redraws, never recomposes. The stops are
+    // rebuilt only while the colours move.
     Box(
         modifier
-            .drawBehind {
-                drawRect(if (hero) Brush.verticalGradient(0f to top, 0.62f to top, 1f to bottom)
-                    else Brush.verticalGradient(0f to top, 0.606f to top, 1f to bottom))
+            .drawWithCache {
+                val brush = Brush.verticalGradient(
+                    *easedStops(top.value, bottom.value, start = if (hero) 0.62f else 0.606f),
+                )
+                onDrawBehind { drawRect(brush) }
             },
     ) {
         val (liveSetting) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
@@ -246,18 +285,19 @@ fun NowPlayingBackground(
         if (liveGround) {
             val playing = com.ozyern.exhale.LocalPlayerConnection.current?.isPlaying
                 ?.collectAsState()?.value ?: false
+            // Folded away under the mini player nobody sees it move, yet every step of it redrew
+            // the whole window and the glass over it, the whole time a song played.
+            val folded by remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.progress < 0.01f } }
             // The little movement that shows through the bleed, as on Exhale master's player.
             com.ozyern.exhale.ui.component.FluidArtworkBackground(
                 url = artworkUrl,
                 brightness = 0.7f,
-                paused = !playing,
+                paused = !playing || folded,
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // No cover to take colours from: Doomsday's own smoke stands in for it.
-        if (artworkUrl == null && com.ozyern.exhale.ui.theme.LocalDoomsday.current) {
-            com.ozyern.exhale.ui.component.DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize())
-        }
+        // No cover to take colours from: the theme's own painted ground stands in for it.
+        if (artworkUrl == null) com.ozyern.exhale.ui.theme.LocalSignature.current?.ground?.invoke(false, Modifier.fillMaxSize(), 1f)
         val showBleed by remember { androidx.compose.runtime.derivedStateOf(bleedVisible) }
         val bleedAlpha by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (showBleed) 1f else 0f,
@@ -292,6 +332,28 @@ fun NowPlayingBackground(
             // The bleed carries its own scrim. A second one here, over the hero, put the transport on
             // a near-black ground whatever the cover's colours were.
         }
+        if (pureBlack) {
+            // Over the bleed and the moving ground as well as the gradient: whatever lies under the
+            // controls ends in #000000, eased from the cover's edge so there is no line where it starts.
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val cover = UnderArtStage.cover.takeIf { live && !it.isEmpty }
+                val sideways = cover != null && UnderArtStage.sideBySide
+                val length = if (sideways) size.width else size.height
+                val seam = when {
+                    cover == null -> if (hero) heroSeamPx(size.width, size.height) else size.height * 0.6f
+                    sideways -> cover.right
+                    else -> cover.bottom
+                }
+                val start = (seam / length).coerceIn(0f, 0.95f)
+                val melt = easedStops(Color.Transparent, Color.Black, start, end = start + (1f - start) * 0.55f)
+                drawRect(
+                    if (sideways) Brush.horizontalGradient(*melt) else Brush.verticalGradient(*melt),
+                )
+            }
+        }
+        if (live) {
+            UnderArtGlow(gradient = gradient, pureBlack = pureBlack)
+        }
         val pageBlur = rememberFullArtworkBlur(artworkUrl)
         val showPageBlur by remember { androidx.compose.runtime.derivedStateOf(pageShowing) }
         val pageBlurAlpha by androidx.compose.animation.core.animateFloatAsState(
@@ -314,9 +376,34 @@ fun NowPlayingBackground(
 internal fun heroSeamPx(width: Float, height: Float): Float =
     minOf(width * 524f / 393f, height * 0.72f)
 
+/**
+ * Gradient stops holding [from] until [start], then easing into [to] by [end] on a smootherstep,
+ * mixed in Oklab. Three linear stops met at a visible crease and greyed half-way between two hues;
+ * this has no slope break to catch the eye and keeps the colour clean through the middle.
+ */
+internal fun easedStops(from: Color, to: Color, start: Float, end: Float = 1f): Array<Pair<Float, Color>> {
+    val span = (end - start).coerceAtLeast(0.001f)
+    return Array(EASED_STEPS + 2) { i ->
+        when (i) {
+            0 -> 0f to from
+            EASED_STEPS + 1 -> 1f to to
+            else -> {
+                val t = (i - 1) / (EASED_STEPS - 1f)
+                val eased = t * t * t * (t * (t * 6f - 15f) + 10f)
+                (start + span * t).coerceIn(0f, 1f) to androidx.compose.ui.graphics.lerp(from, to, eased)
+            }
+        }
+    }
+}
+
+private const val EASED_STEPS = 10
+
 
 /** Decoded covers for the bleed, so reopening the player never waits on a decode. */
-private val bleedCache = android.util.LruCache<String, Pair<androidx.compose.ui.graphics.ImageBitmap, Color>>(8)
+private val bleedCache = android.util.LruCache<String, Bleed>(8)
+
+/** A decoded bleed: the softened cover, the colour its foot settles into, and how light its lower part is (0..1). */
+private class Bleed(val image: androidx.compose.ui.graphics.ImageBitmap, val foot: Color, val deckLight: Float)
 
 /** How far down the screen the hero cover reaches before it dissolves into the ground. */
 private const val HERO_FRACTION = 0.65f
@@ -344,11 +431,13 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
                 .build()
             runCatching {
                 (coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult)
-                    ?.image?.toBitmap()?.let { softened(it).asImageBitmap() to footColour(it) }
+                    ?.image?.toBitmap()?.let { Bleed(softened(it).asImageBitmap(), footColour(it), lowerLight(it)) }
             }.getOrNull()?.also { bleedCache.put(url, it) }
         }
     }
-    val (image, foot) = decoded ?: return
+    val bleed = decoded ?: return
+    val image = bleed.image
+    val foot = bleed.foot
     val saturate = remember {
         androidx.compose.ui.graphics.ColorFilter.colorMatrix(
             androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.35f) },
@@ -418,6 +507,19 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
         // Only as dark as the controls need: clear under the cover, deepening towards the transport.
         // The hero's ground keeps the cover's colour (the reference design's player): a lighter hand there.
         drawRect(if (hero) HeroScrim else SquareScrim)
+        // A pale cover reflected under itself put white text on near-white. The lighter its lower
+        // part, the deeper a shade from the cover's foot down to the transport, eased so it reads as
+        // the light falling off rather than as a box behind the controls.
+        val lift = smoothstep(0.28f, 0.85f, bleed.deckLight) * DECK_SHADE_MAX
+        if (lift > 0f) {
+            drawRect(
+                Brush.verticalGradient(
+                    *easedStops(Color.Transparent, Color.Black.copy(alpha = lift), start = 0f),
+                    startY = bannerH * 0.82f,
+                    endY = size.height,
+                ),
+            )
+        }
     }
 }
 
@@ -536,6 +638,34 @@ internal fun softened(
     }
     return android.graphics.Bitmap.createBitmap(src, w, h, android.graphics.Bitmap.Config.ARGB_8888)
 }
+
+/** How light the lower third of [bitmap] is, as relative luminance: what ends up behind the controls. */
+private fun lowerLight(bitmap: android.graphics.Bitmap): Float {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return 0f
+    val rows = (h / 3).coerceAtLeast(1)
+    val pixels = IntArray(w * rows)
+    bitmap.getPixels(pixels, 0, w, 0, h - rows, w, rows)
+    var sum = 0.0
+    for (pixel in pixels) {
+        sum += 0.2126 * linear((pixel shr 16) and 0xFF) + 0.7152 * linear((pixel shr 8) and 0xFF) + 0.0722 * linear(pixel and 0xFF)
+    }
+    return (sum / pixels.size).toFloat()
+}
+
+private fun linear(channel: Int): Double {
+    val c = channel / 255.0
+    return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+}
+
+private fun smoothstep(from: Float, to: Float, x: Float): Float {
+    val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** The most the pale-cover shade darkens the foot of the screen. */
+private const val DECK_SHADE_MAX = 0.42f
 
 /** The colour the last rows of [bitmap] average to, a little richer: what the ground settles into. */
 private fun footColour(bitmap: android.graphics.Bitmap): Color {

@@ -33,14 +33,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import com.ozyern.exhale.ui.component.DoomsdayBackdrop
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
 /** What setup stands on: enough of the chosen look to draw its backdrop. */
 @Immutable
-data class SetupLook(val dark: Boolean, val pureBlack: Boolean, val doomsday: Boolean)
+data class SetupLook(val dark: Boolean, val pureBlack: Boolean, val signature: com.ozyern.exhale.ui.theme.SignatureTheme?)
 
 /** Where the last choice was touched, so its backdrop can spread from there. */
 @Stable
@@ -95,8 +94,9 @@ internal fun SetupGround(look: SetupLook, welcome: Boolean, modifier: Modifier =
 
 @Composable
 private fun Ground(look: SetupLook, welcome: Boolean) {
-    if (look.doomsday && look.dark) {
-        DoomsdayBackdrop(pureBlack = look.pureBlack, modifier = Modifier.fillMaxSize(), dim = if (welcome) 0.45f else 1f)
+    val signature = look.signature
+    if (signature != null && look.dark) {
+        signature.ground(look.pureBlack, Modifier.fillMaxSize(), if (welcome) 0.45f else 1f)
         return
     }
     val palette = remember(look, welcome) { if (welcome) welcomePalette(look.dark) else preferencesPalette(look.dark, look.pureBlack) }

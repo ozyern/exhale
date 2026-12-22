@@ -125,7 +125,7 @@ import com.ozyern.exhale.innertube.pages.ArtistSection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The cards' arrival curve: a hair past the mark and back, as in ColorOS 17. */
+/** The cards' arrival curve: a hair past the mark and back. */
 private val Overshoot = CubicBezierEasing(0.34f, 1.3f, 0.64f, 1f)
 
 /**
@@ -285,7 +285,7 @@ private fun Modifier.cascadeRow(index: Int, progress: () -> Float): Modifier = g
 }
 
 /**
- * The banner, as the Music app on macOS 27 draws it: the artist's photograph across the page — Apple's
+ * The banner: the artist's photograph across the page — the service's
  * own hero shot when there is one, YouTube's banner otherwise — melting into the page at its foot.
  * Low on the left, a round Play in the accent and the artist's name beside it (Apple's title logo
  * when they have one, else the name in the face chosen for them; click it to choose). At the top right,
@@ -349,7 +349,7 @@ private fun ArtistHero(
                     .graphicsLayer {
                         val scrolled = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else size.height
                         translationY = scrolled * 0.45f
-                        // macOS 27's living artist art: the photo breathes in and out by a few percent and
+                        // Living artist art: the photo breathes in and out by a few percent and
                         // drifts sideways, too slowly to watch but enough that the page isn't a still.
                         val t = drift.floatValue
                         val breathe = 0.04f * (0.5f - 0.5f * kotlin.math.cos(t * 2f * kotlin.math.PI.toFloat() / 26f))
@@ -862,7 +862,7 @@ private fun ArtistCircle(artist: ArtistItem, onClick: () -> Unit, modifier: Modi
 }
 
 /**
- * "About" as the Music app on macOS 27 sets it at the foot of an artist's page: a heading, the
+ * "About" at the foot of an artist's page: a heading, the
  * biography in a few grey lines with MORE, and beside it the facts in small grey labels over their values.
  */
 @Composable

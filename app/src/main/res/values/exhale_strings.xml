@@ -1154,7 +1154,7 @@
     <string name="feat_quality_desc">Stream and download.</string>
 
     <string name="feat_glass_title">Clear Chem UI</string>
-    <string name="feat_glass_desc">An iOS-inspired frosted glass design across the whole app.</string>
+    <string name="feat_glass_desc">A frosted liquid glass design across the whole app.</string>
 
     <string name="feat_discord_title">Discord Rich Presence</string>
     <string name="feat_discord_desc">Show what you\'re listening to right on your Discord profile.</string>
@@ -1261,7 +1261,7 @@
     <string name="share_smart_link">Share smart link</string>
     <string name="playlist_description">Description</string>
     <string name="ios_overscroll">Bouncy scroll</string>
-    <string name="ios_overscroll_desc">iOS-style rubber-band overscroll on lists</string>
+    <string name="ios_overscroll_desc">Rubber-band overscroll on lists</string>
     <string name="force_tablet_layout">Tab view</string>
     <string name="force_tablet_layout_desc">Wide screens use the side bar automatically. Turn this on to force it on a phone too</string>
     <string name="scan_result_summary">Found %1$d files — %2$d new, %3$d already in your library</string>
@@ -1363,7 +1363,7 @@
     <string name="hide_volume_bar_desc">Hide the volume slider in the player\'s menu</string>
     <string name="nav_bar_style">Navigation Bar Style</string>
     <string name="floating_nav_bar">Floating navigation bar</string>
-    <string name="floating_nav_bar_desc">iOS style floating tab bar that shrinks while scrolling</string>
+    <string name="floating_nav_bar_desc">Floating tab bar that shrinks while scrolling</string>
     <string name="liquid_glass_performance_warning">Rendering Clear Chem is performance heavy and may reduce smoothness and battery life on some devices</string>
     <string name="liquid_glass_requires_floating_nav_bar">Requires the floating navigation bar to be enabled</string>
     <string name="color_picker_hex">Hex</string>
@@ -1645,8 +1645,8 @@
 
     <!-- Theme presets -->
     <string name="theme_presets">Themes</string>
-    <string name="theme_sabrina_name">Sabrina Carpenter</string>
-    <string name="theme_sabrina_description">Her favourite colours: yellow and blue, with Short n\' Sweet sky</string>
+    <string name="theme_sabrina_name">Sunny Blue</string>
+    <string name="theme_sabrina_description">Sunny yellow and a clear blue, under a pale summer sky</string>
 
     <!-- Album page header -->
     <string name="album_about_heading">About the album</string>
@@ -1687,7 +1687,7 @@
     <string name="audio_spec_source">Source</string>
 
     <!-- What the quality card calls the lossless (FLAC) source -->
-    <string name="lossless_source_name">Sabrina\'s Basement</string>
+    <string name="lossless_source_name">The Basement</string>
     <!-- Player options -->
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_desc">The scrubber shows how long the song is instead of the time left</string>
@@ -1805,6 +1805,8 @@
     <string name="theme_default">Default</string>
     <string name="theme_default_desc">Clear dark glass, lit by what is playing</string>
     <string name="theme_doomsday_short">Candlelit gold and a green cloak</string>
+    <string name="theme_fruitcake">Fruitcake</string>
+    <string name="theme_fruitcake_short">Spiced cranberry, roasted pecan &amp; warm holiday flash</string>
     <string name="setup_wordmark">Exhale\nMusic</string>
     <string name="setup_name_hint">Enter your name</string>
     <string name="setup_privacy">Your name, library and settings stay on this phone. Music is streamed from the sources you pick.</string>
@@ -1823,6 +1825,7 @@
     <string name="setup_caption_dark">Solid dark page and glass</string>
     <string name="setup_caption_dynamic">Tinted by what is playing</string>
     <string name="setup_caption_doomsday">Always dark, with emerald for what is active</string>
+    <string name="setup_caption_fruitcake">Always dark, with cranberry for what is active</string>
     <string name="setup_follow_system">Match the phone</string>
     <string name="setup_follow_system_desc">Switch between light and dark with the system</string>
     <string name="setup_glass_enable">Enable Liquid Glass</string>
@@ -1859,4 +1862,13 @@
     <string name="immersive_calm_desc">Words fade in place instead of flying past</string>
     <string name="immersive_on">On</string>
     <string name="immersive_off">Off</string>
+    <string name="lyric_moments">Lyric Moments</string>
+    <string name="lyric_moment_save">Save to Lyric Moments</string>
+    <string name="lyric_moment_saved">Saved to Lyric Moments</string>
+    <string name="lyric_moment_play">Play from this line</string>
+    <string name="lyric_moment_change_style">Change card style</string>
+    <string name="lyric_moments_empty_title">No moments yet</string>
+    <string name="lyric_moments_empty_body">Long-press a line in the lyrics, pick the ones you love, then tap the bookmark to keep them here.</string>
+    <string name="peak_protection">Headroom &amp; peak protection</string>
+    <string name="peak_protection_desc">Keeps EQ boosts, loudness and crossfades from clipping at full volume. Bit Perfect leaves it out</string>
 </resources>

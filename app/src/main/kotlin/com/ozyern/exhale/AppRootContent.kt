@@ -156,6 +156,7 @@ import com.ozyern.exhale.ui.component.SideBarCollapsedWidth
 import com.ozyern.exhale.ui.component.SideBarContentInset
 import com.ozyern.exhale.ui.component.SideBarMargin
 import com.ozyern.exhale.ui.component.TabletWidthThreshold
+import com.ozyern.exhale.ui.utils.WidthClass
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
 import com.ozyern.exhale.ui.component.backdrop.glassPoolScale
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
@@ -280,7 +281,7 @@ internal fun AppRootContent(
         darkTheme = useDarkTheme,
         pureBlack = pureBlack,
         themeColor = themeColor,
-        doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id,
+        signature = com.ozyern.exhale.ui.theme.SignatureThemes.byId(appTheme),
     ) {
         val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
         BoxWithConstraints(
@@ -299,6 +300,7 @@ internal fun AppRootContent(
             val focusManager = LocalFocusManager.current
             val density = LocalDensity.current
             val configuration = LocalWindowInfo.current
+            val windowPosture = com.ozyern.exhale.ui.utils.rememberWindowPosture()
             val cutoutInsets = WindowInsets.displayCutout
             val windowsInsets = WindowInsets.systemBars
             val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
@@ -489,10 +491,18 @@ internal fun AppRootContent(
             // A real tablet gets the side bar on its own; the toggle only exists
             // to force it onto a device that wouldn't otherwise qualify.
             val isWideScreen = configuration.containerDpSize.width >= TabletWidthThreshold
-            val showRail = forceTabletLayout || isWideScreen
+            // Between a phone and a tablet (an unfolded phone, a small tablet, a phone on its side)
+            // the side bar comes as an icon rail: the floating bar would take height the window is
+            // short of, and the full panel would take half its width.
+            val railOnly = !forceTabletLayout && !isWideScreen && windowPosture.width == WidthClass.MEDIUM
+            val showRail = forceTabletLayout || isWideScreen || railOnly
             // Settings owns the whole window on tablets too: no side bar, no mini player.
             val isSettingsRoute = currentRoute == Screens.Settings.route || currentRoute?.startsWith("settings/") == true
-            val (sideBarCollapsed, onSideBarCollapsedChange) = rememberPreference(SideBarCollapsedKey, defaultValue = false)
+            val (sideBarPrefCollapsed, onSideBarCollapsedChange) = rememberPreference(SideBarCollapsedKey, defaultValue = false)
+            // The rail opens over the page rather than pushing it aside, and closes again on the next page.
+            var railPeek by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(currentRoute, railOnly) { railPeek = false }
+            val sideBarCollapsed = if (railOnly) !railPeek else sideBarPrefCollapsed
             // The artist page is full-bleed: its navigation moves up into a pill and the page keeps the whole width.
             val topNavigation = showRail && currentRoute?.startsWith("artist/{artistId}?thumb=") == true
             var topNavMenuOpen by remember { mutableStateOf(false) }
@@ -502,7 +512,7 @@ internal fun AppRootContent(
                 targetValue = when {
                     topNavigation && !topNavMenuOpen -> 0.dp
                     isSettingsRoute -> 0.dp
-                    sideBarCollapsed && !topNavigation -> SideBarCollapsedWidth + SideBarMargin * 2
+                    (sideBarCollapsed || railOnly) && !topNavigation -> SideBarCollapsedWidth + SideBarMargin * 2
                     else -> SideBarContentInset
                 },
                 animationSpec = spring(0.9f, 400f),
@@ -834,6 +844,7 @@ internal fun AppRootContent(
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
                 LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
+                com.ozyern.exhale.ui.utils.LocalWindowPosture provides windowPosture,
                 LocalAppBackdrop provides appBackdrop,
                 LocalIosBackdrop provides appBackdrop,
                 LocalAppBackdropFrozen provides backdropFrozenProvider,
@@ -913,7 +924,7 @@ internal fun AppRootContent(
                                 chromeVisible = shouldShowTopBar,
                                 showRail = showRail,
                                 startInset = if (showRail) sideBarContentInset +
-                                    (if (sideBarCollapsed) 0.dp else 10.dp) else 0.dp,
+                                    (if (sideBarCollapsed || railOnly) 0.dp else 10.dp) else 0.dp,
                                 hazeState = topBarHazeState,
                                 backdrop = if (topBlurSamplesPage) appBackdrop else null,
                                 cutoutInsets = cutoutInsets,
@@ -1111,8 +1122,11 @@ internal fun AppRootContent(
                                                 pureBlack = pureBlack,
                                                 collapsed = sideBarCollapsed && !topNavigation,
                                                 onToggleCollapsed = {
-                                                    if (topNavigation) topNavMenuOpen = false
-                                                    else onSideBarCollapsedChange(!sideBarCollapsed)
+                                                    when {
+                                                        topNavigation -> topNavMenuOpen = false
+                                                        railOnly -> railPeek = !railPeek
+                                                        else -> onSideBarCollapsedChange(!sideBarCollapsed)
+                                                    }
                                                 },
                                                 onEditClick = { navController.navigate("settings/appearance") },
                                                 puckColorIsDefault = glassConfigState.puckColorIsDefault,

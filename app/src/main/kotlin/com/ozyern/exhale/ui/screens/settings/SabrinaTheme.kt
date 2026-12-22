@@ -88,16 +88,16 @@ data class SabrinaLook(
 val SabrinaLooks: List<SabrinaLook> = listOf(
     SabrinaLook(
         id = "sabrina",
-        name = "Sabrina Carpenter",
-        description = "Her favourite colours: yellow and blue, with Short n' Sweet sky",
+        name = "Sunny Blue",
+        description = "Sunny yellow and a clear blue, under a pale summer sky",
         mark = "♡",
         settings = SabrinaThemeSettings(),
         swatches = listOf(SabrinaPalette.SkyBlue, SabrinaPalette.Blue, SabrinaPalette.Yellow),
     ),
     SabrinaLook(
         id = "short_n_sweet",
-        name = "Short n' Sweet",
-        description = "The cover's pale sky, with a deep blue for the controls",
+        name = "Pale Sky",
+        description = "A pale summer sky, with a deep blue for the controls",
         mark = "☁",
         settings = SabrinaThemeSettings(
             accent = Color(0xFF2F6FB8),
@@ -109,7 +109,7 @@ val SabrinaLooks: List<SabrinaLook> = listOf(
     SabrinaLook(
         id = "espresso",
         name = "Espresso",
-        description = "That's that me espresso: cream, crema and a dark roast",
+        description = "Cream, crema and a dark roast",
         mark = "☕",
         settings = SabrinaThemeSettings(
             accent = Color(0xFF7A4B2A),
@@ -194,13 +194,13 @@ fun SabrinaThemeCard(
 
 private fun Color.luminanceOf(): Float = luminance()
 
-/** The themes section of Theme settings: its title, Doomsday, then a card for each of her looks. */
+/** The themes section of Theme settings: its title, the signature themes, then a card for each of her looks. */
 @Composable
 fun ThemePresetsSection(
     selectedLookId: String?,
     onApply: (SabrinaLook) -> Unit,
-    doomsday: Boolean,
-    onDoomsday: () -> Unit,
+    signature: com.ozyern.exhale.ui.theme.SignatureTheme?,
+    onSignature: (com.ozyern.exhale.ui.theme.SignatureTheme) -> Unit,
     onDefault: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -211,7 +211,7 @@ fun ThemePresetsSection(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        ThemeChoice(doomsday = doomsday, default = !doomsday && selectedLookId == null, onDefault = onDefault, onDoomsday = onDoomsday)
+        ThemeChoice(chosen = signature, default = signature == null && selectedLookId == null, onDefault = onDefault, onSignature = onSignature)
         SabrinaLooks.forEach { look ->
             SabrinaThemeCard(
                 look = look,

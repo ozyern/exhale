@@ -41,6 +41,7 @@ import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.PlaylistEntity
 import com.ozyern.exhale.db.entities.PlaylistSong
 import com.ozyern.exhale.db.entities.PlaylistSongMap
+import com.ozyern.exhale.db.entities.LyricMoment
 import com.ozyern.exhale.db.entities.RecognitionHistory
 import com.ozyern.exhale.db.entities.RelatedSongMap
 import com.ozyern.exhale.db.entities.SearchHistory
@@ -1570,6 +1571,19 @@ interface DatabaseDao {
 
     @Delete
     fun delete(recognitionHistory: RecognitionHistory)
+
+    // Lyric moments
+    @Query("SELECT * FROM lyric_moment ORDER BY createdAt DESC")
+    fun lyricMoments(): Flow<List<LyricMoment>>
+
+    @Insert
+    fun insert(moment: LyricMoment): Long
+
+    @Query("DELETE FROM lyric_moment WHERE id = :id")
+    fun deleteLyricMoment(id: Long)
+
+    @Query("UPDATE lyric_moment SET style = :style WHERE id = :id")
+    fun updateLyricMomentStyle(id: Long, style: String)
 
     @Query("UPDATE song SET totalPlayTime = totalPlayTime + :playTime WHERE id = :songId")
     fun incrementTotalPlayTime(songId: String, playTime: Long)

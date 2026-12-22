@@ -81,6 +81,8 @@ import com.ozyern.exhale.ui.component.LocalMenuState
 import com.ozyern.exhale.ui.component.MenuState
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
+import com.ozyern.exhale.ui.ios.compat.SegmentedButton
+import com.ozyern.exhale.ui.ios.compat.SingleChoiceSegmentedButtonRow
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
@@ -119,6 +121,10 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
     val (shadow, setShadow) = rememberPreference(ShowPlayerThumbnailShadowKey, false)
     val (showUpNext, setShowUpNext) = rememberPreference(ShowUpNextKey, false)
     val (hideVolumeBar, setHideVolumeBar) = rememberPreference(HideVolumeBarKey, false)
+    val (underArtGlow, setUnderArtGlow) = rememberEnumPreference(
+        com.ozyern.exhale.constants.UnderArtGlowKey,
+        com.ozyern.exhale.constants.UnderArtGlow.SOFT,
+    )
 
     val design = when {
         useV2 -> PlayerDesign.STUDIO_V2
@@ -286,6 +292,10 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                     val heroLayout = shown == PlayerDesign.STUDIO || (shown == PlayerDesign.STUDIO_V2 && look == PlayerLook.HERO)
                     if (!heroLayout) {
                         SwitchRow("Artwork shadow", shadow, setShadow)
+                        Divider()
+                    }
+                    if (shown == PlayerDesign.STUDIO_V2) {
+                        GlowRow(underArtGlow, setUnderArtGlow)
                         Divider()
                     }
                     SwitchRow("Show next track", showUpNext, setShowUpNext)
@@ -528,6 +538,40 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
     ) {
         Text(title, style = IosTheme.typography.body, color = IosTheme.colors.label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** How much of the cover's light falls on the player under it. */
+@Composable
+private fun GlowRow(
+    level: com.ozyern.exhale.constants.UnderArtGlow,
+    onChange: (com.ozyern.exhale.constants.UnderArtGlow) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Artwork glow", style = IosTheme.typography.body, color = IosTheme.colors.label, modifier = Modifier.weight(1f))
+        SingleChoiceSegmentedButtonRow(Modifier.width(196.dp)) {
+            com.ozyern.exhale.constants.UnderArtGlow.entries.forEach { option ->
+                SegmentedButton(
+                    selected = level == option,
+                    onClick = { onChange(option) },
+                    label = {
+                        Text(
+                            when (option) {
+                                com.ozyern.exhale.constants.UnderArtGlow.OFF -> "Off"
+                                com.ozyern.exhale.constants.UnderArtGlow.SOFT -> "Soft"
+                                com.ozyern.exhale.constants.UnderArtGlow.VIVID -> "Vivid"
+                            },
+                        )
+                    },
+                )
+            }
+        }
     }
 }
 

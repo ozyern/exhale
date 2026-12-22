@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.Signature
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -261,11 +263,11 @@ internal val List<PaneSection>.listed: List<PaneSection> get() = dropLast(1)
 
 /** Glass over a picture, as thick as the slider under it says. */
 @Composable
-internal fun GlassSample(doomsday: Boolean) {
+internal fun GlassSample(signature: Signature?) {
     val picture = rememberLayerBackdrop()
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp).height(128.dp).clip(RoundedCornerShape(12.dp))) {
         Box(Modifier.fillMaxSize().layerBackdrop(picture)) {
-            if (doomsday) DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.1f) else DefaultGround()
+            if (signature != null) signature.ground(false, Modifier.fillMaxSize(), false, 0.1f) else DefaultGround()
             Text("Exhale", fontSize = 54.sp, lineHeight = 60.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp, color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         Row(
@@ -348,9 +350,9 @@ private fun RendererCard(s: Settings) {
                 color = SettingsStyle.SecondaryLabel,
             )
         }
-        val good = if (LocalSettings.current.doomsday) com.ozyern.exhale.desktop.ui.Doomsday.Emerald else Color(0xFF34C759)
+        val good = LocalSettings.current.signature?.accent ?: Color(0xFF34C759)
         // Nothing of Exhale's runs on the other chip, so its share of that one is none.
-        if (asleep != null) StatusPill("0% dGPU", good, Modifier.padding(end = 6.dp))
+        if (asleep != null) StatusPill("Graphics card asleep", good, Modifier.padding(end = 6.dp))
         StatusPill(if (integrated) "Integrated · $api" else api, good)
     }
 }

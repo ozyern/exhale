@@ -32,7 +32,7 @@ import com.ozyern.exhale.utils.rememberAppIcon
 
 /**
  * The software update page's artwork, edge to edge, recorded into [backdrop] so the cards laid
- * over it can be frosted glass: the picture behind each one really blurred, as ColorOS's update
+ * over it can be frosted glass: the picture behind each one really blurred, as an update
  * and notes pages do it, rather than a dark film that only hides it.
  */
 @Composable

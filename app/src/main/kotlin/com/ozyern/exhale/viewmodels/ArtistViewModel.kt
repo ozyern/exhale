@@ -108,7 +108,7 @@ class ArtistViewModel(
     /**
      * YouTube's artist page carries five top songs; the shelf pages four at a time, so it showed
      * barely more than one page. The section's own "see all" list is read for up to
-     * [MaxTopSongs], as BitChord shows, and the five stay on screen until it arrives.
+     * [MaxTopSongs], and the five stay on screen until it arrives.
      */
     private suspend fun withFullTopSongs(page: ArtistPage): ArtistPage {
         val index = page.sections.indexOfFirst { (it.items.firstOrNull() as? com.music.innertube.models.SongItem)?.album != null }
@@ -155,5 +155,5 @@ class ArtistViewModel(
     }
 }
 
-/** As many top songs as BitChord's artist page shows: five pages of four. */
+/** As many top songs as an artist page shows: five pages of four. */
 private const val MaxTopSongs = 20

@@ -110,30 +110,30 @@ fun exhaleColorScheme(palette: AccentPalette, pureBlack: Boolean): ColorScheme {
     return if (pureBlack) scheme.copy(background = Color.Black, surface = Color.Black) else scheme
 }
 
-/** Doomsday's own colours: emerald on gunmetal and near-black green, whatever the accent is set to. */
-private fun doomsdayScheme(pureBlack: Boolean): ColorScheme {
-    val base = exhaleColorScheme(AccentPalettes.byId("emerald_green"), pureBlack)
-    val ground = if (pureBlack) Color.Black else Doomsday.Canvas
-    return base.copy(
-        primary = Doomsday.Emerald,
-        onPrimary = Doomsday.OnEmerald,
-        primaryContainer = Doomsday.Forest,
-        onPrimaryContainer = Doomsday.Text,
-        secondary = Doomsday.Steel,
-        tertiary = Doomsday.EmeraldDeep,
+/** A signature theme's own colours, whatever the accent is set to. */
+private fun signatureScheme(theme: Signature, pureBlack: Boolean): ColorScheme {
+    val scheme = exhaleColorScheme(AccentPalettes.byId(theme.basePalette), pureBlack)
+    val ground = if (pureBlack) Color.Black else theme.canvas
+    return scheme.copy(
+        primary = theme.accent,
+        onPrimary = theme.onAccent,
+        primaryContainer = theme.container,
+        onPrimaryContainer = theme.text,
+        secondary = theme.metal,
+        tertiary = theme.accentDeep,
         background = ground,
-        onBackground = Doomsday.Text,
+        onBackground = theme.text,
         surface = ground,
-        onSurface = Doomsday.Text,
-        surfaceVariant = Doomsday.GunmetalLight,
-        onSurfaceVariant = Doomsday.TextSecondary,
+        onSurface = theme.text,
+        surfaceVariant = theme.controlLight,
+        onSurfaceVariant = theme.textSecondary,
         surfaceContainerLowest = ground,
-        surfaceContainerLow = Doomsday.Surface,
-        surfaceContainer = Doomsday.Surface,
-        surfaceContainerHigh = Doomsday.SurfaceRaised,
-        surfaceContainerHighest = Doomsday.GunmetalLight,
-        outline = Doomsday.Track,
-        outlineVariant = Doomsday.Track.copy(alpha = 0.6f),
+        surfaceContainerLow = theme.surface,
+        surfaceContainer = theme.surface,
+        surfaceContainerHigh = theme.surfaceRaised,
+        surfaceContainerHighest = theme.controlLight,
+        outline = theme.track,
+        outlineVariant = theme.track.copy(alpha = 0.6f),
     )
 }
 
@@ -231,9 +231,9 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         AccentPalettes.byId(settings.accent)
     }
     val target = remember(palette, settings.pureBlack, settings.theme) {
-        if (settings.doomsday) return@remember doomsdayScheme(settings.pureBlack)
+        settings.signature?.let { return@remember signatureScheme(it, settings.pureBlack) }
         val scheme = exhaleColorScheme(palette, settings.pureBlack)
-        // Left on the default accent, the app wears the Music app's own: macOS 27's system blue for what's
+        // Left on the default accent, the app wears its own system blue for what's
         // playing, links and active controls. A chosen accent, or colour from artwork, still wins.
         if (palette.id == "default" && !(settings.dynamicTheme && artworkSeed != null)) {
             scheme.copy(primary = AppleColors.Accent, onPrimary = Color.White)
@@ -242,7 +242,7 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         }
     }
     val scheme = animate(target)
-    SideEffect { glassFilm = if (settings.doomsday) Doomsday.Gunmetal.copy(alpha = 0.08f) else null }
+    SideEffect { glassFilm = settings.signature?.film }
     val typography = remember { exhaleTypography(Inter) }
     val density = LocalDensity.current
 

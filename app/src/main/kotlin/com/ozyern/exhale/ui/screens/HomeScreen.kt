@@ -459,12 +459,9 @@ fun HomeScreen(
                         .background(pageBackground)
                 )
                 HomeImageBackground(contentLoaded = homePage != null)
-                val doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current
-                if (doomsday && !hasCustomHomeBackground()) {
-                    com.ozyern.exhale.ui.component.DoomsdayBackdrop(
-                        pureBlack = pageBackground == androidx.compose.ui.graphics.Color.Black,
-                        modifier = Modifier.matchParentSize(),
-                    )
+                val signature = com.ozyern.exhale.ui.theme.LocalSignature.current
+                if (signature != null && !hasCustomHomeBackground()) {
+                    signature.ground(pageBackground == androidx.compose.ui.graphics.Color.Black, Modifier.matchParentSize(), 1f)
                 } else if (!hasCustomHomeBackground()) {
                     // What's playing, moving slowly behind the feed (Exhale master's live background).
                     HomeAmbientArtwork(

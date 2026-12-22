@@ -1,6 +1,7 @@
 package com.ozyern.exhale.lyrics
 
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class LyricsUtilsTest {
@@ -34,5 +35,27 @@ class LyricsUtilsTest {
             listOf(WordTimestamp("Hello", startTime = 1.0, endTime = 2.0)),
             result.single().words,
         )
+    }
+
+    @Test
+    fun hindiConsonantsKeepTheirOwnVowel() = runBlocking {
+        assertEquals("na cha vyom bhoomirn tejo na vaayu:", LyricsUtils.romanizeHindi("न च व्योम भूमिर्न तेजो न वायु:"))
+        assertEquals("shivoham shivoham", LyricsUtils.romanizeHindi("शिवोऽहम् शिवोऽहम्"))
+        assertEquals("raam", LyricsUtils.romanizeHindi("राम"))
+        assertEquals("kamal", LyricsUtils.romanizeHindi("कमल"))
+        assertEquals("main teraa hoon", LyricsUtils.romanizeHindi("मैं तेरा हूँ"))
+    }
+
+    @Test
+    fun hindiClustersAndNuktaReadAsOneSound() = runBlocking {
+        assertEquals("kshamaa", LyricsUtils.romanizeHindi("क्षमा"))
+        assertEquals("gyaan", LyricsUtils.romanizeHindi("ज्ञान"))
+        assertEquals("zindagee", LyricsUtils.romanizeHindi("ज़िंदगी"))
+    }
+
+    @Test
+    fun punjabiConsonantsKeepTheirOwnVowelAndAddakDoubles() = runBlocking {
+        assertEquals("sat sree akaal", LyricsUtils.romanizePunjabi("ਸਤ ਸ੍ਰੀ ਅਕਾਲ"))
+        assertEquals("pakkaa", LyricsUtils.romanizePunjabi("ਪੱਕਾ"))
     }
 }

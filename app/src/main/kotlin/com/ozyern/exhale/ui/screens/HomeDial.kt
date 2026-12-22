@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.utils.bleedStart
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +108,8 @@ internal fun LazyListScope.homeDial(
     item(key = "home_dial", contentType = "home_dial") {
         val pages = entries.chunked(DialPageSize)
         val pager = rememberPagerState { pages.size }
-        BoxWithConstraints(Modifier.fillMaxWidth().animateItem()) {
+        // Runs under the side bar's glass like the other shelves, its first tiles padded back in line.
+        BoxWithConstraints(Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset)) {
             val tile = (maxWidth - deps.sideInset - AppPage.Gutter * 2 - DialGap * (DialColumns - 1)) / DialColumns
             // A lone short page is as tall as its rows; paged ones share the full height.
             val rows = if (pages.size > 1) DialRows else (entries.size + DialColumns - 1) / DialColumns
@@ -119,8 +121,11 @@ internal fun LazyListScope.homeDial(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier.height(tile * rows + DialGap * (rows - 1)),
                 ) { page ->
+                    // When the entries shrink (two pages to one), the pager can still compose the old
+                    // last page for a frame before it reads the new count: that page is simply gone.
+                    val items = pages.getOrNull(page) ?: return@HorizontalPager
                     Column(verticalArrangement = Arrangement.spacedBy(DialGap)) {
-                        pages[page].chunked(DialColumns).forEach { row ->
+                        items.chunked(DialColumns).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(DialGap)) {
                                 row.forEach { entry -> DialTile(entry, deps, tile) }
                             }

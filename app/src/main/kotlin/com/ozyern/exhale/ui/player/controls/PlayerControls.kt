@@ -738,7 +738,7 @@ private fun TransportGlyph(
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = (if (com.ozyern.exhale.ui.theme.LocalDoomsday.current) com.ozyern.exhale.ui.theme.Doomsday.Emerald else Color.White)
+                    tint = (com.ozyern.exhale.ui.theme.LocalSignature.current?.accent ?: Color.White)
                         .copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,

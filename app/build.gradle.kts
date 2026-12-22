@@ -335,6 +335,8 @@ dependencies {
     implementation(libs.androidx.adaptive)
     implementation(libs.androidx.adaptive.layout)
     implementation(libs.androidx.adaptive.navigation)
+    implementation(libs.androidx.window)
+    implementation(libs.androidx.window.core)
     implementation(libs.palette)
     implementation(libs.materialKolor)
 

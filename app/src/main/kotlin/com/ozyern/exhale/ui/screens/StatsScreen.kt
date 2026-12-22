@@ -6,8 +6,7 @@
 package com.ozyern.exhale.ui.screens
 
 import com.ozyern.exhale.ui.component.dissolveUnderTopBar
-import com.ozyern.exhale.ui.theme.LocalDoomsday
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.component.sf
 import dev.chrisbanes.haze.hazeSource
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -199,7 +198,7 @@ fun StatsScreen(
             emptyList()
         }
 
-    val tint = if (LocalDoomsday.current) AppTheme.colorScheme.background else AppleTokens.BgElevated
+    val tint = if (com.ozyern.exhale.ui.theme.LocalSignature.current != null) AppTheme.colorScheme.background else AppleTokens.BgElevated
     val onTint = AppleTokens.onColor(tint)
     val heroSource = rememberHeroSource(staticArt = null)
     val heroBackdrop = rememberLayerBackdrop()
@@ -221,7 +220,7 @@ fun StatsScreen(
         val hazeState = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
 
         Box(modifier = Modifier.fillMaxSize()) {
-            DoomsdayGround(tint)
+            SignatureGround(tint)
             LazyColumn(
                 overscrollEffect = heroZoom.listOverscroll(),
                 modifier = Modifier.dissolveUnderTopBar().hazeSource(hazeState).heroPullZoom(heroZoom),

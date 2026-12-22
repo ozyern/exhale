@@ -192,7 +192,7 @@ private object HallPicture {
 private val DriftTime = mutableFloatStateOf(0f)
 
 @Composable
-private fun driftClock(running: Boolean): FloatState {
+internal fun driftClock(running: Boolean): FloatState {
     val focused by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused)
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect

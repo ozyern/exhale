@@ -124,6 +124,15 @@ enum class PlayerLook {
 }
 
 val PlayerLookKey = stringPreferencesKey("playerLook")
+
+/** How much light the cover casts into the player under it, on the Studio v2 player. */
+enum class UnderArtGlow {
+    OFF,
+    SOFT,
+    VIVID,
+}
+
+val UnderArtGlowKey = stringPreferencesKey("underArtGlow")
 /** Studio v2 opens full bleed until someone picks square artwork. */
 val DefaultPlayerLook = PlayerLook.HERO
 val ShowUpNextKey = booleanPreferencesKey("showUpNext")
@@ -322,6 +331,8 @@ val ShuffleModeKey = booleanPreferencesKey("shuffleMode")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
+/** EQ pre-amp headroom and the true-peak limiter on the output; Bit Perfect skips them regardless. */
+val PeakProtectionKey = booleanPreferencesKey("peakProtection")
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
 /** What a song tapped in search queues after it: its mix, or the rest of the results. */
 val SearchQueueModeKey = stringPreferencesKey("searchQueueMode")

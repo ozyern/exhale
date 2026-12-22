@@ -18,25 +18,24 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.theme.Doomsday
-import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.theme.LocalSignature
 
 /**
  * A settings icon in the colours of the theme.
  *
- * The icons follow ColorOS: solid shapes on a 24 unit grid, details cut out of them, and a second part in
+ * The icons are solid shapes on a 24 unit grid, details cut out of them, and a second part in
  * a quieter shade of the same colour. Each drawable holds only the two shapes, the main one in pure red and
  * the quiet one in pure blue, and the colours are put in here, so a theme never needs its own drawings.
  */
 @Composable
 fun settingsGlyph(@DrawableRes id: Int): Painter {
     val drawing = painterResource(id)
-    val doomsday = LocalDoomsday.current
+    val theme = LocalSignature.current
     val plate = IosTheme.colors.secondarySystemGroupedBackground
-    return remember(drawing, id, doomsday, plate) {
+    return remember(drawing, id, theme, plate) {
         when {
-            id in Artwork -> if (doomsday) FilteredPainter(drawing, ArtworkInSteel) else drawing
-            doomsday -> FilteredPainter(drawing, duotone(Platinum, Doomsday.EmeraldDeep))
+            id in Artwork -> if (theme != null) FilteredPainter(drawing, ColorFilter.colorMatrix(theme.artworkTone)) else drawing
+            theme != null -> FilteredPainter(drawing, duotone(theme.glyphLight, theme.accentDeep))
             else -> {
                 val hue = (GlyphHues[id] ?: Hue.Blue).color
                 FilteredPainter(drawing, duotone(hue, lerp(plate, hue, 0.6f)))
@@ -53,8 +52,6 @@ private enum class Hue(val color: Color) {
     Red(Color(0xFFEB493D)),
     Gray(Color(0xFFA8A8A8)),
 }
-
-private val Platinum = Color(0xFFE6ECE9)
 
 /** Root icons that come with colours of their own rather than as two plain shapes. */
 private val Artwork = setOf(
@@ -127,18 +124,6 @@ private fun duotone(main: Color, quiet: Color) = ColorFilter.colorMatrix(
             main.red, 0f, quiet.red, 0f, 0f,
             main.green, 0f, quiet.green, 0f, 0f,
             main.blue, 0f, quiet.blue, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
-
-/** Their reds and blues carry the light, so those two become the brightness of the steel. */
-private val ArtworkInSteel = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.90f, 0f, 0.90f, 0f, 0f,
-            0.93f, 0f, 0.93f, 0f, 0f,
-            0.91f, 0f, 0.91f, 0f, 0f,
             0f, 0f, 0f, 1f, 0f,
         ),
     ),

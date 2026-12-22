@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.library.apple
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.component.sf
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -129,7 +129,7 @@ import kotlinx.coroutines.withContext
  * The reference design's Library destinations, plus the app's Local, Liked, Cached, Most Played,
  * Uploaded, and History lists, which can be added to the same list via Edit.
  */
-enum class AppleLibraryDestination { Playlists, Artists, Albums, Songs, Local, Downloaded, Liked, Podcasts, Cached, Top, Uploaded, History, Flac }
+enum class AppleLibraryDestination { Playlists, Artists, Albums, Songs, Local, Downloaded, Liked, Podcasts, Cached, Top, Uploaded, History, Moments, Flac }
 
 /**
  * Library home with pinned items, category links, and recently added content.
@@ -167,7 +167,7 @@ fun AppleLibraryScreen(
     val libraryListState = androidx.compose.foundation.lazy.rememberLazyListState()
     com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { libraryListState.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize().background(colors.systemBackground)) {
-    DoomsdayGround(colors.systemBackground)
+    SignatureGround(colors.systemBackground)
     LazyColumn(
         state = libraryListState,
         modifier = Modifier.fillMaxSize(),
@@ -245,6 +245,7 @@ private val Rows = listOf(
     CategoryRowSpec(AppleLibraryDestination.Top, R.string.my_top, sf("SFChartBar")),
     CategoryRowSpec(AppleLibraryDestination.Uploaded, R.string.uploaded_playlist, sf("SFIcloudAndArrowUp")),
     CategoryRowSpec(AppleLibraryDestination.History, R.string.history, sf("SFClock")),
+    CategoryRowSpec(AppleLibraryDestination.Moments, R.string.lyric_moments, sf("bookmark")),
 )
 
 /** SF Pro at an explicit size — never the theme's font pick. */

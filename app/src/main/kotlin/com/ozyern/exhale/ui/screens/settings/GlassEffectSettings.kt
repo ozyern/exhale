@@ -1184,7 +1184,7 @@ private fun Modifier.bleedHorizontally(amount: Dp) = this.layout { measurable, c
 }
 
 /**
- * Settings › Liquid glass's main control, as DrizL Music and iOS present it: one slider from Clear
+ * Settings › Liquid glass's main control: one slider from Clear
  * (sharp, refractive, brightly rimmed) to Tinted (frosted and darker, for contrast), moving every
  * glass surface along [com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.intensity].
  */

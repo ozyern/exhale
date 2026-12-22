@@ -208,7 +208,7 @@ $common = @(
     "/win32icon:$desktop\icons\exhale.ico",
     "/win32manifest:$desktop\installer\app.manifest",
     "/resource:$desktop\app\src\main\resources\exhale.png,exhale.png",
-    "/resource:$desktop\installer\doomsday_hall.jpg,doomsday_hall.jpg",
+    "/resource:$desktop\installer\fruitcake_room.jpg,fruitcake_room.jpg",
     "/resource:$desktop\app\src\main\resources\font\linotte.ttf,linotte.ttf"
 )
 $sources = @("$desktop\installer\ExhaleSetup.cs", "$out\Version.cs")

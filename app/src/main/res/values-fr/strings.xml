@@ -330,7 +330,7 @@
     <string name="playlist_created">Playlist créée</string>
     <string name="playlist_creation_failed">Impossible de créer la playlist. Réessayez.</string>
     <string name="player_theme_colour_mesh">Filet de couleurs</string>
-    <string name="lyrics_animation_karaoke_apple">Karaoke (Apple)</string>
+    <string name="lyrics_animation_karaoke_apple">Karaoke (lueur)</string>
     <string name="karaoke_vocal_reduction">Réduction vocale</string>
     <string name="playlist_created_sync_failed">Playlist créée, mais la synchronisation avec YouTube Music a échoué</string>
 

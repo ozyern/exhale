@@ -5,8 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.search
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
-import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.component.SignatureGround
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
 import com.ozyern.exhale.db.entities.Song
@@ -262,7 +261,7 @@ fun OnlineSearchResult(
     // or one Doomsday's ground hides altogether, would ask for black type on a dark page.
     val heroTint = rememberHeroTint(heroUrl)
     val pageColor = rememberAppBackgroundColor(AppTheme.colorScheme.background)
-    val tint = if (hasCustomHomeBackground() || LocalDoomsday.current || heroUrl == null) pageColor else shadedHero(heroTint, pageColor)
+    val tint = if (hasCustomHomeBackground() || (com.ozyern.exhale.ui.theme.LocalSignature.current != null) || heroUrl == null) pageColor else shadedHero(heroTint, pageColor)
 
     // The suggestions/"hint" overlay below (shown while re-typing on this results
     // page) tints from the app's home background image, not this page's own
@@ -285,8 +284,8 @@ fun OnlineSearchResult(
             HomeImageBackground(withGradient = true)
         } else {
             // Blurred hero artwork background with smooth unified tone, or Doomsday's own ground
-            if (LocalDoomsday.current) {
-                DoomsdayGround(AppTheme.colorScheme.background)
+            if ((com.ozyern.exhale.ui.theme.LocalSignature.current != null)) {
+                SignatureGround(AppTheme.colorScheme.background)
             } else if (heroUrl != null) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
@@ -307,7 +306,7 @@ fun OnlineSearchResult(
                 )
             }
             // Smooth uniform dark overlay for clean contrast across entire screen
-            if (!LocalDoomsday.current) Box(
+            if (!(com.ozyern.exhale.ui.theme.LocalSignature.current != null)) Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = HeroShade))

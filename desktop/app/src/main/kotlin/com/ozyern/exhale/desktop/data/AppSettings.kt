@@ -23,7 +23,7 @@ data class AccentPalette(
 
 /** The Android app's palette picker, same ids, names and seeds. */
 object AccentPalettes {
-    val Sabrina = AccentPalette("sabrina", "Sabrina", Color(0xFFF08DAE), Color(0xFFE7C08A), Color(0xFFB6A4E4), Color(0xFF7A4E45))
+    val Sabrina = AccentPalette("sabrina", "Blush & Honey", Color(0xFFF08DAE), Color(0xFFE7C08A), Color(0xFFB6A4E4), Color(0xFF7A4E45))
 
     val all: List<AccentPalette> = listOf(
         Triple("default", "Default", 0xFFED5564), Triple("ocean_blue", "Ocean Blue", 0xFF4A90D9),
@@ -87,7 +87,7 @@ object EqualizerPresets {
 /** Every setting, immutable. Changed only through [AppSettings.update]. */
 data class Settings(
     // Appearance
-    /** [ThemeDefault] or [ThemeDoomsday]. */
+    /** [ThemeDefault], [ThemeDoomsday] or [ThemeFruitcake]. */
     val theme: String = ThemeDefault,
     val accent: String = "default",
     val dynamicTheme: Boolean = false,
@@ -134,6 +134,12 @@ data class Settings(
     val stageIcons: Boolean = true,
     val stageCalm: Boolean = false,
     val stageFullscreen: Boolean = false,
+    /** The stage's look: TUNNEL, the words flying at you, or one of the styles in StageStyles.kt. */
+    val stageStyle: String = "TUNNEL",
+    /** That look's atmosphere, 0 to 1 each: how strong its light is, how far the light spreads, how much it moves. */
+    val stageIntensity: Float = 0.7f,
+    val stageGlow: Float = 0.6f,
+    val stageMotion: Float = 0.6f,
     /** Positive shows lyrics earlier, negative later — for lyrics that run behind or ahead of the audio. */
     val lyricsOffsetMs: Int = 0,
     val lyricsProviderOrder: List<String> = com.ozyern.exhale.desktop.lyrics.LyricsRepository.defaultOrder,
@@ -236,10 +242,12 @@ data class Settings(
 
 const val ThemeDefault = "default"
 const val ThemeDoomsday = "doomsday"
+const val ThemeFruitcake = "fruitcake"
 
 /** A seasonal theme saved by an older build becomes the theme that took its place. */
 private fun themeFrom(saved: String): String = when (saved.lowercase()) {
     ThemeDoomsday, "christmas", "xmas" -> ThemeDoomsday
+    ThemeFruitcake -> ThemeFruitcake
     else -> ThemeDefault
 }
 
@@ -295,6 +303,10 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "stage_icons" to stageIcons.toString(),
     "stage_calm" to stageCalm.toString(),
     "stage_fullscreen" to stageFullscreen.toString(),
+    "stage_style" to stageStyle,
+    "stage_intensity" to stageIntensity.toString(),
+    "stage_glow" to stageGlow.toString(),
+    "stage_motion" to stageMotion.toString(),
     "lyrics_offset_ms" to lyricsOffsetMs.toString(),
     "lyrics_provider_order" to lyricsProviderOrder.joinToString(","),
     "lyrics_disabled" to lyricsDisabled.joinToString(","),
@@ -425,6 +437,10 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         stageIcons = b("stage_icons", d.stageIcons),
         stageCalm = b("stage_calm", d.stageCalm),
         stageFullscreen = b("stage_fullscreen", d.stageFullscreen),
+        stageStyle = s("stage_style", d.stageStyle),
+        stageIntensity = f("stage_intensity", d.stageIntensity).coerceIn(0f, 1f),
+        stageGlow = f("stage_glow", d.stageGlow).coerceIn(0f, 1f),
+        stageMotion = f("stage_motion", d.stageMotion).coerceIn(0f, 1f),
         lyricsOffsetMs = i("lyrics_offset_ms", d.lyricsOffsetMs).coerceIn(-3_000, 3_000),
         // Saved before Windows shared the Android app's lyrics engine: old source names become its ids.
         lyricsProviderOrder = withNewSources(

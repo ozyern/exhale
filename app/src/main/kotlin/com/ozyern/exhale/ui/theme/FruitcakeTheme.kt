@@ -1,0 +1,94 @@
+/*
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
+ */
+
+package com.ozyern.exhale.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
+import com.ozyern.exhale.ui.component.FruitcakeBackdrop
+import com.ozyern.exhale.ui.component.GlassMetal
+
+/**
+ * Fruitcake: spiced cranberry, roasted pecan and a warm holiday flash. Cranberry marks what is
+ * active, pecan and champagne carry the light, and candied citron turns up only as a glint.
+ */
+object Fruitcake {
+    /** Stored in [com.ozyern.exhale.constants.AppThemeKey]. */
+    const val Id = "fruitcake"
+
+    /** The accent on a dark page: buttons, the selected tab, the seek bar's fill. */
+    val Cranberry = Color(0xFFE85464)
+    val CranberryCore = Color(0xFFC92838)
+    val CranberryDeep = Color(0xFF4A1219)
+
+    val Pecan = Color(0xFFD68C45)
+    val Flash = Color(0xFFF7DFC2)
+    val Citron = Color(0xFF4BA670)
+    val CitronDeep = Color(0xFF2D7A4E)
+    /** The cold note in the glass's lit edge, a breath of frost against all the warmth. */
+    val Frost = Color(0xFFE8EEF6)
+
+    val Canvas = Color(0xFF14080A)
+    val CanvasRaised = Color(0xFF1F0C0F)
+    val CanvasFoot = Color(0xFF0A0405)
+    val Surface = Color(0xFF1F0C0F)
+    val SurfaceRaised = Color(0xFF2A1216)
+
+    val Cocoa = Color(0xFF24100F)
+    val CocoaLight = Color(0xFF341A1A)
+    /** Toasted pecan taken down to a quiet metal for fills and separators. */
+    val Spice = Color(0xFFB08F74)
+    val Track = Color(0xFF3D2226)
+
+    val Text = Color(0xFFF8EEE6)
+    val TextSecondary = Color(0xFFB9A096)
+    /** On a cranberry fill, where white falls short of a readable contrast. */
+    val OnCranberry = Color(0xFF1C0508)
+
+    /** A cranberry-cocoa film, cream on the lit edge, pecan gold where the light comes back. */
+    val Glass = GlassMetal(
+        film = Color(0xFF2A1013),
+        lit = Color(0xFFFCEEE0),
+        shade = Color(0xFFF2C79A),
+        filmAlpha = 0.10f,
+        taper = 3f,
+        glint = 1.15f,
+        vibrancy = 0.8f,
+    )
+}
+
+val FruitcakeSignature = SignatureTheme(
+    id = Fruitcake.Id,
+    accent = Fruitcake.Cranberry,
+    accentDeep = Fruitcake.CranberryCore,
+    onAccent = Fruitcake.OnCranberry,
+    container = Fruitcake.CranberryDeep,
+    text = Fruitcake.Text,
+    textSecondary = Fruitcake.TextSecondary,
+    metal = Fruitcake.Spice,
+    track = Fruitcake.Track,
+    control = Fruitcake.Cocoa,
+    controlLight = Fruitcake.CocoaLight,
+    canvas = Fruitcake.Canvas,
+    surface = Fruitcake.Surface,
+    surfaceRaised = Fruitcake.SurfaceRaised,
+    glass = Fruitcake.Glass,
+    plate = Color(0xFF241014).copy(alpha = 0.72f),
+    oledPlate = Color(0xFF120709),
+    rimLit = Fruitcake.Flash,
+    rimReturn = Fruitcake.Pecan,
+    glyphLight = Fruitcake.Flash,
+    // The artwork's light, cast in champagne instead of its own colours.
+    artworkTone = ColorMatrix(
+        floatArrayOf(
+            0.97f, 0f, 0.97f, 0f, 0f,
+            0.87f, 0f, 0.87f, 0f, 0f,
+            0.76f, 0f, 0.76f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+    avatarGround = listOf(Color(0xFF9A4A52), Color(0xFF2A1013)),
+    ground = { pureBlack, modifier, dim -> FruitcakeBackdrop(pureBlack = pureBlack, modifier = modifier, dim = dim) },
+)

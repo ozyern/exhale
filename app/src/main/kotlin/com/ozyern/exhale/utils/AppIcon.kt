@@ -35,6 +35,7 @@ enum class AppIcon(
         aboutCardRes = R.drawable.exhale_about_card_doomsday,
         updateArtRes = R.drawable.exhale_update_bg_doomsday,
     ),
+    FRUITCAKE("fruitcake", ".LauncherFruitcake", R.drawable.ic_launcher_fruitcake_preview, R.string.theme_fruitcake),
     GTAVI(
         "gtavi", ".LauncherGtavi", R.drawable.ic_launcher_gtavi_preview, R.string.app_icon_gtavi,
         aboutCardRes = R.drawable.exhale_about_card_gtavi,

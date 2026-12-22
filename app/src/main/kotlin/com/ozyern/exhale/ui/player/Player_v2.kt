@@ -58,6 +58,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -342,7 +346,8 @@ private fun PlayerV2Content(
     val hasLyricsAiKey = if (lyricsAiProvider == "DeepL") lyricsDeeplKey.isNotBlank() else lyricsOpenRouterKey.isNotBlank()
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val paneState: androidx.compose.runtime.MutableState<PlayerInternalState> =
-        auxiliaryPageState ?: remember { mutableStateOf(PlayerInternalState.COVER) }
+        // Saved, so lyrics or the queue stay open through a rotation, a fold or the rail appearing.
+        auxiliaryPageState ?: androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayerInternalState.COVER) }
     var playerState by paneState
     // Mounted from the classic player the page has no inner transition to play (it starts on the
     // page), so lift its list in the way V2's own page change does.
@@ -744,9 +749,15 @@ private fun PlayerV2Content(
     val (compactPlayerInTabView) = rememberPreference(CompactPlayerInTabViewKey, false)
     // Low-power setting: the cover holds still rather than drifting under the glass every frame.
     val coverMotionReduced by rememberPreference(com.ozyern.exhale.constants.ReduceDynamicBlurKey, false)
+    // A foldable half open on the table has a landscape window, but its bottom half lies flat: the
+    // cover goes on the standing half and the controls on the flat one, stacked as on a phone. A
+    // preview with a forced orientation is drawn on no real fold.
+    val windowPosture = com.ozyern.exhale.ui.utils.LocalWindowPosture.current
+    val tabletop = windowPosture.tabletop && forcedOrientation == null
     val isWidePlayerLayout =
         diyOrientation == DiyOrientation.LANDSCAPE &&
-            !(LocalTabView.current && compactPlayerInTabView)
+            !(LocalTabView.current && compactPlayerInTabView) &&
+            !tabletop
     // The wide layout has room for the controls beside the pane, so lyrics and the queue never hide them.
     val controlsShown = controlsVisible || isWidePlayerLayout
 
@@ -836,9 +847,24 @@ private fun PlayerV2Content(
         label = "pageHeaderShown",
     )
 
+    // The light under the cover (NowPlayingBackground) needs to know where the cover is and which of
+    // its edges faces the controls. Reported in this box's pixels, which are the background's too.
+    val playerRoot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    // The design previews run this player too, at a thumbnail's size: only the real one reports.
+    androidx.compose.runtime.SideEffect { if (!isPreviewOnly) UnderArtStage.sideBySide = isWidePlayerLayout }
+    androidx.compose.runtime.DisposableEffect(isPreviewOnly) {
+        if (!isPreviewOnly) UnderArtStage.pageProgress = { pageProgress.value }
+        onDispose {
+            if (!isPreviewOnly) {
+                UnderArtStage.cover = androidx.compose.ui.geometry.Rect.Zero
+                UnderArtStage.pageProgress = { 0f }
+            }
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onPlaced { playerRoot[0] = it }
             // The background stays the artwork's own; lyrics and the queue only darken it a little.
             .drawBehind { drawRect(Color.Black, alpha = PageMorph.SCRIM_MAX * pageProgress.value) }
             .pointerInput(Unit) {
@@ -1115,6 +1141,7 @@ private fun PlayerV2Content(
             overlayHandle = isHeroLook && !videoActive,
             bleedPane = isHeroLook && !videoActive,
             fillPane = isWidePlayerLayout && playerState == PlayerInternalState.QUEUE,
+            hinge = windowPosture.hinge.takeIf { forcedOrientation == null && (tabletop || windowPosture.book) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = if (isHeroLook && !videoActive) 0.dp else systemBarsTopPadding)
@@ -1135,15 +1162,17 @@ private fun PlayerV2Content(
             // Kept through the page change (fading on its progress) rather than cut on the tap.
             val showVideoSwitch = canWatchVideo && videoSwitchEnabled &&
                 (playerState == PlayerInternalState.COVER || !onPage)
+            val windowWidth = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
                         // White words over the cover's top edge: shaded just enough for a bright one.
+                        // Wide, the strip only spans the artwork, but the shade still runs the whole top.
                         if (isHeroLook && !videoActive) Modifier.drawBehind {
                             val depth = size.height + 40.dp.toPx()
                             PlayerMorph.heroShadeDepth = depth
-                            heroTopShade(top = 0f, depth = depth, strength = PageMorph.playerChrome(pageProgress.value))
+                            heroTopShade(top = 0f, depth = depth, strength = PageMorph.playerChrome(pageProgress.value), width = maxOf(size.width, windowWidth))
                         } else Modifier,
                     )
                     .padding(top = if (isHeroLook && !videoActive) systemBarsTopPadding + 16.dp else 16.dp, bottom = 8.dp),
@@ -1528,6 +1557,7 @@ private fun PlayerV2Content(
                                 })
                                     .onGloballyPositioned { coordinates ->
                                         anchors.boundsOf(coordinates)?.let { anchors.cover = it }
+                                        if (!isPreviewOnly) reportUnderArtCover(playerRoot[0], coordinates)
                                     }
                                     // Where a dock-to-player flight lands while the player page is up.
                                     .then(
@@ -2960,6 +2990,22 @@ internal fun V2TabGlyph(active: Boolean, tint: Color, chrome: Modifier = Modifie
     }
 }
 
+/**
+ * Hands the cover's bounds to [UnderArtStage], in the player root's pixels. Written only when they
+ * really move, so the light under the cover redraws on a rotation or a fold, not on every pass.
+ */
+private fun reportUnderArtCover(
+    root: androidx.compose.ui.layout.LayoutCoordinates?,
+    cover: androidx.compose.ui.layout.LayoutCoordinates,
+) {
+    if (root == null || !root.isAttached || !cover.isAttached) return
+    val bounds = runCatching { root.localBoundingBoxOf(cover, clipBounds = false) }.getOrNull() ?: return
+    val known = UnderArtStage.cover
+    val moved = kotlin.math.abs(known.left - bounds.left) > 1f || kotlin.math.abs(known.top - bounds.top) > 1f ||
+        kotlin.math.abs(known.right - bounds.right) > 1f || kotlin.math.abs(known.bottom - bounds.bottom) > 1f
+    if (moved) UnderArtStage.cover = bounds
+}
+
 /** Height the wide control stack is laid out for; shorter screens scale it down to fit. */
 private val WideControlsDesignHeight = 380.dp
 
@@ -2996,77 +3042,114 @@ private fun PlayerV2Frame(
     bleedPane: Boolean = false,
     /** Lyrics and the queue are text, so they use the whole half instead of a cover-sized square. */
     fillPane: Boolean = false,
+    /**
+     * A foldable's fold, in window pixels, when it is bent or has a gap. Upright (a book) on the wide
+     * layout, the pane ends at it and the controls start past it; across (on a table), the pane
+     * takes the standing half and the controls the flat one. Nothing is laid across the fold.
+     */
+    hinge: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val widePane = if (bleedPane || fillPane) Modifier.fillMaxSize() else Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
-    BoxWithConstraints(modifier = modifier) {
-    val controlsWidth = (maxWidth * 0.49f).coerceAtMost(417.dp)
+    // Where this frame sits in the window, so the fold can be measured in its own pixels. Written
+    // only when it moves, which is a rotation, a fold or the insets changing.
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier = modifier.then(
+            if (hinge != null) Modifier.onGloballyPositioned {
+                val at = it.positionInWindow()
+                if (at != origin) origin = at
+            } else Modifier,
+        ),
+    ) {
+    val local = hinge?.takeIf { origin.isSpecified }?.translate(-origin)
+    val frameWidth = constraints.maxWidth.toFloat()
+    val frameHeight = constraints.maxHeight.toFloat()
+    // Only a fold that actually crosses this frame changes the arrangement.
+    val bookFold = local?.takeIf { isWide && it.height >= it.width && it.left > 0f && it.right < frameWidth }
+    val tableFold = local?.takeIf { !isWide && it.width > it.height && it.top > 0f && it.bottom < frameHeight }
+    val controlsWidth = if (bookFold != null) {
+        with(density) { (frameWidth - bookFold.right).toDp() } - 21.dp
+    } else {
+        (maxWidth * 0.49f).coerceAtMost(417.dp)
+    }
+    // Beside a book fold the pane ends at the fold: the artwork never runs into the crease.
+    val paneSlot: Modifier = if (bookFold != null) {
+        Modifier.width(with(density) { bookFold.left.toDp() }).fillMaxHeight()
+    } else {
+        Modifier.fillMaxHeight()
+    }
+    val gap = if (bookFold != null) with(density) { bookFold.width.toDp() } else 13.dp
+    val wideRow: @Composable (Modifier) -> Unit = { rowModifier ->
+        // Right-align artwork beside controls, which are capped at 417dp.
+        Row(
+            modifier = rowModifier.padding(end = 21.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            Box(
+                modifier = (if (bookFold != null) paneSlot else Modifier.weight(1f).then(paneSlot)),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                pane(widePane)
+            }
+            Column(
+                modifier = Modifier.width(controlsWidth).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
+                    this@Column.controls()
+                }
+            }
+        }
+    }
+    // On the table: the pane down to the fold, the controls fitted into the flat half below it.
+    val stacked: @Composable ColumnScope.() -> Unit = {
+        if (tableFold != null) {
+            val above = with(density) { tableFold.top.toDp() }
+            val below = with(density) { (frameHeight - tableFold.bottom).toDp() }
+            pane(Modifier.fillMaxWidth().height(above))
+            Spacer(Modifier.height(with(density) { tableFold.height.toDp() }))
+            Column(
+                modifier = Modifier.fillMaxWidth().height(below),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                com.ozyern.exhale.ui.utils.ProvideFittedDensity(below - 16.dp, WideControlsDesignHeight) {
+                    this@Column.controls()
+                }
+            }
+        } else {
+            pane(Modifier.weight(1f))
+            controls()
+        }
+    }
     if (overlayHandle) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (isWide) {
-                // Right-align artwork beside controls, which are capped at 417dp.
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(end = 21.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(13.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        pane(widePane)
-                    }
-                    Column(
-                        modifier = Modifier.width(controlsWidth).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
-                            this@Column.controls()
-                        }
-                    }
-                }
+                wideRow(Modifier.fillMaxSize())
             } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    pane(Modifier.weight(1f))
-                    controls()
-                }
+                Column(modifier = Modifier.fillMaxSize(), content = stacked)
             }
-            Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), content = handle)
+            // Wide, the strip belongs to the artwork's half: centred on the whole screen, the
+            // "Playing from" line landed on the title in the controls column.
+            Column(
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .then(if (isWide) Modifier.padding(end = controlsWidth + 34.dp) else Modifier),
+                content = handle,
+            )
         }
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             handle()
             if (isWide) {
-                // Right-align artwork beside controls, which are capped at 417dp.
-                Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(end = 21.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(13.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        pane(widePane)
-                    }
-                    Column(
-                        modifier = Modifier.width(controlsWidth).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
-                            this@Column.controls()
-                        }
-                    }
-                }
+                wideRow(Modifier.weight(1f).fillMaxWidth())
             } else {
-                pane(Modifier.weight(1f))
-                controls()
+                stacked()
             }
         }
     }
-}
-
+    }
 }
 
 /** Tracks horizontal cover swipes and animates the next or previous card into place. */

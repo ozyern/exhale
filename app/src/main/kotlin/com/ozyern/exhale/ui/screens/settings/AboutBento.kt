@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.annotation.DrawableRes
 import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.component.SettingsGlyph
-import com.ozyern.exhale.ui.theme.Doomsday
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.component.groupedCard
 import android.content.Context
 import android.text.format.Formatter
@@ -240,7 +238,7 @@ private fun StorageTile(modifier: Modifier, onClick: () -> Unit) {
             val total = (saved + cached).coerceAtLeast(1L).toFloat()
             Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(IosTheme.colors.tertiaryLabel)) {
                 if (saved > 0) Box(Modifier.weight(saved / total).fillMaxHeight().background(IosTheme.colors.systemBlue))
-                if (cached > 0) Box(Modifier.weight(cached / total).fillMaxHeight().background(if (LocalDoomsday.current) Doomsday.Steel else IosTheme.colors.systemOrange))
+                if (cached > 0) Box(Modifier.weight(cached / total).fillMaxHeight().background(com.ozyern.exhale.ui.theme.LocalSignature.current?.metal ?: IosTheme.colors.systemOrange))
             }
         },
         onClick = onClick,

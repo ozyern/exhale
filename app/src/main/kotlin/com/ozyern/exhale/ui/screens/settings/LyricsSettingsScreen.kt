@@ -189,7 +189,7 @@ fun LyricsSettingsScreen(navController: NavController) {
             ),
             IosSettingsItem(
                 icon = settingsGlyph(R.drawable.glyph_live),
-                title = { Text("Live Space lyrics (ColorOS / OxygenOS)") },
+                title = { Text("Live Space lyrics on the lock screen") },
                 description = { Text("Publishes the whole song's timed lyrics for the lock-screen lyric page and the Live Alert capsule") },
                 trailingContent = { Switch(checked = liveSpace, onCheckedChange = setLiveSpace) },
                 onClick = { setLiveSpace(!liveSpace) },

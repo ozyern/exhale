@@ -79,7 +79,7 @@ fun rememberAudioDeviceNames(): AudioDeviceNames {
     return remember(raw) { AudioDeviceNames(raw) }
 }
 
-/** USB audio class devices (type-C earphones and DACs) report names like "USB-Audio - OnePlus". */
+/** USB audio class devices (type-C earphones and DACs) report names like "USB-Audio - <maker>". */
 private val USB_AUDIO = Regex("""\busb[ -]?audio\b""")
 
 /** SF Symbol name for an output device: product name first (Galaxy Buds, Sony WH, JBL...), then its type. */

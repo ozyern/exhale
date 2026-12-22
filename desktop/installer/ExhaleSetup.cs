@@ -508,16 +508,17 @@ namespace ExhaleSetup
 
     // ───────────────────────────── The look ─────────────────────────────
 
-    /** The app's Doomsday palette (Doomsday.kt). */
+    /** The app's Fruitcake palette (Fruitcake.kt): cranberry for what is active, champagne for the light. */
     static class Theme
     {
-        public static readonly Color Ink = Color.FromRgb(0xF2, 0xF6, 0xF4);
-        public static readonly Color Dim = Color.FromArgb(0xC0, 0xF2, 0xF6, 0xF4);
-        public static readonly Color Faint = Color.FromArgb(0x84, 0xF2, 0xF6, 0xF4);
-        public static readonly Color Hairline = Color.FromArgb(0x26, 0xF2, 0xF6, 0xF4);
-        public static readonly Color Accent = Color.FromRgb(0x22, 0xD3, 0x6B);
-        public static readonly Color Gold = Color.FromRgb(0xE9, 0xBE, 0x6B);
-        public static readonly Color Forest = Color.FromRgb(0x0B, 0x4F, 0x2A);
+        public static readonly Color Ink = Color.FromRgb(0xF8, 0xEE, 0xE6);
+        public static readonly Color Dim = Color.FromArgb(0xC0, 0xF8, 0xEE, 0xE6);
+        public static readonly Color Faint = Color.FromArgb(0x84, 0xF8, 0xEE, 0xE6);
+        public static readonly Color Hairline = Color.FromArgb(0x26, 0xF8, 0xEE, 0xE6);
+        public static readonly Color Accent = Color.FromRgb(0xE8, 0x54, 0x64);
+        public static readonly Color Gold = Color.FromRgb(0xF7, 0xDF, 0xC2);
+        public static readonly Color Forest = Color.FromRgb(0x4A, 0x12, 0x19);
+        public static readonly Color Citron = Color.FromRgb(0x4B, 0xA6, 0x70);
 
         public static FontFamily Font = new FontFamily("Segoe UI Variable Display, Segoe UI");
         public static FontFamily BodyFont = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -703,7 +704,7 @@ namespace ExhaleSetup
             tick = new Path
             {
                 Data = Geometry.Parse("M 5,11.5 L 9.5,16 L 17.5,7"),
-                Stroke = Theme.Brush(Color.FromRgb(0x04, 0x14, 0x0A)),
+                Stroke = Theme.Brush(Color.FromRgb(0x1C, 0x05, 0x08)),
                 StrokeThickness = 2.4,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
@@ -750,14 +751,14 @@ namespace ExhaleSetup
         }
     }
 
-    /** The app's Doomsday ground: the candlelit hall, haze turning over in the light, gold dust rising. */
-    class Hall : Grid
+    /** The app's Fruitcake ground: a room lit by a camera flash, its warmth drifting, sugar catching the light. */
+    class Room : Grid
     {
-        public Hall()
+        public Room()
         {
             IsHitTestVisible = false;
-            Background = Theme.Brush(Color.FromRgb(0x08, 0x05, 0x02));
-            var picture = Theme.Picture("doomsday_hall.jpg");
+            Background = Theme.Brush(Color.FromRgb(0x14, 0x08, 0x0A));
+            var picture = Theme.Picture("fruitcake_room.jpg");
             if (picture != null) Children.Add(new Image { Source = picture, Stretch = Stretch.UniformToFill });
 
             Children.Add(Haze(620, 330, -330, 0x46, 46, 9000));
@@ -795,7 +796,7 @@ namespace ExhaleSetup
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(left, top, 0, 0),
-                Fill = new RadialGradientBrush(Color.FromArgb(alpha, 0xF0, 0xB4, 0x5A), Color.FromArgb(0, 0xF0, 0xB4, 0x5A)),
+                Fill = new RadialGradientBrush(Color.FromArgb(alpha, 0xF7, 0xC9, 0x9A), Color.FromArgb(0, 0xF7, 0xC9, 0x9A)),
             };
             var move = new TranslateTransform();
             glow.RenderTransform = move;
@@ -816,7 +817,8 @@ namespace ExhaleSetup
             for (int i = 0; i < 34; i++)
             {
                 double d = 1.4 + random.NextDouble() * 2;
-                var ember = new Ellipse { Width = d, Height = d, Fill = Theme.Brush(random.NextDouble() < 0.8 ? Theme.Gold : Theme.Accent), Opacity = 0 };
+                double pick = random.NextDouble();
+                var ember = new Ellipse { Width = d, Height = d, Fill = Theme.Brush(pick < 0.72 ? Theme.Gold : pick < 0.92 ? Theme.Accent : Theme.Citron), Opacity = 0 };
                 Canvas.SetLeft(ember, random.NextDouble() * 880);
                 Canvas.SetTop(ember, 610);
                 var move = new TranslateTransform();
@@ -926,7 +928,7 @@ namespace ExhaleSetup
             if (logo != null) Icon = logo;
 
             var frame = new Grid { Clip = new RectangleGeometry(new Rect(0, 0, 880, 600), 14, 14) };
-            frame.Children.Add(new Hall());
+            frame.Children.Add(new Room());
             frame.Children.Add(new Border { BorderBrush = Theme.Brush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), IsHitTestVisible = false });
             // Dragged by its header and the rail, never from the page, where a drag would swallow clicks.
             frame.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)

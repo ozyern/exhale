@@ -33,6 +33,7 @@ import com.ozyern.exhale.constants.CrossfadeEnabledKey
 import com.ozyern.exhale.constants.EnableGoogleCastKey
 import com.ozyern.exhale.constants.KeepScreenOn
 import com.ozyern.exhale.constants.PauseOnMute
+import com.ozyern.exhale.constants.PeakProtectionKey
 import com.ozyern.exhale.constants.PersistentQueueKey
 import com.ozyern.exhale.constants.RememberShuffleAndRepeatKey
 import com.ozyern.exhale.constants.ResumeOnBluetoothConnectKey
@@ -85,6 +86,10 @@ fun PlayerSettings(
     )
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(
         AudioNormalizationKey,
+        defaultValue = true
+    )
+    val (peakProtection, onPeakProtectionChange) = rememberPreference(
+        PeakProtectionKey,
         defaultValue = true
     )
 
@@ -223,6 +228,18 @@ fun PlayerSettings(
                                 )
                             },
                             onClick = { onAudioNormalizationChange(!audioNormalization) }
+                        ))
+                        add(IosSettingsItem(
+                            icon = settingsGlyph(R.drawable.glyph_level),
+                            title = { Text(stringResource(R.string.peak_protection)) },
+                            description = { Text(stringResource(R.string.peak_protection_desc)) },
+                            trailingContent = {
+                                Switch(
+                                    checked = peakProtection,
+                                    onCheckedChange = onPeakProtectionChange
+                                )
+                            },
+                            onClick = { onPeakProtectionChange(!peakProtection) }
                         ))
                         add(IosSettingsItem(
                             icon = settingsGlyph(R.drawable.glyph_silence),

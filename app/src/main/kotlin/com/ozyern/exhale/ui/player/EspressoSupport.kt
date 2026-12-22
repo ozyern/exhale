@@ -139,10 +139,11 @@ internal fun LiveArtworkBackdrop(artUrl: String?, palette: EspressoPalette, hero
         val playing = LocalPlayerConnection.current?.isPlaying?.collectAsState()?.value ?: false
         val (liveSetting) = com.ozyern.exhale.utils.rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
         if (liveSetting) {
+            val folded by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.progress < 0.01f } }
             com.ozyern.exhale.ui.component.FluidArtworkBackground(
                 url = artUrl,
                 brightness = 0.7f,
-                paused = !playing,
+                paused = !playing || folded,
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.signature
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -120,11 +121,8 @@ import com.ozyern.exhale.desktop.integrations.ListenBrainz
 import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.player.DolbyAccess
-import com.ozyern.exhale.desktop.data.ThemeDefault
-import com.ozyern.exhale.desktop.data.ThemeDoomsday
 import com.ozyern.exhale.desktop.ui.Command
 import com.ozyern.exhale.desktop.ui.KeyMap
-import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.glass.GlassDial
 import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.home.HomeSlot
@@ -297,8 +295,8 @@ internal fun categories(
             Group(
                 "Theme",
                 listOf(
-                    CustomItem("App theme", if (s.doomsday) "Doomsday" else "Default", keywords = "doomsday default look theme emerald") {
-                        ThemeChoice(s.doomsday, { dark -> update { it.copy(theme = if (dark) ThemeDoomsday else ThemeDefault) } }, Modifier.padding(14.dp))
+                    CustomItem("App theme", s.signature?.name ?: "Default", keywords = "doomsday fruitcake christmas holiday default look theme emerald cranberry") {
+                        ThemeChoice(s.theme, { id -> update { it.copy(theme = id) } }, Modifier.padding(14.dp))
                     },
                     CustomItem("Accent colour", AccentPalettes.byId(s.accent).label, keywords = "palette theme colour color") { PalettePicker(s) },
                     SwitchItem("Colour from artwork", "Tint the whole app from what's playing.", s.dynamicTheme) { v -> update { it.copy(dynamicTheme = v) } }.withIcon(NavIcons.Sparkles, "dynamic_theme"),
@@ -692,33 +690,34 @@ internal fun categories(
     ),
 )
 
-// ── The ColorOS 17 cards, in the desktop app's units ──
+// ── The settings cards, in the desktop app's units ──
 
 /** The plate a group of rows sits on. No blur of its own: a page of them has to scroll on any GPU. */
 @Composable
 internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsStyle.CardRadius)): Modifier {
     val look = LocalSettings.current
+    val theme = look.signature
     val fill = when {
         look.pureBlack -> SettingsStyle.CardOnBlack
-        look.doomsday -> Doomsday.Gunmetal.copy(alpha = 0.62f)
+        theme != null -> theme.plate
         else -> SettingsStyle.CardFill
     }
     val rimmed = clip(shape).background(fill).pointerGlow(shape, radius = 190.dp, strength = 0.045f)
-    if (!look.doomsday) return rimmed.border(0.8.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
-    // Brushed steel along the edge, lit from the top left, as the Android app forges it.
+    if (theme == null) return rimmed.border(0.8.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
+    // The theme's metal along the edge, lit from the top left, as the Android app forges it.
     return rimmed.border(
         0.8.dp,
         Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.26f),
-            0.35f to Doomsday.Steel.copy(alpha = 0.10f),
-            0.7f to Doomsday.Steel.copy(alpha = 0.06f),
-            1f to Doomsday.Steel.copy(alpha = 0.22f),
+            0f to theme.rimLit.copy(alpha = 0.26f),
+            0.35f to theme.metal.copy(alpha = 0.10f),
+            0.7f to theme.metal.copy(alpha = 0.06f),
+            1f to theme.rimReturn.copy(alpha = 0.22f),
         ),
         shape,
     )
 }
 
-/** The measures and colours of the ColorOS 17 settings. */
+/** The measures and colours of the settings. */
 internal object SettingsStyle {
     val PageFill = Color(0xFF101012)
     /** White at 5.5% over the page, flattened: the glyphs are mixed toward it. */
@@ -837,7 +836,7 @@ internal fun SearchPill(query: String, focus: FocusRequester, onStep: (Int) -> U
 
 @Composable
 internal fun GroupCard(title: String, items: List<Item>, accent: Color, modifier: Modifier = Modifier) {
-    val ink = if (LocalSettings.current.doomsday) MaterialTheme.colorScheme.primary else accent
+    val ink = if (LocalSettings.current.signature != null) MaterialTheme.colorScheme.primary else accent
     CompositionLocalProvider(LocalRowAccent provides ink) {
         Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             SectionLabel(title)
@@ -944,7 +943,7 @@ private fun GlassTintRow(s: Settings) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     LaunchedEffect(s.glassIntensity) { GlassDial.preview(s.glassIntensity) }
-    if (s.liquidGlass) GlassSample(s.doomsday)
+    if (s.liquidGlass) GlassSample(s.signature)
     Column(Modifier.fillMaxWidth().hoverable(interaction).padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp).graphicsLayer { alpha = if (s.liquidGlass) 1f else 0.45f }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingsGlyph("opacity")

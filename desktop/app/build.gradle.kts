@@ -67,6 +67,42 @@ val slimOnnxruntime = tasks.register<SlimNatives>("slimOnnxruntime") {
     slim.set(layout.buildDirectory.file("onnxruntime/onnxruntime-win-x64.jar"))
 }
 
+val jbrApiSealed: Configuration by configurations.creating { isTransitive = false }
+
+/**
+ * Copies a jar with its packages unsealed. Some JetBrains Runtime builds already define com.jetbrains
+ * themselves, and a sealed jar of the same package then stops the app before its window opens
+ * ("sealing violation: can't seal package com.jetbrains: already defined"). Unsealed, the two coexist.
+ */
+abstract class Unseal : DefaultTask() {
+    @get:InputFiles abstract val source: ConfigurableFileCollection
+    @get:OutputFile abstract val unsealed: RegularFileProperty
+
+    @TaskAction
+    fun copy() {
+        ZipOutputStream(unsealed.get().asFile.outputStream().buffered()).use { out ->
+            ZipFile(source.singleFile).use { jar ->
+                for (entry in jar.entries()) {
+                    if (entry.isDirectory) continue
+                    out.putNextEntry(ZipEntry(entry.name))
+                    val bytes = jar.getInputStream(entry).use { it.readBytes() }
+                    if (entry.name == "META-INF/MANIFEST.MF") {
+                        val lines = String(bytes, Charsets.UTF_8).lines().filterNot { it.trim().startsWith("Sealed:", ignoreCase = true) }
+                        out.write(lines.joinToString("\r\n").toByteArray(Charsets.UTF_8))
+                    } else {
+                        out.write(bytes)
+                    }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+val unsealedJbrApi = tasks.register<Unseal>("unsealedJbrApi") {
+    source.from(jbrApiSealed)
+    unsealed.set(layout.buildDirectory.file("jbr-api/jbr-api-unsealed.jar"))
+}
+
 dependencies {
     implementation(project(":innertube"))
     // Same lyrics sources as the Android app.
@@ -108,7 +144,8 @@ dependencies {
     implementation(libs.json)
     // JetBrains Runtime API: a custom title bar that keeps Windows' own drag, snap and resize.
     // Does nothing on other JDKs, where the window falls back to undecorated.
-    implementation("org.jetbrains.runtime:jbr-api:1.9.0")
+    jbrApiSealed("org.jetbrains.runtime:jbr-api:1.9.0")
+    implementation(files(unsealedJbrApi.flatMap { it.unsealed }))
     // Chromium for the YouTube Music sign-in window. Natives (~100 MB) download on first sign-in.
     implementation("me.friwi:jcefmaven:146.0.10")
 
@@ -176,7 +213,7 @@ tasks.named<ProcessResources>("processResources") {
         into("glyphs")
     }
     from(android.resolve("drawable-nodpi")) {
-        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "theme_icon_dark.webp", "welcome_icon_doomsday.webp")
+        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "theme_icon_dark.webp", "welcome_icon_doomsday.webp", "welcome_icon_fruitcake.webp")
         into("artwork")
     }
 }
@@ -251,6 +288,7 @@ compose.desktop {
             "-Dexhale.google.client=${secret("GOOGLE_DESKTOP_CLIENT_ID")}",
             "-Dexhale.google.secret=${secret("GOOGLE_DESKTOP_CLIENT_SECRET")}",
             "-Dexhale.jamendo.id=${secret("JAMENDO_CLIENT_ID")}",
+            "-Dexhale.version=$appVersion",
         )
 
         nativeDistributions {

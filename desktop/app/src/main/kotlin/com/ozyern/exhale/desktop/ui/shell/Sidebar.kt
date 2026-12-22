@@ -115,7 +115,7 @@ import java.awt.datatransfer.StringSelection
 /** The gap between the sidebar and the window's edges: the Music app floats it as a pane inside the window. */
 val SidebarInset = 8.dp
 
-/** The top of the pane, where macOS keeps the traffic lights and Exhale the sidebar button. */
+/** The top of the pane, where Exhale keeps the sidebar button. */
 private val SidebarHeader = 44.dp
 
 /** You, at the foot. The rows scroll on under it, into the blur. */
@@ -128,7 +128,7 @@ private val BlurFeather = 64.dp
 private val RowShape = RoundedCornerShape(7.dp)
 
 /**
- * The Music app's sidebar on macOS 27 runs its rows down to you at the foot: in a short window that is
+ * The sidebar runs its rows down to you at the foot: in a short window that is
  * its 28-point medium rows (a 16-point symbol, a 13-point label), in a tall one the rows, symbols and
  * labels all grow together so the list still reaches the bottom of the pane. These are the sizes at
  * the smallest; [SidebarMetrics] scales them for the height there is.
@@ -147,13 +147,13 @@ private class SidebarMetrics(val row: Dp) {
     val glyphBox = 20.dp * f
     val glyph = 17.dp * f
     val art = 20.dp * f
-    // Text grows more gently than the symbols, as macOS's large sidebar size does (13 → 15 pt).
+    // Text grows more gently than the symbols (13 → 15 pt).
     val label = (13f * (1f + (f - 1f) * 0.55f)).sp
 }
 
 private val LocalSidebarMetrics = androidx.compose.runtime.compositionLocalOf { SidebarMetrics(RowHeight) }
 
-/** macOS's dark sidebar text and symbols: near-white, the symbols a step quieter. */
+/** Dark sidebar text and symbols: near-white, the symbols a step quieter. */
 private val RowInk = com.ozyern.exhale.desktop.ui.AppleColors.Label
 
 /** Every place the sidebar can take you: the Music app's own rows, and FLAC under Store. */
@@ -178,7 +178,7 @@ enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
 private const val PinsKey = "Pins"
 
 /**
- * The Music app's sidebar on macOS 27, row for row: a pane of glass floating inside the window, its
+ * The sidebar, row for row: a pane of glass floating inside the window, its
  * rows set small and regular with symbols in the accent. The row you're on sits on a soft grey fill. Search, Home, New and Radio; then Library, opening with Pins; then Store; then
  * your playlists with their covers; and you at the foot, over a blur the rows scroll on into.
  *
@@ -526,8 +526,8 @@ private fun SidebarRow(
     var menuOpen by remember { mutableStateOf(false) }
     val m = LocalSidebarMetrics.current
     val ink = RowInk
-    // As in the Music app on macOS 27: every symbol wears the accent (the one picked in Settings, as
-    // macOS sidebars follow the system accent), labels stay in the label colour, and the row you're on
+    // Every symbol wears the accent (the one picked in Settings, as
+    // a sidebar follows the system accent), labels stay in the label colour, and the row you're on
     // is marked by a grey plate alone.
     val accent = MaterialTheme.colorScheme.primary
     val lit = on && !editing
@@ -663,7 +663,7 @@ private fun DoneButton(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** A macOS checkbox: a small rounded square, filled with the accent and ticked when on. */
+/** A checkbox: a small rounded square, filled with the accent and ticked when on. */
 @Composable
 private fun Checkbox(checked: Boolean) {
     val accent = MaterialTheme.colorScheme.primary

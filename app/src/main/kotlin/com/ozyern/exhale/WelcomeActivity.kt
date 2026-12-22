@@ -32,7 +32,7 @@ import com.ozyern.exhale.ui.screens.onboarding.SetupFlow
 import com.ozyern.exhale.ui.screens.onboarding.SetupLook
 import com.ozyern.exhale.ui.screens.settings.DarkMode
 import com.ozyern.exhale.ui.theme.DefaultThemeColor
-import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.SignatureThemes
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.setSystemBarAppearance
@@ -65,9 +65,9 @@ class WelcomeActivity : ComponentActivity() {
             val (blackened) = rememberPreference(PureBlackKey, defaultValue = false)
             val (accent) = rememberPreference(SelectedThemeColorKey, defaultValue = DefaultThemeColor.toArgb())
             val dark = if (mode == DarkMode.AUTO) isSystemInDarkTheme() else mode == DarkMode.ON
-            val look = SetupLook(dark = dark, pureBlack = dark && blackened, doomsday = dark && theme == Doomsday.Id)
+            val look = SetupLook(dark = dark, pureBlack = dark && blackened, signature = SignatureThemes.byId(theme)?.takeIf { dark })
             LaunchedEffect(dark) { setSystemBarAppearance(window, dark) }
-            ExhaleTheme(darkTheme = dark, pureBlack = look.pureBlack, themeColor = Color(accent), doomsday = look.doomsday) {
+            ExhaleTheme(darkTheme = dark, pureBlack = look.pureBlack, themeColor = Color(accent), signature = look.signature) {
                 Box(Modifier.fillMaxSize().touchTicks()) {
                     SetupFlow(look, knownName) { name, route ->
                         lifecycleScope.launch {

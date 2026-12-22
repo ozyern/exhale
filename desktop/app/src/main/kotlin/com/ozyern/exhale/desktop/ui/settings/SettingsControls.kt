@@ -74,7 +74,7 @@ internal fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, a
 }
 
 /**
- * The ColorOS slider: a thick pill filled with light up to the value, brightest at its head. Press
+ * The settings slider: a thick pill filled with light up to the value, brightest at its head. Press
  * anywhere on it, drag, or turn the wheel over it; [steps] snaps, and [onValueChangeFinished] is called
  * when a change is let go of.
  */

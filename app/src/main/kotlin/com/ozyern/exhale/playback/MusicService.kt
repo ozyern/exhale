@@ -24,7 +24,6 @@ import android.database.SQLException
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
-import android.media.audiofx.LoudnessEnhancer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -565,7 +564,6 @@ class MusicService :
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
     private var isAudioEffectSessionOpened = false
-    private var loudnessEnhancer: LoudnessEnhancer? = null
 
     private var discordRpc: DiscordRPC? = null
     private var lastPlaybackSpeed = 1.0f
@@ -1084,7 +1082,7 @@ class MusicService :
                 // 8D and loudness normalisation rewrite every sample too: off with the EQ, and back
                 // as they were when Bit Perfect goes off.
                 EightDAudioProcessor.enabled = cachedEightD && !bitPerfect
-                audioEffects.setupLoudnessEnhancer()
+                audioEffects.applyNormalization()
                 // Spatial widening rewrites every sample, so it bypasses under Bit
                 // Perfect for the same reason the EQ does — the toggle's own value is
                 // left alone and restores when Bit Perfect goes back off.
@@ -1118,6 +1116,15 @@ class MusicService :
             }
 
         dataStore.data
+            .map { it[com.ozyern.exhale.constants.PeakProtectionKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { protect ->
+                CustomEqualizerAudioProcessor.peakProtection = protect
+                // A normalization lift is only allowed while the limiter guards it.
+                audioEffects.applyNormalization()
+            }
+
+        dataStore.data
             .map { it[SpatialAudioKey] ?: false }
             .distinctUntilChanged()
             .collectLatest(scope) { spatial ->
@@ -1141,7 +1148,7 @@ class MusicService :
         ) { format, normalizeAudio ->
             format to normalizeAudio
         }.collectLatest(scope) {
-            audioEffects.setupLoudnessEnhancer()
+            audioEffects.applyNormalization()
         }
 
         combine(dataStore.data, bitPerfectEngaged) { preferences, bitPerfect ->
@@ -2753,97 +2760,43 @@ class MusicService :
             playerVocalSuppressionProcessors.values.forEach { it.amount = amount }
         }
 
-        fun setupLoudnessEnhancer() {
-            val audioSessionId = player.audioSessionId
-
-            if (audioSessionId == C.AUDIO_SESSION_ID_UNSET || audioSessionId <= 0) {
-                Timber.tag(TAG).w("setupLoudnessEnhancer: invalid audioSessionId ($audioSessionId), cannot create effect yet")
-                return
-            }
-
-            if (loudnessEnhancer == null) {
-                try {
-                    loudnessEnhancer = LoudnessEnhancer(audioSessionId)
-                    Timber.tag(TAG).d("LoudnessEnhancer created for sessionId=$audioSessionId")
-                } catch (e: Exception) {
-                    reportException(e)
-                    loudnessEnhancer = null
-                    return
-                }
-            }
-
+        /**
+         * Loudness normalization, applied as a gain inside the output stage of the player that is
+         * playing (the platform loudness effect it replaces compressed and distorted loud masters).
+         * The gain brings the song to the service's reference level, about -14 LUFS. Cuts are always
+         * applied; a lift only while peak protection is on, because without a measured peak only the
+         * limiter can promise the lift won't clip.
+         */
+        fun applyNormalization() {
+            val target = player
+            val processor = playerEqualizers[target] ?: return
+            val mediaId = target.currentMediaItem?.mediaId
             scope.launch {
-                try {
-                    val currentMediaId = withContext(Dispatchers.Main) {
-                        player.currentMediaItem?.mediaId
-                    }
-
-                    val normalizeAudio = withContext(Dispatchers.IO) {
+                val gainDb = try {
+                    val normalize = withContext(Dispatchers.IO) {
                         dataStore.data.map { it[AudioNormalizationKey] ?: true }.first()
                     }
-
-                    // Bit Perfect: no gain change of any kind, normalisation included.
-                    if (normalizeAudio && !cachedBitPerfect && currentMediaId != null) {
-                        val format = withContext(Dispatchers.IO) {
-                            database.format(currentMediaId).first()
-                        }
-
-                        Timber.tag(TAG).d("Audio normalization enabled: $normalizeAudio")
-                        Timber.tag(TAG).d("Format loudnessDb: ${format?.loudnessDb}, perceptualLoudnessDb: ${format?.perceptualLoudnessDb}")
-
-                        val loudness = format?.loudnessDb ?: format?.perceptualLoudnessDb
-
-                        withContext(Dispatchers.Main) {
-                            if (loudness != null) {
-                                val loudnessDb = loudness.toFloat()
-                                val targetGain = (-loudnessDb * 100).toInt()
-                                val clampedGain = targetGain.coerceIn(MIN_GAIN_MB, MAX_GAIN_MB)
-
-                                Timber.tag(TAG).d("Calculated raw normalization gain: $targetGain mB (from loudness: $loudnessDb)")
-
-                                try {
-                                    loudnessEnhancer?.setTargetGain(clampedGain)
-                                    loudnessEnhancer?.enabled = true
-                                    Timber.tag(TAG).i("LoudnessEnhancer gain applied: $clampedGain mB")
-                                } catch (e: Exception) {
-                                    Timber.tag(TAG).e(e, "Failed to apply loudness enhancement")
-                                    reportException(e)
-                                    releaseLoudnessEnhancer()
-                                }
-                            } else {
-                                loudnessEnhancer?.enabled = false
-                                Timber.tag(TAG).w("Normalization enabled but no loudness data available - no normalization applied")
-                            }
-                        }
+                    if (!normalize || cachedBitPerfect || mediaId == null) {
+                        0.0
                     } else {
-                        withContext(Dispatchers.Main) {
-                            loudnessEnhancer?.enabled = false
-                            Timber.tag(TAG).d("setupLoudnessEnhancer: normalization disabled or mediaId unavailable")
-                        }
+                        val format = withContext(Dispatchers.IO) { database.format(mediaId).first() }
+                        val loudness = format?.loudnessDb ?: format?.perceptualLoudnessDb
+                        val maxLift = if (CustomEqualizerAudioProcessor.peakProtection) MAX_NORMALIZATION_LIFT_DB else 0.0
+                        loudness?.let { (-it).coerceIn(MIN_NORMALIZATION_DB, maxLift) } ?: 0.0
                     }
                 } catch (e: Exception) {
                     reportException(e)
-                    releaseLoudnessEnhancer()
+                    0.0
                 }
-            }
-        }
-
-        fun releaseLoudnessEnhancer() {
-            try {
-                loudnessEnhancer?.release()
-                Timber.tag(TAG).d("LoudnessEnhancer released")
-            } catch (e: Exception) {
-                reportException(e)
-                Timber.tag(TAG).e(e, "Error releasing LoudnessEnhancer: ${e.message}")
-            } finally {
-                loudnessEnhancer = null
+                processor.normalizationDb = gainDb
+                Timber.tag(TAG).d("Normalization gain for $mediaId: $gainDb dB")
             }
         }
 
         fun openAudioEffectSession() {
             if (isAudioEffectSessionOpened) return
             isAudioEffectSessionOpened = true
-            setupLoudnessEnhancer()
+            applyNormalization()
             sendBroadcast(
                 Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
                     putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
@@ -2856,7 +2809,6 @@ class MusicService :
         fun closeAudioEffectSession() {
             if (!isAudioEffectSessionOpened) return
             isAudioEffectSessionOpened = false
-            releaseLoudnessEnhancer()
             sendBroadcast(
                 Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
                     putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
@@ -2938,7 +2890,7 @@ class MusicService :
 
         lastPlaybackSpeed = -1.0f // force update song
 
-        audioEffects.setupLoudnessEnhancer()
+        audioEffects.applyNormalization()
 
         discordUpdateJob?.cancel()
 
@@ -3160,7 +3112,7 @@ class MusicService :
         }
 
         if (playWhenReady) {
-            audioEffects.setupLoudnessEnhancer()
+            audioEffects.applyNormalization()
         }
         scheduleIdleStop(playWhenReady)
     }
@@ -3671,6 +3623,7 @@ class MusicService :
                     CacheDataSource
                         .Factory()
                         .setCache(playerCache)
+                        .setCacheKeyFactory(AudioCache.playerKeyFactory)
                         // SMB / WebDAV songs (exhale-network://) are read by the network source;
                         // every other URI falls through to the normal upstream.
                         .setUpstreamDataSourceFactory(networkRepository.dataSourceFactory(youtubeUpstreamFactory())),
@@ -4364,13 +4317,13 @@ class MusicService :
                     enableAudioTrackPlaybackParams: Boolean,
                 ): androidx.media3.exoplayer.audio.AudioSink = DefaultAudioSink
                     .Builder(this@MusicService)
-                    // The effects chain consumes PCM16, including decoded hi-res.
+                    // Float output would send audio past every processor below untouched, so the chain
+                    // stays PCM16; the output stage does its own maths in float and dithers back down.
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             if (analysisOnly) arrayOf(bpmAnalyzer) else arrayOf(
-                                eqProcessor,
                                 silenceProcessor,
                                 stallWatchdog,
                                 bpmAnalyzer,
@@ -4385,6 +4338,8 @@ class MusicService :
                                 djTail,
                                 djDelay,
                                 djAmbience,
+                                // Last, so its limiter holds the ceiling over everything above.
+                                eqProcessor,
                             ),
                             SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                             SonicAudioProcessor(),
@@ -4575,7 +4530,6 @@ class MusicService :
         connectivityObserver.unregister()
         audioResources.releaseWifiLock()
         audioResources.abandonAudioFocus()
-        audioEffects.releaseLoudnessEnhancer()
         djEngine.release()
         crossfade?.release()
         trackAnalyzer?.release()
@@ -4879,6 +4833,8 @@ class MusicService :
         }
 
         sleepTimer.notifySongTransition()
+        // The incoming song's own normalization, before its fade-in is heard.
+        audioEffects.applyNormalization()
         if (player.isPlaying) audioResources.acquireWifiLock()
     }
 
@@ -5035,8 +4991,8 @@ class MusicService :
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
         // Constants for audio normalization
-        private const val MAX_GAIN_MB = 300 // Maximum gain in millibels (3 dB)
-        private const val MIN_GAIN_MB = -1500 // Minimum gain in millibels (-15 dB)
+        private const val MAX_NORMALIZATION_LIFT_DB = 3.0
+        private const val MIN_NORMALIZATION_DB = -15.0
 
         private const val TAG = "MusicService"
 

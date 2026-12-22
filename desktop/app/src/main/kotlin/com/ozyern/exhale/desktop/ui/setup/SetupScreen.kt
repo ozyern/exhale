@@ -108,8 +108,7 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.integrations.DesktopConnect
 import com.ozyern.exhale.desktop.player.DesktopPlayer
-import com.ozyern.exhale.desktop.ui.Doomsday as DoomsdayColors
-import com.ozyern.exhale.desktop.ui.DoomsdayBackdrop
+import com.ozyern.exhale.desktop.ui.Signature
 import com.ozyern.exhale.desktop.ui.settings.ThemeChoice
 import com.ozyern.exhale.desktop.ui.shell.ChromeNav
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
@@ -168,22 +167,23 @@ internal data class SetupPalette(
     val accentHover: Color,
 ) {
     companion object {
-        val Doomsday = SetupPalette(
+        /** A signature theme's own colours, over its painted ground. */
+        fun of(theme: Signature) = SetupPalette(
             light = false,
-            ground = DoomsdayColors.Canvas,
+            ground = theme.canvas,
             bloomA = Color.Transparent,
             bloomB = Color.Transparent,
-            card = DoomsdayColors.Gunmetal.copy(alpha = 0.82f),
+            card = theme.control.copy(alpha = 0.82f),
             cardStroke = Color(0x24FFFFFF),
-            text = DoomsdayColors.Text,
-            secondary = DoomsdayColors.TextSecondary,
+            text = theme.text,
+            secondary = theme.textSecondary,
             control = Color(0x12FFFFFF),
             controlHover = Color(0x1CFFFFFF),
             controlStroke = Color(0x16FFFFFF),
             subtle = Color(0x0EFFFFFF),
-            accent = DoomsdayColors.Emerald,
-            onAccent = DoomsdayColors.OnEmerald,
-            accentHover = DoomsdayColors.Emerald.copy(alpha = 0.9f),
+            accent = theme.accent,
+            onAccent = theme.onAccent,
+            accentHover = theme.accent.copy(alpha = 0.9f),
         )
 
         fun of(light: Boolean, accentRgb: Int?): SetupPalette {
@@ -243,9 +243,9 @@ internal val LocalPalette = staticCompositionLocalOf { SetupPalette.of(false, nu
 @Composable
 fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () -> Unit) {
     var choices by remember { mutableStateOf(SetupChoices.from(AppSettings.current)) }
-    val palette = remember(choices.doomsday) {
-        if (choices.doomsday) SetupPalette.Doomsday
-        else SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
+    val palette = remember(choices.theme) {
+        choices.signature?.let { SetupPalette.of(it) }
+            ?: SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
     }
     SideEffect { ChromeNav.lightCaption = palette.light }
     var step by remember { mutableStateOf(SetupStep.Welcome) }
@@ -309,9 +309,9 @@ fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () ->
                 }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = card.value < 1f) { skipIntro() },
         ) {
-            Crossfade(choices.doomsday to choices.pureBlack, animationSpec = tween(700), label = "setup_ground") { (hall, black) ->
+            Crossfade(choices.signature to choices.pureBlack, animationSpec = tween(700), label = "setup_ground") { (theme, black) ->
                 when {
-                    hall -> DoomsdayBackdrop(black, Modifier.fillMaxSize(), dim = 0.5f)
+                    theme != null -> theme.ground(black, Modifier.fillMaxSize(), false, 0.5f)
                     black -> Box(Modifier.fillMaxSize().background(Color.Black))
                     else -> Backdrop(palette)
                 }
@@ -798,7 +798,7 @@ private fun ComboBox(options: List<Pair<String, String>>, selected: String, onSe
 @Composable
 private fun LookStep(choices: SetupChoices, onChange: (SetupChoices) -> Unit) {
     val palette = LocalPalette.current
-    ThemeChoice(choices.doomsday, { onChange(choices.copy(doomsday = it)) }, height = 168.dp)
+    ThemeChoice(choices.theme, { onChange(choices.copy(theme = it)) }, height = 168.dp)
     Spacer(Modifier.height(8.dp))
     ListRow("Pure black", "Exact black behind everything, for OLED screens", selected = false, onClick = { onChange(choices.copy(pureBlack = !choices.pureBlack)) }) {
         Toggle(choices.pureBlack, { onChange(choices.copy(pureBlack = it)) })

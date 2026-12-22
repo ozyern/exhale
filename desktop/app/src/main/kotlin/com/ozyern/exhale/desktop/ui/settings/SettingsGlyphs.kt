@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -24,27 +25,26 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.desktop.data.LocalSettings
-import com.ozyern.exhale.desktop.ui.Doomsday
 import java.util.concurrent.ConcurrentHashMap
 import org.xml.sax.InputSource
 
 /**
- * The ColorOS 17 settings icons, read from the Android app's own drawings (the build copies them in). A
+ * The settings icons, read from the Android app's own drawings (the build copies them in). A
  * drawing is two shapes, the main one in pure red and a quieter one in pure blue, and the theme's
  * colours are put in here.
  */
 @Composable
 internal fun SettingsGlyph(name: String, size: Dp = 26.dp) {
     val density = LocalDensity.current
-    val doomsday = LocalSettings.current.doomsday
+    val theme = LocalSettings.current.signature
     if (name.startsWith("settings_")) {
-        Image(Artwork.of(name), contentDescription = null, colorFilter = if (doomsday) InSteel else null, modifier = Modifier.size(size))
+        Image(Artwork.of(name), contentDescription = null, colorFilter = theme?.artworkTone, modifier = Modifier.size(size))
         return
     }
     val vector = remember(name) { Glyphs.of(name, density) }
-    val filter = remember(name, doomsday) {
-        if (doomsday) {
-            duotone(Platinum, Doomsday.EmeraldDeep)
+    val filter = remember(name, theme) {
+        if (theme != null) {
+            duotone(theme.glyphLight, theme.accentDeep)
         } else {
             val hue = hueOf(name)
             duotone(hue, lerp(SettingsStyle.CardFill, hue, 0.6f))
@@ -141,8 +141,6 @@ private val TitleGlyphs = mapOf(
     "Put every shortcut back" to "restore",
 )
 
-private val Platinum = Color(0xFFE6ECE9)
-
 private val Amber = setOf(
     "bright", "main_display", "moon", "swell", "lyrics", "lines", "lyrics_effects", "lyrics_center", "lyrics_scroll", "priority",
     "contrast", "highlight", "spark", "star", "heart", "wand", "flame", "explicit", "best_part", "system_colors", "thumb",
@@ -188,14 +186,3 @@ private fun duotone(main: Color, quiet: Color) = ColorFilter.colorMatrix(
     ),
 )
 
-/** The artwork icons' reds and blues carry the light, so those two become the brightness of the steel. */
-private val InSteel = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.90f, 0f, 0.90f, 0f, 0f,
-            0.93f, 0f, 0.93f, 0f, 0f,
-            0.91f, 0f, 0.91f, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)

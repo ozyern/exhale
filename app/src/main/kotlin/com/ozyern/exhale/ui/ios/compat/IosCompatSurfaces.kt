@@ -44,8 +44,6 @@ import zone.ien.hig.CupertinoLiquidSliderDefaults
 import zone.ien.hig.CupertinoSwitch
 import zone.ien.hig.CupertinoSwitchDefaults
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.theme.Doomsday
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 /*
  * The container half of the compat layer: surfaces, alerts, fields and the two
@@ -192,13 +190,13 @@ fun Switch(
     colors: androidx.compose.material3.SwitchColors? = null,
 ) {
     val palette = IosTheme.colors
-    val rest = if (LocalDoomsday.current) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
+    val rest = if (com.ozyern.exhale.ui.theme.LocalSignature.current != null) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
     CupertinoSwitch(
         checked = checked,
         onCheckedChange = { onCheckedChange?.invoke(it) },
         modifier = modifier,
         colors = CupertinoSwitchDefaults.colors(
-            thumbColor = if (LocalDoomsday.current) Doomsday.Text else Color.White,
+            thumbColor = com.ozyern.exhale.ui.theme.LocalSignature.current?.text ?: Color.White,
             checkedTrackColor = palette.systemGreen,
             uncheckedTrackColor = rest,
             // Without a callback the switch only reads out its row's state, so it keeps its full colour.
@@ -227,7 +225,7 @@ fun Slider(
     valueRange = valueRange,
     steps = steps,
     colors = CupertinoLiquidSliderDefaults.colors(
-        inactiveTrackColor = if (LocalDoomsday.current) Doomsday.Track else IosTheme.colors.separator,
+        inactiveTrackColor = com.ozyern.exhale.ui.theme.LocalSignature.current?.track ?: IosTheme.colors.separator,
     ),
     backdrop = zone.ien.hig.utils.rememberDefaultBackdrop(),
     onValueChangeFinished = onValueChangeFinished ?: {},

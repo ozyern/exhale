@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.library
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -397,7 +397,7 @@ fun LibraryMixScreen(
                   .background(Color.Black.copy(alpha = 0.35f))
           )
       }
-      if (!customBackground) DoomsdayGround(tint)
+      if (!customBackground) SignatureGround(tint)
       HeroTintedContent(tint = tint, backdrop = heroBackdrop) {
         PullToRefreshBox(
             state = pullRefreshState,

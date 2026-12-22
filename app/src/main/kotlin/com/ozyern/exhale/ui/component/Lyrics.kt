@@ -118,6 +118,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.ozyern.exhale.LocalDatabase
+import com.ozyern.exhale.db.entities.LyricMoment
 import com.ozyern.exhale.LocalListenTogetherManager
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
@@ -307,6 +308,7 @@ private fun LyricsBottomControls(
     onAutoScroll: () -> Unit,
     onCancelSelection: () -> Unit,
     onShareSelection: () -> Unit,
+    onSaveSelection: () -> Unit,
 ) {
     Box(modifier = modifier) {
         AnimatedVisibility(
@@ -332,6 +334,9 @@ private fun LyricsBottomControls(
             ) {
                 FilledTonalButton(onClick = onCancelSelection) {
                     SymbolIcon(symbol = sf("xmark"), contentDescription = stringResource(R.string.cancel), size = 20.dp)
+                }
+                FilledTonalButton(onClick = onSaveSelection, enabled = hasSelection) {
+                    SymbolIcon(symbol = sf("bookmark"), contentDescription = stringResource(R.string.lyric_moment_save), size = 20.dp)
                 }
                 FilledTonalButton(onClick = onShareSelection, enabled = hasSelection) {
                     SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = stringResource(R.string.share_selected), size = 20.dp)
@@ -1885,6 +1890,30 @@ fun Lyrics(
         }
     }
 
+    // The default lyrics pick from their own lines, which carry the word timings the card sweeps
+    // by; the other styles from the stored ones, timed by line.
+    fun pickedLines(): List<LyricsShareLine> = pickedShareLines(selectedIndices.toList()) { index ->
+        if (usesDefaultRenderer) {
+            defaultPanelLines.getOrNull(index)?.let { line ->
+                LyricsShareLine(
+                    text = line.text,
+                    startMs = line.timeMs.takeIf { isSynced },
+                    endMs = line.endMs.takeIf { isSynced && it > line.timeMs },
+                    timing = line.takeIf { isSynced },
+                )
+            }
+        } else {
+            lines.getOrNull(index)?.let { entry ->
+                val next = lines.getOrNull(index + 1)?.time
+                LyricsShareLine(
+                    text = entry.text,
+                    startMs = entry.time.takeIf { isSynced },
+                    endMs = next?.takeIf { isSynced },
+                )
+            }
+        }
+    }
+
     LyricsBottomControls(
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
         showAutoScroll = !isAutoScrollEnabled && isSynced,
@@ -1899,29 +1928,7 @@ fun Lyrics(
         },
         onShareSelection = {
             if (selectedIndices.isNotEmpty()) {
-                // The default lyrics pick from their own lines, which carry the word timings the
-                // card sweeps by; the other styles from the stored ones, timed by line.
-                val picked = pickedShareLines(selectedIndices.toList()) { index ->
-                    if (usesDefaultRenderer) {
-                        defaultPanelLines.getOrNull(index)?.let { line ->
-                            LyricsShareLine(
-                                text = line.text,
-                                startMs = line.timeMs.takeIf { isSynced },
-                                endMs = line.endMs.takeIf { isSynced && it > line.timeMs },
-                                timing = line.takeIf { isSynced },
-                            )
-                        }
-                    } else {
-                        lines.getOrNull(index)?.let { entry ->
-                            val next = lines.getOrNull(index + 1)?.time
-                            LyricsShareLine(
-                                text = entry.text,
-                                startMs = entry.time.takeIf { isSynced },
-                                endMs = next?.takeIf { isSynced },
-                            )
-                        }
-                    }
-                }
+                val picked = pickedLines()
                 if (picked.isNotEmpty()) {
                     shareCard = LyricsShareRequest(
                         song = LyricsShareSong(
@@ -1938,6 +1945,25 @@ fun Lyrics(
                 isSelectionModeActive = false
                 selectedIndices.clear()
             }
+        },
+        onSaveSelection = {
+            val picked = pickedLines()
+            val song = mediaMetadata
+            if (picked.isNotEmpty() && song != null) {
+                val moment = LyricMoment(
+                    songId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString { it.name },
+                    album = song.album?.title,
+                    artworkUrl = song.thumbnailUrl,
+                    lines = picked.joinToString("\n") { if (it.isGap) LyricMoment.GAP else it.text },
+                    startMs = picked.firstOrNull { !it.isGap }?.startMs,
+                )
+                scope.launch(Dispatchers.IO) { database.query { insert(moment) } }
+                Toast.makeText(context, context.getString(R.string.lyric_moment_saved), Toast.LENGTH_SHORT).show()
+            }
+            isSelectionModeActive = false
+            selectedIndices.clear()
         },
     )
 

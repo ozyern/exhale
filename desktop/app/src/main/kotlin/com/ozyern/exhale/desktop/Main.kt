@@ -83,17 +83,11 @@ internal val appIcon: BitmapPainter by lazy {
 
 fun main(args: Array<String>) {
     StartupTrace.mark("main entered")
-    // One Exhale at a time: a second start brings the open window forward and says so, then quits.
+    CrashLog.install()
+    // One Exhale at a time: a second start just brings the open window forward, the way any app
+    // already running answers being opened again, then quits.
     if (!SingleInstance.acquire()) {
         SingleInstance.showRunning()
-        runCatching {
-            javax.swing.JOptionPane.showMessageDialog(
-                null,
-                "Exhale is already open in another window.",
-                "Exhale",
-                javax.swing.JOptionPane.INFORMATION_MESSAGE,
-            )
-        }
         return
     }
     // Direct3D 12 on Windows: the glass, the moving artwork shader and the blurred lyric lines all
@@ -270,8 +264,12 @@ fun main(args: Array<String>) {
                     if (requests == 0) return@collect
                     windowVisible = true
                     windowState.isMinimized = false
+                    // Windows only lets the app in front hand focus on, so a window asked from outside
+                    // would just flash in the taskbar. Pinned on top for a moment, it really comes forward.
+                    window.isAlwaysOnTop = true
                     window.toFront()
                     window.requestFocus()
+                    window.isAlwaysOnTop = false
                 }
             }
 

@@ -33,6 +33,7 @@ import com.ozyern.exhale.db.entities.PlayCountEntity
 import com.ozyern.exhale.db.entities.PlaylistEntity
 import com.ozyern.exhale.db.entities.PlaylistSongMap
 import com.ozyern.exhale.db.entities.PlaylistSongMapPreview
+import com.ozyern.exhale.db.entities.LyricMoment
 import com.ozyern.exhale.db.entities.RecognitionHistory
 import com.ozyern.exhale.db.entities.RelatedSongMap
 import com.ozyern.exhale.db.entities.SearchHistory
@@ -88,7 +89,7 @@ class MusicDatabase(
     fun close() = delegate.close()
 }
 
-const val INTERNAL_DATABASE_VERSION = 40
+const val INTERNAL_DATABASE_VERSION = 41
 
 @Database(
     entities = [
@@ -109,7 +110,8 @@ const val INTERNAL_DATABASE_VERSION = 40
         PlayCountEntity::class,
         RecognitionHistory::class,
         SpeedDialItem::class,
-        SongAnalysisEntity::class
+        SongAnalysisEntity::class,
+        LyricMoment::class,
     ],
     views = [
         SortedSongArtistMap::class,
@@ -151,6 +153,7 @@ const val INTERNAL_DATABASE_VERSION = 40
         AutoMigration(from = 36, to = 37),
         AutoMigration(from = 37, to = 38),
         AutoMigration(from = 38, to = 39),
+        AutoMigration(from = 40, to = 41),
     ],
 )
 @TypeConverters(Converters::class)

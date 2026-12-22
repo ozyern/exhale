@@ -25,12 +25,14 @@ object AudioEffects {
         // channels. The upmix below lays a bed out of a stereo pair; given a real one it would rebuild
         // the surrounds from the fronts and throw the originals away.
         val settings = if ((sourceChannels ?: 2) > 2) settings.copy(spatialAudio = "OFF") else settings
+        // Exclusive output is the bit-perfect path: the decoded samples go to the device as they are.
+        if (settings.exclusiveAudio) return ""
         val filters = buildList {
             if (settings.equalizerEnabled) {
                 val gains = EqualizerPresets.frequencies.indices.map { settings.equalizerBands.getOrElse(it) { 0 } }
                 // Headroom for the boost, so raised bands don't clip.
-                val peak = gains.maxOrNull() ?: 0
-                if (peak > 0) add("volume=-${peak}dB")
+                val headroom = PeakGuard.equalizerHeadroomDb(EqualizerPresets.frequencies, gains, linearPhase)
+                if (headroom < 0) add("volume=${String.format(Locale.US, "%.2f", headroom)}dB")
                 if (gains.any { it != 0 }) {
                     if (linearPhase) {
                         // One linear-phase FIR drawn through the ten band gains, rather than ten peaking

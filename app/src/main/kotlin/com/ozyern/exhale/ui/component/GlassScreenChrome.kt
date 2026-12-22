@@ -56,7 +56,7 @@ class GlassScreenChrome internal constructor(
 fun rememberGlassScreenChrome(background: Color): GlassScreenChrome {
     val freeze = rememberBackdropFreeze()
     val ground = rememberLayerBackdrop()
-    val moving = standsOnDoomsday(background)
+    val moving = standsOnSignature(background)
     val contentTop = remember { mutableFloatStateOf(0f) }
     val backdrop = rememberLayerBackdrop(
         // Fills the screen background into the capture BEFORE content, same

@@ -158,7 +158,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
         }
     }
     val isSongPage = section in setOf(LibrarySection.RecentlyAdded, LibrarySection.Songs, LibrarySection.MusicVideos, LibrarySection.Favorites)
-    // ColorOS 17's cascade, once there is something to show — so a page whose items arrive late
+    // The cascade, once there is something to show — so a page whose items arrive late
     // still lands as a stack rather than popping in.
     val arrived = when {
         section == LibrarySection.Radio -> feed.topPicks.isNotEmpty()

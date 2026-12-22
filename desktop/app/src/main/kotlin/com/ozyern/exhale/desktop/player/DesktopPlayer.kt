@@ -211,6 +211,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         var appliedExclusive: Boolean? = null
         var appliedResampler: String? = null
 
+        /** Where this deck's limiter stands now; null while its chain has none. */
+        var guardLimit: Double? = null
+
         val mpv: Mpv = Mpv(
             object : Mpv.Listener {
                 private val current: Mpv.Listener? get() = mpvListener.takeIf { deck === this@Deck }
@@ -245,12 +248,18 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 override fun onBufferingChanged(buffering: Boolean) {
                     current?.onBufferingChanged(buffering)
                 }
+
+                override fun onOutputsChanged() {
+                    current?.onOutputsChanged()
+                }
             },
             windowId,
         )
     }
 
     private val mpvListener: Mpv.Listener = object : Mpv.Listener {
+        override fun onOutputsChanged() = followOutputs()
+
         // load() always unpauses, and mpv only reports pause when it *changes* — so a song that
         // starts while already unpaused never sends one.
         override fun onFileLoaded() {
@@ -402,7 +411,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         // The mix's own filters sit at the end of the chain and let everything through until one runs.
         val mixing = if (mixMode(settings) == "AUTOMIX") MixFilters else ""
         val chain = AudioEffects.filterChain(settings, opened, sourceChannels = sourceChannels)
-        if (chain + mixing != appliedFilters) {
+        // Last of all, the limiter; exclusive output, the untouched path, has none.
+        val guard = if (settings.exclusiveAudio) "" else PeakGuard.limiter()
+        if (chain + mixing + guard != appliedFilters) {
             // A libmpv without the upmix filter refuses the whole chain; keep the rest of it. And one
             // without 8D's graph either, so the equalizer at least survives — as the linear-phase FIR if
             // this build has it, as the classic band filters if not.
@@ -413,8 +424,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 AudioEffects.filterChain(settings, opened, linearPhase = false, sourceChannels = sourceChannels),
                 AudioEffects.filterChain(settings.copy(spatialAudio = "OFF", eightD = false), linearPhase = false),
             )
-            fallbacks.firstOrNull { mpv.setProperty("af", listOf(it, mixing).filter(String::isNotEmpty).joinToString(",")) }
-            appliedFilters = chain + mixing
+            // An older libmpv's limiter may not know every option; the plainer one still holds the ceiling.
+            val guards = listOf(guard, guard.replace(":asc=1:asc_level=0.5:level=0:latency=1", ":level=0"), "").distinct()
+            val applied = fallbacks.flatMap { effects -> guards.asSequence().map { effects to it } }.firstOrNull { (effects, limiter) ->
+                mpv.setProperty("af", listOf(effects, mixing, limiter).filter(String::isNotEmpty).joinToString(","))
+            }
+            guardLimit = if (applied?.second.isNullOrEmpty()) null else PeakGuard.limit()
+            appliedFilters = chain + mixing + guard
         }
         // Dolby passthrough: Dolby Digital, Dolby Digital Plus (and the Atmos it carries) and TrueHD go
         // to the receiver or soundbar bit for bit, which decodes them — Atmos' objects and all — rather
@@ -472,13 +488,30 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     private fun applyVolume(to: Deck) {
-        val gain = if (AppSettings.current.normalization) to.normalizationDb else 0.0
+        // Exclusive output takes the samples as decoded: no level change but the user's own volume.
+        val settings = AppSettings.current
+        val gain = if (settings.normalization && !settings.exclusiveAudio) to.normalizationDb else 0.0
         if (gain != to.appliedGain) {
             to.mpv.setProperty("volume-gain", String.format(Locale.US, "%.2f", gain))
             to.appliedGain = gain
         }
         // mpv's volume is a cube; a deck's level is a plain gain, so it goes in as its cube root.
         to.mpv.setVolume(_state.value.volume * fade * sleepFade * cbrt(to.level))
+        to.guard(overlap)
+    }
+
+    /**
+     * The summed level of the decks sounding together, 1 with one deck. Each is mixed by Windows on its
+     * own stream, so each limiter lowers its ceiling by this much and the sum still can't pass it.
+     */
+    @Volatile private var overlap = 1.0
+
+    private fun Deck.guard(overlap: Double) {
+        val current = guardLimit ?: return
+        val wanted = PeakGuard.limit(overlap)
+        if (wanted == current) return
+        mpv.turnFilter("guard", "limit", PeakGuard.format(wanted), "alimiter")
+        guardLimit = wanted
     }
 
     /**
@@ -1054,7 +1087,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         runCatching { mpv.close() }
         deck = Deck(windowId)
         applyEngineSettings(AppSettings.current)
-        audioDevice?.let { mpv.setProperty("audio-device", it) }
+        outputNow?.let { mpv.setProperty("audio-device", it) }
         if (index in _state.value.queue.indices) load(index, startAt = resumeAt)
     }
 
@@ -1091,6 +1124,22 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun currentAudioOutput(): String = audioDevice ?: "auto"
 
+    /** The chosen output has been unplugged: Windows' default stands in until it comes back. */
+    @Volatile private var standingIn = false
+
+    private val outputNow: String? get() = audioDevice.takeUnless { standingIn }
+
+    private fun followOutputs() {
+        val chosen = audioDevice ?: return
+        scope.launch(Dispatchers.IO) {
+            val present = audioOutputs().any { it.name == chosen }
+            if (present == !standingIn) return@launch
+            standingIn = !present
+            val name = if (present) chosen else "auto"
+            listOfNotNull(deck, cued?.deck, leaving).forEach { it.mpv.setProperty("audio-device", name) }
+        }
+    }
+
     private val _chosenOutputName = MutableStateFlow<String?>(null)
 
     /**
@@ -1101,6 +1150,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun setAudioOutput(name: String) {
         audioDevice = name.takeUnless { it == "auto" }
+        standingIn = false
         if (AppSettings.current.audioOutput != name) AppSettings.update { it.copy(audioOutput = name) }
         _chosenOutputName.value = audioDevice?.let { device ->
             audioOutputs().firstOrNull { it.name == device }?.description ?: device
@@ -1408,7 +1458,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         made.level = 0.0
         made.rate = plan.incomingPlaybackRate.takeIf { it in 0.8..1.25 } ?: 1.0
         made.fit(AppSettings.current)
-        audioDevice?.let { made.mpv.setProperty("audio-device", it) }
+        outputNow?.let { made.mpv.setProperty("audio-device", it) }
         made.turn(MixRide.incoming(plan, 0.0))
         held.job = scope.launch {
             val stream = OpenFlacSongs.streamFor(next.id)
@@ -1439,7 +1489,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         reader.normalizationDb = flac.levelDb
         var ready = false
         try {
-            audioDevice?.let { reader.mpv.setProperty("audio-device", it) }
+            outputNow?.let { reader.mpv.setProperty("audio-device", it) }
             reader.fit(AppSettings.current)
             reader.mpv.load(SongSources.address(flac), flac.headers, (_position.value + 1.0).coerceAtLeast(0.1), lossless = true, cued = true)
             val until = System.nanoTime() + ReadAheadSeconds * 1_000_000_000L
@@ -1555,7 +1605,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
         val to = held.deck
         if (gapless) to.level = 1.0
+        // A gapless join meets a song that has already ended; anything else overlaps two at full scale.
+        overlap = if (gapless) 1.0 else PeakGuard.FadeOverlap
         withContext(Dispatchers.IO) {
+            applyVolume(from)
             applyVolume(to)
             to.mpv.setPaused(false)
         }
@@ -1697,6 +1750,9 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         deck.rate = 1.0
         deck.fit(AppSettings.current)
         deck.turn(Tone.Open)
+        // The deck going out still sounds while it fades: the ceiling stays down until it is shut.
+        overlap = 1.0 + gone.level
+        applyVolume(deck)
         closing {
             val from = gone.level
             val steps = fadeMs / 15
@@ -1706,6 +1762,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 delay(15)
             }
             gone.mpv.close()
+            if (leaving == null) {
+                overlap = 1.0
+                applyVolume(deck)
+            }
         }
     }
 

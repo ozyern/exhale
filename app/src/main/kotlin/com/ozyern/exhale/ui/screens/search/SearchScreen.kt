@@ -101,8 +101,7 @@ import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.text.font.FontWeight
-import com.ozyern.exhale.ui.component.DoomsdayGround
-import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.component.TopFadeBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -190,7 +189,7 @@ fun SearchScreen(
             // Frosted strip under the status bar once tiles scroll up into it.
             val browseHaze = remember { HazeState() }
             Box(Modifier.fillMaxSize().hazeSource(browseHaze)) {
-                DoomsdayGround(colors.systemBackground)
+                SignatureGround(colors.systemBackground)
                 AppleSearchBrowse(
                     navController = navController,
                     contentPadding = PaddingValues(start = sideInset, top = titleTop, bottom = bottomPadding + 16.dp),
@@ -206,12 +205,12 @@ fun SearchScreen(
             )
         } else {
             val pageColor = colors.systemBackground
-            val doomsday = LocalDoomsday.current
+            val doomsday = (com.ozyern.exhale.ui.theme.LocalSignature.current != null)
             val searchBackdrop = com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop(
                 // Doomsday's ground runs on behind this list, so the list paints none of its own.
                 onDraw = remember(pageColor, doomsday) { { if (!doomsday) drawRect(pageColor); drawContent() } },
             )
-            DoomsdayGround(pageColor)
+            SignatureGround(pageColor)
             val focusedTop = if (tabletLayout) statusTop + 10.dp else maxOf(statusTop, 58.dp)
             Column(Modifier.fillMaxSize().padding(top = focusedTop)) {
                 if (navSearch.canToggleSource) {

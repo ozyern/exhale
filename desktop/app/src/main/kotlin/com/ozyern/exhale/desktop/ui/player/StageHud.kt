@@ -23,13 +23,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,17 +56,26 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPlacement
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.ui.LocalWindowState
 import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.ui.OptionsDivider
+import com.ozyern.exhale.desktop.ui.OptionsIcons
+import com.ozyern.exhale.desktop.ui.OptionsMenu
+import com.ozyern.exhale.desktop.ui.OptionsMenuRow
+import com.ozyern.exhale.desktop.ui.OptionsMenuStyle
+import com.ozyern.exhale.desktop.ui.OptionsMenuTitle
 import com.ozyern.exhale.desktop.ui.PlayPauseIcon
 import com.ozyern.exhale.desktop.ui.fillIcon
+import com.ozyern.exhale.desktop.ui.glass.LiquidSlider
 import com.ozyern.exhale.desktop.ui.glass.pageGlass
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.shell.ChromeNav
 import com.ozyern.exhale.desktop.ui.shell.DockTooltip
+import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,6 +147,7 @@ internal fun StageHud(
     onPlayPause: () -> Unit,
     onPlain: () -> Unit,
     onExit: () -> Unit,
+    look: StageLook,
     modifier: Modifier,
 ) {
     AnimatedVisibility(
@@ -155,10 +169,16 @@ internal fun StageHud(
             fun set(change: Settings.() -> Settings): () -> Unit = { AppSettings.update { it.change() } }
             HudButton(if (playing) "Pause" else "Play", onPlayPause) { PlayPauseIcon(playing, Color.White, Modifier.size(24.dp)) }
             HudGap()
-            HudToggle(BeamIcon, "Edge beams", settings.stageBeams, set { copy(stageBeams = !stageBeams) })
-            if (settings.doomsday && settings.stageBeams) HudToggle(TintIcon, "Emerald beams", settings.stageEmerald, set { copy(stageEmerald = !stageEmerald) })
-            HudToggle(ClockIcon, "Clock", settings.stageClock, set { copy(stageClock = !stageClock) })
-            HudToggle(HeartIcon, "Word icons", settings.stageIcons, set { copy(stageIcons = !stageIcons) })
+            HudButton("Style and atmosphere", { look.onOpen(!look.open) }) {
+                HudIcon(StyleIcon, 1f)
+                StageLookMenu(look, settings)
+            }
+            if (look.style == StageStyle.Tunnel) {
+                HudToggle(BeamIcon, "Edge beams", settings.stageBeams, set { copy(stageBeams = !stageBeams) })
+                if (settings.doomsday && settings.stageBeams) HudToggle(TintIcon, "Emerald beams", settings.stageEmerald, set { copy(stageEmerald = !stageEmerald) })
+            }
+            if (look.style.keepsClock) HudToggle(ClockIcon, "Clock", settings.stageClock, set { copy(stageClock = !stageClock) })
+            if (look.style == StageStyle.Tunnel) HudToggle(HeartIcon, "Word icons", settings.stageIcons, set { copy(stageIcons = !stageIcons) })
             HudToggle(CalmIcon, "Reduced motion", settings.stageCalm || settings.reducedMotion, set { copy(stageCalm = !stageCalm) }, enabled = !settings.reducedMotion)
             HudGap()
             HudButton("Lyrics beside the player", onPlain) { HudIcon(NavIcons.TextFields, 1f) }
@@ -215,6 +235,54 @@ internal fun StageHint(text: String, content: @Composable () -> Unit) = TooltipA
     tooltipPlacement = TooltipPlacement.ComponentRect(anchor = Alignment.TopCenter, alignment = Alignment.TopCenter, offset = DpOffset(0.dp, (-10).dp)),
     content = content,
 )
+
+/** The look the stage has taken, and whether the glass panel that changes it is out. */
+internal class StageLook(val style: StageStyle, val air: Atmosphere, val open: Boolean, val onOpen: (Boolean) -> Unit)
+
+/** The stage's looks and the chosen one's atmosphere, on a pane of glass poured out of the button. */
+@Composable
+private fun StageLookMenu(look: StageLook, settings: Settings) {
+    OptionsMenu(expanded = look.open, onDismiss = { look.onOpen(false) }, width = 272.dp) {
+        OptionsMenuTitle("Stage style")
+        StageStyle.entries.forEach { style ->
+            OptionsMenuRow(style.label, checked = style == look.style) { AppSettings.update { it.copy(stageStyle = style.id) } }
+        }
+        if (look.style == StageStyle.Tunnel) return@OptionsMenu
+        OptionsDivider()
+        OptionsMenuTitle("Atmosphere")
+        val air = look.air
+        AtmosphereSlider("Intensity", air.intensity, { air.intensity = it }) { AppSettings.update { it.copy(stageIntensity = air.intensity) } }
+        AtmosphereSlider("Glow", air.glow, { air.glow = it }) { AppSettings.update { it.copy(stageGlow = air.glow) } }
+        val calm = settings.reducedMotion || settings.stageCalm
+        AtmosphereSlider(if (calm) "Motion (reduced motion is on)" else "Motion", air.motion, { air.motion = it }, enabled = !calm) {
+            AppSettings.update { it.copy(stageMotion = air.motion) }
+        }
+        OptionsMenuRow("Reset atmosphere", OptionsIcons.Reset) {
+            val plain = Settings()
+            AppSettings.update { it.copy(stageIntensity = plain.stageIntensity, stageGlow = plain.stageGlow, stageMotion = plain.stageMotion) }
+        }
+    }
+}
+
+/** A labelled slider in the panel: the stage follows it while it is dragged, the setting is written when it is let go. */
+@Composable
+private fun AtmosphereSlider(title: String, value: Float, onChange: (Float) -> Unit, enabled: Boolean = true, onDone: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 4.dp).graphicsLayer { alpha = if (enabled) 1f else 0.38f }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = OptionsMenuStyle.RowText, color = OptionsMenuStyle.Label, modifier = Modifier.weight(1f))
+            Text("${(value * 100).roundToInt()}%", fontSize = 12.5.sp, color = OptionsMenuStyle.SecondaryLabel)
+        }
+        if (enabled) LiquidSlider(value = value, onValueChange = onChange, onValueChangeFinished = onDone, accent = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** An artist's palette: the stage's looks. */
+private val StyleIcon by lazy {
+    fillIcon(
+        "Stage.Style",
+        "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5H16c2.76,0 5,-2.24 5,-5 0,-4.42 -4.03,-8 -9,-8zM6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12zM9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8zM14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8zM17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z",
+    )
+}
 
 /** Two opposite corners of a screen, lit. */
 private val BeamIcon by lazy { fillIcon("Stage.Beams", "M3,14V6c0,-1.66 1.34,-3 3,-3h9v2H6C5.45,5 5,5.45 5,6v8H3zM21,10v8c0,1.66 -1.34,3 -3,3H9v-2h9c0.55,0 1,-0.45 1,-1v-8H21z") }

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -104,7 +105,6 @@ import com.ozyern.exhale.desktop.data.ReleaseInfo
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.data.UpdateChecker
 import com.ozyern.exhale.desktop.data.UpdateDownload
-import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.feedIntro
 import kotlinx.coroutines.Job
@@ -168,8 +168,9 @@ internal fun UpdatesPage(progress: () -> Float) {
     val scope = rememberCoroutineScope()
     val settings = LocalSettings.current
     val scheme = MaterialTheme.colorScheme
-    val look = if (settings.doomsday) {
-        UpdatePalette(Doomsday.Emerald, Doomsday.OnEmerald, Doomsday.Emerald, if (settings.pureBlack) SettingsStyle.CardOnBlack else Doomsday.Gunmetal)
+    val theme = settings.signature
+    val look = if (theme != null) {
+        UpdatePalette(theme.accent, theme.onAccent, theme.accent, if (settings.pureBlack) SettingsStyle.CardOnBlack else theme.control)
     } else {
         UpdatePalette(scheme.primary, scheme.onPrimary, Color(0xFF30D158), if (settings.pureBlack) SettingsStyle.CardOnBlack else Color(0xFF232326))
     }

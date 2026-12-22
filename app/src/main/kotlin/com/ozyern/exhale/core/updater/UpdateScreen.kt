@@ -452,7 +452,7 @@ private fun ReleaseNotes(release: UpdateRelease) {
     }
 }
 
-/** ColorOS's pair of buttons: a pale one, which fills up as a download runs, and a clear one under it. */
+/** A pair of buttons: a pale one, which fills up as a download runs, and a clear one under it. */
 @Composable
 private fun UpdatePill(text: String, primary: Boolean = true, progress: Float? = null, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current

@@ -1,228 +1,163 @@
 package com.ozyern.exhale.eq.audio
 
-import com.ozyern.exhale.playback.EqualizerProfileParser
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import com.ozyern.exhale.eq.data.ParametricEQ
-import com.ozyern.exhale.eq.data.ParametricEQBand
-import timber.log.Timber
+import com.ozyern.exhale.playback.EqualizerProfileParser
+import com.ozyern.exhale.playback.audio.DolbyHandoff
+import com.ozyern.exhale.playback.audio.output.OutputStage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.pow
-import kotlin.math.tanh
 
 /**
- * Custom audio processor for ExoPlayer that applies parametric EQ using biquad filters
- * Uses ParametricEQ format from AutoEQ project
+ * The output stage of the effects chain: parametric EQ, loudness normalization and the true-peak
+ * limiter, worked out in floating point in one pass (see [OutputStage]) and only then rounded back
+ * to the stream's format. It sits last in the chain so the limiter sees everything that came before.
+ *
+ * Under Bit Perfect, or while a track is left to the device's own renderer, the bytes pass through untouched.
  */
 @UnstableApi
-@SuppressWarnings("Deprecated")
-class CustomEqualizerAudioProcessor : AudioProcessor {
-
-    private var sampleRate = 0
-    private var channelCount = 0
-    private var encoding = C.ENCODING_INVALID
-    private var pendingFormat = AudioProcessor.AudioFormat.NOT_SET
-    @Volatile private var equalizerEnabled = false
+class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
 
     /** Bit Perfect bypass preserves the saved profile. */
     @Volatile
     var forceBypass = false
 
-    private var processingBuffer: ByteBuffer = EMPTY_BUFFER
-    private var outputBuffer: ByteBuffer = EMPTY_BUFFER
-    private var inputEnded = false
+    /** Loudness normalization for the song this player is on, in dB. */
+    @Volatile
+    var normalizationDb = 0.0
 
-    private var filters: List<BiquadFilter> = emptyList()
-    private var preampGain: Double = 1.0  // Linear preamp gain multiplier
-    private var pendingProfile: ParametricEQ? = null
+    @Volatile private var profile: ParametricEQ? = null
+    @Volatile private var profileChanged = false
 
-    companion object {
-        private const val TAG = "CustomEqualizerAudioProcessor"
-        private val EMPTY_BUFFER: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
-    }
+    private var stage: OutputStage? = null
+    private var stageRate = 0
+    private var stageChannels = 0
+    private var scratch = FloatArray(0)
+    private var bypassing = false
 
-    /**
-     * Apply an EQ profile
-     */
-    @Synchronized
     fun applyProfile(parametricEQ: ParametricEQ) {
         require(EqualizerProfileParser.validate(parametricEQ).isEmpty()) { "Invalid EQ profile" }
-        // Retain the profile so a new sample rate rebuilds every coefficient.
-        pendingProfile = parametricEQ
-        if (sampleRate <= 0 || encoding != C.ENCODING_PCM_16BIT || channelCount !in 1..2) {
-            Timber.tag(TAG)
-                .d("Audio processor not configured yet. Storing profile as pending with ${parametricEQ.bands.size} bands")
-            return
-        }
-
-        preampGain = 10.0.pow(parametricEQ.preamp / 20.0)
-
-        createFilters(parametricEQ.bands)
-        equalizerEnabled = true
-
-        filters.forEach { it.reset() }
-
-        Timber.tag(TAG)
-            .d("Applied EQ profile with ${filters.size} bands and ${parametricEQ.preamp} dB preamp")
+        profile = parametricEQ
+        profileChanged = true
     }
 
-    /**
-     * Disable the equalizer
-     */
-    @Synchronized
     fun disable() {
-        equalizerEnabled = false
-        filters = emptyList()
-        preampGain = 1.0
-        pendingProfile = null
-        Timber.tag(TAG).d("Equalizer disabled")
+        profile = null
+        profileChanged = true
     }
 
-    fun isEnabled(): Boolean = equalizerEnabled
+    fun isEnabled(): Boolean = profile != null
 
-    /** Builds enabled bands below Nyquist using PK, LSC, or HSC filters. */
-    private fun createFilters(bands: List<ParametricEQBand>) {
-        if (sampleRate == 0) {
-            Timber.tag(TAG).w("Cannot create filters: sample rate not set")
-            return
-        }
-
-        // Filter out disabled bands and frequencies above Nyquist limit
-        filters = bands
-            .filter { it.enabled && it.gain != 0.0 && it.frequency < sampleRate / 2.0 }
-            .map { band ->
-                BiquadFilter(
-                    sampleRate = sampleRate,
-                    frequency = band.frequency,
-                    gain = band.gain,
-                    q = band.q,
-                    filterType = band.filterType
-                )
-            }
-
-        Timber.tag(TAG)
-            .d("Created ${filters.size} biquad filters from ${bands.size} bands (PK/LSC/HSC)")
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        val pcm = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        val supported = pcm && inputAudioFormat.sampleRate > 0 && inputAudioFormat.channelCount in 1..MAX_CHANNELS
+        return if (supported) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
     }
 
-    @Synchronized
-    override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        pendingFormat = inputAudioFormat
-        return inputAudioFormat
-    }
-
-    private fun applyFormat() {
-        sampleRate = pendingFormat.sampleRate
-        channelCount = pendingFormat.channelCount
-        encoding = pendingFormat.encoding
-        if (!supports(pendingFormat)) {
-            filters = emptyList()
-            return
-        }
-        pendingProfile?.let { profile ->
-            preampGain = 10.0.pow(profile.preamp / 20.0)
-            createFilters(profile.bands)
-            equalizerEnabled = true
-        }
-    }
-
-    private fun supports(format: AudioProcessor.AudioFormat): Boolean =
-        format.encoding == C.ENCODING_PCM_16BIT && format.sampleRate > 0 && format.channelCount in 1..2
-
-    override fun isActive(): Boolean = supports(pendingFormat) && !forceBypass
-
-    @Synchronized
     override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!inputBuffer.hasRemaining()) return
         inputBuffer.order(ByteOrder.nativeOrder())
-        val inputSize = inputBuffer.remaining()
-        if (inputSize == 0) return
-        if (forceBypass || com.ozyern.exhale.playback.audio.DolbyHandoff.active || !equalizerEnabled || channelCount !in 1..2 ||
-            encoding != C.ENCODING_PCM_16BIT || (filters.isEmpty() && preampGain == 1.0)
-        ) {
-            outputBuffer = inputBuffer.slice().order(ByteOrder.nativeOrder())
-            inputBuffer.position(inputBuffer.limit())
+        if (forceBypass || DolbyHandoff.active) {
+            bypassing = true
+            replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
             return
         }
-        val output = replaceOutputBuffer(inputSize)
-
-        processAudioBuffer16Bit(inputBuffer, output)
+        val stage = currentStage()
+        val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        val channels = inputAudioFormat.channelCount
+        val frames = inputBuffer.remaining() / (channels * if (float) 4 else 2)
+        val count = frames * channels
+        if (scratch.size < count) scratch = FloatArray(count)
+        if (float) {
+            for (i in 0 until count) scratch[i] = inputBuffer.float
+        } else {
+            for (i in 0 until count) scratch[i] = inputBuffer.short / 32768f
+        }
+        stage.process(scratch, frames)
+        val output = replaceOutputBuffer(count * (if (float) 4 else 2) + inputBuffer.remaining())
+        write(stage, output, count, float)
+        // A torn trailing frame can't be processed; pass it on as it came.
+        output.put(inputBuffer)
         output.flip()
     }
 
-    private fun replaceOutputBuffer(size: Int): ByteBuffer {
-        if (processingBuffer.capacity() < size) {
-            processingBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
+    // The limiter holds back a couple of milliseconds; play them out at the end instead of losing them.
+    override fun onQueueEndOfStream() {
+        val stage = stage ?: return
+        if (bypassing) return
+        val channels = inputAudioFormat.channelCount
+        val frames = stage.limiter.latencyFrames
+        val count = frames * channels
+        if (scratch.size < count) scratch = FloatArray(count)
+        scratch.fill(0f, 0, count)
+        stage.process(scratch, frames)
+        val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        val output = replaceOutputBuffer(count * if (float) 4 else 2)
+        write(stage, output, count, float)
+        output.flip()
+    }
+
+    private fun write(stage: OutputStage, output: ByteBuffer, count: Int, float: Boolean) {
+        if (float) {
+            for (i in 0 until count) output.putFloat(scratch[i])
         } else {
-            processingBuffer.clear()
-        }
-        outputBuffer = processingBuffer
-        return outputBuffer
-    }
-
-    /** Softens peaks above 0.9 without changing quieter samples. */
-    private fun softClip(x: Double): Double {
-        val threshold = 0.9
-        return when {
-            x > threshold -> threshold + (1 - threshold) * tanh((x - threshold) / (1 - threshold))
-            x < -threshold -> -(threshold + (1 - threshold) * tanh((-x - threshold) / (1 - threshold)))
-            else -> x
+            for (i in 0 until count) output.putShort(stage.toPcm16(scratch[i]))
         }
     }
 
-    private fun toPcm16Sample(sample: Double): Short =
-        (softClip(sample) * 32768.0).coerceIn(-32768.0, 32767.0).toInt().toShort()
-
-    private fun processAudioBuffer16Bit(input: ByteBuffer, output: ByteBuffer) {
-        val frames = input.remaining() / (Short.SIZE_BYTES * channelCount)
-        repeat(frames) {
-            var left = input.short / 32768.0
-            var right = if (channelCount == 2) input.short / 32768.0 else 0.0
-            for (index in filters.indices) {
-                val filter = filters[index]
-                left = filter.processSample(left)
-                if (channelCount == 2) right = filter.processRightSample(right)
-            }
-            output.putShort(toPcm16Sample(left * preampGain))
-            if (channelCount == 2) output.putShort(toPcm16Sample(right * preampGain))
+    private fun currentStage(): OutputStage {
+        var stage = stage
+        if (stage == null) {
+            stage = OutputStage(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+            stageRate = inputAudioFormat.sampleRate
+            stageChannels = inputAudioFormat.channelCount
+            this.stage = stage
+            profileChanged = true
+        } else if (bypassing) {
+            // Whatever the stage still held predates the bypass.
+            stage.reset()
         }
-        output.put(input)
+        bypassing = false
+        if (profileChanged) {
+            profileChanged = false
+            stage.setProfile(profile)
+        }
+        stage.protection = peakProtection
+        stage.setOverlap(overlap)
+        stage.setGainDb(normalizationDb)
+        return stage
     }
 
-    override fun getOutput(): ByteBuffer {
-        // queueInput flips this buffer before exposing it here.
-        val buffer = outputBuffer
-        outputBuffer = EMPTY_BUFFER
-        return buffer
+    override fun onFlush() {
+        val existing = stage
+        if (existing != null && inputAudioFormat.sampleRate == stageRate && inputAudioFormat.channelCount == stageChannels) {
+            existing.reset()
+        } else {
+            stage = null
+        }
+        bypassing = false
     }
 
-    override fun isEnded(): Boolean {
-        return inputEnded && outputBuffer.remaining() == 0
+    override fun onReset() {
+        stage = null
+        scratch = FloatArray(0)
     }
 
-    @Deprecated("Deprecated in Java")
-    @Synchronized
-    override fun flush() {
-        outputBuffer = EMPTY_BUFFER
-        inputEnded = false
-        applyFormat()
+    companion object {
+        private const val MAX_CHANNELS = 8
 
-        filters.forEach { it.reset() }
-    }
+        /** The Headroom & peak protection setting, shared by every player. */
+        @Volatile
+        var peakProtection = true
 
-    @Synchronized
-    override fun reset() {
-        pendingFormat = AudioProcessor.AudioFormat.NOT_SET
-        @Suppress("DEPRECATION")
-        flush()
-        processingBuffer = EMPTY_BUFFER
-        sampleRate = 0
-        channelCount = 0
-        encoding = C.ENCODING_INVALID
-        filters.forEach { it.reset() }
-    }
-
-    override fun queueEndOfStream() {
-        inputEnded = true
+        /**
+         * Summed gain of the songs currently playing over each other (1 when only one plays). Every
+         * player's limiter lowers its ceiling by it, so a crossfade's mix can't pass the ceiling either.
+         */
+        @Volatile
+        var overlap = 1.0
     }
 }

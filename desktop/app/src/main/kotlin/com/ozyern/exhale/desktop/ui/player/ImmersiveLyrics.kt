@@ -33,6 +33,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -80,10 +81,12 @@ import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.lyrics.Lyrics
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.SoundLevel
 import com.ozyern.exhale.desktop.ui.LocalWindowAway
+import com.ozyern.exhale.desktop.ui.rememberArtworkColors
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import org.jetbrains.skia.Canvas as SkCanvas
 import org.jetbrains.skia.FilterMipmap
@@ -111,7 +114,7 @@ import kotlinx.coroutines.delay
 
 /** The stage's own clock: seconds gone by, how lively the last word left it, and how far the specks have flown. */
 @Stable
-private class StagePulse {
+internal class StagePulse {
     var seconds by mutableFloatStateOf(0f)
     var energy by mutableFloatStateOf(0f)
     /** How loud the song is, eased until it breathes. */
@@ -147,60 +150,47 @@ internal fun ImmersiveLyrics(
 
     val hudHover = remember { MutableInteractionSource() }
     val overHud by hudHover.collectIsHoveredAsState()
-    val quiet = rememberStageQuiet(held = overHud)
+    var styling by remember { mutableStateOf(false) }
+    val quiet = rememberStageQuiet(held = overHud || styling)
     StageFullscreen(settings.stageFullscreen)
 
+    val sung = remember(lyrics) { (lyrics as? Lyrics.Synced)?.let { SungLine.of(it.lines) }.orEmpty() }
+    val style = StageStyle.of(settings.stageStyle).takeIf { sung.isNotEmpty() } ?: StageStyle.Tunnel
+    val air = remember { Atmosphere(settings.stageIntensity, settings.stageGlow, settings.stageMotion) }
+    LaunchedEffect(settings.stageIntensity, settings.stageGlow, settings.stageMotion) {
+        air.intensity = settings.stageIntensity
+        air.glow = settings.stageGlow
+        air.motion = settings.stageMotion
+    }
+    val colors by rememberArtworkColors(song.thumbnail.takeIf { style != StageStyle.Tunnel }?.resizedThumbnail(226))
+
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).stagePointer(quiet)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val t = pulse.seconds
-            plate.draw(this, sin(t * 0.13f) * size.width * 0.03f, zoom = 1.2f) { it.soft }
-        }
-        // The cover itself comes into focus at the top of the stage and sinks out of it again.
-        Canvas(Modifier.fillMaxSize()) {
-            val t = pulse.seconds
-            val focus = 0.5f + 0.5f * sin(t * 0.31f + 0.9f)
-            val now = plate.current ?: return@Canvas
-            drawPlateMelting(
-                now.wide,
-                shift = sin(t * 0.13f) * size.width * 0.03f,
-                alpha = plate.blend.value * (0.25f + 0.75f * focus),
-                zoom = 1.16f,
-                rise = size.height * (0.10f - 0.16f * focus),
-                until = 0.28f + 0.52f * focus,
+        if (style != StageStyle.Tunnel) {
+            val scene = StyleScene(
+                lines = sung,
+                now = { position.value + offset },
+                pulse = pulse,
+                air = air,
+                colors = colors,
+                title = song.title,
+                artist = song.artists.joinToString(", ") { it.name },
+                unit = metrics.unit,
+                still = still,
+                lite = lite,
+                pureBlack = settings.pureBlack,
             )
-        }
-        Canvas(Modifier.fillMaxSize()) {
-            // Only as much shade as white type needs over this cover; a dark one keeps all of its colour.
-            drawRect(Color.Black.copy(alpha = (0.04f + 0.80f * plate.luma).coerceAtMost(0.56f)))
-            val reach = hypot(size.width, size.height) / 2f
-            drawRect(Brush.radialGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.74f), center = Offset(size.width / 2f, size.height * 0.46f), radius = reach))
-        }
-        val beams by animateFloatAsState(if (settings.stageBeams) 1f else 0f, tween(420), label = "stage_beams")
-        val tint by animateFloatAsState(if (settings.stageEmerald && settings.doomsday) 1f else 0f, tween(420), label = "stage_tint")
-        if (beams > 0.004f || !still) {
-            Canvas(Modifier.fillMaxSize()) {
-                val shader = RuntimeShaderBuilder(EdgeEffect).apply {
-                    uniform("beams", beams)
-                    uniform("level", pulse.level)
-                    uniform("tint", 1f - 0.42f * tint, 1f, 1f - 0.22f * tint)
-                    uniform("size", size.width, size.height)
-                    uniform("time", pulse.seconds)
-                    uniform("energy", pulse.energy)
-                    uniform("unit", metrics.unit * density)
-                    uniform("wisps", if (lite || still) 0f else 1f)
-                }.makeShader()
-                drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Screen)
-            }
-            if (!lite && !still) Canvas(Modifier.fillMaxSize()) { specks.forEach { speck(it, pulse.flight, pulse.energy) } }
+            StyledStage(style, scene)
+        } else {
+            TunnelStage(plate, pulse, specks, metrics, settings, still, lite)
         }
 
-        AnimatedVisibility(settings.stageClock, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) { StageTimepiece(metrics) }
+        AnimatedVisibility(settings.stageClock && style.keepsClock, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) { StageTimepiece(metrics) }
 
-        if (tunnel != null && tunnel.words.isNotEmpty()) {
+        if (style == StageStyle.Tunnel && tunnel != null && tunnel.words.isNotEmpty()) {
             // Stopped, or waiting for the song, a word caught on its way is simply there: nothing is moving to smear.
             val moving = state.isPlaying && !state.isLoading && !state.isBuffering && !still
             Words(tunnel, metrics, { position.value + offset }, moving, lite, icons = settings.stageIcons, calm = still)
-        } else if (lyrics != null) {
+        } else if (style == StageStyle.Tunnel && lyrics != null) {
             Column(
                 Modifier.fillMaxSize().padding(top = metrics.height * 0.10f),
                 verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
@@ -241,12 +231,60 @@ internal fun ImmersiveLyrics(
         }
         StageHud(
             quiet, hudHover, state.isPlaying, settings, onPlayPause, onPlain, onExit,
+            StageLook(style, air, styling) { styling = it },
             Modifier.align(Alignment.BottomEnd).padding(end = metrics.u(30), bottom = metrics.u(26)),
         )
     }
 }
 
 private val Night = Color(0xFF080B10)
+
+/** The word tunnel's own ground: the cover drifting out of focus, shade for the type, and light around the rim. */
+@Composable
+private fun TunnelStage(plate: CoverPlateState, pulse: StagePulse, specks: List<Speck>, metrics: StageMetrics, settings: Settings, still: Boolean, lite: Boolean) {
+    Canvas(Modifier.fillMaxSize()) {
+        val t = pulse.seconds
+        plate.draw(this, sin(t * 0.13f) * size.width * 0.03f, zoom = 1.2f) { it.soft }
+    }
+    // The cover itself comes into focus at the top of the stage and sinks out of it again.
+    Canvas(Modifier.fillMaxSize()) {
+        val t = pulse.seconds
+        val focus = 0.5f + 0.5f * sin(t * 0.31f + 0.9f)
+        val now = plate.current ?: return@Canvas
+        drawPlateMelting(
+            now.wide,
+            shift = sin(t * 0.13f) * size.width * 0.03f,
+            alpha = plate.blend.value * (0.25f + 0.75f * focus),
+            zoom = 1.16f,
+            rise = size.height * (0.10f - 0.16f * focus),
+            until = 0.28f + 0.52f * focus,
+        )
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        // Only as much shade as white type needs over this cover; a dark one keeps all of its colour.
+        drawRect(Color.Black.copy(alpha = (0.04f + 0.80f * plate.luma).coerceAtMost(0.56f)))
+        val reach = hypot(size.width, size.height) / 2f
+        drawRect(Brush.radialGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.74f), center = Offset(size.width / 2f, size.height * 0.46f), radius = reach))
+    }
+    val beams by animateFloatAsState(if (settings.stageBeams) 1f else 0f, tween(420), label = "stage_beams")
+    val tint by animateFloatAsState(if (settings.stageEmerald && settings.doomsday) 1f else 0f, tween(420), label = "stage_tint")
+    if (beams > 0.004f || !still) {
+        Canvas(Modifier.fillMaxSize()) {
+            val shader = RuntimeShaderBuilder(EdgeEffect).apply {
+                uniform("beams", beams)
+                uniform("level", pulse.level)
+                uniform("tint", 1f - 0.42f * tint, 1f, 1f - 0.22f * tint)
+                uniform("size", size.width, size.height)
+                uniform("time", pulse.seconds)
+                uniform("energy", pulse.energy)
+                uniform("unit", metrics.unit * density)
+                uniform("wisps", if (lite || still) 0f else 1f)
+            }.makeShader()
+            drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Screen)
+        }
+        if (!lite && !still) Canvas(Modifier.fillMaxSize()) { specks.forEach { speck(it, pulse.flight, pulse.energy) } }
+    }
+}
 
 @Composable
 private fun rememberPulse(playing: Boolean, tunnel: WordTunnel?, still: Boolean, now: () -> Long): StagePulse {
@@ -298,7 +336,7 @@ private fun rememberPulse(playing: Boolean, tunnel: WordTunnel?, still: Boolean,
 
 /** The optical size of Windows' own serif that is drawn for large type: fine hairlines, tall figures. */
 @OptIn(ExperimentalTextApi::class)
-private val ClockFace: FontFamily by lazy {
+internal val ClockFace: FontFamily by lazy {
     val names = listOf("Sitka Display", "Constantia")
     names.firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) } ?: FontFamily.Serif
 }

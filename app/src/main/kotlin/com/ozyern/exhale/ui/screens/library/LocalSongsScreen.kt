@@ -4,7 +4,7 @@
  */
 package com.ozyern.exhale.ui.screens.library
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import androidx.compose.foundation.background
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -143,7 +143,7 @@ fun LocalSongsScreen(
 
     // This tab has no page behind it in local mode, so it paints its own light or dark background.
     Box(modifier = Modifier.fillMaxSize().background(AppTheme.colorScheme.background)) {
-        DoomsdayGround(AppTheme.colorScheme.background)
+        SignatureGround(AppTheme.colorScheme.background)
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),

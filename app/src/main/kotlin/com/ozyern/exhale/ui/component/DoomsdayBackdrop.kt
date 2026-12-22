@@ -15,9 +15,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
-import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import android.content.res.Resources
@@ -126,25 +123,6 @@ fun DoomsdayBackdrop(
     }
 }
 
-/**
- * The Doomsday ground for a page painted in [pageColor], drawn only when that is the theme's own
- * background, plain or grouped: a page tinted by its artwork, or a colour the user picked, stays as it is.
- */
-@Composable
-fun DoomsdayGround(pageColor: Color, modifier: Modifier = Modifier) {
-    if (!standsOnDoomsday(pageColor)) return
-    DoomsdayBackdrop(pureBlack = pageColor == Color.Black, modifier = modifier.fillMaxSize())
-}
-
-@Composable
-internal fun standsOnDoomsday(pageColor: Color): Boolean {
-    // Read whatever the theme: the scheme is remembered, and the compiler puts no group around a read that
-    // `&&` may skip, so switching theme moved every value the caller had remembered after this one.
-    val plain = AppTheme.colorScheme.background
-    val grouped = IosTheme.colors.systemGroupedBackground
-    return LocalDoomsday.current && (pageColor == plain || pageColor == grouped)
-}
-
 private val SmokeBody = Color(0xFFB07A30)
 
 private fun DrawScope.mist(color: Color, at: Offset, spread: Float) {
@@ -216,12 +194,12 @@ private object HallPicture {
         picture ?: ImageBitmap.imageResource(resources, R.drawable.doomsday_hall).also { picture = it }
 }
 
-/** Seconds of drift so far, the same for every page: read it only while drawing. */
+/** Seconds of drift so far, shared by every page and both painted grounds: read it only while drawing. */
 private val DriftTime = mutableFloatStateOf(0f)
 private var driftedAt = 0L
 
 @Composable
-private fun driftClock(running: Boolean): FloatState {
+internal fun driftClock(running: Boolean): FloatState {
     val covered = rememberUpdatedState(LocalPageCovered.current)
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect

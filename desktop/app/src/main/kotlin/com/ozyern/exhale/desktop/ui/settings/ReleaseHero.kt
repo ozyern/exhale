@@ -5,6 +5,10 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.DoomsdaySignature
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
+import com.ozyern.exhale.desktop.ui.Signature
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -60,7 +64,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.AppStorage
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.integrations.DesktopConnect
-import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.LocalSharedScopes
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
@@ -95,7 +98,7 @@ internal fun ReleaseHero(
     onBadge: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val doomsday = LocalSettings.current.doomsday
+    val signature = LocalSettings.current.signature
     val shape = RoundedCornerShape(28.dp)
     val picture = rememberLayerBackdrop()
     val interaction = remember { MutableInteractionSource() }
@@ -123,9 +126,10 @@ internal fun ReleaseHero(
             .specularRim(shape, 0.55f),
     ) {
         Box(Modifier.fillMaxSize().layerBackdrop(picture).pointerGlow(shape, radius = 220.dp)) {
-            if (doomsday) {
+            if (signature != null) {
+                val glow = if (signature === FruitcakeSignature) Color(0xFF4A1219) else Color(0xFF12382A)
                 Spacer(Modifier.fillMaxSize().drawWithCache {
-                    val mist = Brush.radialGradient(listOf(Color(0xFF12382A), Color(0xFF050807)), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
+                    val mist = Brush.radialGradient(listOf(glow, signature.canvas), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
                     onDrawBehind { drawRect(mist) }
                 })
             } else {
@@ -136,7 +140,7 @@ internal fun ReleaseHero(
                 onDrawBehind { drawRect(shade) }
             })
         }
-        Mark(doomsday, ring, if (tall) 148 else 112, Modifier.align(Alignment.CenterEnd).padding(end = if (tall) 64.dp else 44.dp))
+        Mark(signature, ring, if (tall) 148 else 112, Modifier.align(Alignment.CenterEnd).padding(end = if (tall) 64.dp else 44.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(26.dp).fillMaxWidth(0.62f)) {
             Text(title, fontSize = if (tall) 38.sp else 32.sp, lineHeight = if (tall) 44.sp else 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, color = Color.White)
             Text(status, fontSize = 14.5.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -160,12 +164,18 @@ internal fun ReleaseHero(
 }
 
 @Composable
-private fun Mark(doomsday: Boolean, ring: HeroRing, size: Int, modifier: Modifier) {
-    val accent = if (doomsday) Doomsday.Emerald else Color(0xFFFFB340)
+private fun Mark(signature: Signature?, ring: HeroRing, size: Int, modifier: Modifier) {
+    val accent = signature?.accent ?: Color(0xFFFFB340)
     Box(modifier.size((size + 34).dp), contentAlignment = Alignment.Center) {
         if (ring != HeroRing.None) Ring(ring, accent)
         Image(
-            Artwork.of(if (doomsday) "welcome_icon_doomsday" else "theme_icon_dark"),
+            Artwork.of(
+                when (signature) {
+                    DoomsdaySignature -> "welcome_icon_doomsday"
+                    FruitcakeSignature -> "welcome_icon_fruitcake"
+                    else -> "theme_icon_dark"
+                },
+            ),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size.dp).clip(CircleShape),

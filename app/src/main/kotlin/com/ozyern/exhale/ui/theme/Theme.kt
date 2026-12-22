@@ -70,18 +70,19 @@ fun ExhaleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
-    /** The Doomsday theme; it is a night theme, so it only shows with [darkTheme]. */
-    doomsday: Boolean = false,
+    /** A signature theme such as Doomsday; they are night themes, so one only shows with [darkTheme]. */
+    signature: SignatureTheme? = null,
     content: @Composable () -> Unit,
 ) {
-    val forged = doomsday && darkTheme
-    val accent = if (forged) Doomsday.Emerald else themeColor
+    val worn = signature?.takeIf { darkTheme }
+    val forged = worn != null
+    val accent = worn?.accent ?: themeColor
     // Keep iOS-style neutrals fixed; the user's theme color controls the accent only.
-    val iosColors = remember(darkTheme, themeColor, forged, pureBlack) {
-        if (forged) doomsdayColors(pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
+    val iosColors = remember(darkTheme, themeColor, worn, pureBlack) {
+        if (worn != null) signatureColors(worn, pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
     }
-    val baseColorScheme = remember(iosColors, forged) {
-        iosColorScheme(iosColors).let { if (forged) it.forged() else it }
+    val baseColorScheme = remember(iosColors, worn) {
+        iosColorScheme(iosColors).let { if (worn != null) it.signed(worn) else it }
     }
 
     val (appTextColorInt) = rememberPreference(AppTextColorKey, defaultValue = 0)
@@ -109,7 +110,8 @@ fun ExhaleTheme(
     val oHaptics = rememberOHaptics()
     val hapticFeedback = remember(oHaptics) { OHapticFeedback(oHaptics) }
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalDoomsday provides forged,
+        LocalSignature provides worn,
+        LocalDoomsday provides (worn?.id == Doomsday.Id),
         LocalAccentColor provides accent,
         // OHaptics: primitives where supported; follows the app switch and system Touch feedback.
         LocalOHaptics provides oHaptics,

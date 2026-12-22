@@ -14,6 +14,7 @@ import com.ozyern.exhale.data.settings.AppSettings
 import com.ozyern.exhale.data.settings.SmartAnalysis
 import com.ozyern.exhale.data.settings.TrackAnalysisState
 import com.ozyern.exhale.data.settings.TransitionWindow
+import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
 import com.ozyern.exhale.playback.smart.CrossfadeMode
 import com.ozyern.exhale.playback.smart.TrackAnalysis
 import com.ozyern.exhale.playback.smart.TransitionPlan
@@ -168,6 +169,7 @@ class CrossfadeController(
     private fun ringOut(player: ExoPlayer) {
         endTail()
         tailPlayer = player
+        CustomEqualizerAudioProcessor.overlap = HELD_TAIL_OVERLAP
         tailJob = scope.launch {
             delay(TAIL_RING_MS)
             endTail()
@@ -177,6 +179,7 @@ class CrossfadeController(
     private fun endTail() {
         val player = tailPlayer ?: return
         tailPlayer = null
+        CustomEqualizerAudioProcessor.overlap = 1.0
         tailJob?.cancel()
         tailJob = null
         djEngine?.stopTailEffects(player)
@@ -540,9 +543,11 @@ class CrossfadeController(
         val fadeProgress = CrossfadeEnvelope.progress(elapsedMs, fadeDurationMs)
 
         if (djEngine?.holdsTail == true) {
+            CustomEqualizerAudioProcessor.overlap = HELD_TAIL_OVERLAP
             incomingPlayer.volume = riseGain(fadeProgress)
             outgoingPlayer.volume = 1f
         } else {
+            CustomEqualizerAudioProcessor.overlap = FADE_OVERLAP
             val headroom = CrossfadeEnvelope.headroom(fadeProgress)
             incomingPlayer.volume = riseGain(fadeProgress) * headroom
             outgoingPlayer.volume = fallGain(fadeProgress) * headroom
@@ -603,6 +608,7 @@ class CrossfadeController(
         djEngine?.stopTailEffects(outgoing, incoming)
         incoming?.volume = 1f
         bailFromGain = outgoing?.volume ?: 0f
+        CustomEqualizerAudioProcessor.overlap = 1.0 + bailFromGain
         bailStartedAt = SystemClock.elapsedRealtime()
         phase = Phase.BAILING
     }
@@ -615,6 +621,8 @@ class CrossfadeController(
         AppSettings.smartMixInProgress.value = false
         transitionFilters.open()
         val ringing = handedOff && djEngine?.holdsTail == true
+        // A held tail keeps the ceiling lowered (see ringOut) until it stops ringing under the new song.
+        if (!ringing) CustomEqualizerAudioProcessor.overlap = 1.0
         djEngine?.stopTailEffects(*(if (ringing) arrayOf(incoming) else arrayOf(outgoing, incoming)))
         render = Render()
 
@@ -756,6 +764,12 @@ class CrossfadeController(
 
     private companion object {
         const val TAG = "ExhaleCrossfade"
+
+        // The most the two players' volumes add up to during a fade: the equal-power curves with their
+        // headroom peak halfway, at about 1.19; a held DJ tail plays at full under a song rising to full.
+        val FADE_OVERLAP = ((CrossfadeEnvelope.incomingGain(0.5f) + CrossfadeEnvelope.outgoingGain(0.5f)) *
+            CrossfadeEnvelope.headroom(0.5f)).toDouble()
+        const val HELD_TAIL_OVERLAP = 2.0
 
         const val DEFAULT_SMART_FALLBACK_SECONDS = 6.0
 

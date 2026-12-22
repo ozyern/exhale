@@ -439,7 +439,7 @@ private class CenteredWindowShape(
 }
 
 /** Shade over the top of a full-bleed cover, enough for white words on a bright one. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: Float, depth: Float, strength: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: Float, depth: Float, strength: Float, width: Float = size.width) {
     if (depth <= 0f || strength <= 0f) return
     val shade = HeroTopShade * strength
     drawRect(
@@ -451,7 +451,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: 
             endY = top + depth,
         ),
         topLeft = Offset(0f, top),
-        size = Size(size.width, depth),
+        size = Size(width, depth),
     )
 }
 

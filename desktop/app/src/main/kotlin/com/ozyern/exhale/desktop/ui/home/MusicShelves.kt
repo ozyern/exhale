@@ -131,7 +131,7 @@ fun FeatureRow(picks: List<Recommendation>, state: PlayerState, player: DesktopP
 private val FeatureGap = 18.dp
 
 /**
- * How wide a feature card is: as in the Music app on macOS 27, three across the page with the edge of
+ * How wide a feature card is: three across the page with the edge of
  * a fourth showing, so the row reads as one you can scroll. 3:2 cards, never smaller than a thumb's
  * worth of artwork nor wider than a cover can stay sharp.
  */

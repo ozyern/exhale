@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -93,7 +94,32 @@ internal class CoverPlate(private val wideBitmap: Bitmap, private val softBitmap
     /** The same picture with nothing left but its light, for the panel side and the lyrics stage. */
     val soft: ImageBitmap = softBitmap.asComposeImageBitmap()
 
-    fun close() {
+    private var holders = 0
+    private var retired = false
+    private var closed = false
+
+    /** Taken by every screen showing it, so a plate the cache lets go of stays alive until nothing draws it. */
+    fun hold() = synchronized(this) { holders++ }
+
+    fun letGo() {
+        val last = synchronized(this) { --holders == 0 && retired }
+        if (last) CoverPlates.retireLater(this)
+    }
+
+    /** Out of the cache: freed once no screen holds it. */
+    fun retire() {
+        val free = synchronized(this) {
+            retired = true
+            holders == 0
+        }
+        if (free) CoverPlates.retireLater(this)
+    }
+
+    fun closeIfFree() {
+        synchronized(this) {
+            if (closed || holders > 0) return
+            closed = true
+        }
         wideBitmap.close()
         softBitmap.close()
     }
@@ -108,13 +134,22 @@ internal object CoverPlates {
     private val cache = object : LinkedHashMap<String, CoverPlate>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CoverPlate>): Boolean {
             if (size <= Kept) return false
-            val gone = eldest.value
-            retirement.launch {
-                delay(4_000)
-                runCatching { gone.close() }
-            }
+            eldest.value.retire()
             return true
         }
+    }
+
+    /** A frame already recorded may still read the pixels, so they are freed a little after the last holder goes. */
+    fun retireLater(plate: CoverPlate) {
+        retirement.launch {
+            delay(4_000)
+            runCatching { plate.closeIfFree() }
+        }
+    }
+
+    private fun keep(key: String, plate: CoverPlate) {
+        val replaced = synchronized(cache) { cache.put(key, plate) }
+        if (replaced != null && replaced !== plate) replaced.retire()
     }
 
     fun cached(url: String): CoverPlate? = synchronized(cache) { cache[url] }
@@ -177,7 +212,7 @@ internal object CoverPlates {
                 } finally {
                     cover.close()
                 }
-            }.getOrNull()?.also { synchronized(cache) { cache[url] = it } }
+            }.getOrNull()?.also { keep(url, it) }
         }
 
     /** A plate from a moving cover's own [frame], copied before the next one takes its place. */
@@ -195,7 +230,7 @@ internal object CoverPlates {
                     cover.close()
                     copy.close()
                 }
-            }.getOrNull()?.also { synchronized(cache) { cache[key] = it } }
+            }.getOrNull()?.also { keep(key, it) }
         }
     }
 
@@ -285,8 +320,34 @@ internal object CoverPlates {
 /** The plate on show and the one it is taking over from. */
 @Stable
 internal class CoverPlateState {
-    var current by mutableStateOf<CoverPlate?>(null)
-    var previous by mutableStateOf<CoverPlate?>(null)
+    private var shown by mutableStateOf<CoverPlate?>(null)
+    private var leaving by mutableStateOf<CoverPlate?>(null)
+
+    var current: CoverPlate?
+        get() = shown
+        set(value) {
+            val old = shown
+            if (old === value) return
+            value?.hold()
+            shown = value
+            old?.letGo()
+        }
+
+    var previous: CoverPlate?
+        get() = leaving
+        set(value) {
+            val old = leaving
+            if (old === value) return
+            value?.hold()
+            leaving = value
+            old?.letGo()
+        }
+
+    /** Lets go of whatever it shows, for a screen that is leaving for good. */
+    fun clear() {
+        previous = null
+        current = null
+    }
     val blend = Animatable(1f)
     val luma: Float
         get() {
@@ -331,6 +392,7 @@ internal class CoverPlateState {
 @Composable
 internal fun rememberCoverPlate(url: String, songId: String, enabled: Boolean, hurry: Boolean): CoverPlateState {
     val state = remember { CoverPlateState() }
+    DisposableEffect(state) { onDispose { state.clear() } }
     val mixing = LocalMixing.current
     val id by rememberUpdatedState(songId)
     val now by rememberUpdatedState(hurry)

@@ -65,7 +65,7 @@ class GlassConfigState(
 )
 @Composable
 fun rememberGlassConfigState(artworkChromeDark: Boolean): GlassConfigState {
-    val metal = if (com.ozyern.exhale.ui.theme.LocalDoomsday.current) com.ozyern.exhale.ui.theme.Doomsday.Glass else null
+    val metal = com.ozyern.exhale.ui.theme.LocalSignature.current?.glass
     val (liquidGlassGlobalEnabled) = rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
     val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.vibrancy)
     val (liquidGlassIntensity) = rememberPreference(LiquidGlassIntensityKey, defaultValue = com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.DefaultIntensity)

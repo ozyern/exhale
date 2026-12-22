@@ -558,7 +558,7 @@ fun HomeScreen(
                                     MusicShelfTitle("Recently Played", modifier = Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) {
                                         player.play(history.distinctBy { it.id }, 0)
                                     }
-                                    // As the Music app on macOS 27 lists songs on its pages ("Best New Songs"): rows in
+                                    // Songs listed as on a shelf page ("Best New Songs"): rows in
                                     // columns — a small cover, the title over the artist, a ⋯ — not a row of big covers.
                                     SongListGrid(history.take(24).distinctBy { it.id }, state, player, start)
                                 }

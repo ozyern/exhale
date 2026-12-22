@@ -645,7 +645,7 @@ private fun CircleAction(icon: ImageVector, description: String, filled: Boolean
 }
 
 /**
- * The strip above an album, as on macOS 27: Share and ⋯ as round glass buttons and the Find in
+ * The strip above an album: Share and ⋯ as round glass buttons and the Find in
  * Album field, all at the right; the back button is the title bar's.
  */
 @Composable
@@ -684,7 +684,7 @@ private fun PageToolbar(
     }
 }
 
-/** macOS's find field: a small rounded field with a magnifier, its clear button once there's text. */
+/** The find field: a small rounded field with a magnifier, its clear button once there's text. */
 @Composable
 private fun FindField(query: String, onQuery: (String) -> Unit, placeholder: String) {
     var focused by remember { mutableStateOf(false) }
@@ -733,7 +733,7 @@ private fun FindField(query: String, onQuery: (String) -> Unit, placeholder: Str
 }
 
 /**
- * The Music app's album header on macOS 27, beside the cover: the title (with its E), the artist in
+ * The album header, beside the cover: the title (with its E), the artist in
  * the accent, and the facts in small grey; then, at the cover's foot, the note cut to a few lines with
  * MORE, and the buttons — Shuffle and Pin as round buttons either side of a bold Play capsule.
  */
@@ -814,7 +814,7 @@ private fun CollectionInfo(
 }
 
 /**
- * The Music app's Play on macOS 27: a wide, bold capsule — in the dark appearance a light one with dark
+ * Play: a wide, bold capsule — in the dark appearance a light one with dark
  * type, so it's the one thing on the page that reads as "start here".
  */
 @Composable

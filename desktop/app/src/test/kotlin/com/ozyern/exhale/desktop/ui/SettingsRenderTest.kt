@@ -34,10 +34,13 @@ class SettingsRenderTest {
             "default" to { s: com.ozyern.exhale.desktop.data.Settings -> s.copy(theme = com.ozyern.exhale.desktop.data.ThemeDefault, pureBlack = false) },
             "doomsday" to { s -> s.copy(theme = com.ozyern.exhale.desktop.data.ThemeDoomsday, pureBlack = false) },
             "oled" to { s -> s.copy(theme = com.ozyern.exhale.desktop.data.ThemeDoomsday, pureBlack = true) },
+            "fruitcake" to { s -> s.copy(theme = com.ozyern.exhale.desktop.data.ThemeFruitcake, pureBlack = false) },
+            "fruitcake-oled" to { s -> s.copy(theme = com.ozyern.exhale.desktop.data.ThemeFruitcake, pureBlack = true) },
         )
         val shots = listOf("default" to "appearance", "doomsday" to "appearance", "oled" to "appearance") +
             listOf("account", "audio", "lyrics", "sources", "connect", "performance", "shortcuts", "about", "updates", "devices", "home_sections").map { "default" to it } +
-            listOf("oled" to "performance", "doomsday" to "audio", "doomsday" to "updates", "default" to "search:crossfade")
+            listOf("oled" to "performance", "doomsday" to "audio", "doomsday" to "updates", "default" to "search:crossfade") +
+            listOf("fruitcake" to "appearance", "fruitcake-oled" to "appearance", "fruitcake" to "audio", "fruitcake" to "updates")
         for ((look, page) in shots) {
             AppSettings.update(looks.getValue(look))
             val settings = AppSettings.current
@@ -46,7 +49,7 @@ class SettingsRenderTest {
                     ExhaleTheme(settings, null) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                             Box(Modifier.fillMaxSize()) {
-                                if (settings.doomsday) DoomsdayBackdrop(pureBlack = settings.pureBlack, modifier = Modifier.fillMaxSize())
+                                settings.signature?.ground?.invoke(settings.pureBlack, Modifier.fillMaxSize(), false, 1f)
                                 SettingsScreen(
                                     insets = ChromeInsets(0.dp, 0.dp),
                                     onBack = {},
@@ -62,7 +65,11 @@ class SettingsRenderTest {
                     }
                 }
             }
-            repeat(60) { scene.render(it * 16_000_000L) }
+            // Grounds are worked out off this thread; a moment of real time per frame lets them land.
+            repeat(60) {
+                scene.render(it * 16_000_000L)
+                Thread.sleep(15)
+            }
             val image = scene.render(61 * 16_000_000L)
             File(out, "settings-$look-${page.replace(':', '-')}.png").writeBytes(image.encodeToData()!!.bytes)
             scene.close()

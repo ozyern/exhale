@@ -79,7 +79,7 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import kotlinx.coroutines.launch
 
 /**
- * What's new, as ColorOS 17 draws its update log: the Software Update page's artwork behind
+ * What's new, drawn as an update log: the Software Update page's artwork behind
  * everything (the GTA VI or gold one, with the icon), the glowing wordmark and the version, a row
  * of capsules for the earlier versions, and each part of the notes on its own pane of frosted
  * glass. The notes are the ones the app carries, so the page is whole offline; the copy on GitHub
@@ -215,7 +215,7 @@ private fun NotesHeader(version: String, date: String?) {
     }
 }
 
-/** The versions as ColorOS's capsule switch: the chosen one pale and solid, the rest clear glass. */
+/** The versions as a capsule switch: the chosen one pale and solid, the rest clear glass. */
 @Composable
 private fun VersionCapsules(versions: List<String>, selected: String?, onSelect: (String) -> Unit) {
     LazyRow(
