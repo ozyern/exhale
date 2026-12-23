@@ -178,6 +178,61 @@ object LaunchWindow {
         private val handle = Native.getComponentPointer(shell)
 
         fun run() {
+            while (!over) {
+                val width = (shell.width * scale).roundToInt()
+                val height = (shell.height * scale).roundToInt()
+                val film = style.film(width, height) ?: return paint()
+                film.use { if (play(it, width, height)) return }
+            }
+        }
+
+        private var played = 0f
+        private var light = 0f
+        private var faded = 0f
+
+        /** Plays a [film] over the whole window until it has left, or until the window has another size. */
+        private fun play(film: KnitFilm, width: Int, height: Int): Boolean {
+            val picture = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+            val pixels = (picture.raster.dataBuffer as DataBufferInt).data
+            var last = System.nanoTime()
+            var frames = 0
+            if (still) film.draw(pixels, KnitFilm.Settled)
+            while (!over) {
+                if ((shell.width * scale).roundToInt() != width || (shell.height * scale).roundToInt() != height) return false
+                val began = System.nanoTime()
+                val step = ((began - last) / 1e6f).coerceAtMost(34f)
+                last = began
+                if (!still) {
+                    // Held just before the lens drains for as long as the app needs. The light in it goes on until
+                    // it has crossed, and then there is nothing to draw again.
+                    val resting = !leaving && if (frames == 0) light < KnitFilm.FirstLight else light >= KnitFilm.LightOut
+                    light += step / 1000f * KnitFilm.Speed
+                    played = (played + step / 1000f * KnitFilm.Speed).coerceAtMost(if (leaving) KnitFilm.Duration else KnitFilm.ExitAt)
+                    if (resting) {
+                        Thread.sleep(8)
+                        continue
+                    }
+                    film.draw(pixels, played, light)
+                }
+                if (leaving && (still || played >= KnitFilm.ExitAt)) faded += step / if (still) 160f else style.exitMs
+                if (faded >= 1f) {
+                    StartupTrace.mark("splash gone after $frames frames")
+                    return true
+                }
+                frames++
+                show(picture, film.changed)
+                StartupTrace.mark("splash moving")
+                if (faded > 0f) fade(1f - eased(faded))
+                Thread.sleep((14 - (System.nanoTime() - began) / 1_000_000).coerceAtLeast(2))
+            }
+            return true
+        }
+
+        private fun fade(shown: Float) {
+            User32.lib.SetLayeredWindowAttributes(handle, 0, (shown * 255).roundToInt().toByte(), ByAlpha)
+        }
+
+        private fun paint() {
             var exit = 0f
             var last = System.nanoTime()
             while (!over) {
@@ -211,12 +266,17 @@ object LaunchWindow {
                         style.draw(canvas, width / 2f - left, height / 2f - top, dp, elapsed(), exit, this.still)
                         canvas.restore()
                         show(middle.picture(), left, top)
-                        if (exit > 0f) User32.lib.SetLayeredWindowAttributes(handle, 0, ((1f - gone) * 255).roundToInt().toByte(), ByAlpha)
+                        if (exit > 0f) fade(1f - gone)
                         Thread.sleep((14 - (System.nanoTime() - began) / 1_000_000).coerceAtLeast(2))
                     }
                 }
                 middle.close()
             }
+        }
+
+        /** Puts only the part of a whole window's [picture] on it that has [changed]. */
+        private fun show(picture: BufferedImage, changed: Rectangle) {
+            show(picture.getSubimage(changed.x, changed.y, changed.width, changed.height), changed.x, changed.y)
         }
 
         private fun show(picture: BufferedImage, x: Int, y: Int) {
@@ -229,6 +289,17 @@ object LaunchWindow {
             }
             java.awt.Toolkit.getDefaultToolkit().sync()
         }
+    }
+
+    /** cubic-bezier(0.4, 0, 0.2, 1): quickly away and gently in. */
+    private fun eased(x: Float): Float {
+        var u = x
+        repeat(6) {
+            val v = 1f - u
+            val slope = 3f * v * v * 0.4f - 6f * v * u * 0.2f + 3f * u * u * 0.8f
+            u = (u - (3f * v * v * u * 0.4f + 3f * v * u * u * 0.2f + u * u * u - x) / slope.coerceAtLeast(1e-3f)).coerceIn(0f, 1f)
+        }
+        return u * u * (3f - 2f * u)
     }
 
     /** Something Skia draws in and Java can put on a window. */

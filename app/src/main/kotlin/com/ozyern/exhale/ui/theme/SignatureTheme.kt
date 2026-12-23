@@ -50,6 +50,8 @@ class SignatureTheme(
     val oledPlate: Color,
     /** A card's hairline: lit at the top left, [metal] along the sides, [rimReturn] at the bottom right. */
     val rimLit: Color,
+    /** The hairline round a pill that lies straight on the ground, or null for the usual one. */
+    val pillRim: Color? = null,
     val rimReturn: Color,
     /** The light half of a settings glyph; the quiet half is [accentDeep]. */
     val glyphLight: Color,

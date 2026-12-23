@@ -7,6 +7,7 @@ package com.ozyern.exhale.ui.component
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RuntimeShader
@@ -45,9 +46,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The Fruitcake ground: cranberry velvet, nearly black at its edges, with knitted snowflakes set out on it in
- * fine dots, and a little snow falling over them behind all that is on the page. The flakes frame the page and
- * are faintest where there is something to read. On pure black the velvet is exactly #000000.
+ * The Fruitcake ground: crimson velvet lit from above, with knitted snowflakes set out on it in ivory and blush
+ * dots, and a little snow falling over them behind all that is on the page. The flakes frame the page from top to
+ * foot and are quietest where there is something to read. On pure black the velvet is exactly #000000.
  *
  * Here and there a dot catches the light by itself, and those near a finger warm up. All of it moves on the
  * same clock as Doomsday's ground, so it comes to rest and then costs nothing.
@@ -113,7 +114,7 @@ private fun ShadedKnit(scene: KnitScene, pureBlack: Boolean, modifier: Modifier,
                 shader.setFloatUniform("size", size.width, size.height)
                 shader.setFloatUniform("pitch", grid.pitch.toFloat())
                 shader.setFloatUniform("radius", grid.radius)
-                shader.setFloatUniform("light", light)
+                shader.setFloatUniform("light", if (pureBlack) light * OLED_LIGHT else light)
                 shader.setFloatUniform("black", if (pureBlack) 1f else 0f)
                 val brush = ShaderBrush(shader)
                 onDrawBehind {
@@ -145,22 +146,25 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
             val unit = density * (min(w, h) / density / 560f).coerceIn(0.36f, 1f)
             DotGrid(w, h, unit, frost = true, veil = { x, y ->
                 val deep = min(min(x, 1f - x) / 0.40f, min(y, 1f - y) / 0.34f).coerceIn(0f, 1f)
-                1f - 0.55f * deep * deep * (3f - 2f * deep)
+                1f - 0.52f * deep * deep * (3f - 2f * deep)
             }) { _, rows ->
                 buildList {
-                    add(DotGrid.Flake(Motif.Rose, 14, 17, 0.27f))
-                    add(DotGrid.Flake(Motif.Crystal, 53, 9, 0.23f))
-                    add(DotGrid.Flake(Motif.Frost, 3, 58, 0.25f))
-                    add(DotGrid.Flake(Motif.Crystal, 6, 5, 0.15f, fromLeft = true, fromFoot = true))
-                    add(DotGrid.Flake(Motif.Star, 34, 29, 0.24f))
-                    add(DotGrid.Flake(Motif.Star, 79, 9, 0.18f))
-                    add(DotGrid.Flake(Motif.Star, 4, 9, 0.20f, fromFoot = true))
+                    add(DotGrid.Flake(Motif.Rose, 14, 17, 1f))
+                    add(DotGrid.Flake(Motif.Crystal, 53, 9, 0.86f))
+                    add(DotGrid.Flake(Motif.Frost, 3, 58, 0.95f))
+                    add(DotGrid.Flake(Motif.Crystal, 6, 5, 0.80f, fromLeft = true, fromFoot = true))
+                    add(DotGrid.Flake(Motif.Star, 34, 29, 0.90f))
+                    add(DotGrid.Flake(Motif.Star, 79, 9, 0.80f))
+                    add(DotGrid.Flake(Motif.Star, 4, 9, 0.86f, fromFoot = true))
                     if (rows > 110) {
-                        add(DotGrid.Flake(Motif.Frost, 2, 46, 0.22f, fromLeft = true))
-                        add(DotGrid.Flake(Motif.Star, 13, 70, 0.22f, fromLeft = true))
-                        add(DotGrid.Flake(Motif.Rose, 4, 92, 0.24f, fromLeft = true))
-                        add(DotGrid.Flake(Motif.Star, 9, 84, 0.22f))
-                        add(DotGrid.Flake(Motif.Crystal, 5, 112, 0.22f))
+                        add(DotGrid.Flake(Motif.Frost, 2, 46, 0.90f, fromLeft = true))
+                        add(DotGrid.Flake(Motif.Star, 13, 70, 0.86f, fromLeft = true))
+                        add(DotGrid.Flake(Motif.Rose, 4, 92, 0.95f, fromLeft = true))
+                        add(DotGrid.Flake(Motif.Star, 9, 84, 0.86f))
+                        add(DotGrid.Flake(Motif.Crystal, 5, 110, 0.90f))
+                        add(DotGrid.Flake(Motif.Star, 31, 112, 0.90f))
+                        add(DotGrid.Flake(Motif.Frost, 21, 134, 0.95f))
+                        add(DotGrid.Flake(Motif.Star, 8, 121, 0.86f, fromLeft = true))
                     }
                 }
             }
@@ -172,9 +176,9 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
                 val x = columns / 2
                 val y = (rows * KNIT_CARD_MIDDLE).toInt()
                 buildList {
-                    add(DotGrid.Flake(Motif.rose(12), x, y, 0.42f))
-                    for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) add(DotGrid.Flake(Motif.Star, x + sx * 17, y + sy * 17, 0.24f))
-                    if (columns > 60) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Crystal, x + s * 38, y, 0.20f))
+                    add(DotGrid.Flake(Motif.rose(12), x, y, 0.95f))
+                    for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) add(DotGrid.Flake(Motif.Star, x + sx * 17, y + sy * 17, 0.80f))
+                    if (columns > 60) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Crystal, x + s * 38, y, 0.76f))
                 }
             }
         }
@@ -190,13 +194,13 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
                 val x = columns / 2
                 val y = (rows * KNIT_POSTER_MIDDLE).toInt()
                 buildList {
-                    add(DotGrid.Flake(Motif.rose(12), x, y, 0.46f))
-                    add(DotGrid.Flake(Motif.Crystal, 5, 11, 0.24f))
-                    add(DotGrid.Flake(Motif.Star, 8, 17, 0.24f, fromLeft = true))
-                    add(DotGrid.Flake(Motif.Frost, 3, 15, 0.22f, fromLeft = true, fromFoot = true))
-                    add(DotGrid.Flake(Motif.Star, 12, 26, 0.24f, fromFoot = true))
-                    add(DotGrid.Flake(Motif.Crystal, 6, 8, 0.20f, fromFoot = true))
-                    if (columns > 70) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Frost, x + s * 36, y, 0.20f))
+                    add(DotGrid.Flake(Motif.rose(12), x, y, 1f))
+                    add(DotGrid.Flake(Motif.Crystal, 5, 11, 0.86f))
+                    add(DotGrid.Flake(Motif.Star, 8, 17, 0.86f, fromLeft = true))
+                    add(DotGrid.Flake(Motif.Frost, 3, 15, 0.86f, fromLeft = true, fromFoot = true))
+                    add(DotGrid.Flake(Motif.Star, 12, 26, 0.86f, fromFoot = true))
+                    add(DotGrid.Flake(Motif.Crystal, 6, 8, 0.80f, fromFoot = true))
+                    if (columns > 70) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Frost, x + s * 36, y, 0.80f))
                 }
             }
         }
@@ -227,24 +231,26 @@ private object KnitPicture {
         painted.getOrPut("$size $density ${System.identityHashCode(scene)} $pureBlack $light") {
             val picture = Bitmap.createBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val canvas = android.graphics.Canvas(picture)
-            canvas.drawColor(if (pureBlack) 0xFF000000.toInt() else 0xFF0C0305.toInt())
+            canvas.drawColor(0xFF000000.toInt())
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
             if (!pureBlack) {
-                val long = max(size.width, size.height)
-                fun glow(x: Float, y: Float, radius: Float, color: Int, strength: Float) {
-                    val stops = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-                    val colors = floatArrayOf(1f, 0.74f, 0.36f, 0.10f, 0f).map { DotGrid.argb(strength * it, color) }.toIntArray()
-                    paint.shader = RadialGradient(x, y, radius, colors, stops, Shader.TileMode.CLAMP)
-                    canvas.drawPaint(paint)
-                }
-                glow(size.width * 0.56f, -size.height * 0.04f, long * 0.74f, 0x2C0A12, 0.9f * light)
-                glow(size.width * 0.62f, size.height * 0.16f, long * 0.60f, 0x1B060A, 0.9f)
+                paint.shader = LinearGradient(
+                    0f, size.height * 0.45f, 0f, size.height,
+                    intArrayOf(0xFF21050C.toInt(), 0xFF1C040A.toInt(), 0xFF160408.toInt()), null, Shader.TileMode.CLAMP,
+                )
+                canvas.drawPaint(paint)
+                paint.shader = RadialGradient(
+                    size.width * 0.56f, -size.height * 0.04f, max(size.width, size.height) * 0.74f,
+                    intArrayOf(0xFF460C18.toInt(), 0xFF3C0A15.toInt(), 0xFF2E0811.toInt(), 0x6E2E0811, 0x002E0811),
+                    floatArrayOf(0f, 0.22f, 0.41f, 0.62f, 1f), Shader.TileMode.CLAMP,
+                )
+                canvas.drawPaint(paint)
                 paint.shader = null
             }
             val grid = scene.grid(size.width, size.height, density)
             grid.each { x, y, color ->
                 paint.color = color
-                paint.alpha = ((color ushr 24) * light * (if (pureBlack) 0.92f else 1f)).toInt().coerceAtMost(255)
+                paint.alpha = ((color ushr 24) * light * (if (pureBlack) OLED_LIGHT else 1f)).toInt().coerceAtMost(255)
                 canvas.drawCircle(x, y, grid.radius, paint)
             }
             picture
@@ -296,6 +302,9 @@ internal object GroundTouch {
 
 private const val TOUCH_REACH_DP = 130f
 
+/** Dots need less light to stand out from pure black than from the velvet. */
+private const val OLED_LIGHT = 0.88f
+
 /**
  * Velvet lit softly from above, with a grain fine enough to keep its slow falls from showing as steps, and over
  * it the dot of the cell each pixel is in. One dot in six catches the light now and then.
@@ -323,9 +332,10 @@ half4 main(float2 at) {
     float3 ground = float3(0.0);
     if (black < 0.5) {
         float across = max(size.x, size.y);
-        ground = float3(0.0471, 0.0118, 0.0196);
-        ground = mix(ground, float3(0.1725, 0.0392, 0.0706), min(1.0, 0.9 * light * glow(at, float2(size.x * 0.56, -size.y * 0.04), across * 0.74)));
-        ground = mix(ground, float3(0.1059, 0.0235, 0.0392), 0.9 * glow(at, float2(size.x * 0.62, size.y * 0.16), across * 0.60));
+        ground = mix(float3(0.1294, 0.0196, 0.0471), float3(0.0863, 0.0157, 0.0314), smoothstep(0.45, 1.0, at.y / size.y));
+        float lamp = glow(at, float2(size.x * 0.56, -size.y * 0.04), across * 0.74);
+        ground = mix(ground, float3(0.1804, 0.0314, 0.0667), min(1.0, 2.0 * lamp));
+        ground = mix(ground, float3(0.2745, 0.0471, 0.0941), max(0.0, 2.0 * lamp - 1.0));
         float grain = hash(at);
         ground += (floor(max(grain * 7.0 - 3.0, 0.0)) * 0.9 + hash(at + 71.0) - 0.5) / 255.0;
     }
@@ -338,17 +348,19 @@ half4 main(float2 at) {
         float own = hash(cell + 17.0);
         if (own < 0.1667) {
             float turn = clamp((sin(time * (0.35 + 2.7 * own) + 6.283 * hash(cell + 5.0)) - 0.62) / 0.38, 0.0, 1.0);
-            lit = 0.5 * turn * turn * (3.0 - 2.0 * turn) * min(ink.a / 0.24, 1.0);
+            lit = 0.5 * turn * turn * (3.0 - 2.0 * turn) * min(ink.a / 0.4, 1.0);
         }
         if (touch.w > 0.0) {
             float near = clamp(1.0 - length(middle - touch.xy) / touch.z, 0.0, 1.0);
             lit = max(lit, touch.w * near * near * (3.0 - 2.0 * near));
         }
-        float cover = clamp(radius - far + 0.5, 0.0, 1.0) * light * mix(1.0, 0.92, black);
-        ground = ground * (1.0 - min(1.0, ink.a * cover)) + ink.rgb * cover;
+        float3 dye = ink.rgb / ink.a;
+        float strong = min(1.0, ink.a * light);
+        float halo = 1.0 - smoothstep(radius, pitch * 0.5, far);
+        ground += dye * halo * halo * 0.13 * smoothstep(0.40, 0.84, strong);
+        ground = mix(ground, dye, strong * clamp(radius - far + 0.5, 0.0, 1.0));
         if (lit > 0.02) {
-            float3 warm = mix(float3(0.878, 0.212, 0.306), float3(1.0, 0.851, 0.588), lit);
-            float halo = 1.0 - smoothstep(radius, pitch * 0.5, far);
+            float3 warm = mix(float3(1.0, 0.576, 0.651), float3(1.0, 0.945, 0.871), lit);
             float core = clamp(radius * (1.0 + 0.25 * lit) - far + 0.5, 0.0, 1.0);
             ground = mix(ground, warm, max(0.85 * lit * core, 0.16 * lit * lit * halo));
         }

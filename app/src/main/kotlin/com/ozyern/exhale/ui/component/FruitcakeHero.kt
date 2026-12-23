@@ -45,7 +45,7 @@ fun BoxScope.FruitcakeCard(modifier: Modifier = Modifier) {
 internal fun FruitcakePoster(modifier: Modifier = Modifier, mark: Boolean = true) {
     val pureBlack = AppTheme.colorScheme.background == Color.Black
     Box(modifier) {
-        Knit(if (mark) KnitScene.Poster else KnitScene.Unmarked, pureBlack, light = 1.35f)
+        Knit(if (mark) KnitScene.Poster else KnitScene.Unmarked, pureBlack)
         Box(Modifier.fillMaxSize().drawBehind { candlelight(size.height * KNIT_POSTER_MIDDLE, size.minDimension * 0.7f) })
         if (mark) FruitcakeMark(KNIT_POSTER_MARK.dp, Modifier.align(BiasAlignment(0f, KNIT_POSTER_MIDDLE * 2f - 1f)))
     }

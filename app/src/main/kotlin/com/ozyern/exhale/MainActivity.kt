@@ -260,7 +260,7 @@ class MainActivity : ComponentActivity() {
                                 knit = if (fruitcake) {
                                     com.ozyern.exhale.ui.component.lensboot.KnitLook(
                                         mark = R.drawable.fruitcake_mark,
-                                        ground = if (dataStore[com.ozyern.exhale.constants.PureBlackKey] == true) 0x000000 else 0x0C0305,
+                                        ground = if (dataStore[com.ozyern.exhale.constants.PureBlackKey] == true) 0x000000 else 0x21050C,
                                     )
                                 } else null,
                                 onReveal = { homeReveal.value = it },

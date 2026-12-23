@@ -29,6 +29,7 @@ import com.ozyern.exhale.ui.utils.bounceClick
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,6 +43,7 @@ import com.ozyern.exhale.LocalAmbientBackgroundColor
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import com.ozyern.exhale.ui.theme.AppleTokens
 import com.ozyern.exhale.ui.theme.LocalPageMetrics
+import com.ozyern.exhale.ui.theme.LocalSignature
 import com.ozyern.exhale.ui.theme.LocalAccentTextColor
 import com.ozyern.exhale.ui.theme.isHueless
 import androidx.compose.ui.graphics.Color
@@ -156,6 +158,7 @@ fun NavigationTitle(
 /** A section's "Play all": a small capsule that sinks under the finger. */
 @Composable
 private fun PlayAllPill(ink: Color, onClick: () -> Unit) {
+    val rim = LocalSignature.current?.pillRim
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -163,6 +166,7 @@ private fun PlayAllPill(ink: Color, onClick: () -> Unit) {
             .bounceClick(onClick = onClick)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(ink.copy(alpha = 0.10f))
+            .then(if (rim != null) Modifier.border(1.dp, rim, androidx.compose.foundation.shape.CircleShape) else Modifier)
             .padding(start = 11.dp, end = 13.dp, top = 6.dp, bottom = 6.dp),
     ) {
         SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 10.dp, tint = ink.copy(alpha = 0.85f))

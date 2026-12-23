@@ -41,11 +41,32 @@ class DotMatrixTest {
             grid.each { x, y, color ->
                 count++
                 val alpha = (color ushr 24) / 255f
-                assertTrue("$alpha", alpha <= 0.34f)
-                if (x > w * 0.42f && x < w * 0.58f && y > h * 0.36f && y < h * 0.64f) assertTrue("$alpha in the middle", alpha <= 0.18f)
+                assertTrue("$alpha", alpha <= 0.85f)
+                if (x > w * 0.42f && x < w * 0.58f && y > h * 0.36f && y < h * 0.64f) assertTrue("$alpha in the middle", alpha <= 0.42f)
             }
             assertTrue("$w x $h has $count dots", count > 700)
         }
+    }
+
+    @Test
+    fun `a flake goes from ivory through blush to pink and never into the velvet`() {
+        fun light(rgb: Int) = 0.2126f * (rgb shr 16 and 0xFF) + 0.7152f * (rgb shr 8 and 0xFF) + 0.0722f * (rgb and 0xFF)
+        assertEquals(0xFFF1DE, DotGrid.tone(true, 0f))
+        assertEquals(0xFFE0AE, DotGrid.tone(false, 0f))
+        assertEquals(0xE85A74, DotGrid.tone(true, 1f))
+        for (step in 0..100) for (ivory in listOf(true, false)) {
+            val out = step / 100f
+            assertTrue(DotGrid.weight(out) in 0.28f..0.84f)
+            assertTrue("$out", light(DotGrid.tone(ivory, out)) * DotGrid.weight(out) > 30f)
+        }
+    }
+
+    @Test
+    fun `the page's pattern runs from its top to its foot`() {
+        val grid = KnitScene.Page.grid(1440f, 3216f, 4f)
+        val bands = IntArray(8)
+        grid.each { _, y, _ -> bands[(y / 3216f * 8).toInt().coerceAtMost(7)]++ }
+        for ((i, count) in bands.withIndex()) assertTrue("band $i has $count", count > 90)
     }
 
     @Test

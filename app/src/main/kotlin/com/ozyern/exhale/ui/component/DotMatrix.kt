@@ -81,7 +81,7 @@ internal class DotGrid(
     class Flake(val motif: Motif, val across: Int, val down: Int, val strength: Float, val fromLeft: Boolean = false, val fromFoot: Boolean = false)
 
     val pitch = (PITCH_DP * unit).roundToInt().coerceAtLeast(3)
-    val radius = pitch * 0.19f
+    val radius = pitch * RADIUS
     val columns = (w / pitch).toInt() + 1
     val rows = (h / pitch).toInt() + 1
 
@@ -100,7 +100,7 @@ internal class DotGrid(
             val column = if (flake.fromLeft) columns - 1 - flake.across - dot.x else flake.across - dot.x
             val row = if (flake.fromFoot) rows - 1 - flake.down + dot.y else flake.down + dot.y
             val out = (hypot(dot.x.toFloat(), dot.y.toFloat()) / (flake.motif.reach * 1.1f)).coerceAtMost(1f)
-            put(column, row, flake.strength * (1.22f - 0.30f * out), tone(dot.ivory, out))
+            put(column, row, flake.strength * weight(out), tone(dot.ivory, out))
         }
         if (frost) {
             // Frost along the top hangs in shallow waves, brightest a little right of the middle.
@@ -110,7 +110,7 @@ internal class DotGrid(
                 val deep = 7.5f + 1.5f * cos(column * PI.toFloat() / 9f)
                 for (row in 0..8) {
                     val thin = (1f - (row + 0.5f) / deep).coerceAtLeast(0f)
-                    put(column, row, 0.15f * light * thin * thin, if ((column + row) % 2 == 0) IVORY else ROSE)
+                    put(column, row, 0.42f * light * thin * thin, if ((column + row) % 2 == 0) IVORY else BLUSH)
                 }
             }
         }
@@ -129,9 +129,11 @@ internal class DotGrid(
     companion object {
         /** From one dot to the next. */
         const val PITCH_DP = 8.2f
-        private const val GOLD = 0xF5D59A
-        private const val IVORY = 0xFFEBDD
-        private const val ROSE = 0xE8566F
+        const val RADIUS = 0.225f
+        private const val CHAMPAGNE = 0xFFE0AE
+        private const val IVORY = 0xFFF1DE
+        private const val BLUSH = 0xFF93A6
+        private const val PINK = 0xE85A74
 
         fun argb(alpha: Float, rgb: Int): Int = ((alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24) or rgb
 
@@ -140,12 +142,24 @@ internal class DotGrid(
             return part(16) or part(8) or part(0)
         }
 
-        /** Champagne in the middle of a flake, dusty rose by the tips of its arms: [out] is how far along them. */
-        fun tone(ivory: Boolean, out: Float): Int = when {
-            ivory && out < 0.42f -> between(GOLD, IVORY, out / 0.42f)
-            ivory -> between(IVORY, 0xDFA9A4, (out - 0.42f) / 0.58f)
-            out < 0.48f -> between(0xE5A26C, ROSE, out / 0.48f)
-            else -> between(ROSE, 0xB84A60, (out - 0.48f) / 0.52f)
+        /** Ivory and champagne in the middle of a flake, blush along its arms, pink at their tips: [out] is how far along. */
+        fun tone(ivory: Boolean, out: Float): Int {
+            val core = if (ivory) IVORY else CHAMPAGNE
+            return when {
+                out < CORE -> core
+                out < ARM -> between(core, BLUSH, (out - CORE) / (ARM - CORE))
+                else -> between(BLUSH, PINK, (out - ARM) / (1f - ARM))
+            }
         }
+
+        /** How solid a dot that far along is. */
+        fun weight(out: Float): Float = when {
+            out < CORE -> 0.84f - 0.22f * out / CORE
+            out < ARM -> 0.62f - 0.18f * (out - CORE) / (ARM - CORE)
+            else -> 0.44f - 0.16f * (out - ARM) / (1f - ARM)
+        }
+
+        private const val CORE = 0.36f
+        private const val ARM = 0.62f
     }
 }

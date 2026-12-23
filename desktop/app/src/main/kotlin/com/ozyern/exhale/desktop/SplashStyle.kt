@@ -11,9 +11,6 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.ThemeDoomsday
 import com.ozyern.exhale.desktop.data.ThemeFruitcake
 import com.ozyern.exhale.desktop.ui.AppleColors
-import com.ozyern.exhale.desktop.ui.DotField
-import com.ozyern.exhale.desktop.ui.Motif
-import com.ozyern.exhale.desktop.ui.SnowSprite
 import com.ozyern.exhale.desktop.ui.Velvet
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas
@@ -21,7 +18,6 @@ import org.jetbrains.skia.Color4f
 import org.jetbrains.skia.ColorFilter
 import org.jetbrains.skia.ColorMatrix
 import org.jetbrains.skia.Data
-import org.jetbrains.skia.FilterBlurMode
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterTileMode
@@ -29,19 +25,14 @@ import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.Gradient
 import org.jetbrains.skia.Image
-import org.jetbrains.skia.MaskFilter
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Paint
-import org.jetbrains.skia.PaintMode
-import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.TextLine
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -63,6 +54,9 @@ internal abstract class SplashStyle {
     open fun ground(canvas: Canvas, w: Float, h: Float) {
         canvas.drawPaint(solid(1f, fill))
     }
+
+    /** A style that is a film of its own, [w] by [h] pixels, instead of a ground and a middle. */
+    open fun film(w: Int, h: Int): KnitFilm? = null
 
     /** [exit] is how far it has gone away, 0 to 1. */
     abstract fun draw(canvas: Canvas, cx: Float, cy: Float, dp: Float, t: Float, exit: Float, still: Boolean)
@@ -155,152 +149,16 @@ private class Wordmark {
     }
 }
 
-/**
- * Fruitcake: the app's icon comes up on cranberry velvet and a knitted star lights from behind it, dot by dot,
- * out to a ring of smaller flakes. One sheen crosses the icon, and the name comes in underneath.
- */
+/** Fruitcake: the phone's film, over the whole window. It comes up out of black, as it does there. */
 private class FruitcakeSplash(private val pureBlack: Boolean) : SplashStyle() {
-    private class Speck(val x: Float, val y: Float, val sprite: SnowSprite, val radius: Float, val alpha: Float, val fall: Float, val sway: Float, val phase: Float)
+    override val fill = 0x000000
+    override val shownMs = 0f
+    override val exitMs = 560f
+    override val reach = 0f
 
-    private val specks = Random(12).let { r ->
-        List(18) { i ->
-            val near = i % 9 == 0
-            val mid = i % 3 == 1
-            Speck(
-                x = (r.nextFloat() - 0.5f) * 1.9f, y = (r.nextFloat() - 0.6f) * 1.8f,
-                sprite = if (near) SnowSprite.Near else if (!mid) SnowSprite.Far else if (r.nextFloat() < 0.4f) SnowSprite.Ember else SnowSprite.Mid,
-                radius = if (near) 11f + r.nextFloat() * 6f else if (mid) 6f + r.nextFloat() * 3.5f else 2.8f + r.nextFloat() * 1.6f,
-                alpha = if (near) 0.24f else if (mid) 0.90f else 0.70f,
-                fall = (if (near) 26f else if (mid) 18f else 10f) * (0.8f + r.nextFloat() * 0.4f), sway = 4f + r.nextFloat() * 7f, phase = r.nextFloat() * 6.28f,
-            )
-        }
-    }
-    private val mark by lazy { picture("/exhale.png") }
-    private val name by lazy { Wordmark() }
+    override fun film(w: Int, h: Int) = picture("/artwork/fruitcake_mark.webp").use { KnitFilm(w, h, pureBlack, it) }
 
-    /** Laid out around its own middle, which goes behind the icon's. */
-    private var knit: DotField? = null
-
-    private fun knit(dp: Float): DotField = knit ?: run {
-        val pitch = (DotField.PitchDp * dp).roundToInt()
-        val side = pitch * (2 * Ring + 1f)
-        fun flake(motif: Motif, x: Int, y: Int, strength: Float) = DotField.Flake(motif, Ring + x, Ring + y, strength)
-        val flakes = buildList {
-            add(flake(Motif.rose(12), 0, 0, 1f))
-            for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) add(flake(Motif.Star, x * 21, y * 21, 0.80f))
-            for (s in listOf(-1, 1)) {
-                add(flake(Motif.Star, s * 28, 0, 0.72f))
-                add(flake(Motif.Star, 0, s * 28, 0.72f))
-            }
-        }
-        DotField(side, side, dp, flakes).also { knit = it }
-    }
-
-    override val fill = if (pureBlack) 0x000000 else 0x0C0305
-    override val shownMs = 1_050f
-    override val exitMs = 320f
-    override val reach = 330f
-
-    override fun ground(canvas: Canvas, w: Float, h: Float) = if (pureBlack) super.ground(canvas, w, h) else Velvet.paint(canvas, w, h, 1f)
-
-    override fun draw(canvas: Canvas, cx: Float, cy: Float, dp: Float, t: Float, exit: Float, still: Boolean) {
-        val open = if (still) 1f else settle(phase(t, 0f, 1_000f))
-        // The icon and the name are centred as one.
-        val middle = cy - 24f * dp
-        Velvet.glow(canvas, cx, middle, 270f * dp * (0.40f + 0.60f * open), 0xA3142C, 0.40f * open, BlendMode.SCREEN)
-        Velvet.glow(canvas, cx, middle, 130f * dp * (0.40f + 0.60f * open), Amber, 0.20f * open, BlendMode.SCREEN)
-        snowflakes(canvas, cx, middle, dp, if (still) Float.MAX_VALUE else 40f + 330f * phase(t, 140f, 980f))
-
-        if (!still) {
-            val seconds = t / 1000f
-            Paint().use { paint ->
-                for (speck in specks) {
-                    val x = speck.x * 290f + sin(seconds * 1.1f + speck.phase) * speck.sway
-                    val y = speck.y * 290f + seconds * speck.fall
-                    val far = hypot(x, y)
-                    // Clear of the icon and the name, and gone before the edge of what is drawn.
-                    val shown = open * phase(far, 72f, 104f) * (1f - phase(far, 240f, 305f))
-                    if (shown <= 0f) continue
-                    paint.alpha = (255f * speck.alpha * shown).roundToInt()
-                    speck.sprite.stamp(canvas, cx + x * dp, cy + y * dp, speck.radius * dp, paint)
-                }
-            }
-        }
-
-        val arrived = if (still) 1f else settle(phase(t, 60f, 700f))
-        val half = 47f * dp * (0.88f + 0.12f * arrived)
-        icon(canvas, cx, middle, half, dp, if (still) 1f else phase(t, 60f, 300f), if (still) 0f else phase(t, 440f, 960f))
-
-        val shown = if (still) 1f else phase(t, 320f, 720f)
-        val rise = if (still) 0f else (1f - settle(phase(t, 320f, 960f))) * 6f * dp
-        name.draw(canvas, cx, middle + 90f * dp + rise, dp, if (still) 1f else settle(phase(t, 320f, 960f)), null, 0xFAF3EC, shown)
-    }
-
-    /** The dots the light has got to, [front] dp out from the icon: champagne as it passes, their own colour after. */
-    private fun snowflakes(canvas: Canvas, cx: Float, cy: Float, dp: Float, front: Float) {
-        val dots = knit(dp)
-        val half = dots.pitch * (Ring + 0.5f)
-        Paint().use { ink ->
-            for (i in 0 until dots.count) {
-                val x = dots.x[i] - half
-                val y = dots.y[i] - half
-                val far = hypot(x, y) / dp
-                val lit = phase(front - far, 0f, 26f)
-                if (lit <= 0f) continue
-                val wave = (1f - phase(front - far, 10f, 120f)).pow(2)
-                // Room for the name, and a soft end to it all.
-                val clear = maxOf(phase(abs(x) / dp, 50f, 74f), phase(abs(y / dp - 82f), 15f, 26f))
-                val shown = lit * clear * (1f - phase(far, 290f, 345f)) * dots.alpha[i] * (0.24f + 0.62f * wave)
-                ink.color = argb(shown, Velvet.between(dots.tone[i], Gold, wave))
-                canvas.drawCircle(cx + x, cy + y, dots.radius * (1f + 0.22f * wave), ink)
-            }
-        }
-    }
-
-    /** The app's icon on a tile of dark ruby glass, its edge caught in champagne. */
-    private fun icon(canvas: Canvas, cx: Float, cy: Float, half: Float, dp: Float, seen: Float, sheen: Float) {
-        if (seen <= 0f) return
-        val tile = RRect.makeLTRB(cx - half, cy - half, cx + half, cy + half, half * 0.46f)
-        Paint().use {
-            it.color = argb(0.55f * seen, 0x050102)
-            it.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, 11f * dp)
-            canvas.drawRRect(RRect.makeLTRB(tile.left, tile.top + 9f * dp, tile.right, tile.bottom + 9f * dp, half * 0.46f), it)
-        }
-        canvas.saveFaded(Rect.makeLTRB(tile.left - dp, tile.top - dp, tile.right + dp, tile.bottom + dp), (seen * 255).roundToInt())
-        Paint().use { paint ->
-            Shader.makeLinearGradient(cx, tile.top, cx, tile.bottom, gradient(argb(1f, 0x3B0D18), argb(1f, 0x1D060C), argb(1f, 0x110408))).use {
-                paint.shader = it
-                paint.isDither = true
-                canvas.drawRRect(tile, paint)
-            }
-        }
-        canvas.save()
-        canvas.clipRRect(tile, true)
-        Velvet.glow(canvas, cx, cy + half * 0.1f, half * 1.05f, 0xC8752E, 0.34f, BlendMode.SCREEN)
-        canvas.restore()
-        val inner = half * 0.72f
-        Paint().use {
-            canvas.drawImageRect(mark, Rect.makeWH(mark.width.toFloat(), mark.height.toFloat()), Rect.makeLTRB(cx - inner, cy - inner, cx + inner, cy + inner), Smooth, it, true)
-        }
-        sweep(canvas, Rect.makeLTRB(tile.left, tile.top, tile.right, tile.bottom), sheen, 0.50f, 0xFFF4DC)
-        Paint().use { paint ->
-            Shader.makeLinearGradient(tile.left, tile.top, tile.right, tile.bottom, gradient(argb(0.95f, 0xFFE9C4), argb(0.34f, Gold), argb(0.22f, Amber), argb(0.70f, Gold))).use {
-                paint.shader = it
-                paint.mode = PaintMode.STROKE
-                paint.strokeWidth = dp
-                canvas.drawRRect(RRect.makeLTRB(tile.left + dp / 2f, tile.top + dp / 2f, tile.right - dp / 2f, tile.bottom - dp / 2f, half * 0.46f - dp / 2f), paint)
-            }
-        }
-        canvas.restore()
-    }
-
-    private companion object {
-        const val Gold = 0xFFD996
-        const val Amber = 0xE5A952
-
-        /** Dots from the middle to the edge of the pattern. */
-        const val Ring = 40
-    }
+    override fun draw(canvas: Canvas, cx: Float, cy: Float, dp: Float, t: Float, exit: Float, still: Boolean) = Unit
 }
 
 /** Every other look: the mark in glass of the accent in use, a breath of its light, and the name. */

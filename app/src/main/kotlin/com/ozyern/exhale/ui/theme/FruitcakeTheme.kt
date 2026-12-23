@@ -33,11 +33,11 @@ object Fruitcake {
     /** The cold note in the glass's lit edge, a breath of frost against all the warmth. */
     val Frost = Color(0xFFE8EEF6)
 
-    val Canvas = Color(0xFF14080A)
-    val CanvasRaised = Color(0xFF1F0C0F)
-    val CanvasFoot = Color(0xFF0A0405)
-    val Surface = Color(0xFF1F0C0F)
-    val SurfaceRaised = Color(0xFF2A1216)
+    val Canvas = Color(0xFF21050C)
+    val CanvasRaised = Color(0xFF2E0811)
+    val CanvasFoot = Color(0xFF160408)
+    val Surface = Color(0xFF2E0B14)
+    val SurfaceRaised = Color(0xFF3A101B)
 
     val Cocoa = Color(0xFF24100F)
     val CocoaLight = Color(0xFF341A1A)
@@ -78,9 +78,10 @@ val FruitcakeSignature = SignatureTheme(
     surface = Fruitcake.Surface,
     surfaceRaised = Fruitcake.SurfaceRaised,
     glass = Fruitcake.Glass,
-    plate = Color(0xFF241014).copy(alpha = 0.72f),
+    plate = Color(0xFF35101A).copy(alpha = 0.76f),
     oledPlate = Color(0xFF120709),
     rimLit = Fruitcake.Champagne,
+    pillRim = Color(0xFFFFE8D6).copy(alpha = 0.16f),
     rimReturn = Fruitcake.Crimson,
     glyphLight = Fruitcake.Flash,
     // The artwork's light, cast in champagne instead of its own colours.

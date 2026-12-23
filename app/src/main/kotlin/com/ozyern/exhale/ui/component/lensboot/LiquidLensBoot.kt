@@ -145,7 +145,10 @@ fun LiquidLensBoot(
 class KnitLook(@androidx.annotation.DrawableRes val mark: Int, val ground: Int) {
     internal val linearGround = floatArrayOf(linear(16), linear(8), linear(0))
 
-    private fun linear(shift: Int) = ((ground shr shift and 0xFF) / 255f).pow(2.2f)
+    private fun linear(shift: Int): Float {
+        val c = (ground shr shift and 0xFF) / 255f
+        return if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+    }
 }
 
 /** Film time at which the app starts to dissolve in: as the lens begins to drain. */
@@ -242,7 +245,7 @@ private class BootKit(context: Context, private val knit: KnitLook?) {
         shader.setFloatUniform("exposure", look.exposure)
         shader.setFloatUniform("fade", f.fade)
         shader.setFloatUniform("saturation", if (knit == null) look.saturation else 1.15f)
-        shader.setFloatUniform("blackLevel", look.black)
+        shader.setFloatUniform("blackLevel", if (knit == null) look.black else 0f)
         drawRect(brush)
     }
 }
@@ -394,11 +397,11 @@ private class KnitFloor : LensFloor() {
                 pixels[row * cols + column] = DotGrid.argb(1f, DotGrid.between(0, DotGrid.tone(dot.ivory, out), strength * (1.15f - 0.35f * out)))
             }
         }
-        flake(Motif.rose(26), 0, 0, 0.52f)
+        flake(Motif.rose(26), 0, 0, 0.66f)
         for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) {
-            if (aspect < 1f) flake(Motif.Frost, x * 32, y * 76, 0.42f) else flake(Motif.Frost, x * 84, y * 30, 0.42f)
+            if (aspect < 1f) flake(Motif.Frost, x * 32, y * 76, 0.62f) else flake(Motif.Frost, x * 84, y * 30, 0.62f)
         }
-        if (aspect < 1f) for (y in listOf(-1, 1)) flake(Motif.Crystal, 0, y * 104, 0.34f) else for (x in listOf(-1, 1)) flake(Motif.Crystal, x * 116, 0, 0.34f)
+        if (aspect < 1f) for (y in listOf(-1, 1)) flake(Motif.Crystal, 0, y * 104, 0.54f) else for (x in listOf(-1, 1)) flake(Motif.Crystal, x * 116, 0, 0.54f)
 
         val ink = FloatArray(cols * rows)
         for (row in 0 until rows) for (column in 0 until cols) {
