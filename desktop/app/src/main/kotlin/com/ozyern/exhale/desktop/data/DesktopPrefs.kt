@@ -190,7 +190,7 @@ object DesktopPrefs {
         _history.value = emptyList()
     }
 
-    // Favourites — the Music app's Favorite Songs, and what Library's Songs, Albums, Artists and
+    // Favourites — Favorite Songs, and what Library's Songs, Albums, Artists and
     // Recently Added are made of when no account is signed in. Newest first.
 
     private val _favorites = MutableStateFlow(decodeSongs(records("favorites")))
@@ -204,7 +204,7 @@ object DesktopPrefs {
         _favorites.value = updated
     }
 
-    // Pins — the Music app's Pins: songs, albums, playlists and artists kept at the top of the sidebar.
+    // Pins: songs, albums, playlists and artists kept at the top of the sidebar.
 
     private val _pins = MutableStateFlow(readPins())
     val pins: StateFlow<List<Pin>> = _pins.asStateFlow()

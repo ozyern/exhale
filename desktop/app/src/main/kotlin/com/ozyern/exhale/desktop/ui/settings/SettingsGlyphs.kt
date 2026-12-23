@@ -56,6 +56,8 @@ internal fun SettingsGlyph(name: String, size: Dp = 26.dp) {
 private object Glyphs {
     private val cache = ConcurrentHashMap<String, ImageVector>()
 
+    // Read as they are from the Android app, which its own resource library would need converted first.
+    @Suppress("DEPRECATION")
     fun of(name: String, density: Density): ImageVector = cache.getOrPut(name) {
         javaClass.getResourceAsStream("/glyphs/glyph_$name.xml")!!.use { loadXmlImageVector(InputSource(it), density) }
     }
@@ -68,6 +70,11 @@ internal object Artwork {
     fun of(name: String): ImageBitmap = cache.getOrPut(name) {
         val stream = javaClass.getResourceAsStream("/artwork/$name.webp") ?: javaClass.getResourceAsStream("/artwork/$name.png")
         stream!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap() }
+    }
+
+    /** Exhale's mark as its icon has it, with nothing behind it. */
+    fun mark(): ImageBitmap = cache.getOrPut("/mark") {
+        javaClass.getResourceAsStream("/exhale.png")!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap() }
     }
 }
 

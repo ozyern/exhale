@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
             com.ozyern.exhale.ui.component.MenuAnchor.lastDown =
                 androidx.compose.ui.geometry.Offset(ev.x, ev.y)
         }
+        com.ozyern.exhale.ui.component.GroundTouch.follow(ev)
         return super.dispatchTouchEvent(ev)
     }
 
@@ -199,6 +200,13 @@ class MainActivity : ComponentActivity() {
             !introPlayedThisProcess &&
             introStyle != com.ozyern.exhale.constants.IntroStyle.OFF &&
             intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
+        // Fruitcake plays the chosen intro in its own mark and dots.
+        val fruitcake = playIntro && dataStore[com.ozyern.exhale.constants.AppThemeKey] == com.ozyern.exhale.ui.theme.Fruitcake.Id &&
+            when (dataStore[com.ozyern.exhale.constants.DarkModeKey]) {
+                "ON" -> true
+                "OFF" -> false
+                else -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            }
         // The symbol warm-up must finish before anything composes: the library's caches aren't thread-safe.
         com.ozyern.exhale.ui.component.SymbolWarmup.await()
         window.decorView.postDelayed(
@@ -249,6 +257,12 @@ class MainActivity : ComponentActivity() {
                     when (introStyle) {
                         com.ozyern.exhale.constants.IntroStyle.LENS ->
                             com.ozyern.exhale.ui.component.lensboot.LensBootSplash(
+                                knit = if (fruitcake) {
+                                    com.ozyern.exhale.ui.component.lensboot.KnitLook(
+                                        mark = R.drawable.fruitcake_mark,
+                                        ground = if (dataStore[com.ozyern.exhale.constants.PureBlackKey] == true) 0x000000 else 0x18060A,
+                                    )
+                                } else null,
                                 onReveal = { homeReveal.value = it },
                                 onFinished = {
                                     homeReveal.value = 1f
@@ -256,6 +270,7 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         else -> com.ozyern.exhale.ui.component.BootSplash(
+                            markRes = if (fruitcake) R.drawable.fruitcake_mark else R.drawable.splash_logo_gold,
                             onReveal = { homeReveal.value = it },
                             onFinished = {
                                 homeReveal.value = 1f

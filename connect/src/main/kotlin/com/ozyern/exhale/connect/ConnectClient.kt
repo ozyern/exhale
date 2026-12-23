@@ -37,6 +37,7 @@ class ConnectClient(
     /** Why links come and go, for the app's log. */
     private val log: (String) -> Unit = {},
 ) {
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val lock = Object()
     @Volatile private var running = false
     @Volatile private var link: Link? = null

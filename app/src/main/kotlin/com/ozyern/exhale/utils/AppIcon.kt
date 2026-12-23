@@ -21,7 +21,7 @@ import com.ozyern.exhale.ui.theme.LocalSignature
  * Launcher icon aliases; one is enabled at a time and the selection is mirrored in DataStore.
  * [previewRes] is the full 108dp adaptive canvas; the picker zooms it to the 72dp a launcher shows.
  * [aboutCardRes] and [updateArtRes] are the About card's and the software update page's artwork,
- * so the app inside matches the icon on the home screen.
+ * so the app inside matches the icon on the home screen. [FRUITCAKE] has neither: both are drawn for it.
  */
 enum class AppIcon(
     val id: String,
@@ -38,8 +38,6 @@ enum class AppIcon(
     ),
     FRUITCAKE(
         "fruitcake", ".LauncherFruitcake", R.drawable.ic_launcher_fruitcake_preview, R.string.theme_fruitcake,
-        aboutCardRes = R.drawable.exhale_about_card_fruitcake,
-        updateArtRes = R.drawable.exhale_update_bg_fruitcake,
     ),
     GTAVI(
         "gtavi", ".LauncherGtavi", R.drawable.ic_launcher_gtavi_preview, R.string.app_icon_gtavi,

@@ -91,7 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -753,7 +753,7 @@ private fun MotionCoverFrames(renderer: MotionCoverRenderer, playing: Boolean, m
 
 /** The frame as it is, straight to Skia: its texture is reused until the next one arrives. */
 private fun DrawScope.drawFrame(frame: org.jetbrains.skia.Image) = drawIntoCanvas { canvas ->
-    canvas.nativeCanvas.drawImageRect(
+    canvas.skiaCanvas.drawImageRect(
         frame,
         org.jetbrains.skia.Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
         org.jetbrains.skia.Rect.makeWH(size.width, size.height),
@@ -923,7 +923,7 @@ internal fun VolumeRow(state: PlayerState, player: DesktopPlayer, height: Dp) {
 }
 
 /**
- * A bare white glyph, the way Apple draws transport controls: no plate at rest; a soft disc blooms
+ * A bare white glyph: no plate at rest; a soft disc blooms
  * behind it under the pointer, it dips when pressed, and skip glyphs nudge the way they point.
  */
 @Composable

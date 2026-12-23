@@ -36,7 +36,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -462,7 +462,7 @@ internal fun DrawScope.drawPlateMelting(image: ImageBitmap, shift: Float, alpha:
     val mask = Shader.makeLinearGradient(0f, 0f, 0f, end, Gradient(Gradient.Colors(arrayOf(ink, ink, Color4f(0f, 0f, 0f, 0f)), floatArrayOf(0f, 0.55f, 1f), FilterTileMode.CLAMP)))
     val cover = image.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, Matrix33(scale, 0f, left, 0f, scale, top, 0f, 0f, 1f))
     val paint = Paint().apply { shader = Shader.makeBlend(org.jetbrains.skia.BlendMode.DST_IN, cover, mask) }
-    drawIntoCanvas { it.nativeCanvas.drawRect(Rect.makeWH(size.width, end), paint) }
+    drawIntoCanvas { it.skiaCanvas.drawRect(Rect.makeWH(size.width, end), paint) }
     paint.close()
 }
 
@@ -520,7 +520,7 @@ private class LiveMirrors {
         val solid = Color4f(0f, 0f, 0f, 1f)
         val reach = 0.16f
         drawIntoCanvas { target ->
-            val canvas = target.nativeCanvas
+            val canvas = target.skiaCanvas
             tiles(canvas, frame, left, side, 0f..size.width)
             val from = left - reach * side
             val span = side * (1f + 2f * reach)

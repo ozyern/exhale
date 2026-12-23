@@ -40,6 +40,30 @@ object Bench {
 
     fun off(effect: String): Boolean = effect in disabled
 
+    /**
+     * EXHALE_AT=-4000,0 opens the window there instead of in the middle of the screen, and it never takes the
+     * keyboard: a run out of sight of whoever is using the PC.
+     */
+    val aside: java.awt.Point? = System.getenv("EXHALE_AT")?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }?.let { java.awt.Point(it[0], it[1]) }
+
+    private var small: java.awt.Rectangle? = null
+
+    /** The size of a maximized window, for one put aside: really maximizing it would bring it onto the screen. */
+    fun grow(window: java.awt.Window): Boolean {
+        val at = aside ?: return false
+        if (small == null) small = window.bounds
+        window.bounds = java.awt.Rectangle(at, window.toolkit.screenSize)
+        return true
+    }
+
+    fun shrink(window: java.awt.Window): Boolean {
+        if (aside == null) return false
+        small?.let { window.bounds = it }
+        small = null
+        return true
+    }
+
+    internal var furthest = 0
     @Volatile var homeList: LazyListState? = null
     @Volatile var pageList: LazyListState? = null
 
@@ -48,6 +72,9 @@ object Bench {
 
     class Phase(val name: String) {
         val frames = ArrayList<Float>()
+
+        /** Processor time the interface's thread spent on it. */
+        var uiMs = 0f
     }
 }
 
@@ -83,13 +110,22 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
 
         suspend fun measure(name: String, block: suspend () -> Unit) {
             val phase = Bench.Phase(name)
+            // Put away by something else on the PC, the window draws nothing and the run is worth nothing.
+            java.awt.Window.getWindows().filterIsInstance<androidx.compose.ui.awt.ComposeWindow>().firstOrNull { it.isMinimized }?.let {
+                println("BENCH-MINIMISED before $name")
+                it.isMinimized = false
+                delay(900)
+            }
             println("BENCH-PHASE $name ${System.currentTimeMillis()}")
             phases += phase
+            val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
+            val before = cpu.currentThreadCpuTime
             coroutineScope {
                 val recorder = launch {
                     var last = -1L
                     while (isActive) {
                         withFrameNanos { now ->
+                            Bench.homeList?.let { Bench.furthest = maxOf(Bench.furthest, it.firstVisibleItemIndex) }
                             if (last > 0) {
                                 val ms = (now - last) / 1_000_000f
                                 phase.frames += ms
@@ -103,6 +139,7 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
                 block()
                 recorder.cancel()
             }
+            phase.uiMs = (cpu.currentThreadCpuTime - before) / 1_000_000f
         }
 
         suspend fun scroll(state: LazyListState?, distance: Float) {
@@ -111,13 +148,54 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             state.animateScrollBy(-distance, tween(2_200, easing = LinearEasing))
         }
 
+        // The wheel turned over the middle of the page, as a hand turns it: a run of notches one way, then back.
+        suspend fun wheel(notches: Int, gapMs: Long) {
+            val window = java.awt.Window.getWindows().firstOrNull { it is androidx.compose.ui.awt.ComposeWindow && it.isShowing } ?: return
+            val x = (window.width * 0.62f).toInt()
+            val y = (window.height * 0.5f).toInt()
+            val target = javax.swing.SwingUtilities.getDeepestComponentAt(window, x, y) ?: return
+            val at = javax.swing.SwingUtilities.convertPoint(window, x, y, target)
+            for (way in listOf(1, -1)) {
+                repeat(notches) {
+                    // Queued as Windows' own are: handled from in here, it would run Compose inside itself.
+                    java.awt.Toolkit.getDefaultToolkit().systemEventQueue.postEvent(
+                        java.awt.event.MouseWheelEvent(
+                            target, java.awt.event.MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(), 0, at.x, at.y, 0, 0, 0, false,
+                            java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, way, way.toDouble(),
+                        ),
+                    )
+                    delay(gapMs)
+                }
+                delay(500)
+            }
+        }
+
         // Home's feed and the artwork arrive; the page run also waits out the warm-up of the heavier pages.
-        delay(if (System.getenv("EXHALE_BENCH_MODE") == "pages") 30_000 else 16_000)
+        delay(when (System.getenv("EXHALE_BENCH_MODE")) { "pages" -> 30_000L; "scroll" -> 9_000L; else -> 16_000L })
         if (System.getenv("EXHALE_BENCH_MODE") == "pages") {
             // Every sidebar page twice over: the first visit builds it, the second shows what a return costs.
             measure("idle, Home on screen") { delay(2_000) }
             repeat(2) { round ->
                 for ((name, open) in pages) measure("$name #${round + 1}") { open(); delay(1_200) }
+            }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "scroll") {
+            if (Bench.aside == null) java.awt.Window.getWindows().firstOrNull { it is androidx.compose.ui.awt.ComposeWindow && it.isShowing }?.isAlwaysOnTop = true
+            Bench.actions["search sample"]?.invoke()
+            delay(3_000)
+            // EXHALE_BENCH_PAGES=Home,Songs keeps to those: a shorter run, for comparing one effect with another.
+            val wanted = System.getenv("EXHALE_BENCH_PAGES")?.split(',')?.toSet() ?: setOf("Home", "Search", "Settings", "Songs")
+            for ((name, open) in pages.filter { it.first in wanted }) {
+                open()
+                delay(2_500)
+                // Once unmeasured, so covers met for the first time don't count against either build.
+                wheel(24, 45)
+                measure("$name at rest") { delay(1_200) }
+                measure("$name scrolled") { wheel(32, 45) }
+                measure("$name flung") { wheel(44, 16) }
+                // A feed that came back short has less to draw: two runs only compare over the same page.
+                if (name == "Home") Bench.homeList?.layoutInfo?.let { println("BENCH-HOME ${it.totalItemsCount} shelves, reached ${Bench.furthest}") }
             }
             writeReport(phases)
         }
@@ -147,6 +225,13 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             tour()
             press("doomsday", 2_500)
             tour()
+            // Fruitcake's metal, snow and knitted ground too, at this size and then the smaller one.
+            press("fruitcake", 2_500)
+            tour()
+            press("restore", 1_500)
+            for ((name, open) in pages) measure(name) { open(); delay(1_200) }
+            press("fruitcake", 1_500)
+            press("maximize", 1_500)
             // Each width of blur is a shader of its own: the whole of the Clear to Tinted slider.
             val dial = GlassDial.intensity
             press("more")
@@ -223,7 +308,7 @@ private fun writeReport(phases: List<Bench.Phase>) {
         appendLine("off=${System.getenv("EXHALE_BENCH_OFF").orEmpty()} mode=${System.getenv("EXHALE_BENCH_MODE").orEmpty()}")
         appendLine("renderApi=${System.getProperty("skiko.renderApi")} gpu=${System.getProperty("skiko.directx.gpu.priority")} vsync≈%.2f ms (%.0f Hz)".format(vsync, 1000f / vsync))
         appendLine()
-        appendLine("%-26s %6s %7s %7s %7s %7s %7s %6s".format("phase", "frames", "fps", "p50", "p95", "p99", "max", "janks"))
+        appendLine("%-26s %6s %7s %7s %7s %7s %7s %7s %6s %7s %8s".format("phase", "frames", "fps", "1% low", "p50", "p95", "p99", "max", "janks", "dropped", "ui ms/f"))
         for (phase in phases) {
             val f = phase.frames.sorted()
             if (f.isEmpty()) {
@@ -234,7 +319,10 @@ private fun writeReport(phases: List<Bench.Phase>) {
             val fps = 1000f / (f.sum() / f.size)
             // A jank: a frame that took more than twice the display's own interval.
             val janks = f.count { it > vsync * 2.2f }
-            appendLine("%-26s %6d %7.1f %7.2f %7.2f %7.2f %7.2f %6d".format(phase.name, f.size, fps, pct(0.5f), pct(0.95f), pct(0.99f), f.last(), janks))
+            val low = 1000f / f.takeLast((f.size / 100).coerceAtLeast(1)).average().toFloat()
+            // Refreshes of the display that went by without a new picture.
+            val dropped = f.sumOf { (Math.round(it / vsync) - 1).coerceAtLeast(0) }
+            appendLine("%-26s %6d %7.1f %7.1f %7.2f %7.2f %7.2f %7.2f %6d %7d %8.2f".format(phase.name, f.size, fps, low, pct(0.5f), pct(0.95f), pct(0.99f), f.last(), janks, dropped, phase.uiMs / f.size))
         }
     }
     val out = System.getenv("EXHALE_BENCH_OUT")?.let(::File) ?: File(System.getProperty("java.io.tmpdir"), "exhale-bench.txt")

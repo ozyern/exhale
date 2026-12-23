@@ -38,7 +38,9 @@ import com.ozyern.exhale.desktop.data.AccentPalette
 import com.ozyern.exhale.desktop.data.AccentPalettes
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.ui.glass.RimMetal
 import com.ozyern.exhale.desktop.ui.glass.glassFilm
+import com.ozyern.exhale.desktop.ui.glass.glassRim
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Same key colour as the Android app's DefaultThemeColor. */
@@ -163,9 +165,8 @@ private fun animate(target: ColorScheme): ColorScheme {
 }
 
 /**
- * Inter, in four real weights: the open face drawn after Apple's SF, which the Music app is set in
- * (SF itself is only licensed for Apple's platforms). Real weights, so a regular label is regular —
- * the Linotte file this replaced came in Bold only, and every line of the app was set bold with it.
+ * Inter, in four real weights: real ones, so a regular label is regular — the Linotte file this
+ * replaced came in Bold only, and every line of the app was set bold with it.
  */
 /** Reads the app's typeface ahead of the first text, off the UI thread. */
 internal fun warmFonts() {
@@ -186,7 +187,7 @@ private val Inter: FontFamily by lazy {
 }
 
 /**
- * The Android app's type scale: Material roles, but with the iOS large-title convention on the
+ * The Android app's type scale: Material roles, but with large titles on the
  * display/headline/title band — bold, tracked tighter as the size grows.
  */
 private fun exhaleTypography(font: FontFamily): Typography {
@@ -242,7 +243,11 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         }
     }
     val scheme = animate(target)
-    SideEffect { glassFilm = settings.signature?.film }
+    SideEffect {
+        glassFilm = settings.signature?.film
+        // On pure black the edges are what is left to see of a pane; over a painted ground they only need to catch the light.
+        glassRim = settings.signature?.takeIf { it.warmGlass }?.let { if (settings.pureBlack) RimMetal(it.rimLit, it.blackReturn) else RimMetal(Color(0xFFFFE0C4), it.blackReturn, 0.62f) }
+    }
     val typography = remember { exhaleTypography(Inter) }
     val density = LocalDensity.current
 

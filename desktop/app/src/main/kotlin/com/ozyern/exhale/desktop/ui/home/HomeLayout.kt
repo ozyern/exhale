@@ -19,28 +19,25 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -53,8 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,15 +61,15 @@ import com.ozyern.exhale.desktop.data.ListeningLog
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.ui.EqualizerBars
-import com.ozyern.exhale.desktop.ui.TransportIcons
+import com.ozyern.exhale.desktop.ui.CardShelf
+import com.ozyern.exhale.desktop.ui.PlayDisc
+import com.ozyern.exhale.desktop.ui.RowArrows
 import com.ozyern.exhale.desktop.ui.glass.GlassChip
-import com.ozyern.exhale.desktop.ui.glass.GlassChipRow
-import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
+import com.ozyern.exhale.desktop.ui.thumbnailSizeFor
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.pages.HomePage
 import kotlin.math.pow
@@ -82,6 +79,7 @@ import kotlinx.coroutines.withContext
 /** The parts of Home that Settings can reorder or hide, in the order they come by default. */
 enum class HomeSection(val title: String, val glyph: String) {
     Moods("Moods", "spark"),
+    JumpBackIn("Jump Back In", "history"),
     TopPicks("Top Picks for You", "star"),
     ListenAgain("Listen Again", "repeat"),
     RecentlyPlayed("Recently Played", "history_pause"),
@@ -109,15 +107,15 @@ fun homeLayout(saved: String): List<HomeSlot> {
 
 fun List<HomeSlot>.saved(): String = joinToString(",") { if (it.shown) it.section.name else "-" + it.section.name }
 
-/** The moods YouTube Music offers over its home page. */
+/** The moods Home can be turned to; [chosen] is lit in the accent. */
 @Composable
-internal fun MoodChips(chips: List<HomePage.Chip>, start: Dp, onOpen: (HomePage.Chip) -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier) {
-        GlassChipRow {
-            LazyRow(contentPadding = PaddingValues(start = start, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chips, key = { it.title }) { chip -> GlassChip(chip.title, selected = false) { onOpen(chip) } }
-            }
+internal fun MoodChips(chips: List<HomePage.Chip>, chosen: HomePage.Chip?, start: Dp, onChoose: (HomePage.Chip) -> Unit, modifier: Modifier = Modifier) {
+    val row = rememberLazyListState()
+    Row(modifier.fillMaxWidth().padding(end = PageEnd), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f), row, contentPadding = PaddingValues(start = start, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(chips, key = { it.title }) { chip -> GlassChip(chip.title, selected = chip.title == chosen?.title) { onChoose(chip) } }
         }
+        RowArrows(row, Modifier.padding(start = 10.dp))
     }
 }
 
@@ -137,32 +135,29 @@ internal fun rememberListenAgain(history: List<SongItem>): State<List<SongItem>>
     }
 }
 
-/** The songs played most, as a grid of covers two rows deep. */
+/** The songs played most, two rows of covers deep, turning a view at a time. */
 @Composable
-internal fun ListenAgainGrid(songs: List<SongItem>, state: PlayerState, player: DesktopPlayer, start: Dp) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = start, end = 40.dp)) {
-        val columns = (maxWidth / 148.dp).toInt().coerceIn(3, ListenAgainCount / 2)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            songs.take(columns * 2).chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { song -> ListenAgainTile(song, state, player, Modifier.weight(1f)) }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+internal fun ListenAgain(songs: List<SongItem>, state: PlayerState, player: DesktopPlayer, start: Dp, modifier: Modifier = Modifier) {
+    val pairs = remember(songs) { songs.chunked(2) }
+    val least = if (LocalSettings.current.gridSize == "SMALL") 142.dp else 172.dp
+    CardShelf("Listen Again", pairs, { _, pair -> pair.first().id }, modifier, start, PageEnd, least, most = 6, onPlayAll = { player.play(songs, 0) }) { pair, width ->
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            pair.forEach { song -> ListenAgainTile(song, state, player, width) }
         }
     }
 }
 
 @Composable
-private fun ListenAgainTile(song: SongItem, state: PlayerState, player: DesktopPlayer, modifier: Modifier) {
+private fun ListenAgainTile(song: SongItem, state: PlayerState, player: DesktopPlayer, width: Dp) {
     val active = song.id == state.current?.id
-    val shape = RoundedCornerShape((LocalSettings.current.artworkCorner + 4).dp)
+    val shape = RoundedCornerShape(LocalSettings.current.artworkCorner.dp)
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
-    val scale by pressScale(pressed, hovered, pressedScale = 0.95f, hoverScale = 1.02f)
+    val scale by pressScale(pressed, hovered, pressedScale = 0.96f, hoverScale = 1.02f)
     Column(
-        modifier
+        Modifier
+            .width(width)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -171,24 +166,21 @@ private fun ListenAgainTile(song: SongItem, state: PlayerState, player: DesktopP
             .itemMenu(song)
             .clickable(interaction, indication = null) { if (active) player.togglePlayPause() else player.playItem(song) },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(Color.White.copy(alpha = 0.06f)).specularRim(shape, 0.4f)) {
-            AsyncImage(song.thumbnail.resizedThumbnail(360), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            if (active || hovered) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(9.dp).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                    if (active && state.isPlaying) EqualizerBars(Color.White, Modifier.size(13.dp)) else Icon(TransportIcons.Play, "Play", tint = Color.White, modifier = Modifier.size(15.dp))
-                }
-            }
+        Box(Modifier.size(width).clip(shape).background(Color.White.copy(alpha = 0.06f)).specularRim(shape, if (hovered) 1f else 0.4f)) {
+            AsyncImage(song.thumbnail.resizedThumbnail(thumbnailSizeFor(width.value * LocalDensity.current.density)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (active || hovered) PlayDisc(playing = active && state.isPlaying, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp))
         }
         Text(
             song.title,
-            fontSize = 12.5.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
-            color = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.92f),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            // Two lines' room whether it needs them or not, so the row beneath starts level.
+            minLines = 2,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp, start = 2.dp, end = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp),
         )
     }
 }
@@ -216,16 +208,11 @@ internal fun Modifier.shimmer(): Modifier = composed {
     }
 }
 
-/** Covers where the feature cards will be. */
-@Composable
-internal fun FeaturePlaceholder(start: Dp) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-        val width = featureWidth(maxWidth - start - 40.dp)
-        Row(Modifier.padding(start = start).shimmer(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            repeat(3) { Box(Modifier.size(width, width / 1.5f + 54.dp).glassPlate(RoundedCornerShape(16.dp))) }
-        }
-    }
-}
+/** From the right edge of the page to what is on it. */
+internal val PageEnd = 40.dp
 
-private const val ListenAgainCount = 16
+/** From one shelf to the title of the next. */
+internal val ShelfGap = 30.dp
+
+private const val ListenAgainCount = 24
 private const val HalfLifeDays = 14.0

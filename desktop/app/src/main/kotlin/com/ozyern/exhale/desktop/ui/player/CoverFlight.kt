@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import org.jetbrains.skia.BlendMode
@@ -69,7 +69,7 @@ internal object CoverFlight {
         val corner = lerp(lerp(6.dp.toPx(), 24.dp.toPx(), ramp(p, 0f, 0.4f)), 0f, ramp(p, 0.36f, 0.92f))
         val box = RRect.makeXYWH(tile.left - reach, tile.top, tile.width + reach * 2f, tile.height, corner)
         drawIntoCanvas { target ->
-            val canvas = target.nativeCanvas
+            val canvas = target.skiaCanvas
             val afloat = ramp(p, 0.02f, 0.2f) * (1f - ramp(p, 0.4f, 0.8f))
             if (afloat > 0.01f) {
                 Paint().use {

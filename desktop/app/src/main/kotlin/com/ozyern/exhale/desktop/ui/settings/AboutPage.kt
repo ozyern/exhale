@@ -67,8 +67,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -284,7 +282,6 @@ private fun SpecRow(label: String, value: String) {
 
 @Composable
 private fun AboutActions(facts: BuildFacts, onOpenUpdates: () -> Unit, modifier: Modifier = Modifier) {
-    val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -295,8 +292,7 @@ private fun AboutActions(facts: BuildFacts, onOpenUpdates: () -> Unit, modifier:
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BannerButton("Check for updates", filled = true, onClick = onOpenUpdates)
         BannerButton(if (copied) "Copied" else "Copy report", filled = false) {
-            clipboard.setText(AnnotatedString(facts.asReport()))
-            copied = true
+            runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(facts.asReport()), null) }.onSuccess { copied = true }
         }
         BannerButton("GitHub", filled = false) { SystemShell.open(LeadDeveloperRepo) }
     }

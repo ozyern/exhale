@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import android.graphics.RuntimeShader
 import android.os.Build
@@ -27,6 +28,7 @@ import kotlin.math.roundToInt
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -39,7 +41,10 @@ import com.ozyern.exhale.constants.DoomsdayEmbersKey
 import com.ozyern.exhale.constants.ReduceDynamicBlurKey
 import com.ozyern.exhale.ui.theme.Doomsday
 import com.ozyern.exhale.utils.rememberPreference
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
@@ -51,7 +56,8 @@ import kotlin.random.Random
  *
  * Everything moves on one clock shared by every page, so one page giving way to another never makes
  * the haze jump. It drifts for a while after the page appears or is touched, then comes to rest,
- * so a screen left open costs nothing. It also stops while the page is covered ([LocalPageCovered]),
+ * so a screen left open costs nothing. It also stops while the page is covered ([LocalPageCovered]) or the
+ * app is not in front,
  * while glass moves over it ([BackdropStillness]), and when [paused].
  */
 @Composable
@@ -194,41 +200,53 @@ private object HallPicture {
         picture ?: ImageBitmap.imageResource(resources, R.drawable.doomsday_hall).also { picture = it }
 }
 
-/** Seconds of drift so far, shared by every page and both painted grounds: read it only while drawing. */
-private val DriftTime = mutableFloatStateOf(0f)
-private var driftedAt = 0L
+/**
+ * Seconds of drift so far, shared by every page and both painted grounds: read it only while drawing. Two pages
+ * run it at once while one gives way to the other, so when it last moved, how fast and since when are shared too.
+ */
+private object Drift {
+    val time = mutableFloatStateOf(0f)
+    var pace = 0f
+    var movedAt = 0L
+    var since = 0L
+}
 
 @Composable
 internal fun driftClock(running: Boolean): FloatState {
     val covered = rememberUpdatedState(LocalPageCovered.current)
-    LaunchedEffect(running) {
+    val screen = LocalActivity.current as? LifecycleOwner
+    LaunchedEffect(running, screen) {
         if (!running) return@LaunchedEffect
-        fun held() = covered.value() || BackdropStillness.held
+        val seen = mutableStateOf(Lifecycle.State.RESUMED)
+        if (screen != null) launch { screen.lifecycle.currentStateFlow.collect { seen.value = it } }
+        fun held() = covered.value() || BackdropStillness.held || !seen.value.isAtLeast(Lifecycle.State.RESUMED)
         while (true) {
-            var drifted = 0f
-            var pace = 0f
+            var stirs = GroundTouch.stirs
+            withFrameNanos { Drift.since = it }
             // Eases in, drifts, and eases out again, so nothing halts in mid-air.
-            while (drifted < DRIFT_SECONDS || pace > 0f) {
+            do {
                 withFrameNanos { now ->
-                    // Two pages share the clock while one gives way to the other; whichever is due moves it.
-                    if (now - driftedAt >= STEP_NANOS) {
-                        val step = ((now - driftedAt) / 1e9f).coerceAtMost(0.08f)
-                        val resting = held() || drifted >= DRIFT_SECONDS
-                        pace = (pace + step / (if (held()) HOLD_SECONDS else EASE_SECONDS) * if (resting) -1f else 1f)
+                    if (GroundTouch.stirs != stirs) {
+                        stirs = GroundTouch.stirs
+                        Drift.since = now
+                    }
+                    if (now - Drift.movedAt >= STEP_NANOS) {
+                        val step = ((now - Drift.movedAt) / 1e9f).coerceAtMost(0.08f)
+                        val resting = held() || now - Drift.since >= DRIFT_NANOS
+                        Drift.pace = (Drift.pace + step / (if (held()) HOLD_SECONDS else EASE_SECONDS) * if (resting) -1f else 1f)
                             .coerceIn(0f, 1f)
-                        DriftTime.floatValue += step * pace
-                        drifted += step
-                        driftedAt = now
+                        Drift.time.floatValue += step * Drift.pace
+                        Drift.movedAt = now
                     }
                 }
-                if (pace == 0f && held()) break
-            }
+                val over = held() || Drift.movedAt - Drift.since >= DRIFT_NANOS
+            } while (!over || Drift.pace > 0f)
             // Rest until the page is touched or shown again.
-            if (!held()) snapshotFlow { held() }.first { it }
+            if (!held()) snapshotFlow { held() || GroundTouch.stirs != stirs }.first { it }
             snapshotFlow { held() }.first { !it }
         }
     }
-    return DriftTime
+    return Drift.time
 }
 
 private class Ember(random: Random) {
@@ -248,6 +266,6 @@ private const val EMBERS = 18
 private const val SMOKE_SCALE = 8
 private const val EMBER_SCALE = 3
 private const val STEP_NANOS = 30_000_000L
-private const val DRIFT_SECONDS = 20f
+private const val DRIFT_NANOS = 20_000_000_000L
 private const val EASE_SECONDS = 1.4f
 private const val HOLD_SECONDS = 0.18f

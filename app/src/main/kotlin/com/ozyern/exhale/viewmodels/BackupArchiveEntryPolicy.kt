@@ -15,4 +15,13 @@ internal object BackupArchiveEntryPolicy {
 
         return fileName
     }
+
+    /**
+     * How the staged copy of [fileName] ends. It keeps the file's own extension: the settings store
+     * refuses to open anything not called .preferences_pb.
+     */
+    fun stagedSuffix(fileName: String): String {
+        val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
+        return if (extension.isEmpty()) ".staged" else ".staged.$extension"
+    }
 }

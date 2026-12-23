@@ -39,7 +39,7 @@ kotlin {
     }
 }
 
-val onnxruntimeAll: Configuration by configurations.creating { isTransitive = false }
+val onnxruntimeAll: Configuration = configurations.create("onnxruntimeAll") { isTransitive = false }
 
 /** Copies a jar, leaving out the native libraries of every platform but Windows. */
 abstract class SlimNatives : DefaultTask() {
@@ -67,7 +67,7 @@ val slimOnnxruntime = tasks.register<SlimNatives>("slimOnnxruntime") {
     slim.set(layout.buildDirectory.file("onnxruntime/onnxruntime-win-x64.jar"))
 }
 
-val jbrApiSealed: Configuration by configurations.creating { isTransitive = false }
+val jbrApiSealed: Configuration = configurations.create("jbrApiSealed") { isTransitive = false }
 
 /**
  * Copies a jar with its packages unsealed. Some JetBrains Runtime builds already define com.jetbrains
@@ -213,7 +213,7 @@ tasks.named<ProcessResources>("processResources") {
         into("glyphs")
     }
     from(android.resolve("drawable-nodpi")) {
-        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "theme_icon_dark.webp", "welcome_icon_doomsday.webp", "welcome_icon_fruitcake.webp")
+        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "splash_exhale.png", "theme_icon_dark.webp", "welcome_icon_doomsday.webp", "welcome_icon_fruitcake.webp")
         into("artwork")
     }
 }
@@ -235,6 +235,8 @@ tasks.test {
     systemProperty("compose.application.resources.dir", rootProject.file("resources/windows").absolutePath)
     environment("LOCALAPPDATA", layout.buildDirectory.dir("test-appdata/local").get().asFile.absolutePath)
     (findProperty("exhaleMpvLog") as String?)?.let { environment("EXHALE_MPV_LOG", it) }
+    (findProperty("exhaleSeed") as String?)?.let { systemProperty("exhale.seed", it) }
+    (findProperty("exhaleRenderDir") as String?)?.let { environment("EXHALE_RENDER_DIR", it) }
     testLogging { showStandardStreams = true }
 }
 

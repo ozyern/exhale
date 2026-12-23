@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
-import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -75,8 +74,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -108,7 +107,9 @@ import com.ozyern.exhale.desktop.ui.AppShortcuts
 import com.ozyern.exhale.desktop.ui.Chord
 import com.ozyern.exhale.desktop.ui.Command
 import com.ozyern.exhale.desktop.ui.Doomsday
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.ui.KeyMap
+import com.ozyern.exhale.desktop.ui.KnitEdge
 import com.ozyern.exhale.desktop.ui.LocalSharedScopes
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SharedScopes
@@ -117,6 +118,7 @@ import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.desktop.ui.glass.topEdgeBlur
 import com.ozyern.exhale.desktop.ui.home.ChromeInsets
+import com.ozyern.exhale.desktop.ui.signature
 import kotlinx.coroutines.delay
 
 /** The pages gone through, for the arrows at the top of the pane and Alt with the arrow keys. */
@@ -186,7 +188,7 @@ fun SettingsScreen(
     val settings = LocalSettings.current
     // Recomposes with the account too, so signing in or out reshapes the General page.
     val account by AccountSession.account.collectAsState()
-    val history = remember { PaneHistory(currentPane(startPage ?: "appearance")) }
+    val history = remember { PaneHistory(currentPane(startPage ?: System.getenv("EXHALE_SETTINGS") ?: "appearance")) }
     var query by remember { mutableStateOf(startQuery) }
     var chosen by remember(query) { mutableIntStateOf(0) }
     val target = remember { RowTarget() }
@@ -248,8 +250,8 @@ fun SettingsScreen(
 
     val black = settings.pureBlack
     val ground = when {
-        // Pure black means it, whatever theme is over it: nothing of the hall shows through.
-        black -> Color.Black
+        // Pure black means it, whatever theme is over it: nothing of its picture shows through. The knitted one is black itself.
+        black && settings.signature !== FruitcakeSignature -> Color.Black
         settings.signature != null -> Color.Transparent
         else -> SettingsStyle.PageFill
     }
@@ -506,17 +508,19 @@ private fun Header(
     rows: Backdrop,
 ) {
     Box(Modifier.fillMaxWidth().height(HeaderHeight + 18.dp)) {
-        Box(Modifier.fillMaxSize().topEdgeBlur(rows, blurRadius = 12.dp))
-        val edge = if (blends) {
-            Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                drawContent()
-                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        if (LocalSettings.current.signature === FruitcakeSignature) KnitEdge(LocalSettings.current.pureBlack, Modifier.fillMaxSize(), whole = 0.45f) else {
+            Box(Modifier.fillMaxSize().topEdgeBlur(rows, blurRadius = 12.dp))
+            val edge = if (blends) {
+                Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
+            } else {
+                Modifier
             }
-        } else {
-            Modifier
+            val strength = if (blends) 0.72f else 1f
+            Box(Modifier.fillMaxSize().then(edge).background(Brush.verticalGradient(0f to ground.copy(alpha = strength), 0.5f to ground.copy(alpha = 0.84f * strength), 1f to ground.copy(alpha = 0f))))
         }
-        val strength = if (blends) 0.72f else 1f
-        Box(Modifier.fillMaxSize().then(edge).background(Brush.verticalGradient(0f to ground.copy(alpha = strength), 0.5f to ground.copy(alpha = 0.84f * strength), 1f to ground.copy(alpha = 0f))))
         Row(
             Modifier.align(Alignment.TopCenter).padding(horizontal = 28.dp).widthIn(max = PaneWidth).fillMaxWidth().height(HeaderHeight),
             verticalAlignment = Alignment.CenterVertically,

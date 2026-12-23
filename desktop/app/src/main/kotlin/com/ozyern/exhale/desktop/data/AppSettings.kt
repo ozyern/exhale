@@ -31,7 +31,7 @@ object AccentPalettes {
         Triple("sky_blue", "Sky Blue", 0xFF87CEEB), Triple("cobalt_blue", "Cobalt", 0xFF0047AB),
         Triple("electric_blue", "Electric", 0xFF7DF9FF), Triple("emerald_green", "Emerald", 0xFF2ECC71),
         Triple("teal_wave", "Teal Wave", 0xFF1ABC9C), Triple("forest_green", "Forest", 0xFF228B22),
-        Triple("spotify_green", "Spotify", 0xFF1DB954), Triple("mint_fresh", "Mint", 0xFF98FF98),
+        Triple("spotify_green", "Vivid Green", 0xFF1DB954), Triple("mint_fresh", "Mint", 0xFF98FF98),
         Triple("olive_garden", "Olive", 0xFF808000), Triple("sage_green", "Sage", 0xFF9CAF88),
         Triple("sunset_orange", "Sunset", 0xFFE67E22), Triple("golden_hour", "Golden", 0xFFF39C12),
         Triple("warm_amber", "Amber", 0xFFFFBF00), Triple("tangerine_blast", "Tangerine", 0xFFFF9800),
@@ -106,7 +106,7 @@ data class Settings(
     val animatedBackground: Boolean = true,
     /** AUTO (judged from the PC, see Graphics), FULL or LITE. */
     val graphics: String = "AUTO",
-    /** Apple Music's moving covers in the player, where a song has one. */
+    /** Moving covers in the player, where a song has one. */
     val motionCovers: Boolean = true,
     /** Progress lines filled with the cover's colours instead of one. */
     val gradientProgress: Boolean = true,
@@ -115,6 +115,8 @@ data class Settings(
     /** Closing the window keeps the music playing from the notification area instead of quitting. */
     val closeToTray: Boolean = false,
     val cardTilt: Boolean = true,
+    /** How much snow falls in the Fruitcake theme: [SnowSubtle], [SnowFestive] or [SnowOff]. */
+    val holidaySnow: String = SnowSubtle,
     // Lyrics
     val lyricsStyle: String = "KARAOKE",
     val lyricsTextSize: Int = 30,
@@ -244,6 +246,10 @@ const val ThemeDefault = "default"
 const val ThemeDoomsday = "doomsday"
 const val ThemeFruitcake = "fruitcake"
 
+const val SnowSubtle = "SUBTLE"
+const val SnowFestive = "FESTIVE"
+const val SnowOff = "OFF"
+
 /** A seasonal theme saved by an older build becomes the theme that took its place. */
 private fun themeFrom(saved: String): String = when (saved.lowercase()) {
     ThemeDoomsday, "christmas", "xmas" -> ThemeDoomsday
@@ -272,6 +278,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "tray_icon" to trayIcon.toString(),
     "close_to_tray" to closeToTray.toString(),
     "card_tilt" to cardTilt.toString(),
+    "holiday_snow" to holidaySnow,
     "spatial_audio" to spatialAudio,
     "exclusive_audio" to exclusiveAudio.toString(),
     "dolby_passthrough" to dolbyPassthrough.toString(),
@@ -406,6 +413,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         trayIcon = b("tray_icon", d.trayIcon),
         closeToTray = b("close_to_tray", d.closeToTray),
         cardTilt = b("card_tilt", d.cardTilt),
+        holidaySnow = s("holiday_snow", d.holidaySnow),
         spatialAudio = s("spatial_audio", d.spatialAudio),
         exclusiveAudio = b("exclusive_audio", d.exclusiveAudio),
         dolbyPassthrough = b("dolby_passthrough", d.dolbyPassthrough),

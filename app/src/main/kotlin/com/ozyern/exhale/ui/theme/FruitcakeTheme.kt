@@ -12,8 +12,8 @@ import com.ozyern.exhale.ui.component.FruitcakeBackdrop
 import com.ozyern.exhale.ui.component.GlassMetal
 
 /**
- * Fruitcake: spiced cranberry, roasted pecan and a warm holiday flash. Cranberry marks what is
- * active, pecan and champagne carry the light, and candied citron turns up only as a glint.
+ * Fruitcake: a knitted winter night in cranberry velvet. Cranberry marks what is active, champagne
+ * and ivory carry the light, and candied citron turns up only as a glint.
  */
 object Fruitcake {
     /** Stored in [com.ozyern.exhale.constants.AppThemeKey]. */
@@ -24,8 +24,10 @@ object Fruitcake {
     val CranberryCore = Color(0xFFC92838)
     val CranberryDeep = Color(0xFF4A1219)
 
-    val Pecan = Color(0xFFD68C45)
+    val Amber = Color(0xFFD68C45)
     val Flash = Color(0xFFF7DFC2)
+    val Champagne = Color(0xFFF3D49B)
+    val Crimson = Color(0xFFE0566A)
     val Citron = Color(0xFF4BA670)
     val CitronDeep = Color(0xFF2D7A4E)
     /** The cold note in the glass's lit edge, a breath of frost against all the warmth. */
@@ -39,7 +41,7 @@ object Fruitcake {
 
     val Cocoa = Color(0xFF24100F)
     val CocoaLight = Color(0xFF341A1A)
-    /** Toasted pecan taken down to a quiet metal for fills and separators. */
+    /** Amber taken down to a quiet metal for fills and separators. */
     val Spice = Color(0xFFB08F74)
     val Track = Color(0xFF3D2226)
 
@@ -48,11 +50,11 @@ object Fruitcake {
     /** On a cranberry fill, where white falls short of a readable contrast. */
     val OnCranberry = Color(0xFF1C0508)
 
-    /** A cranberry-cocoa film, cream on the lit edge, pecan gold where the light comes back. */
+    /** A cranberry film, champagne on the lit edge, crimson where the light comes back. */
     val Glass = GlassMetal(
         film = Color(0xFF2A1013),
-        lit = Color(0xFFFCEEE0),
-        shade = Color(0xFFF2C79A),
+        lit = Color(0xFFFFE9C4),
+        shade = Color(0xFFF08A90),
         filmAlpha = 0.10f,
         taper = 3f,
         glint = 1.15f,
@@ -78,8 +80,8 @@ val FruitcakeSignature = SignatureTheme(
     glass = Fruitcake.Glass,
     plate = Color(0xFF241014).copy(alpha = 0.72f),
     oledPlate = Color(0xFF120709),
-    rimLit = Fruitcake.Flash,
-    rimReturn = Fruitcake.Pecan,
+    rimLit = Fruitcake.Champagne,
+    rimReturn = Fruitcake.Crimson,
     glyphLight = Fruitcake.Flash,
     // The artwork's light, cast in champagne instead of its own colours.
     artworkTone = ColorMatrix(

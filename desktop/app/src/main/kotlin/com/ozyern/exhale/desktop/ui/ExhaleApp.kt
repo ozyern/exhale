@@ -7,6 +7,7 @@ package com.ozyern.exhale.desktop.ui
 
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.desktop.data.ThemeDoomsday
+import com.ozyern.exhale.desktop.data.ThemeFruitcake
 import com.ozyern.exhale.desktop.data.ThemeDefault
 import com.ozyern.exhale.desktop.ui.library.LibrarySectionScreen
 import com.ozyern.exhale.desktop.ui.library.LibrarySection
@@ -663,9 +664,14 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
 
+    // Development aid: EXHALE_SEARCH="short n sweet" asks for it on launch; with EXHALE_START=search it is on screen.
+    LaunchedEffect(Unit) { System.getenv("EXHALE_SEARCH")?.takeIf { it.isNotBlank() }?.let(search::search) }
+
     BenchAction("play") {
         home.page?.sections.orEmpty().firstNotNullOfOrNull { section -> section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() } }?.let { player.play(it, 0) }
     }
+    BenchAction("search sample") { search.search("short n sweet") }
+    BenchAction("fruitcake") { AppSettings.update { it.copy(theme = if (it.theme == ThemeFruitcake) ThemeDefault else ThemeFruitcake) } }
     BenchAction("doomsday") { AppSettings.update { it.copy(theme = if (it.doomsday) ThemeDefault else ThemeDoomsday) } }
     BenchRunner(
         openArtist = {
@@ -695,7 +701,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     // The title bar's back button: close the player first, then pages.
     SideEffect {
         ChromeNav.back = when {
-            playerOpen -> null // The player has its own chevron, as the Music app's Now Playing does.
+            playerOpen -> null // The player has its own chevron.
             stack.size > 1 -> ({ pop() })
             else -> null
         }
@@ -706,7 +712,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged {
         rootHeight = it.height.toFloat().coerceAtLeast(1f)
         UiMotion.touched()
-    }) {
+    }.stirsSnow()) {
         val wide = maxWidth >= WideDockMinWidth
         val latestWide by rememberUpdatedState(wide)
 
@@ -858,6 +864,8 @@ fun ExhaleApp(player: DesktopPlayer) {
         var warming by remember { mutableStateOf<Route?>(null) }
         var warmingPlayer by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
+            // It would land in the middle of a scroll being measured.
+            if (Bench.enabled && System.getenv("EXHALE_BENCH_MODE") == "scroll") return@LaunchedEffect
             delay(6_000)
             // An artist's page too, one of yours: its hero photo, title logo and blend layers were the
             // biggest first-open freeze (~300 ms), all of it the GPU meeting them for the first time.
@@ -929,7 +937,10 @@ fun ExhaleApp(player: DesktopPlayer) {
                     Box(Modifier.fillMaxSize().background(ground))
                     val signature = settings.signature
                     if (signature != null) {
-                        signature.ground(settings.pureBlack, Modifier.fillMaxSize(), playerCovering, 1f)
+                        CompositionLocalProvider(LocalGroundAnswers provides true) {
+                            signature.ground(settings.pureBlack, Modifier.fillMaxSize(), playerCovering, 1f)
+                        }
+                        SnowLayer(covered = playerCovering || windowState?.placement == WindowPlacement.Fullscreen, Modifier.fillMaxSize())
                     } else if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
                         // What's playing, moving slowly under every page — and under the glass, which bends it.
                         FluidArtwork(state.current?.thumbnail?.resizedThumbnail(120), Modifier.fillMaxSize(), brightness = 0.5f, paused = playerCovering)
@@ -948,7 +959,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                         if (AppSettings.current.reducedMotion) {
                             fadeIn(tween(150)) togetherWith fadeOut(tween(100))
                         } else {
-                            // The Music app's page motion on the Mac: brief, and never a zoom. Scaling a whole page
+                            // Brief, and never a zoom. Scaling a whole page
                             // made every frame of the switch redraw its text and glass at a new size — the GPU
                             // spent 150–290 ms on a single frame of it — so pages only fade and slide.
                             when (navKind) {
@@ -1021,9 +1032,17 @@ fun ExhaleApp(player: DesktopPlayer) {
             }
         }
 
+        if (!playerCovering) SparkLayer(Modifier.fillMaxSize())
+
         // A page's rows soften as they leave under the title bar, instead of being cut off there.
-        if (!Graphics.lite && !playerCovering && route !is Route.Artist) {
-            Box(Modifier.fillMaxWidth().height(LocalTitleBarHeight.current + 22.dp).topEdgeBlur(appBackdrop))
+        // Search and Settings have a header of their own that does it.
+        if (!Graphics.lite && !playerCovering && route !is Route.Artist && route != Route.Search && route != Route.Settings) {
+            val bar = LocalTitleBarHeight.current
+            if (settings.signature === FruitcakeSignature) {
+                KnitEdge(settings.pureBlack, Modifier.padding(top = bar).fillMaxWidth().height(22.dp))
+                // And under the player, so no title is left half showing around it.
+                if (wide) KnitEdge(settings.pureBlack, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlayerBarHeight + 44.dp), whole = 0.42f, foot = true)
+            } else Box(Modifier.fillMaxWidth().height(bar + 22.dp).topEdgeBlur(appBackdrop, edge = bar / (bar + 22.dp)))
         }
 
         CompositionLocalProvider(LocalAppBackdrop provides appBackdrop) {

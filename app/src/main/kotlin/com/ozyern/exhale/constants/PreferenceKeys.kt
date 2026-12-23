@@ -834,6 +834,10 @@ val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
 val AppThemeKey = stringPreferencesKey("appTheme")
 /** The slow embers behind Home and the player in the Doomsday theme. */
 val DoomsdayEmbersKey = booleanPreferencesKey("doomsdayEmbers")
+/** How much snow falls behind the pages in the Fruitcake theme. */
+val HolidaySnowKey = stringPreferencesKey("holidaySnow")
+
+enum class HolidaySnow { SUBTLE, FESTIVE, OFF }
 
 /** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")

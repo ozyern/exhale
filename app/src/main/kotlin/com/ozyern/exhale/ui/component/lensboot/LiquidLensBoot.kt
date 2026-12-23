@@ -44,11 +44,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.component.DotGrid
+import com.ozyern.exhale.ui.component.Motif
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -64,6 +67,7 @@ fun LiquidLensBoot(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     speed: Float = 1.2f,
+    knit: KnitLook? = null,
     onExit: () -> Unit = {},
 ) {
     val finish by rememberUpdatedState(onFinished)
@@ -81,9 +85,9 @@ fun LiquidLensBoot(
             delay(600)
             finish()
         }
-        Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
+        Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(knit?.ground ?: android.graphics.Color.BLACK)), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.splash_logo_gold),
+                painter = androidx.compose.ui.res.painterResource(knit?.mark ?: R.drawable.splash_logo_gold),
                 contentDescription = null,
                 modifier = Modifier
                     .size(androidx.compose.ui.unit.Dp(120f))
@@ -100,7 +104,7 @@ fun LiquidLensBoot(
     LaunchedEffect(Unit) {
         val built = kotlinx.coroutines.withTimeoutOrNull(PREPARE_TIMEOUT_MS) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                runCatching { BootKit(context.applicationContext) }.getOrNull()
+                runCatching { BootKit(context.applicationContext, knit) }.getOrNull()
             }
         }
         if (built == null) {
@@ -137,6 +141,13 @@ fun LiquidLensBoot(
     ) { kit?.draw(this, t) }
 }
 
+/** The film in a theme's own dots: its [mark] in colour, over a [ground] of velvet or pure black. */
+class KnitLook(@androidx.annotation.DrawableRes val mark: Int, val ground: Int) {
+    internal val linearGround = floatArrayOf(linear(16), linear(8), linear(0))
+
+    private fun linear(shift: Int) = ((ground shr shift and 0xFF) / 255f).pow(2.2f)
+}
+
 /** Film time at which the app starts to dissolve in: as the lens begins to drain. */
 private const val EXIT_AT = 1.1f
 
@@ -147,13 +158,13 @@ private const val MAX_STEP_S = 0.034f
 private const val PREPARE_TIMEOUT_MS = 1_500L
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class BootKit(private val context: Context) {
+private class BootKit(context: Context, private val knit: KnitLook?) {
     private val shader = RuntimeShader(LENS_SHADER)
     private val atlas = GlyphAtlas.charset(context, GlyphAtlas.TYPE_CHARSET, bold = true)
     private val atlasShader = BitmapShader(atlas.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     // Built with the kit, off the main thread; the mark does not depend on the screen's size.
-    private val mark = Mark.symbol(context, LensFilm.SYMBOL)
-    private val floor = TypeFloor(atlas)
+    private val mark = if (knit == null) Mark.symbol(context, LensFilm.SYMBOL) else Mark.picture(context, LensFilm.SYMBOL, knit.mark)
+    private val floor: LensFloor = if (knit == null) TypeFloor(atlas) else KnitFloor()
 
     // One brush for the whole film: a new one every frame was a new object, and a new native
     // shader wrapper behind it, a hundred and twenty times a second.
@@ -186,7 +197,10 @@ private class BootKit(private val context: Context) {
         shader.setFloatUniform("markRect", rect[0], rect[1], rect[2], rect[3])
         shader.setFloatUniform("markSize", mark.full.width.toFloat(), mark.full.height.toFloat())
         shader.setFloatUniform("ink", 0.93f, 0.947f, 1f)
-        shader.setFloatUniform("floorCol", 0.0012f, 0.0014f, 0.002f)
+        if (knit == null) shader.setFloatUniform("floorCol", 0.0012f, 0.0014f, 0.002f) else knit.linearGround.let { shader.setFloatUniform("floorCol", it[0], it[1], it[2]) }
+        shader.setFloatUniform("knit", if (knit == null) 0f else 1f)
+        shader.setFloatUniform("front", LensFilm.lightFront(local))
+        if (knit == null) shader.setFloatUniform("lamp", 0.95f, 0.97f, 1f) else shader.setFloatUniform("lamp", 1f, 0.88f, 0.74f)
         shader.setFloatUniform("depth", look.depth)
         shader.setFloatUniform("ior", look.ior)
         shader.setFloatUniform("dispersion", f.dispersion)
@@ -219,11 +233,11 @@ private class BootKit(private val context: Context) {
         shader.setFloatUniform("glyphPx", atlas.glyphWidth.toFloat(), atlas.glyphHeight.toFloat())
         shader.setFloatUniform("resolve", f.resolve)
         shader.setFloatUniform("dots", 0.05f * f.dots)
-        shader.setFloatUniform("balance", look.balance[0], look.balance[1], look.balance[2])
+        if (knit == null) shader.setFloatUniform("balance", look.balance[0], look.balance[1], look.balance[2]) else shader.setFloatUniform("balance", 1f, 1f, 1f)
         shader.setFloatUniform("vignette", look.vignette)
         shader.setFloatUniform("exposure", look.exposure)
         shader.setFloatUniform("fade", f.fade)
-        shader.setFloatUniform("saturation", look.saturation)
+        shader.setFloatUniform("saturation", if (knit == null) look.saturation else 1.15f)
         shader.setFloatUniform("blackLevel", look.black)
         drawRect(brush)
     }
@@ -264,6 +278,14 @@ private class Mark(val full: Bitmap, val rect: FloatArray) {
         return top * (1 - ay) + bottom * ay
     }
 
+    /** The picture's own colour under world point (x, y), averaged as [coverage] is; ask that first. */
+    fun colour(x: Float, y: Float): Int {
+        val bmp = small!!
+        val at = ((x - rect[0]) / rect[2] * (bmp.width - 1)).roundToInt().coerceIn(0, bmp.width - 1)
+        val down = ((1f - (y - rect[1]) / rect[3]) * (bmp.height - 1)).roundToInt().coerceIn(0, bmp.height - 1)
+        return smallPixels!![down * bmp.width + at]
+    }
+
     private fun prepareSmall(footprint: Float) {
         // One texel per footprint, reached by halving so every source texel is averaged in.
         val targetW = max(8, (rect[2] / footprint).roundToInt())
@@ -295,6 +317,10 @@ private class Mark(val full: Bitmap, val rect: FloatArray) {
             return fit(bmp, shot)
         }
 
+        /** A theme's mark, in its own colours. */
+        fun picture(context: Context, shot: LensFilm.Shot, res: Int): Mark =
+            fit(android.graphics.BitmapFactory.decodeResource(context.resources, res), shot)
+
         /** Where the whole picture sits so its visible ink fills the shot's slot. */
         private fun fit(bmp: Bitmap, shot: LensFilm.Shot): Mark {
             val pixels = IntArray(bmp.width * bmp.height)
@@ -323,15 +349,102 @@ private class Mark(val full: Bitmap, val rect: FloatArray) {
     }
 }
 
+/** What lies under the lens: a grid of cells over the whole view, one texel each. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private abstract class LensFloor {
+    var originX = 0f; var originY = 0f; var cellW = 1f; var cellH = 1f; var cols = 1; var rows = 1
+    var shader: BitmapShader? = null
+
+    abstract fun build(aspect: Float, half: Float, mark: Mark, rect: FloatArray)
+}
+
+/**
+ * The knitted floor: the mark in round dots of its own colours, a star of dimmer ones opening out
+ * behind it and small flakes beyond. A texel is the dot's colour, darker for a fainter dot.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class KnitFloor : LensFloor() {
+    private var builtFor = 0f
+
+    override fun build(aspect: Float, half: Float, mark: Mark, rect: FloatArray) {
+        if (builtFor == aspect && shader != null) return
+        builtFor = aspect
+        cellW = CELL
+        cellH = CELL
+        // A dot sits exactly in the middle of the mark's slot, and the pattern grows from it.
+        val middleX = LensFilm.SYMBOL.dome.centerX
+        val middleY = LensFilm.SYMBOL.dome.centerY
+        val across = ceil((aspect * half + MARGIN) / CELL).toInt()
+        val up = ceil((half + MARGIN) / CELL).toInt()
+        cols = across * 2 + 1
+        rows = up * 2 + 1
+        originX = middleX - (across + 0.5f) * CELL
+        originY = middleY - (up + 0.5f) * CELL
+        val pixels = IntArray(cols * rows) { BLANK }
+        fun flake(motif: Motif, x: Int, y: Int, strength: Float) {
+            for (dot in motif.dots) {
+                val column = across + x + dot.x
+                val row = up + y + dot.y
+                if (column !in 0 until cols || row !in 0 until rows || pixels[row * cols + column] != BLANK) continue
+                val out = (hypot(dot.x.toFloat(), dot.y.toFloat()) / (motif.reach * 1.1f)).coerceAtMost(1f)
+                pixels[row * cols + column] = DotGrid.argb(1f, DotGrid.between(0, DotGrid.tone(dot.ivory, out), strength * (1.15f - 0.35f * out)))
+            }
+        }
+        flake(Motif.rose(24), 0, 0, 0.36f)
+        for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) {
+            if (aspect < 1f) flake(Motif.Frost, x * 32, y * 76, 0.34f) else flake(Motif.Frost, x * 84, y * 30, 0.34f)
+        }
+        if (aspect < 1f) for (y in listOf(-1, 1)) flake(Motif.Crystal, 0, y * 104, 0.26f) else for (x in listOf(-1, 1)) flake(Motif.Crystal, x * 116, 0, 0.26f)
+
+        val ink = FloatArray(cols * rows)
+        for (row in 0 until rows) for (column in 0 until cols) {
+            ink[row * cols + column] = mark.coverage(originX + (column + 0.5f) * CELL, originY + (row + 0.5f) * CELL, CELL)
+        }
+        for (row in 0 until rows) for (column in 0 until cols) {
+            val at = row * cols + column
+            if (ink[at] > 0.34f) {
+                val dye = mark.colour(originX + (column + 0.5f) * CELL, originY + (row + 0.5f) * CELL)
+                pixels[at] = DotGrid.argb(1f, lifted(dye, ink[at]))
+            } else if (near(ink, column, row)) {
+                pixels[at] = BLANK
+            }
+        }
+        val bitmap = Bitmap.createBitmap(pixels, cols, rows, Bitmap.Config.ARGB_8888)
+        shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_NEAREST }
+    }
+
+    /** Whether the mark is within two dots: a bare margin that keeps its outline clear of the star. */
+    private fun near(ink: FloatArray, column: Int, row: Int): Boolean {
+        for (y in max(0, row - 2)..min(rows - 1, row + 2)) for (x in max(0, column - 2)..min(cols - 1, column + 2)) {
+            if (ink[y * cols + x] > 0.34f) return true
+        }
+        return false
+    }
+
+    /** The mark's deep reds brought up: a dot covers less than half its cell, so it needs more light. */
+    private fun lifted(color: Int, share: Float): Int {
+        fun part(shift: Int): Int {
+            val v = (color shr shift and 0xFF) / 255f
+            return (v.pow(0.62f) * (0.6f + 0.4f * share) * 255f).roundToInt().coerceIn(0, 255) shl shift
+        }
+        return part(16) or part(8) or part(0)
+    }
+
+    private companion object {
+        /** From one dot to the next, in world units: about half the pages' own spacing. */
+        const val CELL = 0.0150f
+        const val MARGIN = 0.4f
+        const val BLANK = 0xFF shl 24
+    }
+}
+
 /**
  * The ASCII floor: one texel per glyph cell over the whole view (plus a margin refraction pulls
  * in). R is the glyph whose six-circle shape best matches the logo under the cell, G whether the
  * cell holds ink (otherwise a faint dot the lens can bend). Rebuilt only when the logo moves.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class TypeFloor(private val atlas: GlyphAtlas) {
-    var originX = 0f; var originY = 0f; var cellW = 1f; var cellH = 1f; var cols = 1; var rows = 1
-    var shader: BitmapShader? = null
+private class TypeFloor(private val atlas: GlyphAtlas) : LensFloor() {
     private var bitmap: Bitmap? = null
     // What the floor was last built for: compared as numbers. It was a string made of them every
     // frame, built only to be thrown away whenever nothing had moved.
@@ -340,7 +453,7 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
     private var pixels = IntArray(0)
     private val dot = atlas.chars.indexOf('.').coerceAtLeast(0)
 
-    fun build(aspect: Float, half: Float, mark: Mark, rect: FloatArray) {
+    override fun build(aspect: Float, half: Float, mark: Mark, rect: FloatArray) {
         cellH = 2f / ROWS
         cellW = cellH * atlas.glyphWidth / atlas.glyphHeight
         val hw = aspect * half + MARGIN
@@ -411,7 +524,7 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
  * dissolve, 0..1, so the app can settle into place with it.
  */
 @Composable
-fun LensBootSplash(onFinished: () -> Unit, onReveal: (Float) -> Unit = {}) {
+fun LensBootSplash(onFinished: () -> Unit, knit: KnitLook? = null, onReveal: (Float) -> Unit = {}) {
     val fade = remember { Animatable(1f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val started = remember { booleanArrayOf(false) }
@@ -431,6 +544,7 @@ fun LensBootSplash(onFinished: () -> Unit, onReveal: (Float) -> Unit = {}) {
         }
     }
     LiquidLensBoot(
+        knit = knit,
         onExit = dissolve,
         onFinished = dissolve,
         // Alpha applied to the one draw, not an offscreen copy of the whole screen per frame.

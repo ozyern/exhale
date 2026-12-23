@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -125,7 +125,7 @@ fun DoomsdayBackdrop(pureBlack: Boolean, modifier: Modifier = Modifier, paused: 
                     if (share <= 0f) return
                     paint.setAlphaf(share)
                     val picture = haze.picture
-                    canvas.nativeCanvas.drawImageRect(
+                    canvas.skiaCanvas.drawImageRect(
                         picture,
                         Rect.makeWH(picture.width.toFloat(), picture.height.toFloat()),
                         Rect.makeWH(size.width, size.height),

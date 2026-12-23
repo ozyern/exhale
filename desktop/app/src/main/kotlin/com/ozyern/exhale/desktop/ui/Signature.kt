@@ -45,6 +45,10 @@ class Signature(
     val plate: Color,
     val rimLit: Color,
     val rimReturn: Color,
+    /** What answers the light at the far corner of a pane on pure black. */
+    val blackReturn: Color = rimReturn,
+    /** Whether the glass's own edge is lit warm as well, fully in [rimLit] and [blackReturn] on pure black. */
+    val warmGlass: Boolean = false,
     /** The light half of a settings glyph; the quiet half is [accentDeep]. */
     val glyphLight: Color,
     /** Turns the coloured settings artwork into the theme's own metal. */
@@ -102,7 +106,7 @@ val DoomsdaySignature = Signature(
 val FruitcakeSignature = Signature(
     id = ThemeFruitcake,
     name = "Fruitcake",
-    tagline = "Spiced cranberry, roasted pecan & warm holiday flash",
+    tagline = "Knitted snowflakes on cranberry velvet",
     basePalette = "crimson_red",
     accent = Fruitcake.Cranberry,
     accentDeep = Fruitcake.CranberryCore,
@@ -119,8 +123,10 @@ val FruitcakeSignature = Signature(
     surfaceRaised = Fruitcake.SurfaceRaised,
     film = Color(0xFF2A1013).copy(alpha = 0.10f),
     plate = Color(0xFF241014).copy(alpha = 0.66f),
-    rimLit = Fruitcake.Flash,
-    rimReturn = Fruitcake.Pecan,
+    rimLit = Fruitcake.Champagne,
+    rimReturn = Fruitcake.Amber,
+    blackReturn = Fruitcake.Cranberry,
+    warmGlass = true,
     glyphLight = Fruitcake.Flash,
     // The artwork's light, cast in champagne instead of its own colours.
     artworkTone = ColorFilter.colorMatrix(
@@ -133,11 +139,11 @@ val FruitcakeSignature = Signature(
             ),
         ),
     ),
-    sampleColours = listOf(Fruitcake.CranberryCore, Fruitcake.Pecan, Fruitcake.CitronDeep, Fruitcake.Flash),
+    sampleColours = listOf(Fruitcake.CranberryCore, Fruitcake.Amber, Fruitcake.CitronDeep, Fruitcake.Flash),
     sampleGround = Fruitcake.Canvas,
     beams = Color(1f, 0.64f, 0.62f),
     beamsName = "Cranberry beams",
-    ground = { pureBlack, modifier, paused, dim -> FruitcakeBackdrop(pureBlack, modifier, paused, dim) },
+    ground = { pureBlack, modifier, paused, dim -> FruitcakeBackdrop(pureBlack, modifier, dim, paused) },
 )
 
 val Signatures = listOf(DoomsdaySignature, FruitcakeSignature)

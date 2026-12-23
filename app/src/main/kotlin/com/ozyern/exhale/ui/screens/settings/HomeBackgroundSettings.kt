@@ -293,23 +293,22 @@ fun HomeBackgroundControls() {
                     },
                     onClick = { onPlayerLiveArtworkChange(!playerLiveArtwork) },
                 ),
-                IosSettingsItem(
-                    icon = settingsGlyph(if (snow) R.drawable.glyph_spark else R.drawable.glyph_flame),
-                    title = { Text(if (snow) "Falling snow" else "Doomsday embers") },
-                    description = {
-                        Text(
-                            if (snow) "A little snow drifting down behind Home and the player while the Fruitcake theme is on."
-                            else "A few slow embers behind Home and the player while the Doomsday theme is on.",
-                        )
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = embers,
-                            onCheckedChange = onEmbersChange,
-                        )
-                    },
-                    onClick = { onEmbersChange(!embers) },
-                ),
+                if (snow) {
+                    IosSettingsItem(title = { HolidaySnowChoice() })
+                } else {
+                    IosSettingsItem(
+                        icon = settingsGlyph(R.drawable.glyph_flame),
+                        title = { Text("Doomsday embers") },
+                        description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
+                        trailingContent = {
+                            Switch(
+                                checked = embers,
+                                onCheckedChange = onEmbersChange,
+                            )
+                        },
+                        onClick = { onEmbersChange(!embers) },
+                    )
+                },
             ),
         )
 

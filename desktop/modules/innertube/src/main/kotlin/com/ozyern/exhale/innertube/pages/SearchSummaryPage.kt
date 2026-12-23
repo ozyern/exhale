@@ -30,6 +30,10 @@ data class SearchSummary(
 
 data class SearchSummaryPage(
     val summaries: List<SearchSummary>,
+    /** The large card YouTube Music puts first, when it is sure what was meant. */
+    val card: YTItem? = null,
+    /** What the card lists under itself: an album's or an artist's best-known songs. */
+    val cardItems: List<YTItem> = emptyList(),
 ) {
     fun filterExplicit(enabled: Boolean) =
         if (enabled) {

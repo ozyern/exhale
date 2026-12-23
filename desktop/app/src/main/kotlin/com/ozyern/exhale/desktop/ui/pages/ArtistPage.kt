@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.OptionsIcons
 import com.ozyern.exhale.desktop.ui.OptionsItem
@@ -58,7 +59,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -215,7 +215,7 @@ fun ArtistScreen(
                             state = state,
                             player = player,
                             cascade = cascade,
-                            onSeeAll = top?.moreEndpoint?.let { endpoint -> { nav?.openArtistItems?.invoke(endpoint, "$title · ${top.title}"); Unit } },
+                            onSeeAll = top?.moreEndpoint?.let { endpoint -> { nav?.openArtistItems?.invoke(endpoint, "$title · ${top.title}") } },
                             artistName = title,
                             modifier = Modifier.padding(start = start, end = 40.dp, top = 26.dp),
                         )

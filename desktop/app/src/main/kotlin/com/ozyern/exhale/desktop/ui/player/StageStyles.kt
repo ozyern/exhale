@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -356,7 +356,7 @@ private fun DrawScope.stretchTinted(image: Image, color: Color, alpha: Float) = 
     Paint().use { paint ->
         paint.colorFilter = ColorFilter.makeBlend(color.toArgb(), SkBlendMode.MODULATE)
         paint.alpha = (alpha * 255f).roundToInt().coerceIn(0, 255)
-        canvas.nativeCanvas.drawImageRect(image, SkRect.makeWH(image.width.toFloat(), image.height.toFloat()), SkRect.makeWH(size.width, size.height), SamplingMode.LINEAR, paint, true)
+        canvas.skiaCanvas.drawImageRect(image, SkRect.makeWH(image.width.toFloat(), image.height.toFloat()), SkRect.makeWH(size.width, size.height), SamplingMode.LINEAR, paint, true)
     }
 }
 

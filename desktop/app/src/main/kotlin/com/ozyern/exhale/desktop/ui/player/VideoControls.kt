@@ -185,7 +185,7 @@ internal fun VideoControls(
         while (true) {
             shown = true
             if (held) awaitCancellation()
-            while (withTimeoutOrNull(HideAfterMs) { moved.receive() } != null) Unit
+            while (withTimeoutOrNull(HideAfterMs) { moved.receive() } != null) { /* moved again */ }
             shown = false
             moved.receive()
         }

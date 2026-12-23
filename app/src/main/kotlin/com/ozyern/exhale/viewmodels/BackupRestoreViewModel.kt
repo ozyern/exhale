@@ -208,7 +208,7 @@ class BackupRestoreViewModel(
             val stagedFile = Files.createTempFile(
                 parent.toPath(),
                 "exhale-restore-${canonicalDestination.name}-",
-                ".staged",
+                BackupArchiveEntryPolicy.stagedSuffix(canonicalDestination.name),
             ).toFile()
             StagedFileReplacement(stagedFile, canonicalDestination).also {
                 stagedFiles[canonicalDestination] = it

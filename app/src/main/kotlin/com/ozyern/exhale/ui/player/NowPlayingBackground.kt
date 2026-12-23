@@ -282,12 +282,12 @@ fun NowPlayingBackground(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        // Folded away under the mini player nobody sees a ground move, yet every step of it would redraw the
+        // whole window and the glass over it.
+        val folded by remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.progress < 0.01f } }
         if (liveGround) {
             val playing = com.ozyern.exhale.LocalPlayerConnection.current?.isPlaying
                 ?.collectAsState()?.value ?: false
-            // Folded away under the mini player nobody sees it move, yet every step of it redrew
-            // the whole window and the glass over it, the whole time a song played.
-            val folded by remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.progress < 0.01f } }
             // The little movement that shows through the bleed, as on Exhale master's player.
             com.ozyern.exhale.ui.component.FluidArtworkBackground(
                 url = artworkUrl,
@@ -297,7 +297,9 @@ fun NowPlayingBackground(
             )
         }
         // No cover to take colours from: the theme's own painted ground stands in for it.
-        if (artworkUrl == null) com.ozyern.exhale.ui.theme.LocalSignature.current?.ground?.invoke(false, Modifier.fillMaxSize(), 1f)
+        if (artworkUrl == null && !folded) com.ozyern.exhale.ui.theme.LocalSignature.current?.ground?.invoke(
+            com.ozyern.exhale.ui.ios.compat.AppTheme.colorScheme.background == Color.Black, Modifier.fillMaxSize(), 1f,
+        )
         val showBleed by remember { androidx.compose.runtime.derivedStateOf(bleedVisible) }
         val bleedAlpha by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (showBleed) 1f else 0f,

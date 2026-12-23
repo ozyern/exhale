@@ -96,7 +96,7 @@ internal fun rememberStageQuiet(held: Boolean): StageQuiet {
         while (true) {
             quiet.awake = true
             if (held) awaitCancellation()
-            while (withTimeoutOrNull(QuietAfterMs) { quiet.moved.receive() } != null) Unit
+            while (withTimeoutOrNull(QuietAfterMs) { quiet.moved.receive() } != null) { /* moved again */ }
             quiet.awake = false
             quiet.moved.receive()
         }

@@ -425,6 +425,7 @@ object LosslessRangeProxy {
     /** One byte range, filled by a worker while the response is written from what has arrived. */
     private class Piece(val at: Long, val length: Int) {
         val data = ByteArray(length)
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val lock = Object()
 
         // Everything below is guarded by lock.

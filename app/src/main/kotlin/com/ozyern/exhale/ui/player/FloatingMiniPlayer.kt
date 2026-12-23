@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -165,6 +167,7 @@ fun FloatingMiniPlayer(
     useGlass: Boolean = true,
     onLyricsClick: (() -> Unit)? = null,
     onQueueClick: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
     // Long-press anywhere on the bar opens the current song's menu, same as long-pressing
     // a row elsewhere in the app (reference: menu pop up.jpg's quick-actions sheet).
     onLongClick: (() -> Unit)? = null,
@@ -173,7 +176,7 @@ fun FloatingMiniPlayer(
     onSnapRelease: () -> Unit = {},
     /**
      * The wide bar beside the landscape sidebar: transport on the left, the song with a hairline of
-     * progress in the middle, lyrics and queue on the right, as the Windows app's player bar.
+     * progress in the middle, lyrics, queue and the output on the right, as the desktop app's player bar.
      */
     barLayout: Boolean = false,
 ) {
@@ -434,9 +437,9 @@ fun FloatingMiniPlayer(
             label = "miniPlayerMeasuredHeight",
         )
         val measuredHeight = with(density) { animatedHeightPx.toDp() }
-        val artSize = if (tabStyle) (measuredHeight * 0.6f).coerceIn(36.dp, 60.dp) else ExhaleDesignTokens.Metrics.MiniPlayerArtworkSize
+        val artSize = if (barLayout) 40.dp else if (tabStyle) (measuredHeight * 0.6f).coerceIn(36.dp, 60.dp) else ExhaleDesignTokens.Metrics.MiniPlayerArtworkSize
         val artCornerRadius = artSize * 0.22f
-        val controlSize = if (tabStyle) (measuredHeight * 0.55f).coerceIn(36.dp, 52.dp) else ExhaleDesignTokens.Metrics.MiniPlayerControlSize
+        val controlSize = if (barLayout) 38.dp else if (tabStyle) (measuredHeight * 0.55f).coerceIn(36.dp, 52.dp) else ExhaleDesignTokens.Metrics.MiniPlayerControlSize
 
         // Keep one layout during the morph; read animated width in layout/draw to avoid recomposition.
         // The row writes this field before measuring children, so they use the same frame's width.
@@ -460,7 +463,7 @@ fun FloatingMiniPlayer(
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .padding(
                     horizontal = 12.dp,
-                    vertical = if (isInline) 6.dp else 8.dp,
+                    vertical = if (barLayout) 5.dp else if (isInline) 6.dp else 8.dp,
                 ),
         ) {
             if (!tabStyle) {
@@ -608,13 +611,20 @@ fun FloatingMiniPlayer(
                 }
             } else {
                 // Scale the icon itself as well as the tablet pill's tap targets.
-                val iconSize = controlSize * 0.5f
-                val playIconSize = controlSize * 0.6f
+                val iconSize = if (barLayout) 20.dp else controlSize * 0.5f
+                val skipIconSize = if (barLayout) 25.dp else iconSize
+                val playIconSize = if (barLayout) 30.dp else controlSize * 0.6f
+                val modeIconSize = if (barLayout) 17.dp else iconSize
+                val accent = com.ozyern.exhale.ui.theme.LocalAccentColor.current
+                // On the wide bar a mode that is off recedes to grey, and one that is on sits on a disc of the accent.
+                fun modeTint(on: Boolean) = if (on) accent else contentColor.copy(alpha = 0.38f)
+                fun Modifier.modeDisc(on: Boolean) =
+                    if (barLayout && on) padding(3.dp).background(accent.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape) else this
                 IconButton(
                     onClick = { playerConnection.toggleShuffle() },
-                    modifier = Modifier.size(controlSize),
+                    modifier = Modifier.size(controlSize).modeDisc(shuffleModeEnabled),
                 ) {
-                    SymbolIcon(symbol = sf("SFShuffle"), contentDescription = stringResource(R.string.shuffle_label), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
+                    SymbolIcon(symbol = sf("SFShuffle"), contentDescription = stringResource(R.string.shuffle_label), modifier = Modifier.size(modeIconSize).flamingoChrome(useGlass && isDark), tint = if (barLayout) modeTint(shuffleModeEnabled) else transportTint)
                 }
                 IconButton(
                     onClick = { playerConnection.requestSkip(forward = false) },
@@ -625,7 +635,7 @@ fun FloatingMiniPlayer(
                         slot = PlayerIconSlot.PREVIOUS,
                         fallbackVector = PlayerIcons.TransportPrevious,
                         tint = if (canSkipPrevious) transportTint else transportTint.copy(alpha = 0.4f),
-                        modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark),
+                        modifier = Modifier.size(skipIconSize).flamingoChrome(useGlass && isDark),
                     )
                 }
                 IconButton(
@@ -652,9 +662,9 @@ fun FloatingMiniPlayer(
                 }
                 IconButton(
                     onClick = { playerConnection.cycleRepeatMode() },
-                    modifier = Modifier.size(controlSize),
+                    modifier = Modifier.size(controlSize).modeDisc(repeatMode != PlaybackRepeatMode.OFF),
                 ) {
-                    SymbolIcon(symbol = if (repeatMode == PlaybackRepeatMode.ONE) sf("SFRepeat1") else sf("SFRepeat"), contentDescription = stringResource(R.string.repeat_mode_all), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = if (repeatMode != PlaybackRepeatMode.OFF) transportTint else transportTint.copy(alpha = 0.4f))
+                    SymbolIcon(symbol = if (repeatMode == PlaybackRepeatMode.ONE) sf("SFRepeat1") else sf("SFRepeat"), contentDescription = stringResource(R.string.repeat_mode_all), modifier = Modifier.size(modeIconSize).flamingoChrome(useGlass && isDark), tint = if (barLayout) modeTint(repeatMode != PlaybackRepeatMode.OFF) else if (repeatMode != PlaybackRepeatMode.OFF) transportTint else transportTint.copy(alpha = 0.4f))
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -665,6 +675,7 @@ fun FloatingMiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .weight(1f)
+                        .then(if (barLayout) Modifier.fillMaxHeight() else Modifier)
                         .then(
                             if (barProgress != null) {
                                 // The song's progress as a hairline along the foot of the song,
@@ -759,7 +770,13 @@ fun FloatingMiniPlayer(
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
+                if (onMoreClick != null) {
+                    IconButton(onClick = onMoreClick, modifier = Modifier.size(controlSize)) {
+                        SymbolIcon(symbol = sf("ellipsis"), contentDescription = stringResource(R.string.more_options), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
+                    }
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                }
 
                 IconButton(
                     onClick = onLyricsClick ?: onClick,
@@ -772,6 +789,14 @@ fun FloatingMiniPlayer(
                     modifier = Modifier.size(controlSize),
                 ) {
                     Icon(PlayerIcons.Queue, contentDescription = stringResource(R.string.queue), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
+                }
+                if (barLayout) {
+                    IconButton(
+                        onClick = { if (!openSystemOutputSwitcher(context)) onClick() },
+                        modifier = Modifier.size(controlSize),
+                    ) {
+                        SymbolIcon(symbol = sf("airplayaudio"), contentDescription = stringResource(R.string.audio_output), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
+                    }
                 }
             }
         }

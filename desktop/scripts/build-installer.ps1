@@ -123,9 +123,30 @@ Add-BaseClassArchive (Join-Path $image 'runtime')
 # (app\resources\shaders.bin): together more than a second of every launch. Both come from one run of the
 # app on a profile of its own, driving itself through everything that opens, at both sizes of the window
 # (ui/Bench.kt, "record"); a shader left out of it freezes the first popup or maximise on every PC for as long
-# as it takes to compile. Its window is on screen for a minute or two, and again for each of
-# Windows' usual display scales, whose blurs differ. Recorded here and shipped, not by the first launch on each PC
+# as it takes to compile. The same run is made for each of Windows' usual display scales, whose blurs differ:
+# all of them at once, each on a profile of its own, with their windows out of sight. Recorded here and shipped, not by the first launch on each PC
 # (-XX:+AutoCreateSharedArchive), which took that launch from 2 s to 14 s after every update.
+
+# One file of shaders out of several, each shader once. An entry is its key (16 bytes), its length
+# (4, high byte first) and itself: see ShaderCache.kt.
+function Merge-Shaders {
+    param([string[]]$From, [string]$To)
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $merged = New-Object IO.MemoryStream
+    foreach ($file in $From) {
+        $bytes = [IO.File]::ReadAllBytes($file)
+        $at = 0
+        while ($at + 20 -le $bytes.Length) {
+            $size = ([int]$bytes[$at + 16] -shl 24) -bor ([int]$bytes[$at + 17] -shl 16) -bor ([int]$bytes[$at + 18] -shl 8) -bor [int]$bytes[$at + 19]
+            if ($size -le 32 -or $at + 20 + $size -gt $bytes.Length) { break }
+            if ($seen.Add([BitConverter]::ToString($bytes, $at, 16))) { $merged.Write($bytes, $at, 20 + $size) }
+            $at += 20 + $size
+        }
+        Write-Host ("  {0}: {1:N0} KB, {2} shaders so far" -f (Split-Path (Split-Path (Split-Path (Split-Path $file))) -Leaf), ($bytes.Length / 1KB), $seen.Count)
+    }
+    if ($seen.Count) { [IO.File]::WriteAllBytes($To, $merged.ToArray()) }
+}
+
 function Add-AppClassArchive {
     param([string]$Image)
     $app = Join-Path $Image 'app'
@@ -135,37 +156,45 @@ function Add-AppClassArchive {
     if (-not $launcher) { return }
     $profileDir = Join-Path $out 'recording'
     Remove-Item $profileDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force "$profileDir\roaming\Exhale", "$profileDir\local" | Out-Null
     # Past setup and onboarding, so it opens on Home as it does for everyone after their first launch.
     $utf8 = New-Object Text.UTF8Encoding $false
-    [IO.File]::WriteAllText("$profileDir\roaming\Exhale\settings.properties", "setup_completed=true`nonboarding_completed=true`nvolume=0`n", $utf8)
+    $settled = "setup_completed=true`nonboarding_completed=true`nvolume=0`n"
 
     $lines = Get-Content $cfg
     function Read-Cfg([string]$Key) { $lines | Where-Object { $_.StartsWith("$Key=") } | ForEach-Object { $_.Substring($Key.Length + 1).Replace('$APPDIR', $app) } }
     function Quote([string]$Text) { '"' + $Text.Replace('\', '\\') + '"' }
     $arguments = @(Read-Cfg 'java-options' | Where-Object { $_ -notlike '*SharedArchiveFile*' } | ForEach-Object { Quote $_ })
     $arguments += "-XX:ArchiveClassesAtExit=$(Quote $archive)", '-cp', (Quote ((Read-Cfg 'app.classpath') -join ';')), (Read-Cfg 'app.mainclass')
-    [IO.File]::WriteAllLines("$profileDir\arguments.txt", [string[]]$arguments, $utf8)
 
-    $changed = @{ APPDATA = "$profileDir\roaming"; LOCALAPPDATA = "$profileDir\local"; EXHALE_BENCH = '1'; EXHALE_BENCH_MODE = 'record'; EXHALE_BENCH_OUT = "$profileDir\frames.txt" }
+    $names = 'APPDATA', 'LOCALAPPDATA', 'EXHALE_BENCH', 'EXHALE_BENCH_MODE', 'EXHALE_BENCH_OUT', 'EXHALE_AT'
     $kept = @{}
-    foreach ($name in $changed.Keys) { $kept[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $changed[$name]) }
+    foreach ($name in $names) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
+    $runs = @()
     try {
-        Write-Host "Recording the app's class archive and shaders (its window opens for several minutes; leave it be)..."
-        $run = Start-Process $launcher "`"@$profileDir\arguments.txt`"" -PassThru -NoNewWindow -RedirectStandardOutput "$profileDir\out.log" -RedirectStandardError "$profileDir\err.log"
-        if (-not $run.WaitForExit(480000)) { $run.Kill(); $run.WaitForExit() }
-        foreach ($scale in '1', '1.25', '1.5') {
-            $scaled = @("-Dsun.java2d.uiScale=$scale") + @($arguments | Where-Object { $_ -notlike '*ArchiveClassesAtExit*' })
-            [IO.File]::WriteAllLines("$profileDir\arguments-$scale.txt", [string[]]$scaled, $utf8)
-            $run = Start-Process $launcher "`"@$profileDir\arguments-$scale.txt`"" -PassThru -NoNewWindow -RedirectStandardOutput "$profileDir\out-$scale.log" -RedirectStandardError "$profileDir\err-$scale.log"
-            if (-not $run.WaitForExit(480000)) { $run.Kill(); $run.WaitForExit() }
+        Write-Host "Recording the app's class archive and shaders (several minutes, out of sight)..."
+        # The first run records the classes, at this PC's own scale; the rest only add shaders.
+        foreach ($scale in 'own', '1', '1.25', '1.5') {
+            $place = Join-Path $profileDir $scale
+            New-Item -ItemType Directory -Force "$place\roaming\Exhale", "$place\local" | Out-Null
+            [IO.File]::WriteAllText("$place\roaming\Exhale\settings.properties", $settled, $utf8)
+            $these = if ($scale -eq 'own') { $arguments } else { @("-Dsun.java2d.uiScale=$scale") + @($arguments | Where-Object { $_ -notlike '*ArchiveClassesAtExit*' }) }
+            [IO.File]::WriteAllLines("$place\arguments.txt", [string[]]$these, $utf8)
+            $env:APPDATA = "$place\roaming"; $env:LOCALAPPDATA = "$place\local"
+            $env:EXHALE_BENCH = '1'; $env:EXHALE_BENCH_MODE = 'record'; $env:EXHALE_BENCH_OUT = "$place\frames.txt"
+            if (-not $kept['EXHALE_AT']) { $env:EXHALE_AT = '-6000,100' }
+            $runs += Start-Process $launcher "`"@$place\arguments.txt`"" -PassThru -NoNewWindow -RedirectStandardOutput "$place\out.log" -RedirectStandardError "$place\err.log"
+        }
+        $until = (Get-Date).AddMinutes(10)
+        foreach ($run in $runs) {
+            $left = [Math]::Max(1, [int]($until - (Get-Date)).TotalMilliseconds)
+            if (-not $run.WaitForExit($left)) { $run.Kill(); $run.WaitForExit() }
         }
     } finally {
-        foreach ($name in $changed.Keys) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
+        foreach ($run in $runs) { if (-not $run.HasExited) { $run.Kill(); $run.WaitForExit() } }
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
         Remove-Item $launcher -Force -ErrorAction SilentlyContinue
     }
-    $shaders = "$profileDir\local\Exhale\shaders.bin"
-    if (Test-Path $shaders) { Copy-Item $shaders "$app\resources\shaders.bin" -Force }
+    Merge-Shaders @(Get-ChildItem "$profileDir\*\local\Exhale\shaders.bin" | ForEach-Object FullName) "$app\resources\shaders.bin"
     if (-not (Test-Path $archive)) { throw "The app's class archive wasn't written; see $profileDir\err.log" }
     Set-ItemProperty -LiteralPath $archive -Name IsReadOnly -Value $false
     # Named in the launcher's options only now that it's there. One that doesn't fit is ignored.

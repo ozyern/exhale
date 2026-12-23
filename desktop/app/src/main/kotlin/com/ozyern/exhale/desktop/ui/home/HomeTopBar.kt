@@ -59,7 +59,9 @@ import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.glass.LocalGlassTravels
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
+import com.ozyern.exhale.desktop.ui.glass.stillGlass
 import com.ozyern.exhale.desktop.ui.LocalNavigator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.border
@@ -104,7 +106,8 @@ fun GlassIconButton(
                 scaleY = scale
             }
             .then(
-                if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, tintAlpha = 0.42f, blurRadius = 56.dp)
+                if (LocalGlassTravels.current) Modifier.stillGlass(CircleShape, tintAlpha = 0.34f)
+                else if (backdrop != null) Modifier.liquidGlass(CircleShape, backdrop, tintAlpha = 0.42f, blurRadius = 56.dp)
                 else Modifier.glassPlate(CircleShape, base = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)),
             )
             .clip(CircleShape)

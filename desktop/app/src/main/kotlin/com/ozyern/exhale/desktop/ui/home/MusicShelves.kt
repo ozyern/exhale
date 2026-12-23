@@ -5,10 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.home
 
-import com.ozyern.exhale.desktop.ui.glass.GlassChip
-import com.ozyern.exhale.desktop.ui.itemMenu
-import com.ozyern.exhale.desktop.ui.pressScale
-
+import com.ozyern.exhale.desktop.ui.WithRoom
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -19,9 +16,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,8 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,6 +57,9 @@ import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
 import com.ozyern.exhale.desktop.ui.TransportIcons
+import com.ozyern.exhale.desktop.ui.glass.GlassChip
+import com.ozyern.exhale.desktop.ui.itemMenu
+import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.desktop.ui.thumbnailSizeFor
 import com.ozyern.exhale.innertube.models.SongItem
@@ -71,7 +67,7 @@ import com.ozyern.exhale.innertube.models.YTItem
 import java.util.Locale
 
 /**
- * The Music app's shelf heading: the title in bold with a chevron hard against it. A label, where a
+ * A shelf's heading: the title in bold with a chevron hard against it. A label, where a
  * shelf has one ("Similar to"), leads the same line in grey rather than sitting on a line of its own.
  */
 @Composable
@@ -95,39 +91,6 @@ fun MusicShelfTitle(title: String, label: String? = null, modifier: Modifier = M
     }
 }
 
-/**
- * The top of the Music app's pages: a row of wide cards, each under three lines of its own — why it's
- * here in small capitals, the song, and who it's by — with the artwork filling the card and a line of
- * context set over its foot.
- */
-@Composable
-fun FeatureRow(picks: List<Recommendation>, state: PlayerState, player: DesktopPlayer, start: Dp) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val width = featureWidth(maxWidth - start - 40.dp)
-    LazyRow(
-        contentPadding = PaddingValues(start = start, end = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(FeatureGap),
-    ) {
-        itemsIndexed(picks, key = { _, pick -> pick.song.id }) { _, pick ->
-            val song = pick.song
-            val active = song.id == state.current?.id
-            FeatureTile(
-                menuFor = pick.song,
-                eyebrow = pick.reason,
-                title = song.title,
-                subtitle = song.artists.joinToString { it.name },
-                image = song.thumbnail,
-                caption = song.album?.name ?: song.artists.joinToString { it.name },
-                active = active,
-                playing = active && state.isPlaying,
-                onClick = { if (active) player.togglePlayPause() else player.playItem(song) },
-                width = width,
-            )
-        }
-    }
-    }
-}
-
 private val FeatureGap = 18.dp
 
 /**
@@ -137,7 +100,7 @@ private val FeatureGap = 18.dp
  */
 fun featureWidth(available: Dp): Dp = ((available - FeatureGap * 3) / 3.25f).coerceIn(240.dp, 420.dp)
 
-/** One wide card from the top of a Music app page; see [FeatureRow]. */
+/** One wide card from the top of a page, under three lines of its own. */
 @Composable
 fun FeatureTile(
     eyebrow: String,
@@ -163,7 +126,7 @@ fun FeatureTile(
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
-        // The Music app's three lines over a card: the eyebrow in small grey capitals, then the title
+        // Three lines over the card: the eyebrow in small grey capitals, then the title
         // and who it's by, both at the 13-point body size.
         Text(eyebrow.uppercase(Locale.getDefault()), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.02.em, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -177,7 +140,7 @@ fun FeatureTile(
                     scaleX = scale
                     scaleY = scale
                 }
-                // A soft drop shadow at rest, as the Music app sets its feature cards on the page.
+                // A soft drop shadow sets the card on the page.
                 .shadow(if (hovered) 22.dp else 12.dp, shape)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -218,7 +181,7 @@ fun FeatureTile(
 }
 
 /**
- * The Music app's song list ("Latest Songs"): rows in columns across the page, each a small cover,
+ * A list of songs: rows in columns across the page, each a small cover,
  * the title over the artist, and a ⋯ for its actions, with hairlines between rows inset to the text.
  */
 @Composable
@@ -232,10 +195,10 @@ fun SongListGrid(
     // What sits under each title: who it's by, or — on an artist's own page — the album it's from.
     subtitle: (SongItem) -> String = { song -> song.artists.joinToString { it.name } },
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = start, end = end)) {
+    WithRoom(start, end) { room ->
         val columns = when {
-            maxWidth >= 880.dp -> 3
-            maxWidth >= 560.dp -> 2
+            room >= 880.dp -> 3
+            room >= 560.dp -> 2
             else -> 1
         }
         val shown = songs.take(columns * rows)

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.utils.bounceClick
 
 /**
@@ -212,6 +213,7 @@ fun ThemePresetsSection(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         ThemeChoice(chosen = signature, default = signature == null && selectedLookId == null, onDefault = onDefault, onSignature = onSignature)
+        if (signature?.id == com.ozyern.exhale.ui.theme.Fruitcake.Id) HolidaySnowChoice(Modifier.groupedCard().padding(16.dp))
         SabrinaLooks.forEach { look ->
             SabrinaThemeCard(
                 look = look,

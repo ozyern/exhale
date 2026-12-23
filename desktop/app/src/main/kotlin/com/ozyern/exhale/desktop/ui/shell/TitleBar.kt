@@ -199,7 +199,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 }
             }
 
-            // The Music app's sidebar button: at the sidebar's top right while it's out, at the window's
+            // The sidebar button: at the sidebar's top right while it's out, at the window's
             // left edge once it's hidden.
             val toggle = ChromeNav.sidebarToggle
             if (toggle != null) {
@@ -210,7 +210,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 Box(Modifier.width((end - lead - 38.dp).coerceAtLeast(0.dp) + 6.dp))
             }
             if (back != null) {
-                // The Music app's back: a round plate of glass, not a caption block.
+                // Back: a round plate of glass, not a caption block.
                 CaptionButton(nativeBar, onClick = back, width = 40.dp, glyphColor = glyph, glyphSize = 12.dp, plate = true) { color -> drawBack(color) }
             }
             DragRegion(Modifier.weight(1f).fillMaxHeight())
@@ -267,7 +267,7 @@ private fun CaptionButton(
                     Modifier
                 },
             )
-            // A button inside the sidebar is a rounded plate, like the Music app's, not a caption block.
+            // A button inside the sidebar is a rounded plate, not a caption block.
             .then(if (rounded) Modifier.padding(vertical = 5.dp).clip(RoundedCornerShape(8.dp)) else Modifier)
             .then(
                 if (plate) {

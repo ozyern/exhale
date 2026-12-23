@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.desktop.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -32,21 +34,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.currentCompositeKeyHash
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.currentCompositeKeyHashCode
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -55,14 +53,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import com.ozyern.exhale.desktop.player.DesktopPlayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,19 +68,23 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
 import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.models.YTItem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Seconds for each equalizer bar to rise and fall. */
 private val EqualizerPeriods = floatArrayOf(1.04f, 0.76f, 1.22f)
 
 /**
  * YouTube's stand-in for a playlist with no cover of its own (a dark square with a stray mark on it).
- * Drawn as the Music app draws a coverless playlist instead: a grey tile with a note.
+ * Drawn instead as a grey tile with a note.
  */
 fun String.isPlaceholderArtwork(): Boolean = "playlist-empty-state" in this
 
@@ -117,15 +119,18 @@ fun ItemCard(
     onClick: () -> Unit,
     artSize: Dp? = null,
     onPlay: (() -> Unit)? = null,
+    titleLines: Int = 1,
 ) {
     val settings = LocalSettings.current
     val cardSize = artSize ?: if (settings.gridSize == "SMALL") 136.dp else 168.dp
     val interaction = remember { MutableInteractionSource() }
     val (scale, hovered) = rememberCardMotion(interaction)
+    // A round portrait has no edge for a caption to line up with, so an artist's sits under its middle.
+    val captionAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start
     val artShape = if (item is ArtistItem) CircleShape else RoundedCornerShape(settings.artworkCorner.dp)
     // This card's place in the composition: the same every time its page is shown, so the cover
     // can fly out to an album and back into exactly this card.
-    val sharedKey = "art:${currentCompositeKeyHash.toString(36)}"
+    val sharedKey = "art:${currentCompositeKeyHashCode.toString(36)}"
     val flies = item is AlbumItem || item is PlaylistItem
 
     // Where the pointer is over the artwork (0..1 each way): the cover tilts toward it and catches
@@ -139,9 +144,8 @@ fun ItemCard(
     val tiltY = remember { Animatable(0f) }
     val shine = remember { Animatable(0f) }
     val motion = rememberCoroutineScope()
-    // Songs and artists fetch artwork sized to the card; albums and playlists keep the larger size the
-    // page they open shows first, so the cover in flight is already in memory.
-    val artPx = if (flies) 544 else thumbnailSizeFor(cardSize.value * LocalDensity.current.density)
+    // Sized to the card. A page it opens has this same copy to start from while its larger one arrives.
+    val artPx = thumbnailSizeFor(cardSize.value * LocalDensity.current.density)
 
     Column(
         modifier = Modifier
@@ -201,8 +205,9 @@ fun ItemCard(
                     // large share of what scrolling a page cost.
                     .then(if (Bench.off("shadow")) Modifier else Modifier.shadow(if (hovered) 18.dp else 0.dp, artShape, clip = false))
                     .clip(artShape)
-                    // No ring round the playing card: the Music app marks it with the disc alone.
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    // No ring round the playing card: the disc alone marks it.
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .specularRim(artShape, if (hovered) 0.95f else 0.42f),
             )
             if (tiltOn) {
                 Box(
@@ -233,8 +238,6 @@ fun ItemCard(
                 )
             }
         }
-        // The Music app's caption under artwork: the title in medium white, the subtitle in plain grey —
-        // never bold, never the accent.
         Spacer(Modifier.height(8.dp))
         Text(
             item.title,
@@ -242,8 +245,10 @@ fun ItemCard(
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             color = Color.White.copy(alpha = 0.95f),
-            maxLines = 1,
+            textAlign = captionAlign,
+            maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
         item.subtitle()?.let {
             Text(
@@ -251,8 +256,10 @@ fun ItemCard(
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
                 color = Color.White.copy(alpha = 0.55f),
+                textAlign = captionAlign,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -406,6 +413,8 @@ private val CardTiltSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 260f
 
 /** Artwork is fetched at the smallest of these that covers the card's pixels. */
 internal fun thumbnailSizeFor(px: Float): Int = when {
+    px <= 60f -> 60
+    px <= 120f -> 120
     px <= 226f -> 226
     px <= 360f -> 360
     px <= 544f -> 544
@@ -485,7 +494,7 @@ fun SongRow(song: SongItem, isActive: Boolean, onClick: () -> Unit, player: Desk
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            model = song.thumbnail.resizedThumbnail(226),
+            model = song.thumbnail.resizedThumbnail(thumbnailSizeFor(52f * LocalDensity.current.density)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

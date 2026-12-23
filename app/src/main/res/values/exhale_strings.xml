@@ -1713,6 +1713,7 @@
     <string name="output_prefix_bluetooth">Bluetooth</string>
     <string name="output_prefix_wired">Wired</string>
     <string name="output_prefix_hdmi">HDMI</string>
+    <string name="audio_output">Audio output</string>
     <string name="output_device_label">Audio output: %1$s</string>
     <string name="search_queue_mode">When playing from search, queue</string>
     <string name="search_queue_mode_mix">Mix based on the song</string>
@@ -1806,7 +1807,12 @@
     <string name="theme_default_desc">Clear dark glass, lit by what is playing</string>
     <string name="theme_doomsday_short">Candlelit gold and a green cloak</string>
     <string name="theme_fruitcake">Fruitcake</string>
-    <string name="theme_fruitcake_short">Spiced cranberry, roasted pecan &amp; warm holiday flash</string>
+    <string name="theme_fruitcake_short">Knitted snowflakes on cranberry velvet</string>
+    <string name="holiday_snow">Holiday Snow</string>
+    <string name="holiday_snow_desc">Snow drifting down behind every page while Fruitcake is on</string>
+    <string name="holiday_snow_subtle">Subtle</string>
+    <string name="holiday_snow_festive">Festive</string>
+    <string name="holiday_snow_off">Off</string>
     <string name="setup_wordmark">Exhale\nMusic</string>
     <string name="setup_name_hint">Enter your name</string>
     <string name="setup_privacy">Your name, library and settings stay on this phone. Music is streamed from the sources you pick.</string>

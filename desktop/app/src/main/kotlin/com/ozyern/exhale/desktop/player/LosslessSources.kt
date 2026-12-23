@@ -1362,7 +1362,7 @@ object LosslessLibrary {
                 break
             }
         }
-        val controlUrl = control?.let { URL(URL(descriptionUrl), it).toString() } ?: return emptyList()
+        val controlUrl = control?.let { java.net.URI(descriptionUrl).resolve(it).toString() } ?: return emptyList()
         val criteria = "(upnp:class derivedfrom \"object.item.audioItem\") and (dc:title contains \"${song.title.replace('"', ' ')}\")"
         val envelope = """<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">

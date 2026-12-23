@@ -5,6 +5,10 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.ozyern.exhale.desktop.ui.player.CoverPlates
+import coil3.request.ImageRequest
+import coil3.PlatformContext
 import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.player.LosslessLibrary
@@ -54,7 +58,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -290,7 +293,7 @@ fun AlbumScreen(
                     // Music app keeps them apart, as Other Versions and You Might Also Like.
                     val names = header.artists.mapTo(HashSet()) { it.name.lowercase() }
                     val (versions, alike) = page.otherVersions.partition { item ->
-                        item is AlbumItem && item.artists.orEmpty().any { it.name.lowercase() in names }
+                        item.artists.orEmpty().any { it.name.lowercase() in names }
                     }
                     versions.takeIf { it.isNotEmpty() }?.let { ShelfSection("Other Versions", it, state, player) }
                     alike.takeIf { it.isNotEmpty() }?.let { ShelfSection("You Might Also Like", it, state, player) }
@@ -562,7 +565,11 @@ private fun Cover(artwork: String?, size: Dp, sharedKey: String?, shape: Shape) 
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            AsyncImage(artwork?.resizedThumbnail(544), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // The card that was pressed has a copy of its own in memory: the cover in flight is that one until this is here.
+            val first = remember(artwork) {
+                artwork?.let { ImageRequest.Builder(PlatformContext.INSTANCE).data(it.resizedThumbnail(544)).placeholderMemoryCacheKey(CoverPlates.inMemory(it)).build() }
+            }
+            AsyncImage(first, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             // A sharper copy only where the screen has more pixels than that: at 150% a 280 dp cover is
             // 420 px, which the 544 already covers, and a 1080 here was fetched and decoded for nothing.
             val sharp = thumbnailSizeFor(size.value * LocalDensity.current.density)

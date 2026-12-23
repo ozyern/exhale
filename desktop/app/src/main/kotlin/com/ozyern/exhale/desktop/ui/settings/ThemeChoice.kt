@@ -72,7 +72,7 @@ internal fun ThemeChoice(theme: String, onChoose: (String) -> Unit, modifier: Mo
         }
         val fruitcake = FruitcakeSignature
         ThemePreview(fruitcake.name, fruitcake.tagline, theme == fruitcake.id, fruitcake.accent, fruitcake.onAccent, { onChoose(fruitcake.id) }, Modifier.weight(1f).height(height), { PictureEmblem("welcome_icon_fruitcake") }) {
-            FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.25f)
+            FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.8f)
         }
         ThemePreview("Default", "Colour from what's playing", theme == ThemeDefault, AppleColors.Accent, Color.White, { onChoose(ThemeDefault) }, Modifier.weight(1f).height(height), { PictureEmblem("theme_icon_dark") }) { DefaultGround() }
     }

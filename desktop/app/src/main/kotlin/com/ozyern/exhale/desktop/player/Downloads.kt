@@ -199,7 +199,7 @@ object Downloads {
             } catch (e: Exception) {
                 e
             }
-            StreamLog.add("Exhale download: $id, try ${attempt + 1} — ${failure?.message}")
+            StreamLog.add("Exhale download: $id, try ${attempt + 1} — ${failure.message}")
         }
         edit(id) { it.copy(state = DownloadState.FAILED, error = failure?.let { e -> if (e is IOException) "The connection dropped" else "No source had it" }) }
     }

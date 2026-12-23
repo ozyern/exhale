@@ -241,6 +241,7 @@ fun main(args: Array<String>) {
             title = "Exhale",
             icon = appIcon,
             state = windowState,
+            focusable = com.ozyern.exhale.desktop.ui.Bench.aside == null,
             // Windows' title bar is replaced by Exhale's own; see WindowChrome.
             undecorated = !WindowChrome.nativeSupported,
             onPreviewKeyEvent = {
@@ -277,6 +278,8 @@ fun main(args: Array<String>) {
             // media keys reach it from any window. Needs the window itself, which only exists here.
             LaunchedEffect(player) {
                 val playing = player?.getOrNull() ?: return@LaunchedEffect
+                // A bench run out of sight leaves the media keys to whatever is really playing.
+                if (com.ozyern.exhale.desktop.ui.Bench.aside != null) return@LaunchedEffect
                 EarlyStart.awaitSettled()
                 val handle = runCatching { com.sun.jna.Native.getComponentID(window) }.getOrNull() ?: return@LaunchedEffect
                 val joined = WindowsMediaSession.start(handle) { button ->
@@ -303,8 +306,8 @@ fun main(args: Array<String>) {
                 onDispose { }
             }
 
-            com.ozyern.exhale.desktop.ui.BenchAction("maximize") { WindowChrome.sysCommand(window, WindowChrome.ScMaximize) }
-            com.ozyern.exhale.desktop.ui.BenchAction("restore") { WindowChrome.sysCommand(window, WindowChrome.ScRestore) }
+            com.ozyern.exhale.desktop.ui.BenchAction("maximize") { if (!com.ozyern.exhale.desktop.ui.Bench.grow(window)) WindowChrome.sysCommand(window, WindowChrome.ScMaximize) }
+            com.ozyern.exhale.desktop.ui.BenchAction("restore") { if (!com.ozyern.exhale.desktop.ui.Bench.shrink(window)) WindowChrome.sysCommand(window, WindowChrome.ScRestore) }
             val away = remember { com.ozyern.exhale.desktop.ui.WindowAway { !windowVisible || windowState.isMinimized } }
             MemoryShed.WhileAway(!windowVisible || windowState.isMinimized)
             CompositionLocalProvider(

@@ -598,7 +598,7 @@ private fun LyricLineItem(
             .clip(RoundedCornerShape(16.dp))
             .background(if (hovered && clickable) Color.White.copy(alpha = 0.07f) else Color.Transparent)
             .hoverable(interaction)
-            .then(if (clickable) Modifier.clickable(interactionSource = interaction, indication = null) { onClick?.invoke() } else Modifier)
+            .then(if (clickable) Modifier.clickable(interactionSource = interaction, indication = null) { onClick() } else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopStart,
     ) { content() }

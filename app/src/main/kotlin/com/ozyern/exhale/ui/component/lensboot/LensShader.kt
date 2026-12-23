@@ -56,6 +56,9 @@ uniform shader atlas;
 uniform float2 glyphPx;
 uniform float resolve;
 uniform float dots;
+uniform float knit;
+uniform float front;
+uniform float3 lamp;
 
 uniform float3 balance;
 uniform float vignette;
@@ -119,7 +122,7 @@ float3 studio(float3 r) {
     float fill = 1.0 - smoothstep(0.0, 0.4, length(max(abs(s - float2(1.8, -0.2)) - float2(0.2, 0.7), 0.0)));
     float wl = walls * smoothstep(1.2, 4.0, length(s));
     float ring = exp(-pow((length(s) - 0.8) / ringSpread, 2.0)) * smoothstep(0.15, 0.4, length(s));
-    return float3(0.95, 0.97, 1.0) * (softbox * (key + 0.25 * fill) + ringLight * ring + wl);
+    return lamp * (softbox * (key + 0.25 * fill) + ringLight * ring + wl);
 }
 
 float litAt(float2 q) {
@@ -152,6 +155,30 @@ float floorInk(float2 q) {
     if (resolve <= 0.0) { return ty; }
     float order = noise2(floor((q - typeOrigin) / typeCell));
     return mix(ty, markAt(q), clamp((resolve * 1.3 - order) / 0.3, 0.0, 1.0));
+}
+
+// A theme's floor: every cell a round dot in its own colour, larger the brighter it is. The light
+// that runs out from the lens catches each one in champagne as it passes.
+float3 dotAt(float2 q) {
+    float2 g = (q - typeOrigin) / typeCell;
+    float2 c = floor(g);
+    if (c.x < 0.0 || c.y < 0.0 || c.x >= typeDims.x || c.y >= typeDims.y) { return floorCol; }
+    float3 dye = float3(typeMap.eval(c + 0.5).rgb);
+    float strong = max(dye.r, max(dye.g, dye.b));
+    if (strong <= 0.0) { return floorCol; }
+    float behind = front - length((c + 0.5) * typeCell + typeOrigin - domeCenter);
+    float passed = smoothstep(0.0, 0.06, behind);
+    float wave = passed * (1.0 - smoothstep(0.03, 0.30, behind));
+    float lit = max(passed, dome.x > 0.0 ? litAt(q) : 0.0);
+    float r = 0.21 + 0.24 * strong + 0.06 * wave;
+    float disc = 1.0 - smoothstep(r - 0.07, r + 0.07, length(fract(g) - 0.5));
+    float3 light = pow(dye, float3(2.2)) + float3(0.92, 0.62, 0.30) * strong * wave * 0.55;
+    return floorCol + light * lit * disc;
+}
+
+float3 floorAt(float2 q) {
+    if (knit > 0.5) { return dotAt(q); }
+    return mix(floorCol, ink, floorInk(q) * litAt(q));
 }
 
 float indexAt(float n589, float lambda, float localDispersion) {
@@ -201,7 +228,7 @@ half4 main(float2 fragCoord) {
     float r0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
     // Far from the oil the ray goes straight through: one sample, no spectrum.
     if (dome.x <= 0.0 || footprint(p - domeCenter) > 1.0 + (wave.w + 3.0 * wave.y + 0.05) / max(dome.x, 0.0001)) {
-        float3 flatCol = mix(floorCol, ink, floorInk(p) * litAt(p)) * (1.0 - r0);
+        float3 flatCol = floorAt(p) * (1.0 - r0);
         return half4(half3(grade(flatCol, uv)), 1.0);
     }
 
@@ -228,7 +255,7 @@ half4 main(float2 fragCoord) {
         float3 w = response(lambda);
         float3 T = refract(V, N, 1.0 / indexAt(ior, lambda, localDispersion));
         float2 q = p + T.xy * (z + depth) / max(-T.z, 0.001);
-        sum += w * mix(floorCol, ink, floorInk(q) * litAt(q));
+        sum += w * floorAt(q);
         norm += w;
     }
     float3 col = sum / norm;

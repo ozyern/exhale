@@ -105,6 +105,10 @@ import com.ozyern.exhale.desktop.data.AccentPalettes
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.data.AppInfo
 import com.ozyern.exhale.desktop.data.AppSettings
+import com.ozyern.exhale.desktop.data.SnowFestive
+import com.ozyern.exhale.desktop.data.SnowOff
+import com.ozyern.exhale.desktop.data.SnowSubtle
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.data.AppStorage
 import com.ozyern.exhale.desktop.data.ContentLocale
 import com.ozyern.exhale.desktop.data.DesktopPrefs
@@ -326,7 +330,7 @@ internal fun categories(
             ),
             Group(
                 "Effects",
-                listOf(
+                listOfNotNull(
                     ChoiceItem(
                         "Low-spec performance mode",
                         // What Auto found, so the choice it made isn't a mystery.
@@ -339,9 +343,18 @@ internal fun categories(
                     SwitchItem("Liquid glass", "Blur and refraction on the dock, bars and menus. Off uses plain frosted panels.", s.liquidGlass) { v -> update { it.copy(liquidGlass = v) } }.withIcon(NavIcons.Glass, "liquid_glass"),
                     CustomItem("Glass tint", "Clear to tinted, on every pane at once", keywords = "liquid glass intensity blur opacity clear tinted") { Column { GlassTintRow(s) } },
                     SwitchItem("Moving artwork", "The cover's colours drift slowly behind pages and the player. Drawn on the GPU.", s.animatedBackground) { v -> update { it.copy(animatedBackground = v) } }.withIcon(NavIcons.Sparkles, "animated_background"),
-                    SwitchItem("Moving covers", "Plays a song's moving cover in the player, from Apple Music or Tidal, where it has one.", s.motionCovers) { v -> update { it.copy(motionCovers = v) } }.withIcon(NavIcons.Image, "motion_covers"),
+                    SwitchItem("Moving covers", "Plays a song's moving cover in the player, where it has one.", s.motionCovers) { v -> update { it.copy(motionCovers = v) } }.withIcon(NavIcons.Image, "motion_covers"),
                     SwitchItem("Gradient progress bar", "Fills the song's progress line with the colours of its cover.", s.gradientProgress) { v -> update { it.copy(gradientProgress = v) } }.withIcon(NavIcons.Palette, "gradient_progress"),
                     SwitchItem("Ambient glow", "A wash of the artwork's colour behind the page.", s.ambientGlow) { v -> update { it.copy(ambientGlow = v) } }.withIcon(NavIcons.Palette, "ambient_glow"),
+                    if (s.signature === FruitcakeSignature) {
+                        ChoiceItem(
+                            "Holiday Snow", "Falls in front of the pages and swirls around the pointer. Rests while the window is in the background.",
+                            listOf(SnowSubtle to "Subtle", SnowFestive to "Festive", SnowOff to "Off"),
+                            s.holidaySnow,
+                        ) { v -> update { it.copy(holidaySnow = v) } }.withIcon(NavIcons.Sparkles, "holiday_snow")
+                    } else {
+                        null
+                    },
                     SwitchItem("Tilt cards under the pointer", "Covers lean toward the mouse and catch the light.", s.cardTilt) { v -> update { it.copy(cardTilt = v) } }.withIcon(NavIcons.Image, "card_tilt"),
                     ChoiceItem(
                         "Player background", "Artwork fills the window with the cover. The others show the cover over its colours.",
@@ -704,14 +717,16 @@ internal fun Modifier.settingsGroup(shape: Shape = RoundedCornerShape(SettingsSt
     }
     val rimmed = clip(shape).background(fill).pointerGlow(shape, radius = 190.dp, strength = 0.045f)
     if (theme == null) return rimmed.border(0.8.dp, Color.White.copy(alpha = if (look.pureBlack) 0.08f else 0.05f), shape)
+    // On true black there is no plate to see the card by, so its edge has to say more.
+    val more = if (look.pureBlack) 1.7f else 1f
     // The theme's metal along the edge, lit from the top left, as the Android app forges it.
     return rimmed.border(
-        0.8.dp,
+        if (look.pureBlack) 1.dp else 0.8.dp,
         Brush.linearGradient(
-            0f to theme.rimLit.copy(alpha = 0.26f),
-            0.35f to theme.metal.copy(alpha = 0.10f),
-            0.7f to theme.metal.copy(alpha = 0.06f),
-            1f to theme.rimReturn.copy(alpha = 0.22f),
+            0f to theme.rimLit.copy(alpha = 0.26f * more),
+            0.35f to theme.metal.copy(alpha = 0.10f * more),
+            0.7f to theme.metal.copy(alpha = 0.06f * more),
+            1f to (if (look.pureBlack) theme.blackReturn else theme.rimReturn).copy(alpha = 0.22f * more),
         ),
         shape,
     )

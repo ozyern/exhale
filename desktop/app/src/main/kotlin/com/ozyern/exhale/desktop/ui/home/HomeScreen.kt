@@ -5,37 +5,19 @@
 
 package com.ozyern.exhale.desktop.ui.home
 
-import com.ozyern.exhale.desktop.ui.itemMenu
-import com.ozyern.exhale.desktop.ui.pressScale
-
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,12 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -59,56 +37,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.data.AppSettings
-import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.ContentLanguageFilter
 import com.ozyern.exhale.desktop.data.DesktopPrefs
-import com.ozyern.exhale.desktop.data.PreferredArtist
-import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.data.HomeSnapshot
+import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.data.PreferredArtist
+import com.ozyern.exhale.desktop.data.RecentAnswers
+import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.ui.EqualizerBars
+import com.ozyern.exhale.desktop.ui.BenchList
+import com.ozyern.exhale.desktop.ui.CardShelf
 import com.ozyern.exhale.desktop.ui.ItemCard
+import com.ozyern.exhale.desktop.ui.LocalNavigator
 import com.ozyern.exhale.desktop.ui.Motion
-import com.ozyern.exhale.desktop.ui.PlayDisc
+import com.ozyern.exhale.desktop.ui.ShelfHeader
+import com.ozyern.exhale.desktop.ui.StationCard
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.feedIntro
-import com.ozyern.exhale.desktop.ui.LocalNavigator
-import com.ozyern.exhale.desktop.ui.StationCard
-import com.ozyern.exhale.desktop.ui.BenchList
+import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.playNow
 import com.ozyern.exhale.desktop.ui.rememberItemOpener
-import com.ozyern.exhale.desktop.ui.glass.glassPlate
-import com.ozyern.exhale.desktop.ui.rememberArtworkColors
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
@@ -118,6 +87,10 @@ import com.ozyern.exhale.innertube.models.YTItem
 import com.ozyern.exhale.innertube.models.filterExplicit
 import com.ozyern.exhale.innertube.models.filterVideo
 import com.ozyern.exhale.innertube.pages.HomePage
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -127,10 +100,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** The Content settings: hide explicit items and music videos. */
 private fun <T : YTItem> List<T>.clean(): List<T> =
@@ -197,6 +166,31 @@ class HomeFeed(private val scope: CoroutineScope) {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    /** The mood Home is turned to, and its shelves in place of everything else; null for Home itself. */
+    var mood by mutableStateOf<HomePage.Chip?>(null)
+        private set
+    var moodPage by mutableStateOf<HomePage?>(null)
+        private set
+    private var moodJob: Job? = null
+    private val moodPages = RecentAnswers<HomePage>(12)
+
+    /** Turns Home to [chip], or back when it is the one already on. */
+    fun choose(chip: HomePage.Chip) {
+        moodJob?.cancel()
+        if (mood?.title == chip.title) {
+            mood = null
+            return
+        }
+        mood = chip
+        moodPage = moodPages[chip.title]
+        if (moodPage != null) return
+        moodJob = scope.launch {
+            val found = withContext(Dispatchers.IO) { YouTube.home(params = chip.endpoint?.params) }.getOrNull()
+            val sections = found?.sections.orEmpty().map { it.copy(items = it.items.clean()) }.filter { it.items.isNotEmpty() }
+            moodPage = HomePage(null, sections, null).also { if (sections.isNotEmpty()) moodPages[chip.title] = it }
+        }
+    }
 
     private var loadJob: Job? = null
 
@@ -348,10 +342,6 @@ class HomeFeed(private val scope: CoroutineScope) {
     }
 }
 
-private data class Shortcut(val key: String, val title: String, val image: String?, val round: Boolean, val item: YTItem, val onClick: () -> Unit) {
-    val activeId: String? get() = (item as? SongItem)?.id
-}
-
 private fun greetingFor(hour: Int): String = when (hour) {
     in 5..11 -> "Good morning"
     in 12..16 -> "Good afternoon"
@@ -360,9 +350,8 @@ private fun greetingFor(hour: Int): String = when (hour) {
 }
 
 /**
- * The Android Home, made welcoming for a big screen: logo and account up top, a greeting by the
- * time of day (and your name, signed in), big cards of songs picked for you, the shortcut grid,
- * then "Similar to …" shelves — arriving shelf by shelf on one clock.
+ * Home: a greeting by the time of day (and your name, signed in), the moods it can be turned to, what you
+ * were last playing, the picks made for you, then shelf after shelf, arriving one by one on one clock.
  */
 @Composable
 fun HomeScreen(
@@ -373,7 +362,7 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     onSignIn: () -> Unit,
-    /** Beside the sidebar: the Music app's Home — its title, feature cards and song lists. */
+    /** Beside the sidebar, which has the account and Settings already. */
     sidebar: Boolean = false,
 ) {
     val history by DesktopPrefs.history.collectAsState()
@@ -425,22 +414,13 @@ fun HomeScreen(
         }
     }
     val start = insets.start + 20.dp
-    val rowPadding = PaddingValues(start = start, end = 40.dp)
+    val rowPadding = PaddingValues(start = start, end = PageEnd)
     val isActive: (YTItem) -> Boolean = { item -> item.id == state.current?.id || (item is AlbumItem && item.id == state.current?.album?.id) }
     val open = rememberItemOpener(player)
     val navigator = LocalNavigator.current
     val playNow: (YTItem) -> Unit = { player.playNow(it) }
-
-    val shortcuts = remember(history, artists) {
-        (history.take(4).map { song -> Shortcut("s:${song.id}", song.title, song.thumbnail, false, song) { player.playItem(song) } } +
-            // An artist's tile opens their profile; it used to start their radio, which is not what a face promises.
-            artists.take(4).map { artist ->
-                Shortcut("a:${artist.id}", artist.name, artist.thumbnail, true, ArtistItem(artist.id, artist.name, artist.thumbnail, shuffleEndpoint = null, radioEndpoint = null)) {
-                    navigator?.openArtist?.invoke(artist.id, artist.name, artist.thumbnail) ?: player.playArtist(artist.id)
-                }
-            })
-            .take(8)
-    }
+    val resumes = remember(history, artists) { resumes(history, artists, player, navigator) }
+    val least = if (LocalSettings.current.gridSize == "SMALL") 132.dp else 160.dp
 
     val layout = remember(LocalSettings.current.homeLayout) { homeLayout(AppSettings.current.homeLayout) }
     val again by rememberListenAgain(history)
@@ -448,6 +428,12 @@ fun HomeScreen(
         val songs = items.filterIsInstance<SongItem>()
         if (songs.size >= 4) ({ player.play(songs, 0) }) else null
     }
+    fun openAll(section: HomePage.Section) {
+        val endpoint = section.endpoint ?: return
+        if (endpoint.browseId.startsWith("UC")) navigator?.openArtist?.invoke(endpoint.browseId, section.title, section.thumbnail)
+        else navigator?.openBrowse?.invoke(endpoint.browseId, endpoint.params, section.title)
+    }
+    val more: (HomePage.Section) -> (() -> Unit)? = { section -> if (section.endpoint != null) ({ openAll(section) }) else null }
 
     val greeting = remember { greetingFor(LocalTime.now().hour) }
     val firstName = account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() }
@@ -456,7 +442,7 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 20.dp, bottom = insets.bottom + 16.dp),
+            contentPadding = PaddingValues(top = 20.dp, bottom = insets.bottom + 30.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             var order = 2f
@@ -465,19 +451,15 @@ fun HomeScreen(
             // The sidebar carries the account and Settings; the header would only repeat them.
             if (!sidebar) {
                 item(key = "header") {
-                    HomeHeader(onOpenSettings, onSignIn, Modifier.padding(start = start, end = 40.dp, bottom = 20.dp))
+                    HomeHeader(onOpenSettings, onSignIn, Modifier.padding(start = start, end = PageEnd, bottom = 20.dp))
                 }
             }
             item(key = "large_title") {
                 LargeTitle(
-                    when {
-                        sidebar -> "Home"
-                        firstName != null -> "$greeting, $firstName"
-                        else -> greeting
-                    },
+                    if (firstName != null) "$greeting, $firstName" else greeting,
                     eyebrow = if (sidebar) null else today,
                     modifier = Modifier
-                        .padding(start = start, end = 40.dp, bottom = 4.dp)
+                        .padding(start = start, end = PageEnd, bottom = 4.dp)
                         .graphicsLayer {
                             // Rises in on arrival; then drifts slower than the list, dissolves, and
                             // shrinks toward its bottom-left corner as you scroll away.
@@ -499,7 +481,7 @@ fun HomeScreen(
                 )
             }
             if (expired) item(key = "sign_in_expired") {
-                SignInExpiredNotice(onSignIn, Modifier.padding(start = start, end = 40.dp, top = 12.dp, bottom = 8.dp))
+                SignInExpiredNotice(onSignIn, Modifier.padding(start = start, end = PageEnd, top = 12.dp, bottom = 8.dp))
             }
             if (!sidebar) item(key = "subtitle") {
                 Text(
@@ -507,7 +489,7 @@ fun HomeScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .padding(start = start, end = 40.dp, bottom = 22.dp)
+                        .padding(start = start, end = PageEnd, bottom = 22.dp)
                         .graphicsLayer {
                             val arrive = FastOutSlowInEasing.transform(((hello.value - 0.25f) / 0.75f).coerceIn(0f, 1f))
                             alpha = arrive
@@ -516,116 +498,87 @@ fun HomeScreen(
                 )
             }
 
-            layout.filter { it.shown }.take(built).forEach { slot ->
+            fun shelf(key: String, title: String, label: String?, items: List<YTItem>, onMore: (() -> Unit)? = null) {
+                val intro = nextIntro()
+                val songs = items.filterIsInstance<SongItem>()
+                item(key = key, contentType = "shelf") {
+                    // Songs on their own read best as a list; everything else is known by its cover.
+                    if (songs.size >= 4 && songs.size == items.size) {
+                        Column(intro.padding(top = ShelfGap)) {
+                            ShelfHeader(shelfTitle(title, label), Modifier.padding(start = start, end = PageEnd, bottom = 8.dp), onMore, playAll(items))
+                            SongListGrid(songs, state, player, start, end = PageEnd)
+                        }
+                    } else {
+                        CardShelf(shelfTitle(title, label), items, { i, item -> "$i:${item.id}" }, intro.padding(top = ShelfGap), start, PageEnd, least, onMore = onMore, onPlayAll = playAll(items)) { item, width ->
+                            ItemCard(item, isActive(item), onClick = { open(item) }, artSize = width, onPlay = { playNow(item) }, titleLines = 2)
+                        }
+                    }
+                }
+            }
+
+            val slots = layout.filter { it.shown }
+            val mood = feed.mood
+            // Turned to a mood, Home is that mood's shelves under the same row of them.
+            if (mood != null) {
+                if (slots.any { it.section == HomeSection.Moods }) item(key = "moods") {
+                    MoodChips(feed.page?.chips.orEmpty().filter { it.endpoint != null }, mood, start, feed::choose, Modifier.padding(top = 12.dp))
+                }
+                val sections = feed.moodPage?.sections
+                if (sections == null) {
+                    items(count = 2, key = { "mood_skeleton_$it" }) { ShelfPlaceholder(rowPadding, start) }
+                } else if (sections.isEmpty()) {
+                    item(key = "mood_empty") {
+                        Text("Nothing came back for ${mood.title}. Pick it again to go back to Home.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = start, top = 40.dp))
+                    }
+                } else {
+                    sections.forEachIndexed { index, section -> shelf("mood_${mood.title}_$index", section.title, section.label, section.items, more(section)) }
+                }
+            } else slots.take(built).forEach { slot ->
                 when (slot.section) {
                     HomeSection.Moods -> feed.page?.chips?.filter { it.endpoint != null }?.takeIf { it.isNotEmpty() }?.let { chips ->
-                        item(key = "moods") {
-                            MoodChips(
-                                chips,
-                                start,
-                                onOpen = { chip -> chip.endpoint?.let { navigator?.openBrowse?.invoke(it.browseId, it.params, chip.title) } },
-                                modifier = Modifier.padding(top = 12.dp).feedIntro(0f, introProgress),
-                            )
+                        item(key = "moods") { MoodChips(chips, null, start, feed::choose, Modifier.padding(top = 12.dp).feedIntro(0f, introProgress)) }
+                    }
+                    HomeSection.JumpBackIn -> if (resumes.size >= 3) {
+                        item(key = "jump_back_in") {
+                            Column(Modifier.padding(top = 22.dp).feedIntro(0f, introProgress)) {
+                                ShelfHeader("Jump Back In", Modifier.padding(start = start, end = PageEnd, bottom = 8.dp))
+                                ResumeStrip(resumes, state, start)
+                            }
                         }
                     }
                     HomeSection.TopPicks -> {
-                        when {
-                            feed.recommended.isNotEmpty() && sidebar -> item(key = "recommended") {
-                                Column(Modifier.padding(top = 18.dp).feedIntro(0f, introProgress)) {
-                                    // The Music app's Home opens on this shelf, titled like every other one.
-                                    MusicShelfTitle("Top Picks for You", modifier = Modifier.padding(start = start, end = 40.dp, bottom = 12.dp))
-                                    FeatureRow(feed.recommended, state, player, start)
-                                }
-                            }
-                            feed.recommended.isNotEmpty() -> item(key = "recommended") {
-                                RecommendedRow(feed.recommended, state, player, start, introProgress)
-                            }
-                            feed.isLoading -> item(key = "recommended_placeholder") { if (sidebar) FeaturePlaceholder(start) else RecommendedPlaceholder(start) }
+                        if (feed.recommended.isNotEmpty()) item(key = "recommended") {
+                            TopPicks(feed.recommended, state, player, start, Modifier.padding(top = ShelfGap).feedIntro(0.4f, introProgress))
+                        } else if (feed.isLoading) {
+                            item(key = "recommended_placeholder") { TopPicksPlaceholder(start) }
                         }
                     }
                     HomeSection.ListenAgain -> if (again.size >= 4) {
                         item(key = "listen_again") {
-                            Column(Modifier.feedIntro(0.6f, introProgress)) {
-                                MusicShelfTitle("Listen Again", modifier = Modifier.padding(start = start, end = 40.dp, top = 28.dp, bottom = 12.dp)) { player.play(again, 0) }
-                                ListenAgainGrid(again, state, player, start)
+                            ListenAgain(again, state, player, start, Modifier.padding(top = ShelfGap).feedIntro(0.8f, introProgress))
+                        }
+                    }
+                    HomeSection.RecentlyPlayed -> if (history.isNotEmpty()) {
+                        item(key = "recent_songs") {
+                            val songs = remember(history) { history.distinctBy { it.id } }
+                            Column(Modifier.padding(top = ShelfGap).feedIntro(1f, introProgress)) {
+                                ShelfHeader("Recently Played", Modifier.padding(start = start, end = PageEnd, bottom = 8.dp), onPlayAll = { player.play(songs, 0) })
+                                SongListGrid(songs.take(24), state, player, start, end = PageEnd)
                             }
                         }
                     }
-                    HomeSection.RecentlyPlayed -> {
-                        if (sidebar && history.isNotEmpty()) {
-                            item(key = "recent_songs") {
-                                Column(Modifier.feedIntro(1f, introProgress)) {
-                                    MusicShelfTitle("Recently Played", modifier = Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) {
-                                        player.play(history.distinctBy { it.id }, 0)
-                                    }
-                                    // Songs listed as on a shelf page ("Best New Songs"): rows in
-                                    // columns — a small cover, the title over the artist, a ⋯ — not a row of big covers.
-                                    SongListGrid(history.take(24).distinctBy { it.id }, state, player, start)
-                                }
-                            }
-                        } else if (shortcuts.isNotEmpty()) {
-                            item(key = "shortcuts") {
-                                Column(Modifier.feedIntro(1f, introProgress)) {
-                                    Box(Modifier.padding(start = start, end = 40.dp, top = 30.dp, bottom = 10.dp)) { SectionHeader("Jump back in", "Recently played") }
-                                    ShortcutGrid(shortcuts, state, Modifier.padding(start = start, end = 40.dp, bottom = 4.dp), introProgress)
-                                }
+                    HomeSection.Mixes -> feed.tasteShelves.forEach { shelf(it.key, it.title, it.label, it.items) }
+                    HomeSection.Stations -> if (feed.topPicks.isNotEmpty()) {
+                        val sectionIntro = nextIntro()
+                        item(key = "stations", contentType = "shelf") {
+                            CardShelf("Stations for You", feed.topPicks, { i, pick -> "$i:${pick.item.id}" }, sectionIntro.padding(top = ShelfGap), start, PageEnd, least) { pick, width ->
+                                StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, artSize = width, onClick = { player.playItem(pick.item) })
                             }
                         }
                     }
-                    HomeSection.Mixes -> {
-                        feed.tasteShelves.forEach { shelf ->
-                            val sectionIntro = nextIntro()
-                            header(shelf.key, start, sectionIntro) {
-                                if (sidebar) MusicShelfTitle(shelf.title, shelf.label, onPlayAll = playAll(shelf.items)) else SectionHeader(shelf.label, shelf.title, shelf.thumbnail, shelf.roundThumbnail)
-                            }
-                            shelfRow("${shelf.key}_row", shelf.items, rowPadding, sectionIntro, isActive, playNow, open)
-                        }
-                    }
-                    HomeSection.Stations -> {
-                        if (feed.topPicks.isNotEmpty()) {
-                            val sectionIntro = nextIntro()
-                            header("stations", start, sectionIntro) { if (sidebar) MusicShelfTitle("Stations for You") else SectionHeader("Made for you", "Stations") }
-                            item(key = "stations_row") {
-                                LazyRow(sectionIntro, contentPadding = rowPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    itemsIndexed(feed.topPicks, key = { i, pick -> "$i:${pick.item.id}" }) { _, pick ->
-                                        StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    HomeSection.Artists -> {
-                        if (feed.similarArtists.isNotEmpty()) {
-                            val sectionIntro = nextIntro()
-                            header("similar", start, sectionIntro) { if (sidebar) MusicShelfTitle("Artists You Might Like") else SectionHeader("Discover", "Artists you might like") }
-                            shelfRow("similar_row", feed.similarArtists, rowPadding, sectionIntro, isActive, playNow, open)
-                        }
-                    }
-                    HomeSection.Releases -> {
-                        if (feed.releases.isNotEmpty()) {
-                            val sectionIntro = nextIntro()
-                            header("releases", start, sectionIntro) { if (sidebar) MusicShelfTitle("New Releases") else SectionHeader(null, "New releases") }
-                            shelfRow("releases_row", feed.releases.take(24), rowPadding, sectionIntro, isActive, playNow, open)
-                        }
-                    }
-                    HomeSection.Feed -> {
-                        ytSections.forEachIndexed { index, section ->
-                            val key = "yt_${ytKeys[index]}"
-                            val sectionIntro = nextIntro()
-                            header(key, start, sectionIntro) {
-                                if (sidebar) MusicShelfTitle(section.title, section.label, onPlayAll = playAll(section.items))
-                                else SectionHeader(section.label, section.title, section.thumbnail, section.endpoint?.browseId?.startsWith("UC") == true)
-                            }
-                            // A shelf of songs is a list in the Music app ("Best New Songs"): rows in columns, each a
-                            // small cover, the title over the artist and a ⋯. Albums, playlists and artists keep cards.
-                            val songs = section.items.filterIsInstance<SongItem>()
-                            if (sidebar && songs.size >= 4 && songs.size == section.items.size) {
-                                item(key = "${key}_row") { Box(sectionIntro) { SongListGrid(songs, state, player, start) } }
-                            } else {
-                                shelfRow("${key}_row", section.items, rowPadding, sectionIntro, isActive, playNow, open)
-                            }
-                        }
-                    }
+                    HomeSection.Artists -> if (feed.similarArtists.isNotEmpty()) shelf("similar", "Artists You Might Like", null, feed.similarArtists)
+                    HomeSection.Releases -> if (feed.releases.isNotEmpty()) shelf("releases", "New Releases", null, feed.releases.take(24))
+                    HomeSection.Feed -> ytSections.forEachIndexed { index, section -> shelf("yt_${ytKeys[index]}", section.title, section.label, section.items, more(section)) }
                 }
             }
 
@@ -646,370 +599,9 @@ fun HomeScreen(
     }
 }
 
-private fun LazyListScope.header(key: String, start: Dp, intro: Modifier, content: @Composable () -> Unit) {
-    item(key = "${key}_header") {
-        Box(intro.padding(start = start, end = 40.dp, top = 28.dp, bottom = 10.dp)) { content() }
-    }
-}
-
-private fun LazyListScope.shelfRow(
-    key: String,
-    items: List<YTItem>,
-    rowPadding: PaddingValues,
-    intro: Modifier,
-    isActive: (YTItem) -> Boolean,
-    onPlay: ((YTItem) -> Unit)? = null,
-    onClick: (YTItem) -> Unit,
-) {
-    item(key = key) {
-        LazyRow(intro, contentPadding = rowPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(items, key = { i, item -> "$i:${item.id}" }) { _, item ->
-                ItemCard(item, isActive(item), onClick = { onClick(item) }, onPlay = onPlay?.let { play -> { play(item) } })
-            }
-        }
-    }
-}
-
-// ── Top picks: the big cards ──
-
-/** Cards slide in from the right one after another, rather than the row appearing whole. */
-private fun Modifier.cardIntro(index: Int, progress: () -> Float): Modifier = graphicsLayer {
-    val begin = (index * 0.08f).coerceAtMost(0.5f)
-    val raw = ((progress() - begin) / 0.5f).coerceIn(0f, 1f)
-    val eased = FastOutSlowInEasing.transform(raw)
-    alpha = eased
-    translationX = (1f - eased) * 56.dp.toPx()
-    val s = 0.94f + 0.06f * eased
-    scaleX = s
-    scaleY = s
-}
-
-@Composable
-private fun RecommendedRow(picks: List<Recommendation>, state: PlayerState, player: DesktopPlayer, start: Dp, intro: () -> Float) {
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val step = with(LocalDensity.current) { 560.dp.toPx() }
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = start, end = 40.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionHeader("Made for you", "Top picks") }
-            CarouselArrow(TransportIcons.Collapse, "Previous", rotation = 90f, enabled = listState.canScrollBackward) {
-                scope.launch { listState.animateScrollBy(-step, spring(dampingRatio = 0.9f, stiffness = 160f)) }
-            }
-            Spacer(Modifier.width(10.dp))
-            CarouselArrow(TransportIcons.Collapse, "Next", rotation = -90f, enabled = listState.canScrollForward) {
-                scope.launch { listState.animateScrollBy(step, spring(dampingRatio = 0.9f, stiffness = 160f)) }
-            }
-        }
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(start = start, end = 40.dp, top = 6.dp, bottom = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            itemsIndexed(picks, key = { _, pick -> pick.song.id }) { index, pick ->
-                val active = pick.song.id == state.current?.id
-                val onPlay: () -> Unit = { if (active) player.togglePlayPause() else player.playItem(pick.song) }
-                Box(Modifier.cardIntro(index, intro)) {
-                    if (index == 0) {
-                        SpotlightCard(pick, active, state.isPlaying, onPlay, onPlayNext = { player.playNext(pick.song) })
-                    } else {
-                        PickCard(pick, active, state.isPlaying, onPlay)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CarouselArrow(icon: ImageVector, description: String, rotation: Float, enabled: Boolean, onClick: () -> Unit) {
-    val fade by animateFloatAsState(if (enabled) 1f else 0.35f, tween(200), label = "arrow_fade")
-    GlassIconButton(
-        icon = icon,
-        contentDescription = description,
-        onClick = { if (enabled) onClick() },
-        size = 40.dp,
-        modifier = Modifier.graphicsLayer { alpha = fade },
-    ) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = rotation })
-    }
-}
-
-/**
- * The first pick, as a spotlight: the cover blurred into a wide card, the title set large, Play
- * and Play next, and a sharp cover that lifts and leans under the pointer.
- */
-@Composable
-private fun SpotlightCard(pick: Recommendation, active: Boolean, playing: Boolean, onPlay: () -> Unit, onPlayNext: () -> Unit) {
-    val song = pick.song
-    val colors by rememberArtworkColors(song.thumbnail.resizedThumbnail(120))
-    val base by animateColorAsState(colors.firstOrNull() ?: MaterialTheme.colorScheme.primary, tween(600), label = "spotlight_base")
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by pressScale(pressed, hovered, pressedScale = 0.98f, hoverScale = 1.01f)
-    val lift by animateFloatAsState(if (hovered) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 240f), label = "spotlight_lift")
-    val shape = RoundedCornerShape(28.dp)
-
-    Box(
-        Modifier
-            .width(640.dp)
-            .height(372.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(if (hovered) 30.dp else 0.dp, shape)
-            .clip(shape)
-            .background(lerp(base, Color.Black, 0.55f))
-            .itemMenu(song)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onPlay),
-    ) {
-        AsyncImage(
-            song.thumbnail.resizedThumbnail(544),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alpha = 0.75f,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.5f
-                    scaleY = 1.5f
-                }
-                .blur(72.dp, BlurredEdgeTreatment.Rectangle),
-        )
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.12f)))))
-        Row(Modifier.fillMaxSize().padding(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    pick.reason.uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.12.em),
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-0.02).em),
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(song.artists.joinToString { it.name }, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.76f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpotlightButton(
-                        icon = if (active && playing) TransportIcons.Pause else TransportIcons.Play,
-                        label = if (active && playing) "Pause" else "Play",
-                        filled = true,
-                        onClick = onPlay,
-                    )
-                    SpotlightButton(TransportIcons.Queue, "Play next", filled = false, onClick = onPlayNext)
-                }
-            }
-            Spacer(Modifier.width(26.dp))
-            Box(
-                Modifier
-                    .size(272.dp)
-                    .graphicsLayer {
-                        translationY = -8.dp.toPx() * lift
-                        rotationZ = -2.5f * lift
-                        val s = 1f + 0.035f * lift
-                        scaleX = s
-                        scaleY = s
-                    }
-                    .shadow(26.dp, RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.06f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(song.thumbnail.resizedThumbnail(720), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                if (active) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-                        if (playing) EqualizerBars(Color.White, Modifier.size(40.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpotlightButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
-    val scale by pressScale(pressed, hovered, pressedScale = 0.94f, hoverScale = 1.03f)
-    val content = if (filled) Color.Black else Color.White
-    Row(
-        Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(if (filled) Color.White else Color.White.copy(alpha = 0.16f))
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = content)
-    }
-}
-
-/** A tall pick: the cover on top, a panel in the cover's own colour under it saying why it's here. */
-@Composable
-private fun PickCard(pick: Recommendation, active: Boolean, playing: Boolean, onPlay: () -> Unit) {
-    val song = pick.song
-    val colors by rememberArtworkColors(song.thumbnail.resizedThumbnail(120))
-    val base by animateColorAsState(colors.firstOrNull() ?: MaterialTheme.colorScheme.surfaceVariant, tween(600), label = "pick_base")
-    val panel = lerp(base, Color.Black, 0.4f)
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by pressScale(pressed, pressedScale = 0.96f)
-    val lift by animateFloatAsState(if (hovered) 1f else 0f, spring(dampingRatio = 0.65f, stiffness = 300f), label = "pick_lift")
-    val shape = RoundedCornerShape(24.dp)
-
-    Column(
-        Modifier
-            .width(248.dp)
-            .height(372.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationY = -8.dp.toPx() * lift
-            }
-            .shadow(if (hovered) 26.dp else 0.dp, shape)
-            .clip(shape)
-            .background(panel)
-            .itemMenu(song)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onPlay),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            AsyncImage(song.thumbnail.resizedThumbnail(544), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Brush.verticalGradient(listOf(Color.Transparent, panel))))
-            if (hovered || active) {
-                PlayDisc(playing = active && playing, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp))
-            }
-        }
-        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(
-                pick.reason.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.em),
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.62f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(song.artists.joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun RecommendedPlaceholder(start: Dp) {
-    val pulse by rememberInfiniteTransition(label = "picks_skeleton").animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "picks_skeleton_alpha",
-    )
-    Column(Modifier.graphicsLayer { alpha = pulse }) {
-        Box(Modifier.padding(start = start, bottom = 14.dp).width(220.dp).height(40.dp).glassPlate(RoundedCornerShape(10.dp)))
-        LazyRow(
-            contentPadding = PaddingValues(start = start, end = 40.dp, top = 6.dp, bottom = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            userScrollEnabled = false,
-        ) {
-            item { Box(Modifier.width(640.dp).height(372.dp).glassPlate(RoundedCornerShape(28.dp))) }
-            items(count = 4) { Box(Modifier.width(248.dp).height(372.dp).glassPlate(RoundedCornerShape(24.dp))) }
-        }
-    }
-}
-
-// ── Shortcuts ──
-
-/** Android's HomeShortcutsGrid: squat glass tiles, artwork flush left, cascading in tile by tile. */
-@Composable
-private fun ShortcutGrid(shortcuts: List<Shortcut>, state: PlayerState, modifier: Modifier, introProgress: () -> Float) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = (maxWidth / 280.dp).toInt().coerceIn(2, 4)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            shortcuts.take(columns * 2).chunked(columns).forEachIndexed { row, tiles ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tiles.forEachIndexed { column, tile ->
-                        ShortcutTile(
-                            tile,
-                            active = tile.activeId != null && tile.activeId == state.current?.id,
-                            playing = state.isPlaying,
-                            modifier = Modifier.weight(1f).feedIntro((row * columns + column) * 0.34f, introProgress),
-                        )
-                    }
-                    repeat(columns - tiles.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShortcutTile(tile: Shortcut, active: Boolean, playing: Boolean, modifier: Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
-    val scale by pressScale(pressed, hovered, pressedScale = 0.96f, hoverScale = 1.015f)
-    Row(
-        modifier = modifier
-            .height(60.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .glassPlate(RoundedCornerShape(8.dp))
-            .itemMenu(tile.item)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = tile.onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.fillMaxHeight().aspectRatio(1f).then(if (tile.round) Modifier.padding(8.dp) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                tile.image?.resizedThumbnail(226),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(if (tile.round) CircleShape else RoundedCornerShape(0.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            if (active) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                    if (playing) EqualizerBars(Color.White, Modifier.size(18.dp))
-                    else Icon(TransportIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            tile.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 10.dp),
-        )
-    }
-}
+/** What leads into a title ("Similar to", "More by") belongs on its line; any other label only muddles it. */
+private fun shelfTitle(title: String, label: String?): String =
+    if (label != null && (label.endsWith(" to", ignoreCase = true) || label.endsWith(" by", ignoreCase = true))) "$label $title" else title
 
 /** A large display title, tracked in tight, with an optional quiet eyebrow above it. */
 @Composable
@@ -1018,7 +610,7 @@ fun LargeTitle(title: String, modifier: Modifier = Modifier, eyebrow: String? = 
         if (eyebrow != null) {
             Text(eyebrow, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // The Mac Music app's page title: bold and large, but a window title, not a phone's 34-point one.
+        // Bold and large, but a window's title rather than a phone's.
         Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, color = MaterialTheme.colorScheme.onSurface)
     }
 }

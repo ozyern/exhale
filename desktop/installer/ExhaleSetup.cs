@@ -751,7 +751,7 @@ namespace ExhaleSetup
         }
     }
 
-    /** The app's Fruitcake ground: a red Christmas knit under a camera flash, frost at its edges, snow catching the light. */
+    /** The app's Fruitcake ground: snowflakes knitted in fine dots on cranberry velvet, and snow catching the light. */
     class Room : Grid
     {
         public Room()
@@ -764,9 +764,9 @@ namespace ExhaleSetup
             Children.Add(Haze(620, 330, -330, 0x46, 46, 9000));
             Children.Add(Haze(520, 90, -300, 0x2C, -60, 12500));
 
-            // The page sits right of the rail, over the brightest part of the picture.
-            Children.Add(Shade(new Point(0, 0), new Point(0, 1), 0x50, 0xA4, 0xA8, 0x8C));
-            Children.Add(Shade(new Point(0, 0), new Point(1, 0), 0x70, 0x40, 0x58, 0x18));
+            // The page sits right of the rail; the picture is dark already, so its words need only a little shade.
+            Children.Add(Shade(new Point(0, 0), new Point(0, 1), 0x00, 0x20, 0x24, 0x10));
+            Children.Add(Shade(new Point(0, 0), new Point(1, 0), 0x30, 0x20, 0x18, 0x00));
 
             Children.Add(Embers());
         }

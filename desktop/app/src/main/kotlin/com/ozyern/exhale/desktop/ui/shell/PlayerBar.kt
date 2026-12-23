@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,8 @@ import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
+import com.ozyern.exhale.desktop.ui.FrostRim
+import com.ozyern.exhale.desktop.ui.HolidaySnow
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
@@ -90,7 +93,7 @@ import kotlin.math.roundToInt
 val PlayerBarHeight = 58.dp
 
 /**
- * The Music app's player bar: one glass capsule floating over the foot of the page. Transport on the
+ * The player bar: one glass capsule floating over the foot of the page. Transport on the
  * left — shuffle and repeat lit when they're on — what's playing in the middle with a hairline of
  * progress under it, and lyrics, up next, the output and the volume on the right. Clicking the song
  * opens the player; scrolling anywhere over the bar changes the volume.
@@ -110,12 +113,28 @@ fun PlayerBar(
     val song = state.current
     val hasSong = song != null
 
+    // Where the bar is, for the sparks that come off it when it is hovered or plays and pauses.
+    val place = remember { arrayOf(Rect.Zero) }
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    var wasPlaying by remember { mutableStateOf(state.isPlaying) }
+    LaunchedEffect(hovered) { if (hovered) HolidaySnow.sparkle(place[0], 12) }
+    LaunchedEffect(state.isPlaying) {
+        if (state.isPlaying != wasPlaying) HolidaySnow.sparkle(place[0], 22)
+        wasPlaying = state.isPlaying
+    }
+
+    Box(modifier.height(PlayerBarHeight)) {
     Row(
-        modifier
-            .height(PlayerBarHeight)
-            .onGloballyPositioned { onBarBounds(it.boundsInRoot()) }
+        Modifier
+            .fillMaxSize()
+            .hoverable(hover)
+            .onGloballyPositioned {
+                place[0] = it.boundsInRoot()
+                onBarBounds(place[0])
+            }
             .volumeWheel(player)
-            // Frosted as the Music app's capsule is: covers passing under it smear to their colours. At 56 dp
+            // Frosted until covers passing under it smear to their colours. At 56 dp
             // (14 of real blur) they showed through nearly sharp.
             .liquidGlass(shape, backdrop, tintAlpha = 0.34f, blurRadius = 128.dp)
             // The same hairline rim as the sidebar's glass, so the two read as one material.
@@ -156,6 +175,8 @@ fun PlayerBar(
         BarButton(TransportIcons.Queue, "Up next", enabled = hasSong) { onExpandPlayer(PlayerPanel.Queue) }
         OutputButton(player)
         VolumeButton(state, player)
+    }
+    FrostRim(Modifier.matchParentSize())
     }
 }
 
@@ -236,7 +257,7 @@ private fun NowPlayingSlot(
                             state.error ?: line,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
-                            // In the label's own colour, a step softer than the title, as the Music app sets it.
+                            // In the label's own colour, a step softer than the title.
                             color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -346,7 +367,7 @@ private fun BarToggle(icon: ImageVector, description: String, active: Boolean, e
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // Off, they recede to a quiet grey, as the Music app's; on, they take the accent.
+        // Off, they recede to a quiet grey; on, they take the accent.
         val rest = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.38f else 0.2f)
         Icon(icon, description, tint = androidx.compose.ui.graphics.lerp(rest, accent, lit), modifier = Modifier.size(17.dp))
     }

@@ -580,6 +580,10 @@ internal fun AppRootContent(
                     // The expanded player always samples the shared backdrop.
                     !playerBottomSheetState.isCollapsed
 
+            // The wide layout floats its player, or the search field, over the foot of the page.
+            val hasFloatingPill = showRail && !isSettingsRoute && currentRoute != "ambient_mode" &&
+                (playerMediaMetadata != null || inSearchScreen)
+
             // Reserve a separate row only when the collapsed mini player sits above the dismissed anchor.
             val reservesStandaloneMini = playerBottomSheetState.collapsedBound > playerBottomSheetState.dismissedBound &&
                 !playerBottomSheetState.isDismissed
@@ -589,6 +593,7 @@ internal fun AppRootContent(
                 reservesStandaloneMini,
                 showRail,
                 hasDockedPlayerAccessory,
+                hasFloatingPill,
                 sideBarContentInset,
                 inSearchInputScreen,
             ) {
@@ -598,6 +603,7 @@ internal fun AppRootContent(
                 }
                 if (reservesStandaloneMini && !inSearchInputScreen) bottom += MiniPlayerHeight
                 if (hasDockedPlayerAccessory) bottom += DockedAccessoryHeight
+                if (hasFloatingPill) bottom += MiniPlayerHeight + 12.dp
                 windowsInsets
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                     .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -894,6 +900,24 @@ internal fun AppRootContent(
                 }
 
                 val navBarTotalHeight = bottomInset + NavigationBarHeight
+                val menuState = LocalMenuState.current
+                val bottomSheetPageState = LocalBottomSheetPageState.current
+                val showSongMenu = {
+                    val metadata = playerConnection?.mediaMetadata?.value
+                    if (metadata != null) {
+                        menuState.show(large = true) {
+                            PlayerMenu(
+                                mediaMetadata = metadata,
+                                navController = navController,
+                                playerBottomSheetState = playerBottomSheetState,
+                                onShowDetailsDialog = {
+                                    bottomSheetPageState.showFloating { ShowMediaInfo(metadata.id) }
+                                },
+                                onDismiss = menuState::dismiss,
+                            )
+                        }
+                    }
+                }
 
                 // Top-level tabs and routes without local chrome share this haze source.
 
@@ -1205,6 +1229,7 @@ internal fun AppRootContent(
                                                     playerBottomSheetState.expandSoft()
                                                     playerConnection?.requestShowQueue?.value = true
                                                 },
+                                                onMoreClick = showSongMenu,
                                                 pureBlack = pureBlack,
                                             )
                                         }
@@ -1284,8 +1309,6 @@ internal fun AppRootContent(
                 // Keep glass chrome outside its captured content to avoid a recursive RenderNode draw.
                             ForcedDarkScope(enabled = darkRouteActive) {
                             CompositionLocalProvider(LocalPooledGlass provides pooledGlass) {
-                                val menuState = LocalMenuState.current
-                                val bottomSheetPageState = LocalBottomSheetPageState.current
                                 Box(Modifier.fillMaxSize().skipWhenCovered(pageCovered)) {
                                 AppFloatingNavBar(
                                     navigationItems = floatingNavigationItems,
@@ -1305,22 +1328,7 @@ internal fun AppRootContent(
                                     },
                                     // Long-press the mini bar for the same quick-actions menu a
                                     // long-pressed row opens elsewhere (reference: menu pop up.jpg).
-                                    onAccessoryLongClick = {
-                                        val metadata = playerConnection?.mediaMetadata?.value
-                                        if (metadata != null) {
-                                            menuState.show(large = true) {
-                                                PlayerMenu(
-                                                    mediaMetadata = metadata,
-                                                    navController = navController,
-                                                    playerBottomSheetState = playerBottomSheetState,
-                                                    onShowDetailsDialog = {
-                                                        bottomSheetPageState.showFloating { ShowMediaInfo(metadata.id) }
-                                                    },
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            }
-                                        }
-                                    },
+                                    onAccessoryLongClick = showSongMenu,
                                     tabContextMenu = { screen -> navTabContextMenu(screen, navController) },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -1357,17 +1365,20 @@ internal fun AppRootContent(
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .height(bottomInsetDp)
-                                .graphicsLayer {
-                                    val progress = playerBottomSheetState.progress
-                                    alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
-                                }
-                                .background(baseBg)
-                        )
+                        // A theme's own ground runs to the edge of the screen; a plain page gets a base for the gesture bar.
+                        if (com.ozyern.exhale.ui.theme.LocalSignature.current?.ground == null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .height(bottomInsetDp)
+                                    .graphicsLayer {
+                                        val progress = playerBottomSheetState.progress
+                                        alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
+                                    }
+                                    .background(baseBg)
+                            )
+                        }
                     }
                 }
             } // Box end

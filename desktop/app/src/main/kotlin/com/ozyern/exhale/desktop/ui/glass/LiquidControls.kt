@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastFirstOrNull
@@ -99,7 +100,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** The track's colour off, as dark iOS switches have it. */
+/** The track's colour off, on a dark page. */
 private val TrackOff = Color(0xFF787880).copy(alpha = 0.36f)
 
 /** What the controls refract: the page's own ground when it publishes one, nothing otherwise. */
@@ -588,7 +589,7 @@ fun LiquidSlider(
 /**
  * A segmented control whose selection is a pill you can click to or drag along: held, it becomes a
  * drop of glass that magnifies the labels under it as it slides, and settles on the nearest option
- * when let go. Segments share one width — the widest label's — as iOS's do. At rest it is a plain
+ * when let go. Segments share one width — the widest label's. At rest it is a plain
  * coloured pill under the labels; the glass is only drawn while it is held or hovered.
  */
 @Composable
@@ -683,9 +684,10 @@ fun LiquidSegmented(
                     val base = if (fill) androidx.compose.material3.MaterialTheme.typography.labelMedium else androidx.compose.material3.MaterialTheme.typography.labelLarge
                     androidx.compose.foundation.text.BasicText(
                         label,
-                        style = base.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = lerp(Color.White, onAccent, cover())),
+                        style = base.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = lerp(Color.White, onAccent, cover()), lineHeight = 1.2.em),
                         maxLines = 1,
                         softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
                         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = base.fontSize),
                     )
                 }

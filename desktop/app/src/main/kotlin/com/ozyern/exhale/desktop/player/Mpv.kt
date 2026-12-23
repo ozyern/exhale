@@ -326,8 +326,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                     val data = event.getPointer(16)
                     when (data?.getInt(0)) {
                         // Only the file playing now: an older entry's end would skip the song just loaded.
-                        END_REASON_EOF -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onEndOfFile()
-                        END_REASON_ERROR -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data!!.getInt(4))}")
+                        END_REASON_EOF -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onEndOfFile()
+                        END_REASON_ERROR -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data.getInt(4))}")
                     }
                 }
                 EVENT_PROPERTY_CHANGE -> {

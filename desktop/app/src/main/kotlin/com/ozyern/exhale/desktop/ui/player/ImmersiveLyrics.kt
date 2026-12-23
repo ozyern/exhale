@@ -63,7 +63,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -574,7 +574,7 @@ private val Smooth = FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
 private fun DrawScope.stretch(image: Image, from: Float, width: Float, height: Float, alpha: Float) = drawIntoCanvas { canvas ->
     Paint().use { paint ->
         paint.alpha = (alpha * 255f).roundToInt().coerceIn(0, 255)
-        canvas.nativeCanvas.drawImageRect(image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), Rect.makeXYWH(from, from, width, height), Smooth, paint, true)
+        canvas.skiaCanvas.drawImageRect(image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), Rect.makeXYWH(from, from, width, height), Smooth, paint, true)
     }
 }
 

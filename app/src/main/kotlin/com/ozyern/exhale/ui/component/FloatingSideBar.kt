@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -124,10 +125,13 @@ private val SideRowIconSize = ExhaleDesignTokens.Metrics.SidebarIconSize
 /** Width of the floating mini player as a fraction of the available content width. */
 const val FloatingMiniPlayerWidthFraction = ExhaleDesignTokens.Metrics.MiniPlayerWidthFraction
 
-/** Height as a share of the pill's own width, clamped to stay a bar. */
-private const val FloatingMiniPlayerAspect = 0.11f
-private val FloatingMiniPlayerMinHeight = ExhaleDesignTokens.Metrics.MiniPlayerHeight
-private val FloatingMiniPlayerMaxHeight = ExhaleDesignTokens.Metrics.MiniPlayerHeight
+/** The wide player dock, as in the desktop app: across the content up to this wide, one low capsule. */
+private val WideDockMaxWidth = 760.dp
+private val WideDockHeight = 58.dp
+private val WideDockMargin = 20.dp
+
+/** Frost for the wide dock, as a multiple of the glass setting's blur: covers passing under it melt to their colours. */
+private const val WideDockFrost = 9f
 
 /** Scopes that let the side panel and the top pill morph into each other as one shared element. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -474,13 +478,12 @@ private fun SideNavTabs(
 }
 
 /**
- * The now playing pill for tab view: the same [FloatingMiniPlayer] the phone bar
- * docks as its accessory, on the same glass and the same capsule, floating free
- * in the content rather than attached to anything.
+ * The player dock beside the side bar: the desktop app's bar, on dark frosted glass with a hairline
+ * rim. A window narrow enough for the bottom bar shows the phone's own dock instead, so closing a
+ * foldable or turning a phone upright brings that back.
  *
- * Place it inside a container that has already padded out [SideBarContentInset]
- * — it fills that container's width by [FloatingMiniPlayerWidthFraction] and
- * centres itself in it, so "centred" means the content area, not the screen.
+ * Place it inside a container that has already padded out [SideBarContentInset], so "centred"
+ * means the content area, not the screen.
  */
 @Composable
 fun BoxWithConstraintsScope.AppFloatingNowPlayingPill(
@@ -489,14 +492,13 @@ fun BoxWithConstraintsScope.AppFloatingNowPlayingPill(
     pureBlack: Boolean = false,
     onLyricsClick: (() -> Unit)? = null,
     onQueueClick: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
 ) {
     val glassConfig = LocalGlassEffectConfig.current
     val useGlass = glassConfig.isEnabledFor(GlassComponent.SIDE_PANEL) && isGlassAllowed()
     val pillShape = ContinuousRoundedRectangle(percent = 50)
 
-    val width = maxWidth * FloatingMiniPlayerWidthFraction
-    val height = (width * FloatingMiniPlayerAspect)
-        .coerceIn(FloatingMiniPlayerMinHeight, FloatingMiniPlayerMaxHeight)
+    val width = (maxWidth - WideDockMargin * 2).coerceAtMost(WideDockMaxWidth)
 
     val background = when {
         useGlass -> Color.Transparent
@@ -505,7 +507,20 @@ fun BoxWithConstraintsScope.AppFloatingNowPlayingPill(
     }
     val surface = if (useGlass) {
         // The mini player uses global glass settings, independently of the side panel rail.
-        Modifier.liquidGlass(config = glassConfig, shape = pillShape, highlightAlpha = 0.3f)
+        val shade = AppTheme.colorScheme.background.copy(alpha = (glassConfig.surfaceOpacity * 0.9f).coerceIn(0f, 0.9f))
+        Modifier
+            .liquidGlass(
+                config = glassConfig,
+                shape = pillShape,
+                blurRadiusDp = glassConfig.blurRadius * WideDockFrost,
+                highlightAlpha = 0.14f,
+            )
+            .background(shade)
+            .border(
+                0.75.dp,
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))),
+                pillShape,
+            )
     } else {
         Modifier.background(background, pillShape)
     }
@@ -517,10 +532,11 @@ fun BoxWithConstraintsScope.AppFloatingNowPlayingPill(
         onClick = onClick,
         onLyricsClick = onLyricsClick,
         onQueueClick = onQueueClick,
+        onMoreClick = onMoreClick,
         barLayout = true,
         modifier = modifier
             .width(width)
-            .height(height)
+            .height(WideDockHeight)
             .shadow(shape = pillShape, elevation = 10.dp)
             .clip(pillShape)
             .then(surface),

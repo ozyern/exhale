@@ -33,7 +33,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
@@ -119,7 +119,12 @@ class PaneLook(
     val reach: Float = 0f,
     /** Bent towards the middle of the pane as well, as a thicker piece would. */
     val deep: Boolean = false,
+    /** How much of it shows on the way down. */
+    val fade: PaneFade? = null,
 )
+
+/** How much of a pane shows from its top to its foot: at the top, at [knee] (a share of its height) and at the foot. */
+class PaneFade(val top: Float, val knee: Float, val middle: Float, val foot: Float)
 
 /**
  * The soft shadow a pane casts, everywhere but under itself. Cut out with a clip and blurred by the
@@ -145,7 +150,7 @@ fun Modifier.paneShadow(shape: Shape, radius: Dp, alpha: Float): Modifier = draw
     }
     onDrawBehind {
         drawIntoCanvas { canvas ->
-            val skia = canvas.nativeCanvas
+            val skia = canvas.skiaCanvas
             skia.save()
             skia.clipRRect(round, ClipMode.DIFFERENCE, true)
             skia.translate(0f, radius.toPx() / 6f)
@@ -157,8 +162,8 @@ fun Modifier.paneShadow(shape: Shape, radius: Dp, alpha: Float): Modifier = draw
 
 /** Small enough that the blur still covers several pixels of the recording, which is what hides the stretch. */
 private fun paneScale(blur: Float): Float = when {
-    blur >= 24f -> 0.25f
-    blur >= 10f -> 0.5f
+    blur >= 12f -> 0.25f
+    blur >= 6f -> 0.5f
     else -> 1f
 }
 
@@ -267,8 +272,9 @@ private class GlassPaneNode(
         paneDensity = density
         var read: PaneLook? = null
         observeReads {
-            read = look()
-            layer?.renderEffect = read?.let { effect(it) }
+            val now = look()
+            read = now
+            layer?.renderEffect = effect(now)
         }
     }
 
@@ -282,7 +288,7 @@ private class GlassPaneNode(
         if (blur > 0f) effect = BlurEffect(effect, blur, blur, TileMode.Clamp)
         // A plain blur Skia works out at the size it ends up on screen, however small the recording; with a
         // shader in the chain it keeps to the recording's own size, so every pane has one.
-        if (look.shade == null && !bends && small == 1f) return effect
+        if (look.shade == null && look.fade == null && !bends && small == 1f) return effect
         val corner = when (val outline = shape.createOutline(panes.first().size, layoutDirection, this)) {
             is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x.coerceAtMost(panes.first().minDimension / 2f) * small
             else -> 0f
@@ -307,6 +313,11 @@ private class GlassPaneNode(
             uniform("shade", (look.shade ?: 0f).coerceIn(0f, ExhaleGlassTokens.MaxTintAlpha))
             uniform("film", film?.red ?: 0f, film?.green ?: 0f, film?.blue ?: 0f, film?.alpha ?: 0f)
         }
+        val fade = look.fade
+        shader.uniform("fades", if (fade != null) 1f else 0f)
+        shader.uniform("fade", fade?.top ?: 1f, fade?.knee?.coerceIn(0.001f, 0.999f) ?: 0.5f, fade?.middle ?: 1f, fade?.foot ?: 1f)
+        shader.uniform("start", margin)
+        shader.uniform("tall", size.height * small)
         return ImageFilter.makeRuntimeShader(shader, "content", effect?.skiaImageFilter).asComposeRenderEffect()
     }
 
@@ -357,6 +368,10 @@ uniform float deep;
 uniform float settles;
 uniform float shade;
 uniform float4 film;
+uniform float fades;
+uniform float4 fade;
+uniform float start;
+uniform float tall;
 
 float edge(float2 at, float2 halfSize, float radius) {
     float2 c = abs(at) - (halfSize - float2(radius));
@@ -392,6 +407,10 @@ half4 main(float2 at) {
         }
     }
     half4 c = content.eval(from);
+    if (fades > 0.5) {
+        float down = clamp((at.y - start) / tall, 0.0, 1.0);
+        c *= half(down < fade.y ? mix(fade.x, fade.z, down / fade.y) : mix(fade.z, fade.w, (down - fade.y) / (1.0 - fade.y)));
+    }
     if (settles < 0.5) return c;
     float l = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
     float pull = 0.5 * smoothstep(0.45, 0.95, l);

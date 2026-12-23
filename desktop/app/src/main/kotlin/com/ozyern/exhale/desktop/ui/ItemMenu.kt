@@ -114,11 +114,12 @@ private fun pinOf(item: YTItem): Pin = when (item) {
     else -> Pin(Pin.Kind.Song, item.id, item.title, null, item.thumbnail)
 }
 
-private fun CoroutineScope.withSongsOf(item: YTItem, act: (List<SongItem>) -> Unit) = launch {
+internal fun CoroutineScope.withSongsOf(item: YTItem, act: (List<SongItem>) -> Unit) = launch {
     val songs = withContext(Dispatchers.IO) {
         when (item) {
             is AlbumItem -> YouTube.album(item.id).getOrNull()?.songs
             is PlaylistItem -> YouTube.playlist(item.id).completed().getOrNull()?.songs
+            is ArtistItem -> YouTube.artist(item.id).getOrNull()?.sections?.firstOrNull { it.items.firstOrNull() is SongItem }?.items?.filterIsInstance<SongItem>()
             else -> null
         }
     }.orEmpty()

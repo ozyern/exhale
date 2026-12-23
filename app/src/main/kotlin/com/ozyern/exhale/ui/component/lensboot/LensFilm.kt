@@ -117,6 +117,11 @@ internal object LensFilm {
         // square. It stays whole while the lens drains and the app dissolves in over it.
     )
 
+    private val light = Curve(0.10f, 0f, 0.30f, 0.62f, 0.60f, 1.25f, 1.10f, 2.70f)
+
+    /** How far from the middle the light has run through a knitted floor. */
+    fun lightFront(t: Float) = light.at(t)
+
     // The wordmark shot that followed the symbol was cut: the intro ends on the mark.
     val SHOTS = listOf(SYMBOL)
 

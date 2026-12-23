@@ -87,7 +87,7 @@ private val LocalChipRow = compositionLocalOf<GlassParts?> { null }
 @Composable
 fun GlassChipRow(content: @Composable () -> Unit) {
     val backdrop = LocalPageBackdrop.current
-    if (backdrop == null) return content()
+    if (backdrop == null || LocalGlassTravels.current) return content()
     val parts = remember { GlassParts() }
     Box(Modifier.liquidGlassParts(parts, ChipShape, backdrop, ChipTint, ChipBlur)) {
         CompositionLocalProvider(LocalChipRow provides parts, content = content)
@@ -109,5 +109,6 @@ private fun Modifier.chipGlass(): Modifier {
 @Composable
 fun Modifier.pageGlass(shape: Shape, tintAlpha: Float = ChipTint): Modifier {
     val backdrop = LocalPageBackdrop.current
+    if (LocalGlassTravels.current) return stillGlass(shape, tintAlpha)
     return if (backdrop != null) liquidGlass(shape, backdrop, tintAlpha = tintAlpha, blurRadius = ChipBlur) else glassPlate(shape)
 }

@@ -53,7 +53,7 @@ object LyricSearch {
         val url = "https://genius.com/api/search/multi".toHttpUrl().newBuilder().addQueryParameter("q", query).build()
         val body = client.newCall(
             Request.Builder().url(url).header("User-Agent", "Exhale (https://github.com/ozyern/exhale)").build(),
-        ).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@runCatching emptyList()
+        ).execute().use { if (it.isSuccessful) it.body.string() else null } ?: return@runCatching emptyList()
         val sections = JSONObject(body).getJSONObject("response").getJSONArray("sections")
         val found = LinkedHashMap<String, Hit>()
         val typed = norm(query).split(' ').filter { it.length > 1 }.toSet()
