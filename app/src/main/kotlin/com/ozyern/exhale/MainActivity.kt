@@ -254,15 +254,19 @@ class MainActivity : ComponentActivity() {
                         // with the film for a frame.
                         (application as App).initializeAfterFirstDraw()
                     }
-                    when (introStyle) {
-                        com.ozyern.exhale.constants.IntroStyle.LENS ->
+                    when {
+                        introStyle == com.ozyern.exhale.constants.IntroStyle.LENS && fruitcake ->
+                            com.ozyern.exhale.ui.component.DotBootSplash(
+                                mark = R.drawable.fruitcake_mark,
+                                pureBlack = dataStore[com.ozyern.exhale.constants.PureBlackKey] == true,
+                                onReveal = { homeReveal.value = it },
+                                onFinished = {
+                                    homeReveal.value = 1f
+                                    introDone()
+                                },
+                            )
+                        introStyle == com.ozyern.exhale.constants.IntroStyle.LENS ->
                             com.ozyern.exhale.ui.component.lensboot.LensBootSplash(
-                                knit = if (fruitcake) {
-                                    com.ozyern.exhale.ui.component.lensboot.KnitLook(
-                                        mark = R.drawable.fruitcake_mark,
-                                        ground = if (dataStore[com.ozyern.exhale.constants.PureBlackKey] == true) 0x000000 else 0x21050C,
-                                    )
-                                } else null,
                                 onReveal = { homeReveal.value = it },
                                 onFinished = {
                                     homeReveal.value = 1f

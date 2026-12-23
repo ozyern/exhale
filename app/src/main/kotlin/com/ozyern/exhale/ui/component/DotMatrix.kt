@@ -60,6 +60,16 @@ internal class Motif private constructor(eighth: Map<Pair<Int, Int>, Boolean>) {
             },
         )
 
+        /** One large flake in single lines: eight arms, the longer four with three pairs of twigs. */
+        val Snowflake = Motif(
+            buildMap {
+                for (a in 0..46) put(a to 0, true)
+                for ((from, length) in listOf(28 to 6, 34 to 6, 40 to 4)) for (k in 1..length) put(from + k to k, true)
+                for (d in 0..31) put(d to d, true)
+                for ((from, length) in listOf(22 to 6, 26 to 5)) for (k in 1..length) put(from + k to from, true)
+            },
+        )
+
         val Star = Motif(mapOf((0 to 0) to true, (1 to 0) to true, (2 to 0) to false, (3 to 0) to true, (4 to 0) to false, (1 to 1) to false, (2 to 2) to true))
         val Rose = rose(7)
     }

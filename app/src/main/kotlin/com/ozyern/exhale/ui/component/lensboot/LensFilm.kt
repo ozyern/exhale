@@ -117,30 +117,6 @@ internal object LensFilm {
         // square. It stays whole while the lens drains and the app dissolves in over it.
     )
 
-    /** What a knitted floor adds to the film: how far from the middle its light has run, and what follows. */
-    object Knitted {
-        private val front = Curve(0.10f, 0f, 0.30f, 0.55f, 0.60f, 1.05f, 1.20f, 2.70f)
-        private val melt = Curve(0.34f, 0f, 0.50f, 0.16f, 0.78f, 0.62f, 0.90f, 0.80f)
-        private val warmth = Curve(0.05f, 0f, 0.35f, 0.55f, 0.80f, 1f)
-        private val sheen = Curve(0.80f, -0.70f, 1.22f, 1.35f)
-        private val colour = Curve(0.10f, 0.13f, 0.21f, 0.42f, 0.50f, 0.42f, 0.85f, 0.15f)
-
-        /** The light catching each dot in champagne as it passes. */
-        fun front(t: Float) = front.at(t)
-
-        /** Behind it, the mark's dots melting into the mark. */
-        fun melt(t: Float) = melt.at(t)
-
-        /** The velvet's glow behind the mark. */
-        fun warmth(t: Float) = warmth.at(t)
-
-        /** Where across the finished mark its one sheen is. */
-        fun sheen(t: Float) = sheen.at(t)
-
-        /** The lens splits less light here than over white type: a full spectrum drowned the cranberry. */
-        fun colour(t: Float) = colour.at(t)
-    }
-
     // The wordmark shot that followed the symbol was cut: the intro ends on the mark.
     val SHOTS = listOf(SYMBOL)
 

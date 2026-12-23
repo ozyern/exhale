@@ -182,13 +182,12 @@ object LaunchWindow {
                 val width = (shell.width * scale).roundToInt()
                 val height = (shell.height * scale).roundToInt()
                 val film = style.film(width, height) ?: return paint()
-                film.use { if (play(it, width, height)) return }
+                if (play(film, width, height)) return
             }
         }
 
         private var played = 0f
-        private var light = 0f
-        private var faded = 0f
+        private var gone = 0f
 
         /** Plays a [film] over the whole window until it has left, or until the window has another size. */
         private fun play(film: KnitFilm, width: Int, height: Int): Boolean {
@@ -196,33 +195,23 @@ object LaunchWindow {
             val pixels = (picture.raster.dataBuffer as DataBufferInt).data
             var last = System.nanoTime()
             var frames = 0
-            if (still) film.draw(pixels, KnitFilm.Settled)
             while (!over) {
                 if ((shell.width * scale).roundToInt() != width || (shell.height * scale).roundToInt() != height) return false
                 val began = System.nanoTime()
+                // At most two frames' worth at a time: a frame that comes late slows it down, and skips nothing.
                 val step = ((began - last) / 1e6f).coerceAtMost(34f)
                 last = began
-                if (!still) {
-                    // Held just before the lens drains for as long as the app needs. The light in it goes on until
-                    // it has crossed, and then there is nothing to draw again.
-                    val resting = !leaving && if (frames == 0) light < KnitFilm.FirstLight else light >= KnitFilm.LightOut
-                    light += step / 1000f * KnitFilm.Speed
-                    played = (played + step / 1000f * KnitFilm.Speed).coerceAtMost(if (leaving) KnitFilm.Duration else KnitFilm.ExitAt)
-                    if (resting) {
-                        Thread.sleep(8)
-                        continue
-                    }
-                    film.draw(pixels, played, light)
-                }
-                if (leaving && (still || played >= KnitFilm.ExitAt)) faded += step / if (still) 160f else style.exitMs
-                if (faded >= 1f) {
+                played += step / 1000f
+                if (leaving) gone += step / if (still) 160f else style.exitMs
+                if (gone >= 1f) {
                     StartupTrace.mark("splash gone after $frames frames")
                     return true
                 }
+                if (!still) film.draw(pixels, played, gone) else if (frames == 0) film.draw(pixels, KnitFilm.Settled)
+                if (!still || frames == 0) show(picture, 0, 0)
                 frames++
-                show(picture, film.changed)
                 StartupTrace.mark("splash moving")
-                if (faded > 0f) fade(1f - eased(faded))
+                if (gone > 0f) fade(1f - eased(gone))
                 Thread.sleep((14 - (System.nanoTime() - began) / 1_000_000).coerceAtLeast(2))
             }
             return true
@@ -272,11 +261,6 @@ object LaunchWindow {
                 }
                 middle.close()
             }
-        }
-
-        /** Puts only the part of a whole window's [picture] on it that has [changed]. */
-        private fun show(picture: BufferedImage, changed: Rectangle) {
-            show(picture.getSubimage(changed.x, changed.y, changed.width, changed.height), changed.x, changed.y)
         }
 
         private fun show(picture: BufferedImage, x: Int, y: Int) {

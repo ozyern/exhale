@@ -149,11 +149,11 @@ private class Wordmark {
     }
 }
 
-/** Fruitcake: the phone's film, over the whole window. It comes up out of black, as it does there. */
+/** Fruitcake: a film in dots over the whole window, out of the plain colour of its ground. */
 private class FruitcakeSplash(private val pureBlack: Boolean) : SplashStyle() {
-    override val fill = 0x000000
+    override val fill = if (pureBlack) 0x000000 else KnitFilm.Ground
     override val shownMs = 0f
-    override val exitMs = 560f
+    override val exitMs = 480f
     override val reach = 0f
 
     override fun film(w: Int, h: Int) = picture("/artwork/fruitcake_mark.webp").use { KnitFilm(w, h, pureBlack, it) }
