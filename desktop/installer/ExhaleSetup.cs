@@ -751,7 +751,7 @@ namespace ExhaleSetup
         }
     }
 
-    /** The app's Fruitcake ground: a room lit by a camera flash, its warmth drifting, sugar catching the light. */
+    /** The app's Fruitcake ground: a red Christmas knit under a camera flash, frost at its edges, snow catching the light. */
     class Room : Grid
     {
         public Room()

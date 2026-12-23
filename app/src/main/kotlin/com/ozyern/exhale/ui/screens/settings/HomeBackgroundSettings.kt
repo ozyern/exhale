@@ -265,6 +265,7 @@ fun HomeBackgroundControls() {
         val (liveArtwork, onLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.HomeLiveArtworkKey, true)
         val (playerLiveArtwork, onPlayerLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
         val (embers, onEmbersChange) = rememberPreference(com.ozyern.exhale.constants.DoomsdayEmbersKey, true)
+        val snow = com.ozyern.exhale.ui.theme.LocalSignature.current?.id == com.ozyern.exhale.ui.theme.Fruitcake.Id
         IosSettingsGroup(
             title = "Live artwork",
             items = listOf(
@@ -293,9 +294,14 @@ fun HomeBackgroundControls() {
                     onClick = { onPlayerLiveArtworkChange(!playerLiveArtwork) },
                 ),
                 IosSettingsItem(
-                    icon = settingsGlyph(R.drawable.glyph_flame),
-                    title = { Text("Doomsday embers") },
-                    description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
+                    icon = settingsGlyph(if (snow) R.drawable.glyph_spark else R.drawable.glyph_flame),
+                    title = { Text(if (snow) "Falling snow" else "Doomsday embers") },
+                    description = {
+                        Text(
+                            if (snow) "A little snow drifting down behind Home and the player while the Fruitcake theme is on."
+                            else "A few slow embers behind Home and the player while the Doomsday theme is on.",
+                        )
+                    },
                     trailingContent = {
                         Switch(
                             checked = embers,

@@ -172,7 +172,7 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
                 "Immersive Lyrics",
                 listOf(
                     SwitchItem("Edge beams", "Arcs of light round the window, moving with the music.", s.stageBeams) { v -> AppSettings.update { it.copy(stageBeams = v) } }.withIcon(NavIcons.Sparkles, "stage_beams"),
-                    SwitchItem("Emerald beams", "With the Doomsday theme.", s.stageEmerald) { v -> AppSettings.update { it.copy(stageEmerald = v) } }.withIcon(NavIcons.Palette, "stage_emerald"),
+                    SwitchItem(s.signature?.beamsName ?: "Tinted beams", s.signature?.let { "The light takes the ${it.name} theme's colour." } ?: "With the Doomsday or Fruitcake theme.", s.stageEmerald) { v -> AppSettings.update { it.copy(stageEmerald = v) } }.withIcon(NavIcons.Palette, "stage_emerald"),
                     SwitchItem("Clock", "The date and time at the top.", s.stageClock) { v -> AppSettings.update { it.copy(stageClock = v) } }.withIcon(NavIcons.Timer, "stage_clock"),
                     SwitchItem("Word icons", "A heart beside love, a moon beside night.", s.stageIcons) { v -> AppSettings.update { it.copy(stageIcons = v) } }.withIcon(NavIcons.Taste, "stage_icons"),
                     SwitchItem("Open in full screen", null, s.stageFullscreen) { v -> AppSettings.update { it.copy(stageFullscreen = v) } }.withIcon(NavIcons.Fullscreen, "stage_fullscreen"),

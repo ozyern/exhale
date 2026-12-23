@@ -111,7 +111,6 @@ fun ExhaleTheme(
     val hapticFeedback = remember(oHaptics) { OHapticFeedback(oHaptics) }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSignature provides worn,
-        LocalDoomsday provides (worn?.id == Doomsday.Id),
         LocalAccentColor provides accent,
         // OHaptics: primitives where supported; follows the app switch and system Touch feedback.
         LocalOHaptics provides oHaptics,

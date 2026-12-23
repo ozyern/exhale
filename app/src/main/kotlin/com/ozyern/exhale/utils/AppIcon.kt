@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import com.ozyern.exhale.constants.AppIconKey
 import com.ozyern.exhale.R
 import com.ozyern.exhale.WelcomeActivity
+import com.ozyern.exhale.ui.theme.LocalSignature
 
 /**
  * Launcher icon aliases; one is enabled at a time and the selection is mirrored in DataStore.
@@ -35,7 +36,11 @@ enum class AppIcon(
         aboutCardRes = R.drawable.exhale_about_card_doomsday,
         updateArtRes = R.drawable.exhale_update_bg_doomsday,
     ),
-    FRUITCAKE("fruitcake", ".LauncherFruitcake", R.drawable.ic_launcher_fruitcake_preview, R.string.theme_fruitcake),
+    FRUITCAKE(
+        "fruitcake", ".LauncherFruitcake", R.drawable.ic_launcher_fruitcake_preview, R.string.theme_fruitcake,
+        aboutCardRes = R.drawable.exhale_about_card_fruitcake,
+        updateArtRes = R.drawable.exhale_update_bg_fruitcake,
+    ),
     GTAVI(
         "gtavi", ".LauncherGtavi", R.drawable.ic_launcher_gtavi_preview, R.string.app_icon_gtavi,
         aboutCardRes = R.drawable.exhale_about_card_gtavi,
@@ -107,4 +112,15 @@ enum class AppIcon(
 fun rememberAppIcon(): AppIcon {
     val (id, _) = rememberPreference(AppIconKey, defaultValue = AppIcon.DEFAULT.id)
     return remember(id) { AppIcon.fromId(id) }
+}
+
+/**
+ * The icon whose artwork the About card and the update page wear: the signature theme's own while one
+ * is worn, so the app inside matches its theme, otherwise the one on the home screen.
+ */
+@Composable
+fun rememberArtworkIcon(): AppIcon {
+    val icon = rememberAppIcon()
+    val worn = LocalSignature.current?.id
+    return remember(icon, worn) { AppIcon.entries.firstOrNull { it.id == worn } ?: icon }
 }

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.theme
 
+import com.ozyern.exhale.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import com.ozyern.exhale.ui.component.FruitcakeBackdrop
@@ -89,6 +90,9 @@ val FruitcakeSignature = SignatureTheme(
             0f, 0f, 0f, 1f, 0f,
         ),
     ),
+    beams = Color(1f, 0.64f, 0.62f),
+    beamsName = R.string.immersive_cranberry,
+    beamsDetail = R.string.immersive_cranberry_desc,
     avatarGround = listOf(Color(0xFF9A4A52), Color(0xFF2A1013)),
     ground = { pureBlack, modifier, dim -> FruitcakeBackdrop(pureBlack = pureBlack, modifier = modifier, dim = dim) },
 )

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -54,6 +55,10 @@ class SignatureTheme(
     val glyphLight: Color,
     /** Turns the coloured settings artwork into the theme's own metal. */
     val artworkTone: ColorMatrix,
+    /** The colour the immersive lyrics stage's beams take when tinted, and that setting's name and description. */
+    val beams: Color,
+    @StringRes val beamsName: Int,
+    @StringRes val beamsDetail: Int,
     /** A profile picture's plate, top to bottom, before one has loaded. */
     val avatarGround: List<Color>,
     /** The painted ground: [dim] 1 behind lists, near 0 where the picture is the subject. */

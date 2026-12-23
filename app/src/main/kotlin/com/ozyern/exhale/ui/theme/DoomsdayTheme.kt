@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.theme
 
-import androidx.compose.runtime.staticCompositionLocalOf
+import com.ozyern.exhale.R
 import androidx.compose.ui.graphics.Color
 import com.ozyern.exhale.ui.component.GlassMetal
 import androidx.compose.ui.graphics.ColorMatrix
@@ -54,9 +54,6 @@ object Doomsday {
     )
 }
 
-/** Whether Doomsday itself is the theme, for what belongs to its picture alone: the embers, the emerald stage. */
-val LocalDoomsday = staticCompositionLocalOf { false }
-
 val DoomsdaySignature = SignatureTheme(
     id = Doomsday.Id,
     accent = Doomsday.Emerald,
@@ -87,6 +84,9 @@ val DoomsdaySignature = SignatureTheme(
             0f, 0f, 0f, 1f, 0f,
         ),
     ),
+    beams = Color(0.58f, 1f, 0.78f),
+    beamsName = R.string.immersive_emerald,
+    beamsDetail = R.string.immersive_emerald_desc,
     avatarGround = listOf(Color(0xFF7C8885), Color(0xFF232B29)),
     ground = { pureBlack, modifier, dim -> DoomsdayBackdrop(pureBlack = pureBlack, modifier = modifier, dim = dim) },
 )

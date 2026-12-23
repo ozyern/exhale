@@ -306,7 +306,7 @@ internal class Speck(seed: Int) {
 }
 
 /** What the light around the rim answers to: how far it has run, the last word's impact and the song's beat. */
-internal class RimState(val seconds: Float, val energy: Float, val level: Float, val beams: Float, val emerald: Float, val wisps: Boolean)
+internal class RimState(val seconds: Float, val energy: Float, val level: Float, val beams: Float, val tint: Color, val wisps: Boolean)
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class RimLight {
@@ -322,7 +322,7 @@ internal class RimLight {
         shader.setFloatUniform("beams", state.beams)
         shader.setFloatUniform("unit", unit)
         shader.setFloatUniform("wisps", if (state.wisps) 1f else 0f)
-        shader.setFloatUniform("tint", 1f - 0.42f * state.emerald, 1f, 1f - 0.22f * state.emerald)
+        shader.setFloatUniform("tint", state.tint.red, state.tint.green, state.tint.blue)
         drawRect(brush)
     }
 }
@@ -330,7 +330,7 @@ internal class RimLight {
 /** The rim before phones could run shaders: four soft edges that swell with the song. */
 internal fun DrawScope.plainRim(state: RimState, unit: Float) {
     if (state.beams <= 0.004f) return
-    val tint = Color(1f - 0.42f * state.emerald, 1f, 1f - 0.22f * state.emerald)
+    val tint = state.tint
     val reach = unit * (70f + 60f * state.level)
     for (edge in 0..3) {
         val power = (0.14f + 0.34f * state.level) * (0.55f + 0.45f * sin(state.seconds * 0.5f + edge * 1.57f)) * state.beams

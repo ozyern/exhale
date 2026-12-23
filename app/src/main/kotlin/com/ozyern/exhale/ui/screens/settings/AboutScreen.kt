@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.R
-import com.ozyern.exhale.utils.rememberAppIcon
+import com.ozyern.exhale.utils.rememberArtworkIcon
 import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.core.updater.UpdateUiState
 import com.ozyern.exhale.ui.component.ExhaleGlowWordmark
@@ -368,7 +368,7 @@ private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
         val art = rememberLayerBackdrop()
         Box(Modifier.matchParentSize().layerBackdrop(art)) {
             Image(
-                painter = painterResource(rememberAppIcon().aboutCardRes),
+                painter = painterResource(rememberArtworkIcon().aboutCardRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

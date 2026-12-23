@@ -75,6 +75,7 @@ import com.ozyern.exhale.desktop.ui.glass.pageGlass
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.shell.ChromeNav
 import com.ozyern.exhale.desktop.ui.shell.DockTooltip
+import com.ozyern.exhale.desktop.ui.signature
 import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -175,7 +176,8 @@ internal fun StageHud(
             }
             if (look.style == StageStyle.Tunnel) {
                 HudToggle(BeamIcon, "Edge beams", settings.stageBeams, set { copy(stageBeams = !stageBeams) })
-                if (settings.doomsday && settings.stageBeams) HudToggle(TintIcon, "Emerald beams", settings.stageEmerald, set { copy(stageEmerald = !stageEmerald) })
+                val signature = settings.signature
+                if (signature != null && settings.stageBeams) HudToggle(TintIcon, signature.beamsName, settings.stageEmerald, set { copy(stageEmerald = !stageEmerald) })
             }
             if (look.style.keepsClock) HudToggle(ClockIcon, "Clock", settings.stageClock, set { copy(stageClock = !stageClock) })
             if (look.style == StageStyle.Tunnel) HudToggle(HeartIcon, "Word icons", settings.stageIcons, set { copy(stageIcons = !stageIcons) })

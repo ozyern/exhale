@@ -52,6 +52,9 @@ class Signature(
     /** Cover colours for the glass samples in setup, and the page they lie on. */
     val sampleColours: List<Color>,
     val sampleGround: Color,
+    /** The colour the immersive stage's edge beams take when tinted, and that switch's name. */
+    val beams: Color,
+    val beamsName: String,
     val ground: @Composable (pureBlack: Boolean, modifier: Modifier, paused: Boolean, dim: Float) -> Unit,
 )
 
@@ -91,6 +94,8 @@ val DoomsdaySignature = Signature(
     ),
     sampleColours = listOf(Color(0xFFE0A24A), Color(0xFF1F8A5B), Color(0xFF8FA3A0), Color(0xFF7A4A1E)),
     sampleGround = Color(0xFF0D0B08),
+    beams = Color(0.58f, 1f, 0.78f),
+    beamsName = "Emerald beams",
     ground = { pureBlack, modifier, paused, dim -> DoomsdayBackdrop(pureBlack, modifier, paused, dim) },
 )
 
@@ -130,6 +135,8 @@ val FruitcakeSignature = Signature(
     ),
     sampleColours = listOf(Fruitcake.CranberryCore, Fruitcake.Pecan, Fruitcake.CitronDeep, Fruitcake.Flash),
     sampleGround = Fruitcake.Canvas,
+    beams = Color(1f, 0.64f, 0.62f),
+    beamsName = "Cranberry beams",
     ground = { pureBlack, modifier, paused, dim -> FruitcakeBackdrop(pureBlack, modifier, paused, dim) },
 )
 

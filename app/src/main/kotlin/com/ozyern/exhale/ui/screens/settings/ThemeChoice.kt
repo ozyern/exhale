@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.DoomsdayBackdrop
+import com.ozyern.exhale.ui.component.FruitcakeBackdrop
 import com.ozyern.exhale.rememberGlassConfigState
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
@@ -98,7 +99,7 @@ fun ThemeChoice(
                 onAccent = FruitcakeSignature.onAccent,
                 onChoose = { onSignature(FruitcakeSignature) },
                 modifier = Modifier.weight(1f).aspectRatio(0.70f),
-                ground = { FruitcakeCardGround() },
+                ground = { FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.2f) },
                 emblem = { PictureEmblem(R.drawable.welcome_icon_fruitcake) },
             )
         }

@@ -6,6 +6,7 @@
 package com.ozyern.exhale.desktop.ui.settings
 
 import com.ozyern.exhale.desktop.ui.DoomsdaySignature
+import com.ozyern.exhale.desktop.ui.FruitcakeBackdrop
 import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.ui.Signature
 import com.ozyern.exhale.desktop.ui.signature
@@ -126,10 +127,12 @@ internal fun ReleaseHero(
             .specularRim(shape, 0.55f),
     ) {
         Box(Modifier.fillMaxSize().layerBackdrop(picture).pointerGlow(shape, radius = 220.dp)) {
-            if (signature != null) {
-                val glow = if (signature === FruitcakeSignature) Color(0xFF4A1219) else Color(0xFF12382A)
+            if (signature === FruitcakeSignature) {
+                // Fruitcake's card is its own painting: the snowflake knit, and the cake at the foot.
+                FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), paused = true, dim = 0.35f)
+            } else if (signature != null) {
                 Spacer(Modifier.fillMaxSize().drawWithCache {
-                    val mist = Brush.radialGradient(listOf(glow, signature.canvas), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
+                    val mist = Brush.radialGradient(listOf(Color(0xFF12382A), signature.canvas), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
                     onDrawBehind { drawRect(mist) }
                 })
             } else {

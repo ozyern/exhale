@@ -11,6 +11,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -113,7 +114,7 @@ import com.ozyern.exhale.ui.lyricsflow.rememberLyricPlayhead
 import com.ozyern.exhale.ui.lyricsflow.rememberRomanizedLines
 import com.ozyern.exhale.ui.lyricsflow.toFlowLines
 import com.ozyern.exhale.ui.player.FullscreenVideoOrientation
-import com.ozyern.exhale.ui.theme.LocalDoomsday
+import com.ozyern.exhale.ui.theme.LocalSignature
 import com.ozyern.exhale.ui.utils.resize
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +220,7 @@ private fun Stage(onExit: () -> Unit) {
     var clockShown by rememberPreference(ImmersiveClockKey, true)
     var icons by rememberPreference(ImmersiveWordIconsKey, true)
     var calm by rememberPreference(ImmersiveCalmKey, false)
-    val doomsday = LocalDoomsday.current
+    val signature = LocalSignature.current
     val still = calm || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val lite = isLowRamDevice()
 
@@ -276,7 +277,7 @@ private fun Stage(onExit: () -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.radialGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.74f), center = Offset(size.width / 2f, size.height * 0.46f), radius = hypot(size.width, size.height) / 2f))
         }
-        Rim(pulse, beams, emerald && doomsday, wisps = !lite && !still, unit)
+        Rim(pulse, beams, signature?.beams?.takeIf { emerald }, wisps = !lite && !still, unit)
         if (!still) Canvas(Modifier.fillMaxSize()) { specks.forEach { it.draw(this, pulse.flight, pulse.energy) } }
 
         AnimatedVisibility(clockShown, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) { Timepiece(shape) }
@@ -305,7 +306,7 @@ private fun Stage(onExit: () -> Unit) {
             toggles = buildList {
                 fun put(icon: ImageVector, name: Int, on: Boolean, set: (Boolean) -> Unit) = add(StageToggle(icon, name, on) { touches++; set(!on) })
                 put(StageIcons.Beams, R.string.immersive_beams, beams) { beams = it }
-                if (doomsday && beams) put(StageIcons.Tint, R.string.immersive_emerald, emerald) { emerald = it }
+                if (signature != null && beams) put(StageIcons.Tint, signature.beamsName, emerald) { emerald = it }
                 put(StageIcons.Clock, R.string.immersive_clock, clockShown) { clockShown = it }
                 put(StageIcons.Heart, R.string.immersive_icons, icons) { icons = it }
                 put(StageIcons.Calm, R.string.immersive_calm, calm) { calm = it }
@@ -318,9 +319,10 @@ private val Night = Color(0xFF080B10)
 
 /** The light, worked out at half the screen's own resolution: it is all glow, and that is a quarter of the work. */
 @Composable
-private fun Rim(pulse: StagePulse, beams: Boolean, emerald: Boolean, wisps: Boolean, unit: Float) {
+private fun Rim(pulse: StagePulse, beams: Boolean, hue: Color?, wisps: Boolean, unit: Float) {
     val lit by animateFloatAsState(if (beams) 1f else 0f, tween(420), label = "stage_beams")
-    val tint by animateFloatAsState(if (emerald) 1f else 0f, tween(420), label = "stage_tint")
+    // Plain light is white; a signature theme's tint eases in and out over it.
+    val tint by animateColorAsState(hue ?: Color.White, tween(420), label = "stage_tint")
     if (lit <= 0.004f && !wisps) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val light = remember { RimLight() }

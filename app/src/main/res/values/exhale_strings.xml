@@ -1854,6 +1854,8 @@
     <string name="immersive_beams_desc">Light runs around the screen and swells with the song</string>
     <string name="immersive_emerald">Emerald beams</string>
     <string name="immersive_emerald_desc">The light takes the Doomsday theme\'s colour</string>
+    <string name="immersive_cranberry">Cranberry beams</string>
+    <string name="immersive_cranberry_desc">The light takes the Fruitcake theme\'s colour</string>
     <string name="immersive_clock">Clock</string>
     <string name="immersive_clock_desc">The time and date above the words</string>
     <string name="immersive_icons">Word icons</string>

@@ -137,7 +137,7 @@ fun LyricsSettingsScreen(navController: NavController) {
         var stageClock by rememberPreference(com.ozyern.exhale.constants.ImmersiveClockKey, defaultValue = true)
         var stageIcons by rememberPreference(com.ozyern.exhale.constants.ImmersiveWordIconsKey, defaultValue = true)
         var stageCalm by rememberPreference(com.ozyern.exhale.constants.ImmersiveCalmKey, defaultValue = false)
-        val doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current
+        val signature = com.ozyern.exhale.ui.theme.LocalSignature.current
         IosSettingsGroup(title = stringResource(R.string.immersive_lyrics), items = listOfNotNull(
             IosSettingsItem(
                 icon = settingsGlyph(R.drawable.glyph_ring),
@@ -148,11 +148,11 @@ fun LyricsSettingsScreen(navController: NavController) {
             ),
             IosSettingsItem(
                 icon = settingsGlyph(R.drawable.glyph_gem),
-                title = { Text(stringResource(R.string.immersive_emerald)) },
-                description = { Text(stringResource(R.string.immersive_emerald_desc)) },
+                title = { Text(stringResource(signature?.beamsName ?: R.string.immersive_emerald)) },
+                description = { Text(stringResource(signature?.beamsDetail ?: R.string.immersive_emerald_desc)) },
                 trailingContent = { Switch(checked = stageEmerald, onCheckedChange = { stageEmerald = it }) },
                 onClick = { stageEmerald = !stageEmerald },
-            ).takeIf { doomsday && stageBeams },
+            ).takeIf { signature != null && stageBeams },
             IosSettingsItem(
                 icon = settingsGlyph(R.drawable.glyph_timer),
                 title = { Text(stringResource(R.string.immersive_clock)) },

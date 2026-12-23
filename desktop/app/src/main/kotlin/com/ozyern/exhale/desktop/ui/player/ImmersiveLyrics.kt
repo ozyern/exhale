@@ -6,6 +6,7 @@
 package com.ozyern.exhale.desktop.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,6 +89,7 @@ import com.ozyern.exhale.desktop.player.SoundLevel
 import com.ozyern.exhale.desktop.ui.LocalWindowAway
 import com.ozyern.exhale.desktop.ui.rememberArtworkColors
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
+import com.ozyern.exhale.desktop.ui.signature
 import org.jetbrains.skia.Canvas as SkCanvas
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
@@ -267,13 +269,14 @@ private fun TunnelStage(plate: CoverPlateState, pulse: StagePulse, specks: List<
         drawRect(Brush.radialGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.74f), center = Offset(size.width / 2f, size.height * 0.46f), radius = reach))
     }
     val beams by animateFloatAsState(if (settings.stageBeams) 1f else 0f, tween(420), label = "stage_beams")
-    val tint by animateFloatAsState(if (settings.stageEmerald && settings.doomsday) 1f else 0f, tween(420), label = "stage_tint")
+    // Plain light is white; a signature theme's tint eases in and out over it.
+    val tint by animateColorAsState(settings.signature?.beams?.takeIf { settings.stageEmerald } ?: Color.White, tween(420), label = "stage_tint")
     if (beams > 0.004f || !still) {
         Canvas(Modifier.fillMaxSize()) {
             val shader = RuntimeShaderBuilder(EdgeEffect).apply {
                 uniform("beams", beams)
                 uniform("level", pulse.level)
-                uniform("tint", 1f - 0.42f * tint, 1f, 1f - 0.22f * tint)
+                uniform("tint", tint.red, tint.green, tint.blue)
                 uniform("size", size.width, size.height)
                 uniform("time", pulse.seconds)
                 uniform("energy", pulse.energy)

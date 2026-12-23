@@ -16,16 +16,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
 import kotlin.math.PI
-import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -40,91 +45,108 @@ import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 
 /**
- * The Fruitcake ground: a room lit by a camera flash at a holiday party, as on the Android app. Velvet
- * cranberry in the corners, the flash's warm bloom near the top, fairy lights out of focus at three
- * depths, film grain over all of it and a few specks of sugar catching the light.
+ * The Fruitcake ground, as on the Android app: a red Christmas sweater knit with snowflakes under a
+ * camera flash, frost creeping in from its edges, icing dripping over its head with pecans set in it,
+ * and the glazed ring of the cake at the foot, crowned with holly. Fairy lights out of focus drift over
+ * it and a little snow falls.
  *
- * The room never moves, so it is drawn once for the window's size, grain and all. Only the lights drift,
- * and they are worked out ahead as small pictures and faded from one to the next, the way Doomsday's
- * haze is: the graphics chip only ever draws two images. They rest with Doomsday's on the same clock.
+ * On pure black the ground is exactly #000000 and the picture keeps to the head of the window. The lights
+ * are worked out ahead as small pictures and faded from one to the next, the way Doomsday's haze is, and
+ * they rest with Doomsday's on the same clock.
  */
 @Composable
-fun FruitcakeBackdrop(
-    pureBlack: Boolean,
-    modifier: Modifier = Modifier,
-    paused: Boolean = false,
-    dim: Float = 1f,
-    /** More light than a page can bear under its text, for where the room is shown off. */
-    lift: Float = 1f,
-) {
+fun FruitcakeBackdrop(pureBlack: Boolean, modifier: Modifier = Modifier, paused: Boolean = false, dim: Float = 1f) {
     val still = LocalSettings.current.reducedMotion || Graphics.lite
     val time = driftClock(running = !paused && !still)
-    val glints = remember { List(Glints) { Glint(Random(it * 4241 + 7)) } }
-    var room by remember { mutableStateOf(IntSize.Zero) }
-    var wall by remember { mutableStateOf<Image?>(null) }
-    var ahead by remember { mutableStateOf(emptyList<Lights>()) }
+    var painting by remember { mutableStateOf(FruitcakePicture.loaded) }
+    LaunchedEffect(Unit) { if (painting == null) painting = withContext(Dispatchers.IO) { FruitcakePicture.load() } }
+    val flakes = remember { List(Flakes) { Flake(Random(it * 4241 + 7)) } }
 
-    LaunchedEffect(pureBlack, dim) {
-        snapshotFlow { room }.collect { size ->
-            if (size.width == 0 || size.height == 0) return@collect
-            val made = withContext(Dispatchers.Default) { wall(size, pureBlack, dim) }
-            wall?.close()
-            wall = made
-        }
-    }
-    LaunchedEffect(pureBlack, dim, lift) {
-        var drawnFor = IntSize.Zero
-        snapshotFlow { room to time.floatValue }.conflate().collect { (size, now) ->
-            if (size.width == 0 || size.height == 0) return@collect
-            val held = ahead
-            val next = if (size != drawnFor || held.isEmpty() || now < held.first().at || now > held.last().at) {
-                withContext(Dispatchers.Default) { List(3) { lights(size, now + it * LightsStep, pureBlack, dim, lift) } }
-            } else if (held.last().at - now < LightsStep) {
-                held.dropWhile { it.at + LightsStep <= now } + withContext(Dispatchers.Default) { lights(size, held.last().at + LightsStep, pureBlack, dim, lift) }
+    Box(
+        modifier.drawWithCache {
+            // Leaning to cranberry rather than grey, so the red stays warm under the content.
+            val night = Color(0xFF0C0305)
+            val shade = if (pureBlack) {
+                Brush.verticalGradient(0f to night.copy(alpha = 0.40f), 0.16f to night.copy(alpha = 0.76f), 0.32f to Color.Black)
             } else {
-                return@collect
+                Brush.verticalGradient(
+                    0f to night.copy(alpha = 0.30f * dim),
+                    0.16f to night.copy(alpha = 0.68f * dim),
+                    0.72f to night.copy(alpha = 0.64f * dim),
+                    1f to night.copy(alpha = 0.30f * dim),
+                )
             }
-            drawnFor = size
-            ahead = next
-            held.forEach { if (it !in next) it.picture.close() }
+            val picture = painting
+            onDrawBehind {
+                drawRect(if (pureBlack) Color.Black else Fruitcake.Canvas)
+                if (picture != null) {
+                    // Filled from the foot up: a shorter window loses some of the icing, never the cake.
+                    val scale = maxOf(size.width / picture.width, size.height / picture.height)
+                    val shown = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt())
+                    val at = IntOffset(((size.width - shown.width) / 2f).roundToInt(), (size.height - shown.height).roundToInt())
+                    drawImage(picture, dstOffset = at, dstSize = shown)
+                    drawRect(shade)
+                }
+            }
+        },
+    ) {
+        if (still) return@Box
+        var ahead by remember { mutableStateOf(emptyList<Lights>()) }
+        var room by remember { mutableStateOf(IntSize.Zero) }
+        LaunchedEffect(pureBlack, dim) {
+            var drawnFor = IntSize.Zero
+            snapshotFlow { room to time.floatValue }.conflate().collect { (size, now) ->
+                if (size.width == 0 || size.height == 0) return@collect
+                val held = ahead
+                val next = if (size != drawnFor || held.isEmpty() || now < held.first().at || now > held.last().at) {
+                    withContext(Dispatchers.Default) { List(3) { lights(size, now + it * LightsStep, pureBlack, dim) } }
+                } else if (held.last().at - now < LightsStep) {
+                    held.dropWhile { it.at + LightsStep <= now } + withContext(Dispatchers.Default) { lights(size, held.last().at + LightsStep, pureBlack, dim) }
+                } else {
+                    return@collect
+                }
+                drawnFor = size
+                ahead = next
+                // Whatever is already drawn holds on to its own copy.
+                held.forEach { if (it !in next) it.picture.close() }
+            }
         }
-    }
-
-    val paint = remember { Paint() }
-    Box(modifier.onSizeChanged { room = it }) {
-        Canvas(Modifier.fillMaxSize()) {
+        val paint = remember { Paint() }
+        Canvas(Modifier.fillMaxSize().onSizeChanged { room = it }) {
             val t = time.floatValue
-            drawIntoCanvas { canvas ->
-                fun draw(image: Image, alpha: Float) {
-                    if (alpha <= 0f) return
-                    paint.setAlphaf(alpha)
-                    canvas.nativeCanvas.drawImageRect(
-                        image,
-                        Rect.makeWH(image.width.toFloat(), image.height.toFloat()),
-                        Rect.makeWH(size.width, size.height),
-                        SamplingMode.LINEAR,
-                        paint,
-                        false,
-                    )
-                }
-                if (pureBlack) drawRect(Color.Black) else wall?.let { draw(it, 1f) } ?: drawRect(Fruitcake.Canvas)
-                val from = ahead.lastOrNull { it.at <= t } ?: ahead.firstOrNull()
-                if (from != null) {
-                    val to = ahead.firstOrNull { it.at > t } ?: from
-                    val mix = if (to === from) 0f else ((t - from.at) / (to.at - from.at)).coerceIn(0f, 1f)
-                    draw(from.picture, 1f - mix)
-                    draw(to.picture, mix)
+            val from = ahead.lastOrNull { it.at <= t } ?: ahead.firstOrNull()
+            if (from != null) {
+                val to = ahead.firstOrNull { it.at > t } ?: from
+                val mix = if (to === from) 0f else ((t - from.at) / (to.at - from.at)).coerceIn(0f, 1f)
+                drawIntoCanvas { canvas ->
+                    fun draw(lights: Lights, share: Float) {
+                        if (share <= 0f) return
+                        paint.setAlphaf(share)
+                        val picture = lights.picture
+                        canvas.nativeCanvas.drawImageRect(
+                            picture,
+                            Rect.makeWH(picture.width.toFloat(), picture.height.toFloat()),
+                            Rect.makeWH(size.width, size.height),
+                            SamplingMode.LINEAR,
+                            paint,
+                            false,
+                        )
+                    }
+                    draw(from, 1f - mix)
+                    draw(to, mix)
                 }
             }
-            val reach = if (pureBlack) 0.24f else 0.9f
-            glints.forEach { glint ->
-                if (glint.y > reach) return@forEach
-                val catchLight = sin(t * glint.speed + glint.phase).coerceAtLeast(0f).pow(10)
-                if (catchLight < 0.02f) return@forEach
-                val center = Offset(glint.x * size.width, glint.y * size.height)
-                val alpha = catchLight * glint.alpha * (1f - 0.45f * dim) * (1f - glint.y / reach).coerceIn(0.25f, 1f)
-                drawCircle(glint.color.copy(alpha = alpha * 0.22f), 2.6f * density, center)
-                drawCircle(glint.color.copy(alpha = alpha), 0.75f * density, center)
+            flakes.forEach { flake ->
+                // 0 at the top, 1 at the foot; each flake fades in high and melts away as it falls.
+                val fall = (flake.start + t * flake.speed) % 1f
+                val y = -0.04f + fall * flake.reach
+                if (pureBlack && y > 0.30f) return@forEach
+                val x = flake.x + 0.015f * sin(t * flake.sway + flake.phase)
+                val glow = flake.alpha * sin(fall * PI.toFloat())
+                val center = Offset(x * size.width, y * size.height)
+                val radius = flake.size * density
+                drawCircle(flake.color.copy(alpha = glow * 0.20f), radius * 2.4f, center)
+                drawCircle(flake.color.copy(alpha = glow), radius, center)
             }
         }
     }
@@ -133,94 +155,68 @@ fun FruitcakeBackdrop(
 /** The lights at one moment of the drift. */
 private class Lights(val picture: Image, val at: Float)
 
-private val wallEffect by lazy { RuntimeEffect.makeForShader(Wall) }
 private val lightsEffect by lazy { RuntimeEffect.makeForShader(LightsShader) }
 
-private fun wall(room: IntSize, pureBlack: Boolean, dim: Float): Image =
-    render(wallEffect, room.width, room.height) {
-        uniform("size", room.width.toFloat(), room.height.toFloat())
-        uniform("headOnly", if (pureBlack) 1f else 0f)
-        uniform("dim", dim)
-    }
-
 /** Drawn at 1/[LightsScale] of [room] and stretched over it: lights out of focus hold no detail to lose. */
-private fun lights(room: IntSize, at: Float, pureBlack: Boolean, dim: Float, lift: Float): Lights {
+private fun lights(room: IntSize, at: Float, pureBlack: Boolean, dim: Float): Lights {
     val width = (room.width / LightsScale).coerceAtLeast(1)
     val height = (room.height / LightsScale).coerceAtLeast(1)
-    val picture = render(lightsEffect, width, height) {
+    val surface = Surface.makeRasterN32Premul(width, height)
+    val shader = RuntimeShaderBuilder(lightsEffect).apply {
         uniform("size", width.toFloat(), height.toFloat())
         uniform("time", at)
         uniform("headOnly", if (pureBlack) 1f else 0f)
         uniform("dim", dim)
-        uniform("lift", lift)
-    }
-    return Lights(picture, at)
-}
-
-private fun render(effect: RuntimeEffect, width: Int, height: Int, uniforms: RuntimeShaderBuilder.() -> Unit): Image {
-    val surface = Surface.makeRasterN32Premul(width, height)
-    val shader = RuntimeShaderBuilder(effect).apply(uniforms).makeShader()
+    }.makeShader()
     val paint = Paint().apply { this.shader = shader }
     surface.canvas.drawPaint(paint)
     val picture = surface.makeImageSnapshot()
     paint.close()
     shader.close()
     surface.close()
-    return picture
+    return Lights(picture, at)
 }
 
-private class Glint(random: Random) {
+private object FruitcakePicture {
+    @Volatile var loaded: ImageBitmap? = null
+        private set
+
+    fun load(): ImageBitmap = loaded ?: synchronized(this) {
+        loaded ?: javaClass.getResourceAsStream("/fruitcake_hall.webp")!!.use {
+            Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap()
+        }.also { loaded = it }
+    }
+}
+
+private class Flake(random: Random) {
     val x = random.nextFloat()
-    val y = random.nextFloat() * 0.9f
-    val speed = 0.35f + random.nextFloat() * 0.5f
+    val start = random.nextFloat()
+    /** How much of the window it falls through before it melts. */
+    val reach = 0.45f + random.nextFloat() * 0.6f
+    val size = 0.6f + random.nextFloat() * 0.9f
+    val speed = 0.010f + random.nextFloat() * 0.014f
+    val sway = 0.20f + random.nextFloat() * 0.35f
     val phase = random.nextFloat() * 2f * PI.toFloat()
-    val alpha = 0.35f + random.nextFloat() * 0.45f
-    val color = if (random.nextFloat() < 0.7f) Fruitcake.Flash else Fruitcake.Frost
+    val alpha = 0.25f + random.nextFloat() * 0.35f
+    val color = if (random.nextFloat() < 0.75f) Fruitcake.Flash else Fruitcake.Frost
 }
 
-private const val Glints = 22
+private const val Flakes = 26
 private const val LightsScale = 4
 
 /** Seconds of drift between one picture of the lights and the next. */
 private const val LightsStep = 0.16f
 
-/** Velvet and the room's own dark, with grain fine enough to read as film and to keep the gradients from banding. */
-private const val Wall = """
-uniform float2 size;
-uniform float headOnly;
-uniform float dim;
-
-float grain(float2 p) {
-    float a = fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
-    float b = fract(sin(dot(p, float2(39.3468, 11.135))) * 24634.6345);
-    return a + b - 1.0;
-}
-
-half4 main(float2 at) {
-    float2 uv = at / size;
-    float3 raised = float3(0.122, 0.047, 0.059);
-    float3 base = float3(0.078, 0.031, 0.039);
-    float3 foot = float3(0.040, 0.016, 0.020);
-    float3 col = mix(raised, base, smoothstep(0.0, 0.45, uv.y));
-    col = mix(col, foot, smoothstep(0.55, 1.0, uv.y));
-    float edge = smoothstep(0.30, 1.05, length((uv - float2(0.5, 0.40)) * float2(1.15, 0.85)));
-    col = mix(col, float3(0.070, 0.012, 0.022), edge * 0.75);
-    col *= 1.0 - 0.10 * dim;
-    col += grain(at) * (2.2 / 255.0);
-    return half4(half3(max(col, float3(0.0)) * (1.0 - headOnly)), 1.0);
-}
-"""
-
 /**
- * The flash, and the lights: each a disc whose edge sharpens with nearness, with the faint bright ring a
- * real lens leaves on out-of-focus highlights, and a slow breath of its own.
+ * Light only, laid over the painting: each fairy light a disc whose edge sharpens with nearness, with the
+ * faint bright ring a real lens leaves on out-of-focus highlights, and a slow breath of its own. They keep
+ * to the sides, where the painting hangs its lamps, so the knit in the middle stays clear.
  */
 private const val LightsShader = """
 uniform float2 size;
 uniform float time;
 uniform float headOnly;
 uniform float dim;
-uniform float lift;
 
 float hash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 
@@ -229,11 +225,7 @@ half4 main(float2 at) {
     float aspect = size.y / size.x;
     float2 p = float2(uv.x, uv.y * aspect);
     float t = time;
-
-    float2 flashAt = float2(0.66 + 0.04 * sin(t * 0.07), (0.10 + 0.02 * sin(t * 0.05 + 1.3)) * aspect);
-    float fd = length(p - flashAt);
-    float3 light = float3(0.969, 0.875, 0.761) * exp(-fd * fd * 9.0) * 0.17;
-    light += float3(0.839, 0.549, 0.271) * exp(-fd * fd * 2.2) * 0.075;
+    float3 light = float3(0.0);
 
     for (int i = 0; i < 18; i++) {
         float fi = float(i);
@@ -241,25 +233,25 @@ half4 main(float2 at) {
         float h2 = hash(fi * 2.71 + 3.3);
         float depth = hash(fi * 5.13 + 7.7);
         float tint = hash(fi * 9.10 + 1.9);
+        float side = h1 < 0.5 ? h1 * 0.5 : 1.0 - (1.0 - h1) * 0.5;
         float2 c = float2(
-            h1 + 0.035 * sin(t * (0.045 + 0.035 * tint) + fi),
-            (0.03 + h2 * 0.66) * aspect + 0.025 * cos(t * (0.04 + 0.03 * h1) + fi * 1.7)
+            side + 0.03 * sin(t * (0.045 + 0.035 * tint) + fi),
+            (0.06 + h2 * 0.82) * aspect + 0.025 * cos(t * (0.04 + 0.03 * h1) + fi * 1.7)
         );
-        float r = mix(0.035, 0.10, depth);
+        float r = mix(0.030, 0.085, depth);
         float d = length(p - c);
         float soft = mix(0.92, 0.22, depth);
         float disc = 1.0 - smoothstep(r * (1.0 - soft), r, d);
         float ring = smoothstep(r * 0.72, r * 0.95, d) * (1.0 - smoothstep(r * 0.95, r * 1.02, d)) * depth;
-        float breath = 0.72 + 0.28 * sin(t * (0.14 + 0.10 * tint) + fi * 2.1);
-        float3 hue = tint < 0.12 ? float3(0.294, 0.651, 0.439)
-            : tint < 0.40 ? float3(0.910, 0.329, 0.392)
+        float breath = 0.65 + 0.35 * sin(t * (0.14 + 0.10 * tint) + fi * 2.1);
+        float3 hue = tint < 0.14 ? float3(0.294, 0.651, 0.439)
+            : tint < 0.42 ? float3(0.910, 0.329, 0.392)
             : mix(float3(0.839, 0.549, 0.271), float3(0.969, 0.875, 0.761), h2);
-        float lower = 1.0 - 0.75 * smoothstep(0.50, 0.95, uv.y);
-        light += hue * (disc + ring * 0.55) * mix(0.065, 0.17, depth) * breath * lower;
+        light += hue * (disc + ring * 0.55) * mix(0.05, 0.14, depth) * breath;
     }
 
     float crown = 1.0 - smoothstep(0.02, 0.30, uv.y);
-    light *= mix((1.0 - 0.30 * dim) * lift, crown * 1.7, headOnly);
+    light *= mix(1.0 - 0.35 * dim, crown * 1.4, headOnly);
     float a = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
     return half4(half3(light), half(a));
 }
