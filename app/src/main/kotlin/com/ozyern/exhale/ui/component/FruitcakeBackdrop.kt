@@ -40,6 +40,7 @@ import com.ozyern.exhale.constants.ReduceDynamicBlurKey
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -167,7 +168,7 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
 
         /** The About card: one great star opening out from behind the mark in its middle. */
         val Card = KnitScene { w, h, density ->
-            DotGrid(w, h, density * (min(w, h) / density / 328f).coerceIn(0.5f, 1.4f)) { columns, rows ->
+            DotGrid(w, h, density * (min(w, h) / density / 328f).coerceIn(0.5f, 1.4f), veil = clearOf(w, h, KNIT_CARD_MIDDLE, KNIT_CARD_MARK * density)) { columns, rows ->
                 val x = columns / 2
                 val y = (rows * KNIT_CARD_MIDDLE).toInt()
                 buildList {
@@ -179,8 +180,13 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
         }
 
         /** The update page: the same star behind the mark, and smaller ones around the rest of a tall page. */
-        val Poster = KnitScene { w, h, density ->
-            DotGrid(w, h, density * (min(w, h) / density / 360f).coerceIn(0.6f, 1.3f), frost = true) { columns, rows ->
+        val Poster = poster(KNIT_POSTER_MARK)
+
+        /** The same page where it has no mark. */
+        val Unmarked = poster(0f)
+
+        private fun poster(mark: Float) = KnitScene { w, h, density ->
+            DotGrid(w, h, density * (min(w, h) / density / 360f).coerceIn(0.6f, 1.3f), frost = true, veil = clearOf(w, h, KNIT_POSTER_MIDDLE, mark * density)) { columns, rows ->
                 val x = columns / 2
                 val y = (rows * KNIT_POSTER_MIDDLE).toInt()
                 buildList {
@@ -195,13 +201,20 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
             }
         }
 
-        /** Bare velvet. */
+        /** No dots in the gaps of a mark [size] wide, itself a circle, nor hard against its edge. */
+        private fun clearOf(w: Float, h: Float, middle: Float, size: Float) = { x: Float, y: Float ->
+            if (size == 0f) 1f else ((hypot((x - 0.5f) * w, (y - middle) * h) / (size * 0.5f) - 1.02f) / 0.14f).coerceIn(0f, 1f)
+        }
     }
 }
 
 /** How far down each scene its mark sits. */
 internal const val KNIT_CARD_MIDDLE = 0.53f
 internal const val KNIT_POSTER_MIDDLE = 0.42f
+
+/** How wide it is there, in dp. */
+internal const val KNIT_CARD_MARK = 128f
+internal const val KNIT_POSTER_MARK = 148f
 
 /** The ground painted once for a size, for phones without runtime shaders. */
 private object KnitPicture {

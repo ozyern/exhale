@@ -167,11 +167,9 @@ class App : Application(), SingletonImageLoader.Factory {
         com.ozyern.exhale.phoneconnect.PhoneConnect.init(this)
         applicationScope.launch(Dispatchers.IO) {
             com.ozyern.exhale.utils.ThemeMigration.run(this@App)
-            com.ozyern.exhale.utils.AppIcon.reconcile(
-                this@App,
-                dataStore.data.first()[com.ozyern.exhale.constants.AppIconKey],
-            )
+            com.ozyern.exhale.utils.AppIcon.followTheme(this@App)
         }
+        com.ozyern.exhale.utils.AppIcon.applyWhenHidden(this, applicationScope)
         applicationScope.launch(Dispatchers.IO) { com.ozyern.exhale.ai.AiDefaults.keepLegacyProvider(this@App) }
 
         CrashHandler.install(this)

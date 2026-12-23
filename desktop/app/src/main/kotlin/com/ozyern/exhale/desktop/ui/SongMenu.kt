@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.innertube.YouTube
+import com.ozyern.exhale.innertube.models.Artist
 import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.utils.completed
 import kotlinx.coroutines.Dispatchers
@@ -62,13 +63,23 @@ import java.awt.datatransfer.StringSelection
 @Composable
 fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, onDismiss: () -> Unit) {
     val nav = LocalNavigator.current
-    val artist = song.artists.firstOrNull { it.id != null }
+    val artists = song.artists.withPages()
     var picking by remember(song.id) { mutableStateOf(false) }
-    LaunchedEffect(expanded) { if (!expanded) picking = false }
+    var choosing by remember(song.id) { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            picking = false
+            choosing = false
+        }
+    }
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
         var liked by remember(song.id, expanded) { mutableStateOf(DesktopPrefs.isFavorite(song.id)) }
         if (picking) {
             PlaylistPicker(song, onBack = { picking = false }, onDone = onDismiss)
+            return@OptionsMenu
+        }
+        if (choosing) {
+            ArtistChoice(artists, onBack = { choosing = false }, onDone = onDismiss)
             return@OptionsMenu
         }
         OptionsHeader(liked) {
@@ -115,10 +126,14 @@ fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, on
         if (nav != null) {
             OptionsGroup(
                 listOfNotNull(
-                    artist?.let {
+                    artists.firstOrNull()?.let {
                         OptionsItem(OptionsIcons.Artist, "View artist") {
-                            nav.openArtist(it.id!!, it.name, null)
-                            onDismiss()
+                            if (artists.size > 1) {
+                                choosing = true
+                            } else {
+                                nav.openArtist(it.id!!, it.name, null)
+                                onDismiss()
+                            }
                         }
                     },
                     album?.let {
@@ -181,6 +196,23 @@ private fun copyToClipboard(text: String) {
     runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
 }
 
+/** The artists who have a page of their own, each once. */
+internal fun List<Artist>.withPages(): List<Artist> = filter { it.id != null }.distinctBy { it.id }
+
+/** Which of a song's artists to open, in place of the menu that asked. */
+@Composable
+internal fun ArtistChoice(artists: List<Artist>, onBack: () -> Unit, onDone: () -> Unit) {
+    val nav = LocalNavigator.current
+    OptionsGroup(
+        listOf(OptionsItem(NavIcons.Back, "Back", onClick = onBack)) + artists.map { artist ->
+            OptionsItem(OptionsIcons.Artist, artist.name) {
+                nav?.openArtist?.invoke(artist.id!!, artist.name, null)
+                onDone()
+            }
+        },
+    )
+}
+
 /** Keep these songs on this PC, or let them go again. */
 @Composable
 internal fun DownloadRow(songs: List<SongItem>, onDismiss: () -> Unit) {
@@ -209,7 +241,7 @@ internal fun DownloadRow(songs: List<SongItem>, onDismiss: () -> Unit) {
 fun CollectionActionsMenu(
     songs: List<SongItem>,
     pin: Pin?,
-    artist: com.ozyern.exhale.innertube.models.Artist?,
+    artists: List<Artist>,
     link: String?,
     player: DesktopPlayer,
     expanded: Boolean,
@@ -217,7 +249,14 @@ fun CollectionActionsMenu(
 ) {
     val nav = LocalNavigator.current
     val canPlay = songs.isNotEmpty()
+    val pages = artists.withPages()
+    var choosing by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) { if (!expanded) choosing = false }
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
+        if (choosing) {
+            ArtistChoice(pages, onBack = { choosing = false }, onDone = onDismiss)
+            return@OptionsMenu
+        }
         OptionsQuickActions(
             listOf(
                 OptionsAction(OptionsIcons.PlayNext, "Play next", enabled = canPlay) {
@@ -254,13 +293,17 @@ fun CollectionActionsMenu(
             ),
         )
         if (canPlay) DownloadRow(songs, onDismiss)
-        val artistId = artist?.id
-        if (nav != null && artist != null && artistId != null) {
+        val artist = pages.firstOrNull()
+        if (nav != null && artist != null) {
             OptionsGroup(
                 listOf(
                     OptionsItem(OptionsIcons.Artist, "View artist") {
-                        nav.openArtist(artistId, artist.name, null)
-                        onDismiss()
+                        if (pages.size > 1) {
+                            choosing = true
+                        } else {
+                            nav.openArtist(artist.id!!, artist.name, null)
+                            onDismiss()
+                        }
                     },
                 ),
             )

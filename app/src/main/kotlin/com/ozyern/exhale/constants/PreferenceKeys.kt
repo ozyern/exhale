@@ -29,6 +29,9 @@ val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
 val DonationPromptLastShownKey = longPreferencesKey("donationPromptLastShown")
 val DonationPromptDismissedKey = booleanPreferencesKey("donationPromptDismissed")
 val AppIconKey = stringPreferencesKey("appIcon")
+/** The whole-app theme the icon was last matched to, and the icon to go back to when that theme goes. */
+val AppIconThemeKey = stringPreferencesKey("appIconTheme")
+val AppIconBeforeThemeKey = stringPreferencesKey("appIconBeforeTheme")
 
 /**
  * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
@@ -920,6 +923,10 @@ val ImmersiveEmeraldKey = booleanPreferencesKey("immersiveEmerald")
 val ImmersiveClockKey = booleanPreferencesKey("immersiveClock")
 val ImmersiveWordIconsKey = booleanPreferencesKey("immersiveWordIcons")
 val ImmersiveCalmKey = booleanPreferencesKey("immersiveCalm")
+val ImmersiveStyleKey = stringPreferencesKey("immersiveStyle")
+val ImmersiveIntensityKey = floatPreferencesKey("immersiveIntensity")
+val ImmersiveGlowKey = floatPreferencesKey("immersiveGlow")
+val ImmersiveMotionKey = floatPreferencesKey("immersiveMotion")
 
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")

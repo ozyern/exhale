@@ -679,7 +679,7 @@ private fun PageToolbar(
             CollectionActionsMenu(
                 songs = songs,
                 pin = header.pin,
-                artist = header.artists.firstOrNull { it.id != null },
+                artists = header.artists,
                 link = header.link,
                 player = player,
                 expanded = menu,

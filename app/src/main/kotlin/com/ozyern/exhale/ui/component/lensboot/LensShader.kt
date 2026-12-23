@@ -59,6 +59,9 @@ uniform float dots;
 uniform float knit;
 uniform float front;
 uniform float3 lamp;
+uniform float4 glow;
+uniform float melt;
+uniform float sheen;
 
 uniform float3 balance;
 uniform float vignette;
@@ -157,23 +160,52 @@ float floorInk(float2 q) {
     return mix(ty, markAt(q), clamp((resolve * 1.3 - order) / 0.3, 0.0, 1.0));
 }
 
+// The velvet a theme's dots lie on, lit from behind the mark and dark again well before the edges.
+float3 velvetAt(float2 q) {
+    float d = length(q - domeCenter) / glow.w;
+    return floorCol + glow.rgb * exp(-3.2 * d * d) * (1.0 - smoothstep(0.7, 1.0, d));
+}
+
 // A theme's floor: every cell a round dot in its own colour, larger the brighter it is. The light
-// that runs out from the lens catches each one in champagne as it passes.
+// that runs out from the lens catches each one in champagne as it passes, and a second one behind
+// it melts the mark's dots together into the mark itself.
 float3 dotAt(float2 q) {
+    float3 ground = velvetAt(q);
     float2 g = (q - typeOrigin) / typeCell;
     float2 c = floor(g);
-    if (c.x < 0.0 || c.y < 0.0 || c.x >= typeDims.x || c.y >= typeDims.y) { return floorCol; }
-    float3 dye = float3(typeMap.eval(c + 0.5).rgb);
+    if (c.x < 0.0 || c.y < 0.0 || c.x >= typeDims.x || c.y >= typeDims.y) { return ground; }
+    float2 middle = (c + 0.5) * typeCell + typeOrigin;
+    float far = length(middle - domeCenter);
+    float melted = smoothstep(0.0, 0.10, melt - far - 0.12 * noise2(c + 9.0));
+    // The mark's own dots are the see-through ones.
+    float4 cell = float4(typeMap.eval(c + 0.5));
+    float3 dye = cell.rgb / max(cell.a, 0.01);
     float strong = max(dye.r, max(dye.g, dye.b));
-    if (strong <= 0.0) { return floorCol; }
-    float behind = front - length((c + 0.5) * typeCell + typeOrigin - domeCenter);
-    float passed = smoothstep(0.0, 0.06, behind);
-    float wave = passed * (1.0 - smoothstep(0.03, 0.30, behind));
-    float lit = max(passed, dome.x > 0.0 ? litAt(q) : 0.0);
-    float r = 0.21 + 0.24 * strong + 0.06 * wave;
-    float disc = 1.0 - smoothstep(r - 0.07, r + 0.07, length(fract(g) - 0.5));
-    float3 light = pow(dye, float3(2.2)) + float3(0.92, 0.62, 0.30) * strong * wave * 0.55;
-    return floorCol + light * lit * disc;
+    float3 seen = ground;
+    if (strong > 0.0) {
+        float behind = front - far;
+        float passed = smoothstep(0.0, 0.06, behind);
+        float wave = passed * (1.0 - smoothstep(0.03, 0.34, behind));
+        float lit = max(passed, dome.x > 0.0 ? litAt(q) : 0.0);
+        float swell = melted * (1.0 - step(0.9, cell.a));
+        float r = 0.21 + 0.24 * strong + 0.07 * wave + 0.30 * swell;
+        float disc = 1.0 - smoothstep(r - 0.07, r + 0.07, length(fract(g) - 0.5));
+        float3 light = pow(dye, float3(2.2)) + float3(0.92, 0.62, 0.30) * strong * wave * 0.85;
+        seen += light * lit * disc * (1.0 - swell);
+    }
+    if (melted > 0.0) {
+        float2 uv = (q - markRect.xy) / markRect.zw;
+        if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+            float4 ink = float4(markTex.eval(float2(uv.x, 1.0 - uv.y) * markSize));
+            if (ink.a > 0.0) {
+                float3 glossy = pow(ink.rgb / ink.a, float3(2.2)) * 1.06;
+                float line = (uv.x - uv.y * 0.45 - sheen) / 0.07;
+                glossy += float3(1.0, 0.86, 0.66) * 0.26 * exp(-line * line);
+                seen = mix(seen, glossy, ink.a * melted * litAt(q));
+            }
+        }
+    }
+    return seen;
 }
 
 float3 floorAt(float2 q) {

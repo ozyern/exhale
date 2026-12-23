@@ -57,9 +57,11 @@ import com.ozyern.exhale.desktop.ui.ThemeSeed
 import com.ozyern.exhale.desktop.ui.account.SignInBrowser
 import com.ozyern.exhale.desktop.ui.floating.ExhaleTray
 import com.ozyern.exhale.desktop.ui.floating.MiniPlayer
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.ui.floating.MiniPlayerWindow
 import com.ozyern.exhale.desktop.ui.floating.TaskbarControls
 import com.ozyern.exhale.desktop.ui.shell.ExhaleTitleBar
+import com.ozyern.exhale.desktop.ui.signature
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import com.ozyern.exhale.desktop.ui.shell.ResizeHandles
 import com.ozyern.exhale.desktop.ui.shell.TitleBarHeight
@@ -78,6 +80,12 @@ import java.awt.GraphicsEnvironment
 /** Title bar + taskbar icon. The installer's icon is icons/exhale.ico, set in build.gradle.kts. */
 internal val appIcon: BitmapPainter by lazy {
     val bytes = object {}.javaClass.getResourceAsStream("/exhale.png")!!.use { it.readAllBytes() }
+    BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}
+
+/** The window's and taskbar's icon while Fruitcake is worn. */
+private val fruitcakeIcon: BitmapPainter by lazy {
+    val bytes = object {}.javaClass.getResourceAsStream("/exhale_fruitcake.png")!!.use { it.readAllBytes() }
     BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
@@ -239,7 +247,7 @@ fun main(args: Array<String>) {
             visible = windowVisible,
             onCloseRequest = closeWindow,
             title = "Exhale",
-            icon = appIcon,
+            icon = if (settings.signature === FruitcakeSignature) fruitcakeIcon else appIcon,
             state = windowState,
             focusable = com.ozyern.exhale.desktop.ui.Bench.aside == null,
             // Windows' title bar is replaced by Exhale's own; see WindowChrome.

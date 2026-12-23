@@ -451,9 +451,8 @@ internal fun EspressoPlayerScreen(
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                 )
-                // The artist opens their page, and the player steps down for it. With several, the
-                // first that has a page.
-                val artistPage = mediaMetadata.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
+                // The artist opens their page, and the player steps down for it. With several, it asks which.
+                val openArtist = rememberArtistOpener(navController, playerSheetState::collapseSoft)
                 Text(
                     text = mediaMetadata.artists.joinToString { it.name }.uppercase(Locale.getDefault()),
                     style = TextStyle(fontFamily = RecordCaps, fontSize = 12.sp, letterSpacing = 3.sp),
@@ -462,12 +461,7 @@ internal fun EspressoPlayerScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(enabled = artistPage != null) {
-                            artistPage?.let {
-                                navController.navigate("artist/$it")
-                                playerSheetState.collapseSoft()
-                            }
-                        }
+                        .clickable(enabled = mediaMetadata.artists.any { !it.id.isNullOrBlank() }) { openArtist(mediaMetadata.artists) }
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
                 // What is decoding now, read as the Studio player's badge reads it: the live

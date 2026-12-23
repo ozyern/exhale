@@ -54,9 +54,18 @@ class DotMatrixTest {
             val grid = scene.grid(w, h, density)
             val column = (grid.columns - 1) / 2
             val row = ((grid.rows - 1) * middle).toInt()
-            assertTrue(grid.cells[row * grid.columns + column] != 0)
+            for (side in listOf(-17, 17)) assertTrue(grid.cells[row * grid.columns + column + side] != 0)
             assertEquals(w / 2f, grid.centreX(column), grid.pitch.toFloat())
             assertEquals(h * middle, grid.centreY(row), grid.pitch * 1.5f)
+        }
+    }
+
+    @Test
+    fun `no dot shows through the mark on the card and the poster`() {
+        for ((w, h, density) in Screens) for ((scene, middle, size) in listOf(Triple(KnitScene.Card, KNIT_CARD_MIDDLE, KNIT_CARD_MARK), Triple(KnitScene.Poster, KNIT_POSTER_MIDDLE, KNIT_POSTER_MARK))) {
+            scene.grid(w, h, density).each { x, y, _ ->
+                assertTrue(kotlin.math.hypot(x - w / 2f, y - h * middle) >= size * density / 2f)
+            }
         }
     }
 

@@ -40,7 +40,7 @@ class SettingsRenderTest {
         val shots = listOf("default" to "appearance", "doomsday" to "appearance", "oled" to "appearance") +
             listOf("account", "audio", "lyrics", "sources", "connect", "performance", "shortcuts", "about", "updates", "devices", "home_sections").map { "default" to it } +
             listOf("oled" to "performance", "doomsday" to "audio", "doomsday" to "updates", "default" to "search:crossfade") +
-            listOf("fruitcake" to "appearance", "fruitcake-oled" to "appearance", "fruitcake" to "audio", "fruitcake" to "updates")
+            listOf("fruitcake" to "appearance", "fruitcake-oled" to "appearance", "fruitcake" to "audio", "fruitcake" to "updates", "fruitcake" to "about", "fruitcake-oled" to "about")
         for ((look, page) in shots) {
             AppSettings.update(looks.getValue(look))
             val settings = AppSettings.current

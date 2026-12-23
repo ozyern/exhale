@@ -75,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -433,9 +434,7 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
     val history by DesktopPrefs.searchHistory.collectAsState()
     val focus = remember { FocusRequester() }
     var fieldFocused by remember { mutableStateOf(false) }
-    // The field takes the keyboard on arrival, so you can type straight away; recent searches drop
-    // only once you click into it, rather than covering the categories every time Search opens.
-    var clickedIn by remember { mutableStateOf(false) }
+    // The field takes the keyboard on arrival, so you can type straight away.
     LaunchedEffect(showField) { if (showField) runCatching { focus.requestFocus() } }
     val start = insets.start + 20.dp
     val library = model.where == SearchScope.Library
@@ -492,20 +491,7 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
         ToolbarGround(rows, { (scrolled.value / with(density) { 28.dp.toPx() }).coerceIn(0f, 1f) }, Modifier.matchParentSize())
         Column(Modifier.fillMaxWidth().padding(start = start, end = 36.dp, top = 6.dp, bottom = 12.dp)) {
         if (showField) {
-            Box(
-                Modifier.onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { clickedIn = true },
-            ) {
-                SearchToolbar(model, focus, onFocus = { fieldFocused = it; if (!it) clickedIn = false })
-                // Clicking into the empty field pours your recent searches out of it.
-                Box(Modifier.align(Alignment.CenterStart).size(FieldWidth, ToolbarHeight)) {
-                    OptionsMenu(
-                        expanded = fieldFocused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
-                        onDismiss = { clickedIn = false },
-                        width = FieldWidth,
-                        below = true,
-                    ) { RecentSearches(history, onPick = { clickedIn = false; model.search(it) }) }
-                }
-            }
+            SearchHead(model, history, focus, onFocus = { fieldFocused = it })
         }
         if (mode == SearchMode.Results) {
             Spacer(Modifier.height(12.dp))
@@ -523,6 +509,44 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
         }
         }
         }
+        }
+    }
+}
+
+/**
+ * The toolbar, and your recent searches poured out of its field while it is empty: only once you click into it,
+ * rather than covering the categories every time Search opens.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun SearchHead(model: SearchModel, history: List<String>, focus: FocusRequester, onFocus: (Boolean) -> Unit, onPick: (String) -> Unit = model::search) {
+    var focused by remember { mutableStateOf(false) }
+    var clickedIn by remember { mutableStateOf(false) }
+    Box(Modifier.onPointerEvent(PointerEventType.Press) { clickedIn = true }) {
+        SearchToolbar(
+            model,
+            focus,
+            onFocus = {
+                focused = it
+                if (!it) clickedIn = false
+                onFocus(it)
+            },
+        )
+        Box(Modifier.align(Alignment.CenterStart).size(FieldWidth, ToolbarHeight)) {
+            OptionsMenu(
+                expanded = focused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
+                onDismiss = { clickedIn = false },
+                width = FieldWidth,
+                below = true,
+            ) {
+                RecentSearches(
+                    history,
+                    onPick = {
+                        clickedIn = false
+                        onPick(it)
+                    },
+                )
+            }
         }
     }
 }
@@ -609,6 +633,12 @@ private fun ScopeButtons(selected: SearchScope, onSelect: (SearchScope) -> Unit,
     }
 }
 
+/**
+ * Leaves the keyboard with the field when this is pressed. A row that took it closed the panel it is on, which
+ * was gone before the button came up again.
+ */
+internal fun Modifier.keepsTyping(): Modifier = focusProperties { canFocus = false }
+
 /** Recent searches, newest first, each with its own way out, and Clear at the foot. */
 @Composable
 private fun RecentSearches(history: List<String>, onPick: (String) -> Unit) {
@@ -628,6 +658,7 @@ private fun RecentSearches(history: List<String>, onPick: (String) -> Unit) {
             modifier = Modifier
                 .padding(top = 2.dp)
                 .clip(RoundedCornerShape(8.dp))
+                .keepsTyping()
                 .clickable { DesktopPrefs.clearSearchHistory() }
                 .padding(horizontal = 10.dp, vertical = 7.dp),
         )
@@ -896,6 +927,7 @@ private fun RecentRow(text: String, onClick: () -> Unit, onRemove: () -> Unit) {
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (hovered) 0.06f else 0f))
             .hoverable(interaction)
+            .keepsTyping()
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -904,7 +936,7 @@ private fun RecentRow(text: String, onClick: () -> Unit, onRemove: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (hovered) {
-            Box(Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clip(CircleShape).keepsTyping().clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
                 Text("✕", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -892,6 +892,7 @@ private fun PlayerV2Content(
         val wideLyrics = isWidePlayerLayout && playerState == PlayerInternalState.LYRICS
         // Title, artist, actions, then the credits block as a whole (it travels on the phone's page change)
         // and the DJ readout under it (it fades).
+        val openArtist = rememberArtistOpener(navController, state::collapseSoft)
         val trackMetaRow: @Composable RowScope.(Modifier, Modifier, Modifier, Modifier, Modifier) -> Unit =
             { titleModifier, artistModifier, actionsModifier, creditsModifier, readoutModifier ->
         Column(modifier = Modifier.weight(1f)) {
@@ -931,10 +932,7 @@ private fun PlayerV2Content(
                         color = Color.White.copy(alpha = 0.55f),
                         enabled = !state.isCollapsed,
                         startDelayMillis = if (titleOverflowing) com.ozyern.exhale.ui.player.controls.MARQUEE_ARTIST_STAGGER_MS else 0L,
-                        modifier = artistModifier.clickable {
-                            state.collapseSoft()
-                            mediaMetadata?.artists?.firstOrNull()?.id?.let { navController.navigate("artist/$it") }
-                        },
+                        modifier = artistModifier.clickable { openArtist(mediaMetadata?.artists.orEmpty()) },
                     )
                 }
             }

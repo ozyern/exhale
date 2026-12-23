@@ -131,6 +131,7 @@ import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.AmbientGlow
 import com.ozyern.exhale.desktop.ui.AppShortcuts
+import com.ozyern.exhale.desktop.ui.ArtistChoice
 import com.ozyern.exhale.desktop.ui.BenchAction
 import com.ozyern.exhale.desktop.ui.Command
 import com.ozyern.exhale.desktop.ui.CoverInk
@@ -163,6 +164,7 @@ import com.ozyern.exhale.desktop.ui.reorderHandle
 import com.ozyern.exhale.desktop.ui.reorderable
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
+import com.ozyern.exhale.desktop.ui.withPages
 import com.ozyern.exhale.innertube.models.SongItem
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -1261,12 +1263,22 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
     val shareLink = com.ozyern.exhale.desktop.data.ShareLinks.song(song.id)
 
     val nav = LocalNavigator.current
-    val linkedArtist = song.artists.firstOrNull { it.id != null }
+    val artists = song.artists.withPages()
+    var choosing by remember(song.id) { mutableStateOf(false) }
 
     var open by remember { mutableStateOf<String?>(null) }
     val toggle: (String) -> Unit = { key -> open = if (open == key) null else key }
-    LaunchedEffect(expanded) { if (!expanded) open = null }
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            open = null
+            choosing = false
+        }
+    }
     OptionsMenu(expanded = expanded, onDismiss = onDismiss, width = 264.dp) {
+        if (choosing) {
+            ArtistChoice(artists, onBack = { choosing = false }, onDone = onDismiss)
+            return@OptionsMenu
+        }
         val favorite = remember(song.id) { DesktopPrefs.isFavorite(song.id) }
         OptionsHeader(favorite) {
             DesktopPrefs.toggleFavorite(song)
@@ -1293,17 +1305,21 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
             onDismiss()
         }
         com.ozyern.exhale.desktop.ui.DownloadRow(listOf(song), onDismiss)
-        if (nav != null && (linkedArtist != null || song.album != null)) {
+        if (nav != null && (artists.isNotEmpty() || song.album != null)) {
             song.album?.let { album ->
                 OptionsMenuRow("Go to album", NavIcons.Library) {
                     nav.openAlbum(album.id, album.name, song.thumbnail)
                     onDismiss()
                 }
             }
-            linkedArtist?.let { artist ->
+            artists.firstOrNull()?.let { artist ->
                 OptionsMenuRow("Go to artist", NavIcons.Artists) {
-                    nav.openArtist(artist.id!!, artist.name, null)
-                    onDismiss()
+                    if (artists.size > 1) {
+                        choosing = true
+                    } else {
+                        nav.openArtist(artist.id!!, artist.name, null)
+                        onDismiss()
+                    }
                 }
             }
         }

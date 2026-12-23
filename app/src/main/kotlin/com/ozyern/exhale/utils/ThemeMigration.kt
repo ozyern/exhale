@@ -19,18 +19,16 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Moves anyone on the retired winter look to [Doomsday], which took its place: its colours are
- * cleared, since the theme brings its own, and its launcher icon becomes the Doomsday one.
+ * cleared, since the theme brings its own. The icon follows the theme; see [AppIcon.matchTheme].
  */
 object ThemeMigration {
-    private const val RetiredIcon = "fruitcake"
     private val RetiredPage = 0xFF10241A.toInt()
     private val RetiredBackdrop = booleanPreferencesKey("homeFestiveBackdrop")
 
     suspend fun run(context: Context) {
         val saved = context.dataStore.data.first()
         val wornLook = saved[AppBackgroundColorKey] == RetiredPage
-        val wornIcon = saved[AppIconKey] == RetiredIcon
-        if (!wornLook && !wornIcon && RetiredBackdrop !in saved) return
+        if (!wornLook && RetiredBackdrop !in saved) return
         context.dataStore.edit { prefs ->
             if (wornLook) {
                 prefs[AppThemeKey] = Doomsday.Id
@@ -38,8 +36,9 @@ object ThemeMigration {
                 prefs.remove(AppTextColorKey)
                 prefs.remove(SelectedThemeColorKey)
                 prefs.remove(DynamicThemeKey)
+                // Its icon went with it; the name now belongs to the Fruitcake theme's.
+                if (prefs[AppIconKey] == "fruitcake") prefs.remove(AppIconKey)
             }
-            if (wornIcon) prefs[AppIconKey] = AppIcon.DOOMSDAY.id
             prefs.remove(RetiredBackdrop)
         }
     }

@@ -71,11 +71,6 @@ internal object Artwork {
         val stream = javaClass.getResourceAsStream("/artwork/$name.webp") ?: javaClass.getResourceAsStream("/artwork/$name.png")
         stream!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap() }
     }
-
-    /** Exhale's mark as its icon has it, with nothing behind it. */
-    fun mark(): ImageBitmap = cache.getOrPut("/mark") {
-        javaClass.getResourceAsStream("/exhale.png")!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap() }
-    }
 }
 
 /** A settings page's icon: the Android app's for the same place. */

@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -41,7 +42,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** A cover as the stage uses it: itself, and the light that is left of it with mirrors to either side. */
-internal class StageCover(val sharp: Bitmap, val soft: Bitmap, val luma: Float) {
+internal class StageCover(val sharp: Bitmap, val soft: Bitmap, val luma: Float, val colors: List<Color>) {
     val shader = BitmapShader(sharp, Shader.TileMode.MIRROR, Shader.TileMode.CLAMP)
 
     companion object {
@@ -84,7 +85,27 @@ internal class StageCover(val sharp: Bitmap, val soft: Bitmap, val luma: Float) 
                 val c = pixels[y * soft.width + x]
                 light += ((c shr 16 and 0xFF) * 0.299f + (c shr 8 and 0xFF) * 0.587f + (c and 0xFF) * 0.114f) / 255f
             }
-            return StageCover(sharp, soft, light / (Small * Small))
+            return StageCover(sharp, soft, light / (Small * Small), boldColors(step))
+        }
+
+        /** Up to three of the cover's strongest colours: its pixels gathered by hue, the vivid ones counting for most. */
+        private fun boldColors(cover: Bitmap): List<Color> {
+            val side = 24
+            val pixels = IntArray(side * side)
+            Bitmap.createScaledBitmap(cover, side, side, true).getPixels(pixels, 0, side, 0, 0, side, side)
+            val hues = Array(12) { FloatArray(4) }
+            val hsv = FloatArray(3)
+            for (c in pixels) {
+                android.graphics.Color.colorToHSV(c, hsv)
+                if (hsv[1] < 0.18f || hsv[2] < 0.18f) continue
+                val weight = hsv[1] * hsv[2]
+                val hue = hues[(hsv[0] / 30f).toInt().coerceIn(0, 11)]
+                hue[0] += weight
+                hue[1] += (c shr 16 and 0xFF) * weight
+                hue[2] += (c shr 8 and 0xFF) * weight
+                hue[3] += (c and 0xFF) * weight
+            }
+            return hues.filter { it[0] > 0f }.sortedByDescending { it[0] }.take(3).map { Color(it[1] / it[0] / 255f, it[2] / it[0] / 255f, it[3] / it[0] / 255f) }
         }
 
         /** One box blur each way; three of them make a soft, round one. */

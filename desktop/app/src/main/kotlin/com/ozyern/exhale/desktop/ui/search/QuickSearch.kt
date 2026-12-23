@@ -217,6 +217,7 @@ private fun HitRow(hit: Hit, aimed: Boolean, onAim: () -> Unit, onClick: () -> U
             .background(if (aimed) OptionsMenuStyle.Highlight else Color.Transparent)
             // A list moving under a still pointer isn't the pointer choosing a row.
             .onPointerEvent(PointerEventType.Move) { onAim() }
+            .keepsTyping()
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .height(if (hit is Hit.Music) 52.dp else 40.dp)
             .padding(horizontal = 12.dp),

@@ -7,6 +7,7 @@ package com.ozyern.exhale.desktop.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +68,14 @@ fun ItemActionsMenu(item: YTItem, player: DesktopPlayer, expanded: Boolean, onDi
     if (item is SongItem) return SongActionsMenu(item, player, expanded, onDismiss)
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
+    val artists = (item as? AlbumItem)?.artists.orEmpty().withPages()
+    var choosing by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(expanded) { if (!expanded) choosing = false }
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
+        if (choosing) {
+            ArtistChoice(artists, onBack = { choosing = false }, onDone = onDismiss)
+            return@OptionsMenu
+        }
         fun withSongs(act: (List<SongItem>) -> Unit) {
             scope.withSongsOf(item, act)
             onDismiss()
@@ -98,8 +106,15 @@ fun ItemActionsMenu(item: YTItem, player: DesktopPlayer, expanded: Boolean, onDi
             is ArtistItem -> OptionsMenuRow("View artist", OptionsIcons.Artist) { nav?.openArtist(item.id, item.title, item.thumbnail); onDismiss() }
             is AlbumItem -> {
                 OptionsMenuRow("View album", OptionsIcons.Album) { nav?.openAlbum(item.id, item.title, item.thumbnail); onDismiss() }
-                item.artists?.firstOrNull { it.id != null }?.let { artist ->
-                    OptionsMenuRow("View artist", OptionsIcons.Artist) { nav?.openArtist(artist.id!!, artist.name, null); onDismiss() }
+                artists.firstOrNull()?.let { artist ->
+                    OptionsMenuRow("View artist", OptionsIcons.Artist) {
+                        if (artists.size > 1) {
+                            choosing = true
+                        } else {
+                            nav?.openArtist(artist.id!!, artist.name, null)
+                            onDismiss()
+                        }
+                    }
                 }
             }
             else -> Unit

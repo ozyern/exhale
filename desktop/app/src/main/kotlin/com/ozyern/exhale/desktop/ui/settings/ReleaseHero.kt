@@ -15,7 +15,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -77,6 +76,7 @@ import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.desktop.ui.pressScale
 import com.ozyern.exhale.desktop.ui.signature
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -174,6 +174,9 @@ internal fun ReleaseHero(
     }
 }
 
+/** Fruitcake's mark, of a [Mark] this wide. */
+private const val BareMark = 0.92f
+
 /** Fruitcake's card: dark cranberry glass, a knitted star opening out from behind the mark. */
 @Composable
 private fun CranberryCard(pureBlack: Boolean) = Spacer(
@@ -201,6 +204,11 @@ private fun CranberryCard(pureBlack: Boolean) = Spacer(
                 DotField.Flake(Motif.Star, across + 27, 2 * down - 4, 0.24f),
                 DotField.Flake(Motif.Frost, across + 62, 2 * down, 0.13f),
             ),
+            // The mark is a circle: no dots in its gaps, nor hard against its edge.
+            veil = { x, y ->
+                val mark = (if (tall) 148 else 112) * BareMark * density / 2f
+                ((hypot(size.width * (1f - x) - middle, size.height * (y - 0.5f)) / mark - 1.02f) / 0.14f).coerceIn(0f, 1f)
+            },
         )
         // Painted once: the card is still, and there are hundreds of them.
         val picture = Surface.makeRasterN32Premul(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)).use {
@@ -216,28 +224,17 @@ private fun CranberryCard(pureBlack: Boolean) = Spacer(
     },
 )
 
-/** The mark on its own in a ring of frosted glass, for a theme whose picture of it brings a ground along. */
-@Composable
-private fun GlassMark(size: Int) {
-    val mark = remember { Artwork.mark() }
-    Box(
-        Modifier
-            .size(size.dp)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))))
-            .border(1.dp, Brush.linearGradient(0f to Fruitcake.Champagne.copy(alpha = 0.75f), 0.5f to Fruitcake.Champagne.copy(alpha = 0.12f), 1f to Fruitcake.Cranberry.copy(alpha = 0.55f)), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(mark, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size((size * 0.62f).dp))
-    }
-}
-
 @Composable
 private fun Mark(signature: Signature?, ring: HeroRing, size: Int, modifier: Modifier) {
     val accent = signature?.accent ?: Color(0xFFFFB340)
     Box(modifier.size((size + 34).dp), contentAlignment = Alignment.Center) {
-        if (ring != HeroRing.None) Ring(ring, accent)
-        if (signature === FruitcakeSignature) return@Box GlassMark(size)
+        // Fruitcake's mark has nothing behind it but its star, unless there is progress to show.
+        val bare = signature === FruitcakeSignature
+        if (ring != HeroRing.None && !(bare && ring == HeroRing.Whole)) Ring(ring, accent)
+        if (bare) {
+            Image(Artwork.of("fruitcake_mark"), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size((size * BareMark).dp))
+            return@Box
+        }
         Image(
             Artwork.of(
                 if (signature === DoomsdaySignature) "welcome_icon_doomsday" else "theme_icon_dark",

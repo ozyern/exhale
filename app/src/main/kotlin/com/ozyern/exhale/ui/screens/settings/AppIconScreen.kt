@@ -43,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +71,6 @@ fun AppIconScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val context = LocalContext.current
     val (selectedId, onSelectedIdChange) = rememberPreference(
         AppIconKey,
         defaultValue = AppIcon.DEFAULT.id,
@@ -87,7 +85,6 @@ fun AppIconScreen(
             text = { Text(stringResource(R.string.app_icon_change_warning)) },
             confirmButton = {
                 TextButton(onClick = {
-                    AppIcon.apply(context, icon)
                     onSelectedIdChange(icon.id)
                     pending = null
                 }) { Text(stringResource(android.R.string.ok)) }

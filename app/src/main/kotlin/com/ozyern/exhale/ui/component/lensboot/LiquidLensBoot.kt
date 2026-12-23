@@ -66,8 +66,8 @@ import kotlin.math.roundToInt
 fun LiquidLensBoot(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
-    speed: Float = 1.2f,
     knit: KnitLook? = null,
+    speed: Float = if (knit == null) 1.2f else 1.05f,
     onExit: () -> Unit = {},
 ) {
     val finish by rememberUpdatedState(onFinished)
@@ -199,11 +199,15 @@ private class BootKit(context: Context, private val knit: KnitLook?) {
         shader.setFloatUniform("ink", 0.93f, 0.947f, 1f)
         if (knit == null) shader.setFloatUniform("floorCol", 0.0012f, 0.0014f, 0.002f) else knit.linearGround.let { shader.setFloatUniform("floorCol", it[0], it[1], it[2]) }
         shader.setFloatUniform("knit", if (knit == null) 0f else 1f)
-        shader.setFloatUniform("front", LensFilm.lightFront(local))
+        shader.setFloatUniform("front", LensFilm.Knitted.front(local))
+        shader.setFloatUniform("melt", LensFilm.Knitted.melt(local))
+        shader.setFloatUniform("sheen", LensFilm.Knitted.sheen(local))
+        val warmth = LensFilm.Knitted.warmth(local)
+        shader.setFloatUniform("glow", 0.100f * warmth, 0.0032f * warmth, 0.0080f * warmth, 1.45f)
         if (knit == null) shader.setFloatUniform("lamp", 0.95f, 0.97f, 1f) else shader.setFloatUniform("lamp", 1f, 0.88f, 0.74f)
         shader.setFloatUniform("depth", look.depth)
         shader.setFloatUniform("ior", look.ior)
-        shader.setFloatUniform("dispersion", f.dispersion)
+        shader.setFloatUniform("dispersion", if (knit == null) f.dispersion else look.dispersion * LensFilm.Knitted.colour(local))
         shader.setFloatUniform("knee", look.dispersionKnee)
         shader.setFloatUniform("slopeCap", look.maxSlope)
         shader.setFloatUniform("samples", 8f)
@@ -390,22 +394,23 @@ private class KnitFloor : LensFloor() {
                 pixels[row * cols + column] = DotGrid.argb(1f, DotGrid.between(0, DotGrid.tone(dot.ivory, out), strength * (1.15f - 0.35f * out)))
             }
         }
-        flake(Motif.rose(24), 0, 0, 0.36f)
+        flake(Motif.rose(26), 0, 0, 0.52f)
         for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) {
-            if (aspect < 1f) flake(Motif.Frost, x * 32, y * 76, 0.34f) else flake(Motif.Frost, x * 84, y * 30, 0.34f)
+            if (aspect < 1f) flake(Motif.Frost, x * 32, y * 76, 0.42f) else flake(Motif.Frost, x * 84, y * 30, 0.42f)
         }
-        if (aspect < 1f) for (y in listOf(-1, 1)) flake(Motif.Crystal, 0, y * 104, 0.26f) else for (x in listOf(-1, 1)) flake(Motif.Crystal, x * 116, 0, 0.26f)
+        if (aspect < 1f) for (y in listOf(-1, 1)) flake(Motif.Crystal, 0, y * 104, 0.34f) else for (x in listOf(-1, 1)) flake(Motif.Crystal, x * 116, 0, 0.34f)
 
         val ink = FloatArray(cols * rows)
         for (row in 0 until rows) for (column in 0 until cols) {
             ink[row * cols + column] = mark.coverage(originX + (column + 0.5f) * CELL, originY + (row + 0.5f) * CELL, CELL)
         }
+        val hull = closed(BooleanArray(ink.size) { ink[it] > INKED })
         for (row in 0 until rows) for (column in 0 until cols) {
             val at = row * cols + column
-            if (ink[at] > 0.34f) {
+            if (ink[at] > INKED) {
                 val dye = mark.colour(originX + (column + 0.5f) * CELL, originY + (row + 0.5f) * CELL)
-                pixels[at] = DotGrid.argb(1f, lifted(dye, ink[at]))
-            } else if (near(ink, column, row)) {
+                pixels[at] = DotGrid.argb(MARK_ALPHA, lifted(dye, ink[at]))
+            } else if (hull[at]) {
                 pixels[at] = BLANK
             }
         }
@@ -413,13 +418,37 @@ private class KnitFloor : LensFloor() {
         shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_NEAREST }
     }
 
-    /** Whether the mark is within two dots: a bare margin that keeps its outline clear of the star. */
-    private fun near(ink: FloatArray, column: Int, row: Int): Boolean {
-        for (y in max(0, row - 2)..min(rows - 1, row + 2)) for (x in max(0, column - 2)..min(cols - 1, column + 2)) {
-            if (ink[y * cols + x] > 0.34f) return true
-        }
-        return false
+    /** The mark with its gaps filled and a bare margin round it, where the star has no dots. */
+    private fun closed(ink: BooleanArray): BooleanArray {
+        spread(ink, GAP, true)
+        spread(ink, GAP, false)
+        spread(ink, 2, true)
+        return ink
     }
+
+    /** Every cell within [reach] of a [value] one, along both ways of the grid, takes that value too. */
+    private fun spread(cells: BooleanArray, reach: Int, value: Boolean) {
+        fun line(start: Int, step: Int, count: Int) {
+            var last = -reach - 1
+            for (i in 0 until count) {
+                val at = start + i * step
+                if (cells[at] == value) {
+                    for (back in max(0, max(last + 1, i - reach)) until i) cells[start + back * step] = value
+                    last = i
+                } else if (last >= 0 && i - last <= reach) {
+                    ahead[i] = true
+                }
+            }
+            for (i in 0 until count) if (ahead[i]) {
+                cells[start + i * step] = value
+                ahead[i] = false
+            }
+        }
+        for (row in 0 until rows) line(row * cols, 1, cols)
+        for (column in 0 until cols) line(column, cols, rows)
+    }
+
+    private val ahead = BooleanArray(1024)
 
     /** The mark's deep reds brought up: a dot covers less than half its cell, so it needs more light. */
     private fun lifted(color: Int, share: Float): Int {
@@ -435,6 +464,15 @@ private class KnitFloor : LensFloor() {
         const val CELL = 0.0150f
         const val MARGIN = 0.4f
         const val BLANK = 0xFF shl 24
+
+        /** How much of a dot the mark has to cover for the dot to be its own. */
+        const val INKED = 0.34f
+
+        /** Tells the shader which dots are the mark's. */
+        const val MARK_ALPHA = 0.75f
+
+        /** Half the widest gap in the mark, in dots. */
+        const val GAP = 6
     }
 }
 
