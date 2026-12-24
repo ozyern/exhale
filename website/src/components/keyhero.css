@@ -334,12 +334,12 @@
   font-size: clamp(34px, 5.2vw, 60px);
   font-weight: 600;
   letter-spacing: -0.04em;
-  background: linear-gradient(135deg, #ffe082 0%, #ffca28 35%, #ffb300 65%, #ff8f00 100%);
+  background: linear-gradient(120deg, #f0bd4d 0%, #ffe6a2 24%, #ffffff 48%, #4ce08c 80%, #22b866 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 18px rgba(255, 179, 0, 0.45));
+  filter: drop-shadow(0 2px 18px rgba(52, 209, 122, 0.42));
   animation: khBrandGlow 6s ease-in-out infinite alternate;
 }
 

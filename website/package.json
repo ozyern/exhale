@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --port 4173"
+    "preview": "vite preview --port 4173",
+    "sync:promo": "node scripts/sync-promo.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -38,8 +38,9 @@ export const RELEASE_601 = {
   ],
 
   chapters: [
+    { id: 'film', label: 'Watch' },
     { id: 'connect', label: 'Connect' },
-    { id: 'watch', label: 'Watch' },
+    { id: 'watch', label: 'Watch app' },
     { id: 'player', label: 'Player' },
     { id: 'sound', label: 'Sound & lyrics' },
     { id: 'update', label: 'Update' },

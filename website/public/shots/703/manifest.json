@@ -1,0 +1,89 @@
+{
+  "available": {
+    "mobile_album_emerald.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_glass_popups.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_now_playing.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_settings_unified.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_setup_emerald.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_software_update.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_sound_chem.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_sound_output.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_synced_lyrics.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "mobile_update_settings.webp": {
+      "width": 1440,
+      "height": 3216,
+      "responsive": true
+    },
+    "desktop_album_emerald.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_floating_video.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_immersive_lyrics.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_player_full.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_player_split.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_settings_unified.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    },
+    "desktop_sound_output.webp": {
+      "width": 1920,
+      "height": 1200,
+      "responsive": true
+    }
+  }
+}

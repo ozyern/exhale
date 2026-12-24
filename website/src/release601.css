@@ -706,6 +706,50 @@
 .ft6 h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
 .ft6 p { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 
+/* ------------------------------------------------------------- archived film */
+
+.r6-head {
+  z-index: 90;
+}
+
+.r6-film {
+  position: relative;
+  z-index: 2;
+  background: #000;
+  padding-top: 128px;
+  padding-bottom: 96px;
+}
+
+.r6-film .r6-sec-head {
+  text-align: center;
+}
+
+.r6-film .r6-lede {
+  margin: 18px auto 0;
+  text-align: center;
+}
+
+.r6-film-frame {
+  position: relative;
+  max-width: 1080px;
+  margin: 44px auto 0;
+  border-radius: 28px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #08040e;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 40px 90px -28px rgba(0, 0, 0, 0.9),
+    0 0 90px -30px rgba(255, 79, 184, 0.28);
+}
+
+.r6-film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* -------------------------------------------------------------- motion */
 
 @media (prefers-reduced-motion: reduce) {
