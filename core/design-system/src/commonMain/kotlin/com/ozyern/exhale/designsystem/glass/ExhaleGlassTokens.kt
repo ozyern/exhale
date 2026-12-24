@@ -92,9 +92,10 @@ object ExhaleGlassTokens {
         const val EdgeMarginDp = 16f
 
         /** A hairline of caught light. */
-        const val RimWidthDp = 0.6f
-        /** At the top left; it fades to 0.06 at the bottom right. */
-        const val RimAlpha = 0.22f
+        const val RimWidthDp = 0.8f
+        const val RimAlpha = 0.42f
+        /** Darkening just inside the edge where no light lands: the thickness of the pane. */
+        const val InnerShade = 0.10f
         const val BlurDp = 15f
         /** Labels have to survive the clear end of the slider, so the menu never goes unfrosted. */
         const val MinBlurDp = 6f
@@ -138,7 +139,7 @@ object ExhaleGlassTokens {
         /** On top of the menu's own frost, shade and rim. */
         const val BlurScale = 2.2f
         const val Shade = 0.06f
-        const val RimScale = 1f
+        const val RimScale = 0.8f
         const val EnterScale = 0.92f
         const val EnterStiffness = 620f
         const val EnterDamping = 0.86f

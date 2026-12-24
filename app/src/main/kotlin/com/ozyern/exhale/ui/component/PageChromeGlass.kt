@@ -54,5 +54,6 @@ private fun controlOptics(config: GlassEffectConfig, dark: Boolean): DropletOpti
         rimAlpha = (menu.rimAlpha * 1.3f).coerceAtMost(1f),
         shadowAlpha = 0f,
         glow = 0f,
+        sealed = false,
     )
 }

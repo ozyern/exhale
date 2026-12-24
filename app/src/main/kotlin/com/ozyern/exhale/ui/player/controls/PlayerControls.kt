@@ -1,4 +1,8 @@
-/** GPL-3.0. Third-party portions: see NOTICE. */
+/*
+ * Ported from the reference design, GPL-3.0, for Exhale's default
+ * player. The reference design's own code; only the package and the imports of its app-wide pieces changed,
+ * those pieces being stood in for by BcShims.kt.
+ */
 package com.ozyern.exhale.ui.player.controls
 
 import com.ozyern.exhale.ui.component.glass.specularRim
@@ -6,9 +10,13 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -25,7 +33,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,8 +42,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,8 +63,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,10 +71,9 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -135,14 +137,9 @@ internal fun PlayerScrubber(
     showTotalDuration: Boolean = false,
     /** The artwork's accent for the played part's gradient; null keeps the plain fill. */
     accent: BarGradient? = null,
-    /** How much of the song has arrived, 0..1. */
-    buffered: (() -> Float)? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
-    val grip = rememberSliderGrip()
-    val position by rememberUpdatedState(shown)
-    // Whole seconds, so the two labels recompose once a second and the bar never does.
-    val elapsed by remember(durationMs) { derivedStateOf { (position() * durationMs).toLong() / 1000L } }
+    val shown = shown()
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
     // scrubber and its labels thirty times a second for a change only the
@@ -155,8 +152,6 @@ internal fun PlayerScrubber(
         val ink = sliderInk()
         ThinSlider(
             value = shown,
-            grip = grip,
-            buffered = buffered,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
             loading = loading,
@@ -186,28 +181,19 @@ internal fun PlayerScrubber(
                     .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                 Text(
-                    text = formatTime(elapsed * 1000L),
-                    style = times,
+                    text = formatTime((shown * durationMs).toLong()),
+                    style = MaterialTheme.typography.labelMedium,
                     color = timeColor,
-                    modifier = Modifier.graphicsLayer {
-                        val held = grip.amount
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                        scaleX = 1f + 0.10f * held
-                        scaleY = 1f + 0.10f * held
-                        alpha = 0.88f + 0.12f * held.coerceIn(0f, 1f)
-                    },
                 )
                 Text(
                     text = if (showTotalDuration && durationMs > 0L) {
                         formatTime(durationMs)
                     } else {
-                        "-" + formatTime((durationMs - elapsed * 1000L).coerceAtLeast(0L))
+                        "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = times,
+                    style = MaterialTheme.typography.labelMedium,
                     color = timeColor,
-                    modifier = Modifier.graphicsLayer { alpha = 0.88f },
                 )
             }
             // Pinned to the box's own centre rather than squeezed into the gap
@@ -295,8 +281,6 @@ internal fun TransportRow(
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    /** While a skip is held: a step through the song, forward or back. Null leaves holding to the click. */
-    onHoldSeek: ((forward: Boolean) -> Unit)? = null,
     compact: Boolean = false,
     animationsActive: Boolean = true,
 ) {
@@ -319,12 +303,13 @@ internal fun TransportRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
+            icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
             onClick = onPrevious,
             enabled = previousEnabled,
-            onHold = onHoldSeek?.let { seek -> { seek(false) } },
+            haptic = Haptic.SkipPrevious,
             skipMotion = previousMotion,
             skipPrevious = true,
         )
@@ -340,27 +325,30 @@ internal fun TransportRow(
             }
         } else {
             TransportGlyph(
+                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                 size = playSize,
                 touchSize = playTouch,
                 onClick = onPlayPause,
+                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
                 playPauseMotion = playPauseMotion,
             )
         }
         TransportGlyph(
+            icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
             onClick = onNext,
             enabled = nextEnabled,
-            onHold = onHoldSeek?.let { seek -> { seek(true) } },
+            haptic = Haptic.SkipNext,
             skipMotion = nextMotion,
         )
     }
 }
 
-/** ThinSlider's fixed touch target: 9dp + 22dp. */
-internal val VOLUME_ROW_HEIGHT = 31.dp
+/** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
+internal val VOLUME_ROW_HEIGHT = 32.dp
 
 /** The volume bar between its two speaker glyphs. */
 @Composable
@@ -388,9 +376,11 @@ internal fun VolumeRow(
         Spacer(Modifier.width(10.dp))
         val ink = sliderInk()
         ThinSlider(
-            value = value,
+            value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
+            idleHeight = 6.dp,
+            activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
@@ -434,10 +424,6 @@ internal fun PlayerActionRow(
     eightDEnabled: Boolean = false,
     onToggleEightD: () -> Unit = {},
     outputSymbol: String? = null,
-    /** Sound is going out: the output glyph's bars move. */
-    playing: Boolean = false,
-    /** The dot under a lit control. */
-    accent: Color = Color.White,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = false
@@ -472,12 +458,12 @@ internal fun PlayerActionRow(
             ) {
                 BottomGlyph(
                     kind = ToggleGlyphKind.Lyrics,
-                    accent = accent,
                     contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
                     // Lyrics and the queue are two things to show in one place, so
                     // opening either closes the other; lit to say which is up.
                     onClick = onToggleLyrics,
                     highlighted = lyricsOpen,
+                    vibrant = true,
                 )
             }
             AnimatedContent(
@@ -497,20 +483,19 @@ internal fun PlayerActionRow(
                     Pill {
                         PillSegment(
                             kind = ToggleGlyphKind.Shuffle,
-                            accent = accent,
                             contentDescription = stringResource(
                                 if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
                             ),
                             onClick = onToggleShuffle,
                             highlighted = shuffleEnabled,
+                            haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
                             tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
                         )
                         PillDivider()
                         PillSegment(
                             kind = ToggleGlyphKind.Repeat,
                             state = repeatMode,
-                            badge = repeatMode == RepeatModes.ONE,
-                            accent = accent,
+                            label = if (repeatMode == RepeatModes.ONE) "1" else null,
                             contentDescription = when (repeatMode) {
                                 RepeatModes.ONE -> stringResource(Res.string.repeat_one)
                                 RepeatModes.ALL -> stringResource(Res.string.repeat_all)
@@ -518,26 +503,35 @@ internal fun PlayerActionRow(
                             },
                             onClick = onCycleRepeat,
                             highlighted = repeatMode != RepeatModes.OFF,
+                            // Three states, so the buzz tracks the edges of the
+                            // cycle: leaving off rises, returning to off falls,
+                            // and the step between the two repeat modes is just
+                            // a selection.
+                            haptic = when (repeatMode) {
+                                RepeatModes.OFF -> Haptic.ToggleOn
+                                RepeatModes.ONE -> Haptic.ToggleOff
+                                else -> Haptic.Select
+                            },
                         )
                         PillDivider()
                         PillSegment(
                             kind = ToggleGlyphKind.Autoplay,
-                            accent = accent,
                             contentDescription = stringResource(
                                 if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
                             ),
                             onClick = onToggleAutoplay,
                             highlighted = autoplayEnabled,
+                            haptic = if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
                             tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
                         )
                         // Exhale: 8D, beside the other ways the queue plays.
                         PillDivider()
                         PillSegment(
-                            accent = accent,
                             icon = ImageVector.vectorResource(com.ozyern.exhale.R.drawable.ic_queue_8d),
                             contentDescription = stringResource(if (eightDEnabled) Res.string.eight_d_on else Res.string.eight_d_off),
                             onClick = onToggleEightD,
                             highlighted = eightDEnabled,
+                            haptic = if (eightDEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
                         )
                     }
                 } else {
@@ -546,17 +540,16 @@ internal fun PlayerActionRow(
                     Pill(filled = false) {
                         val source = remember { MutableInteractionSource() }
                         val press = rememberPressMotion(source)
-                        val haptics = rememberPlayerHaptics()
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .width(PILL_SEGMENT_WIDTH)
                                 .fillMaxHeight()
-                                .glassBloom(press, accent, BOTTOM_ACTION_SIZE)
-                                .clickable(interactionSource = source, indication = null) {
-                                    haptics.light()
-                                    onOpenOutput()
-                                },
+                                .clickable(
+                                    interactionSource = source,
+                                    indication = null,
+                                    onClick = onOpenOutput,
+                                ),
                         ) {
                             com.ozyern.exhale.ui.component.SymbolIcon(
                                 symbol = com.ozyern.exhale.ui.component.sf(outputSymbol ?: "airplayaudio"),
@@ -566,7 +559,6 @@ internal fun PlayerActionRow(
                                 bounceOnChange = true,
                                 modifier = Modifier.tactileScale(press, 0.88f),
                             )
-                            OutputBars(playing, accent, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -578,10 +570,11 @@ internal fun PlayerActionRow(
             ) {
                 BottomGlyph(
                     kind = ToggleGlyphKind.Queue,
-                    accent = accent,
                     contentDescription = stringResource(Res.string.up_next),
                     onClick = onToggleQueue,
                     highlighted = queueOpen,
+                    haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+                    vibrant = true,
                 )
             }
         }
@@ -670,84 +663,92 @@ private fun sliderInk(): SliderInk? =
  */
 internal fun Modifier.glassRim(shape: Shape): Modifier = specularRim(shape)
 
-/** One transport control: its glyph, its press and the light behind it. */
+/**
+ * Transport / bottom glyphs. The circular clip belongs on the touch target,
+ * never on the [Icon] — clipping the icon itself shaves the corners off wide
+ * glyphs like fast-forward and the queue list.
+ */
 @Composable
 private fun TransportGlyph(
+    icon: DrawableResource,
     contentDescription: String,
-    size: Dp,
-    touchSize: Dp,
+    size: androidx.compose.ui.unit.Dp,
+    touchSize: androidx.compose.ui.unit.Dp = size,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    onHold: (() -> Unit)? = null,
+    haptic: Haptic = Haptic.Tap,
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
 ) {
-    val haptics = rememberPlayerHaptics()
-    val source = remember { MutableInteractionSource() }
-    val press = rememberPressMotion(source, enabled)
-    val accent = com.ozyern.exhale.ui.theme.LocalSignature.current?.accent
-    val hold by rememberUpdatedState(onHold)
-    var holding by remember { mutableStateOf(false) }
-    LaunchedEffect(holding) {
-        if (!holding) return@LaunchedEffect
-        val release = launch {
-            source.interactions.first { it is PressInteraction.Release || it is PressInteraction.Cancel }
-            holding = false
-        }
-        while (release.isActive) {
-            hold?.invoke()
-            haptics.light()
-            delay(HOLD_SEEK_MS)
-        }
-    }
+    val haptics = rememberHaptics()
+    val interactionSource = remember { MutableInteractionSource() }
+    val press = rememberPressMotion(interactionSource, enabled)
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
-    val shown = animateFloatAsState(if (enabled) 1f else 0.3f, label = "transportAlpha")
+    val alpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.3f,
+        label = "transportAlpha",
+    )
     Box(
         modifier = Modifier
             .size(touchSize)
-            .graphicsLayer { alpha = shown.value }
-            .glassBloom(
-                motion = press,
-                accent = accent ?: Color.White,
-                diameter = if (playPauseMotion != null) PLAYER_PRESS_CIRCLE_DIAMETER + 8.dp else PLAYER_PRESS_CIRCLE_DIAMETER,
-                releasePulse = playPauseMotion != null,
+            .then(
+                if (skipMotion != null) Modifier.playerSkipPressCircle(
+                    motion = skipMotion,
+                    interactionSource = interactionSource,
+                    enabled = enabled,
+                    tint = Color.White.copy(alpha = alpha),
+                    glyphSize = size,
+                    diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
+                ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
+                    motion = playPauseMotion,
+                    interactionSource = interactionSource,
+                    tint = (com.ozyern.exhale.ui.theme.LocalSignature.current?.accent ?: Color.White)
+                        .copy(alpha = alpha),
+                    glyphSize = size,
+                    diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
+                ) else Modifier,
             )
-            .combinedClickable(
-                interactionSource = source,
+            .clickable(
+                interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
-                onLongClick = if (onHold != null) ({ holding = true }) else null,
             ) {
-                if (playPauseMotion != null) haptics.primary() else haptics.light()
+                haptics.play(haptic)
                 skipMotion?.onTap()
+                playPauseMotion?.onTap()
                 onClick()
-            }
-            .tactileScale(press, if (playPauseMotion != null) 0.86f else 0.88f),
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (skipMotion != null) {
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(size),
+                tint = Color.White.copy(alpha = alpha),
+                modifier = Modifier
+                    .size(size)
+                    .tactileScale(press, 0.88f),
                 previous = skipPrevious,
             )
         } else if (playPauseMotion != null) {
             ExpandedPlayPauseGlyph(
                 motion = playPauseMotion,
                 contentDescription = contentDescription,
-                tint = Color.White,
-                sheen = accent,
-                modifier = Modifier.size(size),
+                tint = Color.White.copy(alpha = alpha),
+                modifier = Modifier.size(size).tactileScale(press, 0.86f),
+            )
+        } else {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = alpha),
+                modifier = Modifier
+                    .size(size),
             )
         }
     }
 }
-
-/** Between two steps while a skip is held. */
-private const val HOLD_SEEK_MS = 260L
 
 /** The skip glyphs' width, and their touch box, beside the larger play button. */
 private val PLAYER_SKIP_ICON_SIZE = 53.dp
@@ -760,6 +761,15 @@ private val BOTTOM_ACTION_SIZE = 44.dp
 
 /** What the lyrics and queue glyphs are drawn at inside [BOTTOM_ACTION_SIZE]. */
 private val BOTTOM_ICON_SIZE = 26.dp
+
+/**
+ * The lit lyrics/queue tile, measured off the reference design's: the glyph fills about
+ * three quarters of it, its corners about a fifth, and it is the tint at a
+ * little over half strength so the artwork still colours it.
+ */
+private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
+private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
+private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 
 /**
  * One half of the output capsule — wider than it is tall, so the capsule reads
@@ -824,106 +834,221 @@ private fun PillDivider() {
 
 
 
-/** One control inside a [Pill]. */
+/**
+ * One control inside a [Pill] — [BottomGlyph]'s twin, squared off.
+ *
+ * Same behaviour down to the tap window, and deliberately not the same
+ * composable: a glyph's highlight is a circle sized to itself, and a segment's
+ * has to fill its share of the capsule edge to edge or the join stops reading
+ * as one.
+ */
 @Composable
 private fun PillSegment(
     contentDescription: String,
     onClick: () -> Unit,
-    accent: Color,
     kind: ToggleGlyphKind? = null,
     icon: ImageVector? = null,
+    iconSize: Dp = PILL_ICON_SIZE,
+    label: String? = null,
+    trailingLabel: String? = null,
     highlighted: Boolean = false,
     /** What the control shows, where that is more than on or off. */
     state: Any = highlighted,
-    badge: Boolean = false,
+    haptic: Haptic = Haptic.Tap,
+    loading: Boolean = false,
+    /** See [BottomGlyph], where the same window means the same thing. */
     tapWindowMs: Long = 0L,
+    /** Per-segment override — see [OutputPartyPill]'s three-up capsule. */
+    width: Dp = PILL_SEGMENT_WIDTH,
+    /** See [BottomGlyph], where the same flag means the same thing. */
+    vibrant: Boolean = false,
 ) {
+    val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val press = rememberPressMotion(source)
-    val toggle = rememberToggleMotion(highlighted, state)
+    val toggle = rememberToggleMotion(state)
+    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
+    val chrome = LocalPlayerChrome.current
     Box(
         modifier = Modifier
-            .width(PILL_SEGMENT_WIDTH)
+            .width(width)
             .height(BOTTOM_ACTION_SIZE)
-            .glassBloom(press, accent, BOTTOM_ACTION_SIZE - 4.dp)
-            .litGlass(toggle, accent, width = 50.dp, height = 32.dp)
-            .gatedTap(source, tapWindowMs, onClick)
+            // Round the highlight and both fades, not inside them — see [CircleGlyph].
+            .additiveChrome(chrome && !vibrant)
+            .background(if (highlighted) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                enabled = !loading,
+            ) {
+                val now = uptimeMillis()
+                if (now - lastTap.longValue >= tapWindowMs) {
+                    lastTap.longValue = now
+                    haptics.play(haptic)
+                    onClick()
+                }
+            }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.tactileScale(press, 0.88f), contentAlignment = Alignment.Center) {
-            val ink = chromeWhite(0.75f)
-            if (kind != null) {
-                ToggleGlyph(kind, toggle, ink, Color.White, PILL_ICON_SIZE)
+        val tint = when {
+            vibrant && chrome -> brightRowInk()
+            !highlighted -> chromeWhite(0.75f)
+            chrome -> Color.White.copy(alpha = CHROME_FULL_ALPHA)
+            else -> Color.White
+        }
+        Crossfade(
+            targetState = loading,
+            modifier = Modifier.tactileScale(press, 0.88f).vibrantChrome(chrome && vibrant),
+            animationSpec = tween(durationMillis = 200),
+            label = "pillSegmentLoading",
+        ) { isLoading ->
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(17.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                )
+            } else if (kind != null && label == null) {
+                ToggleGlyph(kind, toggle, tint, iconSize)
             } else if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (highlighted) Color.White else ink,
-                    modifier = Modifier.size(PILL_ICON_SIZE).graphicsLayer {
-                        val swell = 1f + 0.13f * kotlin.math.sin(Math.PI.toFloat() * toggle.kick.value)
-                        scaleX = swell
-                        scaleY = swell
-                    },
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The size travels with the icon, so the outgoing glyph
+                    // fades at its own size rather than the incoming one's.
+                    Crossfade(
+                        targetState = icon to iconSize,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "pillSegmentIcon",
+                    ) { (currentIcon, currentSize) ->
+                        Icon(
+                            imageVector = currentIcon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(currentSize).graphicsLayer {
+                                val swell = 1f + 0.13f * kotlin.math.sin(Math.PI.toFloat() * toggle.kick.value)
+                                scaleX = swell
+                                scaleY = swell
+                            },
+                        )
+                    }
+                    if (trailingLabel != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = trailingLabel,
+                            color = tint,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            } else if (label != null) {
+                Text(
+                    text = label,
+                    color = tint,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            RepeatOneBadge(
-                shown = badge,
-                accent = accent,
-                onAccent = if (accent.luminance() > 0.4f) Color.Black else Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-3).dp),
-            )
         }
     }
 }
 
-/** A tap that ignores any other landing within [windowMs] of it. */
-@Composable
-private fun Modifier.gatedTap(source: MutableInteractionSource, windowMs: Long, onClick: () -> Unit): Modifier {
-    val haptics = rememberPlayerHaptics()
-    val lastTap = remember { mutableLongStateOf(-windowMs) }
-    return clickable(interactionSource = source, indication = null) {
-        val now = uptimeMillis()
-        if (now - lastTap.longValue >= windowMs) {
-            lastTap.longValue = now
-            haptics.light()
-            onClick()
-        }
-    }
-}
 
-/** Lyrics or the queue, at either end of the row. */
+
+
+
+
 @Composable
 private fun BottomGlyph(
     kind: ToggleGlyphKind,
     contentDescription: String,
     onClick: () -> Unit,
-    accent: Color,
     highlighted: Boolean = false,
+    haptic: Haptic = Haptic.Tap,
+    iconSize: Dp = BOTTOM_ICON_SIZE,
+    /**
+     * Shortest gap between taps that both reach [onClick]. A tap inside the
+     * window of the last one is dropped whole — haptic included, so a swallowed
+     * tap doesn't buzz as though something happened. The default lets every tap
+     * through: only the glyphs whose work is too heavy to repeat at finger speed
+     * ask for a window.
+     */
+    tapWindowMs: Long = 0L,
+    /** Dodged rather than added, for the bottom row's glyphs — see [vibrantChrome]. */
+    vibrant: Boolean = false,
 ) {
+    val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val press = rememberPressMotion(source)
     val toggle = rememberToggleMotion(highlighted)
-    val chrome = LocalPlayerChrome.current
+    // Read only from the click handler, never during composition, so writing it
+    // costs no recomposition. Starts a full window in the past so the first tap
+    // is never the one that gets swallowed.
+    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
+    val tileChrome = LocalPlayerChrome.current
+    // The lit tile dodged like the glyphs around it, so lyrics or the queue
+    // being up reads in the cover's colour rather than as a white patch.
+    val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
+    val tileColor = if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
-            .glassBloom(press, accent)
-            .litGlass(toggle, accent, width = 42.dp, height = 34.dp)
-            .gatedTap(source, 0L, onClick)
+            // Lit, the design system's way: a rounded tile with the glyph cut out of it, the
+            // artwork showing through. The glyph is drawn first and the tile over
+            // it with SrcOut, which keeps the tile only where the glyph is not.
+            // Offscreen only while lit, so an unlit glyph costs no extra layer.
+            // The blend's own layer serves as that offscreen when it is on.
+            .then(
+                if (highlighted) {
+                    (
+                        if (tileDodged) {
+                            Modifier.vibrantChrome(true)
+                        } else if (tileChrome) {
+                            Modifier.additiveChrome(true)
+                        } else {
+                            Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        }
+                    )
+                        .drawWithContent {
+                            drawContent()
+                            val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
+                            val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
+                            drawRoundRect(
+                                color = tileColor,
+                                topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
+                                size = Size(side, side),
+                                cornerRadius = CornerRadius(corner, corner),
+                                blendMode = BlendMode.SrcOut,
+                            )
+                        }
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(
+                interactionSource = source,
+                indication = null,
+            ) {
+                val now = uptimeMillis()
+                if (now - lastTap.longValue >= tapWindowMs) {
+                    lastTap.longValue = now
+                    haptics.play(haptic)
+                    onClick()
+                }
+            }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.tactileScale(press, 0.88f)) {
-            ToggleGlyph(
-                kind,
-                toggle,
-                ink = if (chrome) brightRowInk() else chromeWhite(0.75f),
-                litInk = Color.White,
-                size = BOTTOM_ICON_SIZE,
-                modifier = Modifier.vibrantChrome(chrome),
-            )
+        // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
+        // layer above, which is blended as a whole.
+        val chrome = LocalPlayerChrome.current && !highlighted
+        val tint = when {
+            vibrant && chrome -> brightRowInk()
+            highlighted -> Color.White
+            else -> chromeWhite(0.75f)
         }
+        val glyphChrome = if (vibrant) Modifier.vibrantChrome(chrome) else Modifier.additiveChrome(chrome)
+        ToggleGlyph(kind, toggle, tint, iconSize, Modifier.tactileScale(press, 0.88f).then(glyphChrome))
     }
 }
 
@@ -975,7 +1100,7 @@ internal const val MARQUEE_ARTIST_STAGGER_MS = 3_000L
  * at all, so a sibling line can decide whether it needs to stagger behind it.
  *
  * A line too long for its width fades out at its end rather than stopping at
- * a hard edge, and once it is crawling at its start too — see
+ * a hard edge, as the design system's does, and once it is crawling at its start too — see
  * [marqueeFade]. [leading] and [trailing] sit either side of the line,
  * outside the crawl — the explicit badge goes before the title.
  *

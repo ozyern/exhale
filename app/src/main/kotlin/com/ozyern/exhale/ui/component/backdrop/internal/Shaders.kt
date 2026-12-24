@@ -48,20 +48,12 @@ float sdRoundedRect(float2 coord, float2 halfSize, float radius) {
 
 float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
     float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
-    float2 outer = max(cornerCoord, 0.0);
-    float reach = length(outer);
-    if (reach > 0.0001) {
-        return sign(coord) * outer / reach;
+    if (cornerCoord.x >= 0.0 || cornerCoord.y >= 0.0) {
+        return sign(coord) * normalize(max(cornerCoord, 0.0));
     } else {
         float gradX = step(cornerCoord.y, cornerCoord.x);
         return sign(coord) * float2(gradX, 1.0 - gradX);
     }
-}
-
-// Towards the edge and away from the middle at once; the exact middle has no direction to add.
-float2 domed(float2 grad, float2 fromCenter) {
-    float2 both = grad + fromCenter / max(length(fromCenter), 0.0001);
-    return both / max(length(both), 0.0001);
 }"""
 
 @Language("AGSL")
@@ -70,6 +62,7 @@ uniform shader content;
 
 // These values are computed once on the CPU instead of for every pixel.
 uniform float2 halfSize;
+uniform float minHalf;
 uniform float2 offset;
 uniform float4 cornerRadii;
 uniform float refractionHeight;
@@ -88,7 +81,7 @@ float circleMap(float x) {
 
 half4 main(float2 coord) {
     float2 centeredCoord = (coord + offset) - halfSize;
-    float radius = radiusAt(centeredCoord, cornerRadii);
+    float radius = radiusAt(coord, cornerRadii);
     
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
     if (-sd >= refractionHeight) {
@@ -97,15 +90,15 @@ half4 main(float2 coord) {
     sd = min(sd, 0.0);
     
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
-    float2 gradBase = gradSdRoundedRect(centeredCoord, halfSize, radius);
+    float gradRadius = min(radius * 1.5, minHalf);
+    float2 gradBase = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
     float2 grad;
     if (depthEffect > 0.5) {
-        grad = domed(gradBase, centeredCoord);
+        grad = normalize(gradBase + normalize(centeredCoord));
     } else {
         grad = gradBase;
     }
-    float2 last = 2.0 * (halfSize - offset) - float2(0.5);
-    float2 refractedCoord = clamp(coord + d * grad, float2(0.5), last);
+    float2 refractedCoord = coord + d * grad;
     return content.eval(refractedCoord);
 }"""
 
@@ -156,11 +149,12 @@ half4 main(float2 coord) {
             }
             sd = min(sd, 0.0);
             float d = circleMap(1.0 - -sd / refractionHeight) * lens[i].y;
-            float2 grad = gradSdRoundedRect(centeredCoord, halfSize, radius);
+            float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
+            float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
             if (lens[i].z > 0.5) {
-                grad = domed(grad, centeredCoord);
+                grad = normalize(grad + normalize(centeredCoord));
             }
-            return settle(content.eval(clamp(coord + d * grad, r.xy, r.zw)), lens[i].w);
+            return settle(content.eval(coord + d * grad), lens[i].w);
         }
     }
     return content.eval(coord);
@@ -171,6 +165,7 @@ internal val RoundedRectRefractionWithDispersionShaderString = """
 uniform shader content;
 
 uniform float2 halfSize;
+uniform float minHalf;
 uniform float2 offset;
 uniform float4 cornerRadii;
 uniform float refractionHeight;
@@ -190,7 +185,7 @@ float circleMap(float x) {
 
 half4 main(float2 coord) {
     float2 centeredCoord = (coord + offset) - halfSize;
-    float radius = radiusAt(centeredCoord, cornerRadii);
+    float radius = radiusAt(coord, cornerRadii);
     
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
     if (-sd >= refractionHeight) {
@@ -199,29 +194,29 @@ half4 main(float2 coord) {
     sd = min(sd, 0.0);
     
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
-    float2 gradBase = gradSdRoundedRect(centeredCoord, halfSize, radius);
+    float gradRadius = min(radius * 1.5, minHalf);
+    float2 gradBase = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
     float2 grad;
     if (depthEffect > 0.5) {
-        grad = domed(gradBase, centeredCoord);
+        grad = normalize(gradBase + normalize(centeredCoord));
     } else {
         grad = gradBase;
     }
-    float2 last = 2.0 * (halfSize - offset) - float2(0.5);
-    float2 refractedCoord = clamp(coord + d * grad, float2(0.5), last);
+    float2 refractedCoord = coord + d * grad;
     float dispersionIntensity = chromaticAberration * ((centeredCoord.x * centeredCoord.y) / (halfSize.x * halfSize.y));
     float2 dispersedCoord = d * grad * dispersionIntensity;
     
     half4 refr = content.eval(refractedCoord);
-    half4 refrRed = content.eval(clamp(refractedCoord + dispersedCoord, float2(0.5), last));
-    half4 refrBlue = content.eval(clamp(refractedCoord - dispersedCoord, float2(0.5), last));
-    // Premultiplied: no channel may outshine the alpha it is returned with.
-    return half4(refrRed.r, refr.g, refrBlue.b, max(refr.a, max(refrRed.a, refrBlue.a)));
+    half4 refrRed = content.eval(refractedCoord + dispersedCoord);
+    half4 refrBlue = content.eval(refractedCoord - dispersedCoord);
+    return half4(refrRed.r, refr.g, refrBlue.b, refr.a);
 }"""
 
 @Language("AGSL")
 internal const val DefaultHighlightShaderString = """
 // Compute these shared values once on the CPU instead of for every pixel.
 uniform float2 halfSize;
+uniform float minHalf;
 uniform float4 cornerRadii;
 layout(color) uniform half4 color;
 layout(color) uniform half4 shade;
@@ -232,9 +227,10 @@ $RoundedRectSDF
 
 half4 main(float2 coord) {
     float2 centeredCoord = coord - halfSize;
-    float radius = radiusAt(centeredCoord, cornerRadii);
+    float radius = radiusAt(coord, cornerRadii);
     
-    float2 grad = gradSdRoundedRect(centeredCoord, halfSize, radius);
+    float gradRadius = min(radius * 1.5, minHalf);
+    float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
     float d = dot(grad, lightDir);
     float intensity = pow(abs(d), falloff);
     // The light comes from the top left, where the edge's normal faces away from lightDir.
@@ -245,6 +241,7 @@ half4 main(float2 coord) {
 internal const val AmbientHighlightShaderString = """
 // Compute these shared values once on the CPU instead of for every pixel.
 uniform float2 halfSize;
+uniform float minHalf;
 uniform float4 cornerRadii;
 uniform float2 lightDir;
 uniform float falloff;
@@ -253,9 +250,10 @@ $RoundedRectSDF
 
 half4 main(float2 coord) {
     float2 centeredCoord = coord - halfSize;
-    float radius = radiusAt(centeredCoord, cornerRadii);
+    float radius = radiusAt(coord, cornerRadii);
     
-    float2 grad = gradSdRoundedRect(centeredCoord, halfSize, radius);
+    float gradRadius = min(radius * 1.5, minHalf);
+    float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
     float d = dot(grad, lightDir);
     float intensity = pow(abs(d), falloff);
     float t = step(0.0, d);

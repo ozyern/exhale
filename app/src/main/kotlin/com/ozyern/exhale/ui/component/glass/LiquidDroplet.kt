@@ -45,6 +45,10 @@ data class DropletOptics(
     val dispersion: Float,
     val rimAlpha: Float,
     val rimWidthDp: Float = 0.8f,
+    /** Darkening inside the edge where no light lands. */
+    val innerShade: Float = 0f,
+    /** For panels that are clipped to their own corners: the edge matches the clip, and nothing is read from off the page. */
+    val sealed: Boolean = false,
     /** Bends towards the middle as well as away from the edge, so the pane magnifies like a dome. */
     val depth: Boolean = false,
     /**
@@ -86,17 +90,22 @@ fun Modifier.liquidDroplet(
             setFloatUniform("panelCenter", g?.panelCenter?.x ?: 0f, g?.panelCenter?.y ?: 0f)
             setFloatUniform("panelHalf", (g?.panelSize?.width ?: 0f) / 2f, (g?.panelSize?.height ?: 0f) / 2f)
             setFloatUniform("extent", size.width + inset * 2f, size.height + inset * 2f)
-            setFloatUniform("corner", dropletCorner(g?.cornerRadius ?: 0f, g?.panelSize ?: Size.Zero))
+            val half = (g?.panelSize?.minDimension ?: 0f) / 2f
+            val radius = g?.cornerRadius ?: 0f
+            // A capsule has nowhere to start its curve from, so a corner goes round as it nears one.
+            val smooth = if (optics.sealed || half <= 0f) 0f else ((1f - radius / half) / 0.3f).coerceIn(0f, 1f)
+            setFloatUniform("corner", dropletCorner(radius * (1f + ContinuousReach * smooth), g?.panelSize ?: Size.Zero))
+            setFloatUniform("squircle", 2f + 0.5f * smooth)
+            setFloatUniform("closed", if (optics.sealed) 1f else 0f)
             setFloatUniform("dropCenter", g?.dropCenter?.x ?: 0f, g?.dropCenter?.y ?: 0f)
             setFloatUniform("dropRadius", g?.dropRadius ?: 0f)
             setFloatUniform("neck", (g?.neck ?: 1f).coerceAtLeast(1f))
             setFloatUniform("lens", optics.lensHeightDp.dp.toPx().coerceAtLeast(1f), optics.lensAmountDp.dp.toPx() * presence)
             setFloatUniform("dispersion", optics.dispersion)
             setFloatUniform("rim", optics.rimWidthDp.dp.toPx(), optics.rimAlpha * presence)
-            setFloatUniform("rimReturn", RimReturn)
             setFloatUniform("legibility", optics.legibility, optics.shade)
             setFloatUniform("gain", optics.gain)
-            setFloatUniform("dome", if (optics.depth) 1f else 0f)
+            setFloatUniform("body", optics.innerShade * presence, if (optics.depth) 1f else 0f)
             setFloatUniform("shadow", 24.dp.toPx(), optics.shadowAlpha)
             setFloatUniform("dark", if (optics.dark) 1f else 0f)
             setFloatUniform("glow", optics.glow, GlowReachDp.dp.toPx())
@@ -105,15 +114,12 @@ fun Modifier.liquidDroplet(
     },
 )
 
-/**
- * The corner the field is measured with: exactly the radius the pane is clipped and shadowed with, so
- * the three edges are one. At least a pixel, since a corner of 0 has no outside to measure.
- */
+/** How much further out a continuous corner starts than a round one that looks the same size. */
+private const val ContinuousReach = 0.21f
+
+/** The corner the field is measured with. At least a pixel, since a corner of 0 has no outside to measure. */
 internal fun dropletCorner(radius: Float, panel: Size): Float =
     radius.coerceAtMost(panel.minDimension / 2f).coerceAtLeast(1f)
-
-/** The rim at the bottom right, as a share of the top left's: 0.06 to its 0.22. */
-private const val RimReturn = 0.06f / 0.22f
 
 /** Just past a transport glyph's half width: near enough to be its surroundings, far enough to miss it. */
 private const val GlowReachDp = 24f
@@ -126,16 +132,17 @@ uniform float2 extent;
 uniform float2 panelCenter;
 uniform float2 panelHalf;
 uniform float corner;
+uniform float squircle;
+uniform float closed;
 uniform float2 dropCenter;
 uniform float dropRadius;
 uniform float neck;
 uniform float2 lens;
 uniform float dispersion;
 uniform float2 rim;
-uniform float rimReturn;
 uniform float2 legibility;
 uniform float gain;
-uniform float dome;
+uniform float2 body;
 uniform float2 shadow;
 uniform float dark;
 uniform float drawn;
@@ -143,7 +150,9 @@ uniform float2 glow;
 
 float panelField(float2 p) {
     float2 q = abs(p - panelCenter) - (panelHalf - float2(corner));
-    return length(max(q, 0.0)) - corner + min(max(q.x, q.y), 0.0);
+    float2 o = max(q, 0.0) / corner;
+    float bend = pow(pow(o.x, squircle) + pow(o.y, squircle), 1.0 / squircle);
+    return bend * corner - corner + min(max(q.x, q.y), 0.0);
 }
 
 float field(float2 p) {
@@ -156,9 +165,10 @@ float field(float2 p) {
 
 float luma(half3 c) { return dot(float3(c), float3(0.2126, 0.7152, 0.0722)); }
 
-// The page at a point, never from outside what was captured, and with the light a half-covered pixel
-// lost given back: a bent ray that ran off the page would otherwise paint the corners black.
+// The page at a point. A closed panel never reads outside what was captured, and gets back the light
+// a half-covered pixel lost: a bent ray that ran off the page would paint its corners black.
 half3 page(float2 at) {
+    if (closed < 0.5) return content.eval(at).rgb;
     half4 s = content.eval(clamp(at, float2(0.5), extent - float2(0.5)));
     half3 tone = dark > 0.5 ? half3(0.11) : half3(0.96);
     return mix(tone, min(s.rgb / max(s.a, half(0.004)), half3(1.0)), smoothstep(half(0.0), half(0.25), s.a));
@@ -207,7 +217,7 @@ half4 main(float2 coord) {
     float edge = clamp(1.0 - depth / lens.x, 0.0, 1.0);
     float bend = (1.0 - sqrt(1.0 - edge * edge)) * lens.y;
     float2 towards = p - panelCenter;
-    float2 pull = dome > 0.5 ? normalize(normal + towards / max(length(towards), 1.0)) : normal;
+    float2 pull = body.y > 0.5 ? normalize(normal + towards / max(length(towards), 1.0)) : normal;
     float2 at = coord - pull * bend;
     half3 c;
     if (edge > 0.0 && dispersion > 0.0) {
@@ -219,10 +229,14 @@ half4 main(float2 coord) {
     c = settle(c);
     if (glow.x > 0.0) c = min(shine(c, at), half3(1.0));
 
-    // One hairline of light just inside the edge, falling evenly from the top left to the bottom right.
-    float along = clamp(0.5 + dot(towards / max(panelHalf, float2(1.0)), float2(0.25)), 0.0, 1.0);
-    float line = clamp(rim.x + 0.5 - depth, 0.0, 1.0);
-    c = mix(c, half3(1.0), half(rim.y * line * mix(1.0, rimReturn, along)));
+    // Light from the top left, caught as a hairline: in the two corners along it, less along the top and
+    // bottom, next to none down the upright sides. Inside it the pane only ever darkens.
+    float facing = dot(normal, float2(-0.7071, -0.7071));
+    float lit = max(pow(abs(facing), 4.0) * (facing > 0.0 ? 1.0 : 0.8), 0.45 * normal.y * normal.y * normal.y * normal.y);
+    float line = (depth - rim.x * 0.6) / (rim.x * 0.6);
+    float glint = exp(-line * line) * mix(0.14, 1.0, lit);
+    c *= half(1.0 - body.x * exp(-depth / (rim.x * 8.0)) * (1.0 - lit));
+    c = min(c + half3(half(rim.y * glint)), half3(1.0));
 
     return half4(c * half(cover), half(cover + (1.0 - cover) * cast));
 }

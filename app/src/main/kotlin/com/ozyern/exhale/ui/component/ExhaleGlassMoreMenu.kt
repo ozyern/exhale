@@ -320,6 +320,8 @@ internal fun menuOptics(config: GlassEffectConfig, dark: Boolean): DropletOptics
         dispersion = if (config.chromaticAberration) Menu.Dispersion * 3f else Menu.Dispersion,
         rimAlpha = (Menu.RimAlpha * config.highlightOpacity / rest.highlightOpacity * curve.rimScale).coerceIn(0f, 1f),
         rimWidthDp = Menu.RimWidthDp,
+        innerShade = Menu.InnerShade,
+        sealed = true,
         depth = config.depthEffect,
         legibility = Menu.Legibility,
         gain = Menu.Gain,

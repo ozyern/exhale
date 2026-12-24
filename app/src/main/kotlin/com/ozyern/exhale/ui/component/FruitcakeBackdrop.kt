@@ -75,7 +75,7 @@ fun FruitcakeBackdrop(
 @Composable
 internal fun holidaySnow(): HolidaySnow {
     val (before) = rememberPreference(DoomsdayEmbersKey, true)
-    val snow by rememberEnumPreference(HolidaySnowKey, if (before) HolidaySnow.SUBTLE else HolidaySnow.OFF)
+    val snow by rememberEnumPreference(HolidaySnowKey, if (before) HolidaySnow.FESTIVE else HolidaySnow.OFF)
     return snow
 }
 

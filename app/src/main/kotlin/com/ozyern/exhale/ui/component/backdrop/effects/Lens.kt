@@ -57,6 +57,7 @@ fun BackdropEffectScope.lens(
                 val w = size.width
                 val h = size.height
                 setFloatUniform("halfSize", w * 0.5f, h * 0.5f)
+                setFloatUniform("minHalf", minOf(w, h) * 0.5f)
                 setFloatUniform("offset", -padding, -padding)
                 setFloatUniform("cornerRadii", cornerRadii)
                 setFloatUniform("refractionHeight", refractionHeight)

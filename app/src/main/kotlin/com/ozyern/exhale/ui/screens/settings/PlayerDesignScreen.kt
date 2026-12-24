@@ -193,7 +193,7 @@ internal fun toolsFor(design: PlayerDesign, look: PlayerLook): List<DesignTool> 
 internal val PlayerDesign.title
     get() = when (this) {
         PlayerDesign.CARD -> "Classic"
-        PlayerDesign.VINYL -> "Vinyl"
+        PlayerDesign.VINYL -> "Espresso"
         PlayerDesign.CLOVER -> "Clover"
         PlayerDesign.STUDIO -> "Studio"
         PlayerDesign.STUDIO_V2 -> "Immersive"

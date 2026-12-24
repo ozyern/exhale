@@ -87,7 +87,7 @@ import kotlinx.coroutines.delay
 private enum class EspressoPanel { Cover, Lyrics, Queue }
 
 /**
- * The vinyl player: the song as a record on a turntable, with its title, seek bar and controls
+ * Espresso, the vinyl player: the song as a record on a turntable, with its title, seek bar and controls
  * under it, or beside it where the window is wider than it is tall. Lyrics and the queue open where
  * the record was.
  */
@@ -241,7 +241,6 @@ internal fun EspressoPlayerScreen(
                 FavouriteGlyph(
                     liked = liked,
                     songId = mediaMetadata.id,
-                    accent = finish.accent,
                     contentDescription = stringResource(if (liked) R.string.liked else R.string.action_like),
                     onClick = playerConnection::toggleLike,
                 )
@@ -260,10 +259,6 @@ internal fun EspressoPlayerScreen(
                 durationMs = durationProvider(),
                 showTotalDuration = false,
                 accent = BarGradient(finish.light, finish.accent),
-                buffered = {
-                    val length = duration()
-                    if (length > 0) playerConnection.player.bufferedPosition.toFloat() / length else 0f
-                },
                 onScrub = { onSliderValueChange((it * duration()).toLong()) },
                 onScrubFinished = onSliderValueChangeFinished,
                 onOpenQualitySettings = {
@@ -280,10 +275,6 @@ internal fun EspressoPlayerScreen(
                 onPrevious = { playerConnection.requestSkip(forward = false) },
                 onPlayPause = { playerConnection.player.togglePlayPause() },
                 onNext = { playerConnection.requestSkip(forward = true) },
-                onHoldSeek = { forward ->
-                    val step = if (forward) 5_000L else -5_000L
-                    playerConnection.player.seekTo((position() + step).coerceIn(0L, duration().coerceAtLeast(0L)))
-                },
                 compact = compact,
                 animationsActive = shown,
             )
@@ -315,8 +306,6 @@ internal fun EspressoPlayerScreen(
                     onOpenListenTogetherMembers = {},
                     eightDEnabled = eightD,
                     onToggleEightD = { eightD = !eightD },
-                    playing = isPlaying && shown,
-                    accent = finish.accent,
                 )
             }
         }

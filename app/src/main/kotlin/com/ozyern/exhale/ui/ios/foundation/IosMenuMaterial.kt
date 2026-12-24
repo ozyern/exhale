@@ -154,12 +154,13 @@ object IosMenuMaterial {
             }
         }
 
-    /** The glass edge: light at the top left, fading evenly to the bottom right. */
+    /** The glass edge: brighter along the top-leading side, fading round to the bottom. */
     fun rimBrush(size: Size, dark: Boolean): Brush {
-        val a = if (dark) 0.22f else 0.30f
+        val a = if (dark) 0.18f else 0.30f
         return Brush.linearGradient(
             0f to Color.White.copy(alpha = a),
-            1f to Color.White.copy(alpha = 0.06f),
+            0.45f to Color.White.copy(alpha = a * 0.15f),
+            1f to Color.White.copy(alpha = a * 0.55f),
             start = Offset.Zero,
             end = Offset(size.width, size.height),
         )

@@ -85,7 +85,7 @@ object SettingsHubs {
                 "Player",
                 listOf(
                     SettingsLink("Player design", R.drawable.glyph_tap, { systemPink }, SettingsAction.PlayerDesign,
-                        "Classic, Vinyl, Clover, Studio, Immersive", "theme layout background seek bar slider up next shadow volume bar"),
+                        "Classic, Espresso, Clover, Studio, Immersive", "vinyl record theme layout background seek bar slider up next shadow volume bar"),
                     SettingsLink("Controls & layout", R.drawable.glyph_controls, { systemIndigo }, route("settings/appearance/advanced"),
                         "Thumbnail, mini player, buttons and badges", "mini player comment button audio quality badge thumbnail"),
                     SettingsLink("Player icons", R.drawable.glyph_buttons, { systemOrange }, route("settings/appearance/playericons"),

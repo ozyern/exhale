@@ -28,8 +28,6 @@ internal fun NowPlayingSeekBar(
     showTotalDuration: Boolean,
     /** The artwork palette's accent; the fill runs from white into it. */
     accent: com.ozyern.exhale.ui.player.controls.BarGradient?,
-    /** How much of the song has arrived, 0..1; read while drawing. */
-    buffered: (() -> Float)? = null,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     onOpenQualitySettings: () -> Unit,
@@ -39,7 +37,6 @@ internal fun NowPlayingSeekBar(
         durationMs = durationMs,
         showTotalDuration = showTotalDuration,
         accent = accent,
-        buffered = buffered,
         loading = false,
         mixing = false,
         transitionWindow = null,

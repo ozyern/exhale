@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the system shows for Exhale itself: app info, the media controls, notifications. The same artwork as the default launcher icon. -->
+<!-- What the system shows for Exhale itself: app info, the media controls, notifications. The Fruitcake artwork. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_doomsday_background" />
-    <foreground android:drawable="@android:color/transparent" />
+    <background android:drawable="@mipmap/ic_launcher_fruitcake_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_fruitcake_foreground" />
     <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>

@@ -1685,14 +1685,6 @@
     <string name="audio_spec_channels">Channels</string>
     <string name="audio_spec_bitrate">Bitrate</string>
     <string name="audio_spec_source">Source</string>
-    <string name="audio_spec_processing">Processing</string>
-    <string name="audio_spec_output">Output</string>
-    <string name="audio_processing_none">None</string>
-    <string name="audio_processing_untouched">None, bit-perfect</string>
-    <string name="audio_processing_equalizer">Equalizer</string>
-    <string name="audio_processing_normalized">Normalized</string>
-    <string name="audio_processing_headroom">Peak headroom</string>
-    <string name="audio_tier_bit_perfect">Bit-Perfect</string>
 
     <!-- What the quality card calls the lossless (FLAC) source -->
     <string name="lossless_source_name">The Basement</string>

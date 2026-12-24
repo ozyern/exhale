@@ -1,7 +1,16 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.ui.player.controls
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.isFinished
@@ -44,6 +53,13 @@ private object SkipMotion {
     const val FrontGone = 0.35f
     const val Settled = 0.90f
     const val NewOnset = 0.28f
+    const val CircleDiameter = 1.7f
+    const val CircleAlpha = 0.08f
+    // A broad, uniform translucent disc; soften only the outer 8% of its radius.
+    const val CircleFeatherStart = 0.92f
+    const val CircleInMs = 45
+    const val CircleOutMs = 100
+    const val CircleHoldMs = 125
     /** How far the leading arrow carries on as it fades, and how far back the fresh one starts, in arrow steps. */
     const val FrontGlide = 0.55f
     const val NewLag = 0.4f
@@ -264,5 +280,96 @@ private class SkipArrows(nodes: List<PathNode>) {
         frontCenter = front.getBounds().center
         shiftX = frontCenter.x - backCenter.x
         shiftY = frontCenter.y - backCenter.y
+    }
+}
+
+/** Expanded player only. No pointer handler, touch target, or semantics changes. */
+@Composable
+internal fun Modifier.playerSkipPressCircle(
+    motion: PlayerSkipMotion,
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean,
+    tint: Color,
+    glyphSize: Dp,
+    diameter: Dp,
+): Modifier {
+    val target = motion.targetCycles
+    return playerPressCircle(
+        interactionSource = interactionSource,
+        trigger = motion.requestedCycles,
+        enabled = enabled && motion.active.value,
+        reduceMotion = motion.reduceMotion.value,
+        tint = tint,
+        glyphSize = glyphSize,
+        diameter = diameter,
+        // Keep the short press response (~270ms), not a 600ms pressed disc.
+        minimumHoldMs = SkipMotion.CircleHoldMs,
+        hasMotion = { motion.cycles.value < target },
+        settled = { true },
+    )
+}
+
+/** Draw-only feedback shared by expanded transport controls, never mini buttons. */
+@Composable
+internal fun Modifier.playerPressCircle(
+    interactionSource: MutableInteractionSource,
+    trigger: Int,
+    enabled: Boolean,
+    reduceMotion: Boolean,
+    tint: Color,
+    glyphSize: Dp,
+    diameter: Dp,
+    hasMotion: () -> Boolean,
+    settled: () -> Boolean,
+    minimumHoldMs: Int = 0,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val foreground = rememberIsForeground()
+    val opacity = remember { Animatable(0f) }
+    val hold = remember { Animatable(0f) }
+    var consumedTrigger by remember { mutableIntStateOf(trigger) }
+    // Updated lambdas let playback change while the same press response awaits
+    // the morph's first rise, without restarting the circle or its minimum hold.
+    val currentSettled by rememberUpdatedState(settled)
+    LaunchedEffect(pressed, trigger, foreground, enabled, reduceMotion) {
+        val clicked = trigger != consumedTrigger
+        consumedTrigger = trigger
+        if (!foreground || !enabled || reduceMotion) {
+            opacity.snapTo(0f)
+        } else if (pressed || clicked || hasMotion()) {
+            opacity.animateTo(1f, tween(SkipMotion.CircleInMs, easing = LinearOutSlowInEasing))
+            if (!pressed) {
+                if (minimumHoldMs > 0) {
+                    // An animation-clock hold, not wall-clock delay: duration
+                    // scale zero must collapse the whole response immediately.
+                    hold.snapTo(0f)
+                    hold.animateTo(1f, tween(minimumHoldMs))
+                }
+                snapshotFlow { currentSettled() }.first { it }
+                opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+            }
+        } else {
+            // Cancelled presses never request a conveyor cycle or playback.
+            opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+        }
+    }
+    return drawWithCache {
+        // The transport row leaves room for a disc just outside the skip touch
+        // box. Enlarge drawing only, never the glyph, layout, or hit target.
+        val circleSize = minOf(diameter.toPx(), glyphSize.toPx() * SkipMotion.CircleDiameter)
+        val radius = circleSize / 2f
+        val fill = tint.copy(alpha = tint.alpha * SkipMotion.CircleAlpha)
+        val brush = Brush.radialGradient(
+            0f to fill,
+            SkipMotion.CircleFeatherStart to fill,
+            1f to tint.copy(alpha = 0f),
+            center = Offset(size.width / 2f, size.height / 2f),
+            radius = radius,
+        )
+        onDrawBehind {
+            if (enabled && foreground && !reduceMotion) {
+                drawCircle(brush, radius = radius, alpha = opacity.value)
+            }
+        }
     }
 }

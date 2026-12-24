@@ -74,6 +74,7 @@ interface HighlightStyle {
                     val w = size.width
                     val h = size.height
                     setFloatUniform("halfSize", w * 0.5f, h * 0.5f)
+                    setFloatUniform("minHalf", minOf(w, h) * 0.5f)
                     setFloatUniform("cornerRadii", getCornerRadii(shape))
                     setColorUniform("color", color.copy(alpha = 1f))
                     setColorUniform("shade", (shade ?: color).copy(alpha = 1f))
@@ -108,6 +109,7 @@ interface HighlightStyle {
                     val w = size.width
                     val h = size.height
                     setFloatUniform("halfSize", w * 0.5f, h * 0.5f)
+                    setFloatUniform("minHalf", minOf(w, h) * 0.5f)
                     setFloatUniform("cornerRadii", getCornerRadii(shape))
                     val angleRad = 45f * (PI / 180f).toFloat()
                     setFloatUniform("lightDir", cos(angleRad), sin(angleRad))

@@ -6,17 +6,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import kotlin.math.abs
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.PI
@@ -25,6 +29,9 @@ import kotlin.math.sin
 /** How far the glyph turns and gives at the middle of its change. */
 private const val TURN_DEGREES = 5f
 private const val GIVE = 0.05f
+
+private const val CIRCLE_HOLD_MS = 85
+private const val CIRCLE_REMAINING = 0.20f
 
 /** Where the shape is between play (0) and pause (1), and whether it may animate there. */
 internal class ExpandedPlayPauseMotion(
@@ -40,11 +47,15 @@ internal class ExpandedPlayPauseMotion(
     // the shape round where it is instead of starting it again.
     internal var carriedVelocity = 0f
 
+    internal var taps by mutableIntStateOf(0)
+
     internal fun target(): Float = if (playing.value) 1f else 0f
 
     internal fun animates(): Boolean = visible.value && wasVisible && !reduceMotion.value
 
     internal fun shownPhase(): Float = if (animates()) phase.value else target()
+
+    fun onTap() { taps++ }
 }
 
 @Composable
@@ -81,8 +92,6 @@ internal fun ExpandedPlayPauseGlyph(
     motion: ExpandedPlayPauseMotion,
     contentDescription: String,
     tint: Color,
-    /** A signature theme's colour, let into the glyph's lower edge; the glyph stays near white. */
-    sheen: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     Spacer(
@@ -99,20 +108,34 @@ internal fun ExpandedPlayPauseGlyph(
                 val scratch = PlayPauseMorph.Scratch()
                 var built = Float.NaN
                 val unit = size.minDimension / PlayPauseMorph.VIEWPORT
-                val ink = Brush.linearGradient(
-                    0.35f to tint,
-                    1f to if (sheen == null) tint else lerp(tint, sheen.copy(alpha = tint.alpha), 0.38f),
-                    start = Offset.Zero,
-                    end = Offset(PlayPauseMorph.VIEWPORT, PlayPauseMorph.VIEWPORT),
-                )
                 onDrawBehind {
                     val phase = motion.shownPhase()
                     if (phase != built) {
                         PlayPauseMorph.build(path, phase, scratch)
                         built = phase
                     }
-                    withTransform({ scale(unit, unit, Offset.Zero) }) { drawPath(path, ink) }
+                    withTransform({ scale(unit, unit, Offset.Zero) }) { drawPath(path, tint) }
                 }
             },
     )
 }
+
+@Composable
+internal fun Modifier.expandedPlayPausePressCircle(
+    motion: ExpandedPlayPauseMotion,
+    interactionSource: MutableInteractionSource,
+    tint: Color,
+    glyphSize: Dp,
+    diameter: Dp,
+): Modifier = playerPressCircle(
+    interactionSource = interactionSource,
+    trigger = motion.taps,
+    enabled = motion.visible.value,
+    reduceMotion = motion.reduceMotion.value,
+    tint = tint,
+    glyphSize = glyphSize,
+    diameter = diameter,
+    minimumHoldMs = CIRCLE_HOLD_MS,
+    hasMotion = { false }, // External playback changes do not manufacture touch feedback.
+    settled = { abs(motion.phase.value - motion.target()) <= CIRCLE_REMAINING },
+)
