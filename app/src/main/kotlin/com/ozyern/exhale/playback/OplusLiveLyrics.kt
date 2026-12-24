@@ -17,25 +17,25 @@ import kotlin.math.roundToLong
 import org.json.JSONObject
 
 /**
- * Lock-screen lyrics for OxygenOS / ColorOS "Live Space".
+ * Lock-screen lyrics for the phone's system "Live Space".
  *
- * OPlus SystemUI reads timed lyrics off the active media session under a single string metadata
+ * The vendor system SystemUI reads timed lyrics off the active media session under a single string metadata
  * key, `lyricInfo`, holding a small JSON document. Publish it and the lock screen's music focus
  * mode — the one where the artwork fills the screen — shows our lyrics instead of "No lyrics",
  * and the Live Alert capsule can scroll the current line.
  *
  * This is a *published third-party protocol*, not an entry in the Android SDK: the schema below
- * comes from the ColorOS Live Lyrics Bridge integration spec, which documents the payload OPlus's
+ * comes from the vendor system Live Lyrics Bridge integration spec, which documents the payload the vendor system's
  * own players use. The reader hooks `MediaSession#setMetadata`, so what matters is not that the
  * payload exists on our [MediaItem] but that a `setMetadata` call carrying it actually reaches the
  * platform session — see [MusicService.publishLiveLyrics] for why that is the hard part under
- * Media3. Being a private SystemUI surface, the key can also change between OPlus releases.
+ * Media3. Being a private SystemUI surface, the key can also change between vendor releases.
  *
  * See `docs/PLAYER_INTEGRATION.md` of Andrea-lyz/ColorOS-Live-Lyrics-Bridge.
  */
 object OplusLiveLyrics {
 
-    /** The media-metadata key OPlus SystemUI reads the lyric document from. */
+    /** The media-metadata key the vendor system SystemUI reads the lyric document from. */
     const val METADATA_KEY = "lyricInfo"
 
     /**
@@ -44,8 +44,8 @@ object OplusLiveLyrics {
      * The lyric surfaces are separate SystemUI consumers of the same media session and they do
      * not have to agree on a key — which is exactly what the observed split looks like: the Live
      * Alert capsule scrolls our lines correctly while the lock screen still falls back to "no
-     * lyrics". `lyricInfo` is the key documented against ColorOS 15; the class doc already warned
-     * a private SystemUI key can move between OPlus releases, and a lock screen reading a renamed
+     * lyrics". `lyricInfo` is the key documented against the vendor system; the class doc already warned
+     * a private SystemUI key can move between vendor releases, and a lock screen reading a renamed
      * key fails in precisely this way.
      *
      * Publishing under all of them is close to free — one `Bundle` with a few more short strings —
@@ -93,11 +93,11 @@ object OplusLiveLyrics {
     )
 
     /**
-     * Manifest opt-in that keeps the ColorOS media card alive after the app is fully stopped.
+     * Manifest opt-in that keeps the vendor media card alive after the app is fully stopped.
      * Declared in AndroidManifest. Not required for lyric delivery itself.
      *
      * Worth being clear about what this is and is not: the name is the community bridge's, and it
-     * is the *bridge* that reads it. Stock ColorOS SystemUI gates its lock-screen lyric surface on
+     * is the *bridge* that reads it. Stock vendor system SystemUI gates its lock-screen lyric surface on
      * its own package whitelist, which a third-party player is never going to be on. So on a
      * device without the bridge installed, a working Live Alert capsule and an empty lock screen
      * is a possible *correct* outcome of everything here — the capsule is an open surface, the
@@ -112,7 +112,7 @@ object OplusLiveLyrics {
      * The community bridge's package.
      *
      * Its presence is the one reliable signal that the `lyricInfo` document will actually be drawn
-     * on an OPlus lock screen. Stock ColorOS 16.1 gates that surface on an OPlus-maintained remote
+     * on a vendor lock screen. Stock phone's system gates that surface on a vendor-maintained remote
      * config of partner players - verified on device: the document reaches the platform session
      * under every key and SystemUI still renders nothing - and the bridge exists precisely to patch
      * those checks out.
@@ -120,9 +120,9 @@ object OplusLiveLyrics {
     const val BRIDGE_PACKAGE = "io.github.andrealtb.lockscreenlyrics"
 
     /**
-     * System property set by whatever has added this player to ColorOS's media-controller lyric
+     * System property set by whatever has added this player to the vendor's media-controller lyric
      * config without the Bridge: a root module rewriting the config through the ROM Update Service
-     * (ColorOS Lyrics Unlock) or a ROM that ships the edited config in SystemUI. Its value is the
+     * (the vendor system Lyrics Unlock) or a ROM that ships the edited config in SystemUI. Its value is the
      * applied config version; it is empty when nothing has done so.
      *
      * The config itself cannot be read from here - the RUS provider is guarded by
@@ -294,7 +294,7 @@ object OplusLiveLyrics {
      * idempotent by string comparison — MusicService asks "does the current item already carry
      * exactly this payload?" and skips the forced metadata rewrite when it does — so a field that
      * changed on every call made that question always answer no, and every track took the forced
-     * path. The OPlus spec's one hard rule is that a second write close behind the first is how the
+     * path. The vendor spec's one hard rule is that a second write close behind the first is how the
      * ROM decides to discard it, which is a lock screen showing nothing at all.
      *
      * So the generation is a property of the document, not of the call: build the same track's
@@ -323,7 +323,7 @@ object OplusLiveLyrics {
         album: String? = null,
         durationMs: Long = 0L,
     ): String? {
-        // The full document the ColorOS Live Lyrics contract describes, not just the four fields
+        // The full document the vendor system Live Lyrics contract describes, not just the four fields
         // the lock screen needs to draw a line.
         //
         // `trackKey` and `sessionGeneration` are what let the reader throw away a payload that
@@ -335,7 +335,7 @@ object OplusLiveLyrics {
         // change, and a second lyric source for the same song is the same generation.
         val identity = listOf(songId, songName, artist).joinToString("|")
         val generation = generations.getOrPut(identity) { sessionGeneration.incrementAndGet() }
-        // `lyricType` and `noLyric` are the two fields the *stock* ColorOS lyric page reads before
+        // `lyricType` and `noLyric` are the two fields the *stock* vendor lyric page reads before
         // it will draw anything: the first says this is the standard timed payload, the second that
         // there is a usable timeline. The document was complete in every other respect and still
         // showed nothing, because a reader that cannot tell a lyric payload from an empty one falls

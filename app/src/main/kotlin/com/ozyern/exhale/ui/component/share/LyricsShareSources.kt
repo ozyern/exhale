@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
- * The song's animated covers, one per source that has one: Apple's motion artwork, Spotify's
+ * The song's animated covers, one per source that has one: the catalogue's motion artwork, Spotify's
  * Canvas (when a Spotify account is connected), and otherwise Tidal's or the community index's.
  * Looked up side by side; a source that fails is simply absent.
  */

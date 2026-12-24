@@ -277,7 +277,7 @@ private fun ToolbarButtons(vararg buttons: @Composable () -> Unit) {
 
 private val SortGlyph: SfSymbol by lazy { sf("line.3.horizontal.decrease") }
 
-/** A dropdown row with Apple's leading checkmark column (picker menus). */
+/** A dropdown row with the design system's leading checkmark column (picker menus). */
 @Composable
 private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
@@ -616,7 +616,7 @@ fun AppleLocalSongsPage(navController: NavController, onBack: () -> Unit, viewMo
 }
 
 /**
- * Apple's "allow access" card: a tinted glyph in a soft circle, a title, why it is
+ * The design system's "allow access" card: a tinted glyph in a soft circle, a title, why it is
  * asked for, and one capsule button — "Allow Access", or "Open Settings" once Android
  * has stopped showing the system dialog.
  */
@@ -706,7 +706,7 @@ private fun AppleSongList(
     val playerConnection = LocalPlayerConnection.current
     val state = rememberLazyListState()
 
-    // By title, Apple groups under letter headers.
+    // By title, the catalogue groups under letter headers.
     val sections = remember(songs, sortType) {
         if (sortType != SongSortType.NAME) null
         else songs.groupBy { sectionLetter(it.song.title) }.toList()

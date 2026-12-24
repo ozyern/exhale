@@ -154,7 +154,7 @@ object SelfUpdate {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(context.getString(R.string.update_ready))
             .setContentText(context.getString(R.string.update_tap))
             .setContentIntent(tap)

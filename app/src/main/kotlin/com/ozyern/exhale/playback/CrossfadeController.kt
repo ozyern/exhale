@@ -45,6 +45,8 @@ class CrossfadeController(
     private val djEngine: com.ozyern.exhale.playback.dj.DjEngine? = null,
     private val warmUpcoming: () -> Unit = {},
     private val allowed: () -> Boolean = { true },
+    /** What a player that isn't fading should play at: the listener's volume, mute included. */
+    private val fullVolume: () -> Float = { 1f },
 ) {
 
     private enum class Phase {
@@ -72,6 +74,8 @@ class CrossfadeController(
     private var fadeMs = 0L
 
     private var fadeEndMs = 0L
+
+    private var fadePlayedMs = 0L
 
     private var smartFadeActive = false
 
@@ -131,6 +135,9 @@ class CrossfadeController(
 
     fun isTransitioning(): Boolean = phase != Phase.IDLE
 
+    /** Whether the playing song's volume is this fade's to set for now. */
+    fun isFading(): Boolean = phase == Phase.FADING
+
     fun msSinceTransition(): Long? =
         settledAt.takeIf { it != 0L }?.let { SystemClock.elapsedRealtime() - it }
 
@@ -147,6 +154,10 @@ class CrossfadeController(
             when (reason) {
                 Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> bail()
                 Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> bail()
+                // The song the fade was measured against has ended by itself. Against the next one's
+                // clock the fade would stand still, and hold it silent.
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> bail()
             }
         }
 
@@ -519,6 +530,7 @@ class CrossfadeController(
 
         AppSettings.smartMixInProgress.value = isRealMix()
         AppSettings.smartTransitionWindow.value = null
+        fadePlayedMs = 0L
         phase = Phase.FADING
     }
 
@@ -544,13 +556,13 @@ class CrossfadeController(
 
         if (djEngine?.holdsTail == true) {
             CustomEqualizerAudioProcessor.overlap = HELD_TAIL_OVERLAP
-            incomingPlayer.volume = riseGain(fadeProgress)
-            outgoingPlayer.volume = 1f
+            incomingPlayer.volume = riseGain(fadeProgress) * fullVolume()
+            outgoingPlayer.volume = fullVolume()
         } else {
             CustomEqualizerAudioProcessor.overlap = FADE_OVERLAP
             val headroom = CrossfadeEnvelope.headroom(fadeProgress)
-            incomingPlayer.volume = riseGain(fadeProgress) * headroom
-            outgoingPlayer.volume = fallGain(fadeProgress) * headroom
+            incomingPlayer.volume = riseGain(fadeProgress) * headroom * fullVolume()
+            outgoingPlayer.volume = fallGain(fadeProgress) * headroom * fullVolume()
         }
         rideFilters(fadeProgress)
         djEngine?.driveTransitionEffects(outgoingPlayer, incomingPlayer, fadeProgress)
@@ -561,7 +573,10 @@ class CrossfadeController(
         } else {
             configuredFadeMs() <= 0L
         }
+        if (incomingPlayer.isPlaying) fadePlayedMs += FADE_STEP_MS
         val done = fadeProgress >= 1f ||
+            // Playing for well over the fade's length with its clock not getting there: let the song be heard.
+            fadePlayedMs > fadeDurationMs * 2 + FADE_GRACE_MS ||
             outgoingPlayer.playbackState == Player.STATE_ENDED ||
             outgoingPlayer.playbackState == Player.STATE_IDLE ||
             settingSwitchedOff
@@ -606,7 +621,7 @@ class CrossfadeController(
         }
         transitionFilters.open()
         djEngine?.stopTailEffects(outgoing, incoming)
-        incoming?.volume = 1f
+        incoming?.volume = fullVolume()
         bailFromGain = outgoing?.volume ?: 0f
         CustomEqualizerAudioProcessor.overlap = 1.0 + bailFromGain
         bailStartedAt = SystemClock.elapsedRealtime()
@@ -628,12 +643,12 @@ class CrossfadeController(
 
         if (handedOff) {
             incoming?.let {
-                it.volume = 1f
+                it.volume = fullVolume()
                 it.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, 1f)
             }
             outgoing?.let { if (ringing) ringOut(it) else retire(it) }
         } else {
-            outgoing?.volume = 1f
+            outgoing?.volume = fullVolume()
             incoming?.let(::retire)
         }
 
@@ -655,7 +670,7 @@ class CrossfadeController(
     private fun retire(player: ExoPlayer) {
         player.stop()
         player.clearMediaItems()
-        player.volume = 1f
+        player.volume = fullVolume()
         player.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, 1f)
     }
 
@@ -828,6 +843,7 @@ class CrossfadeController(
 
         const val ARM_STEP_MS = 40L
         const val FADE_STEP_MS = 30L
+        const val FADE_GRACE_MS = 2_000L
         const val BAIL_STEP_MS = 15L
     }
 }

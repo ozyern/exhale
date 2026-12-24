@@ -92,7 +92,7 @@ internal class AxisCurve(
  * A [Rect] animation whose horizontal edges (left/right) and vertical edges (top/bottom)
  * run on independent delays, durations and curves.
  *
- * Apple's mini player does not travel in a straight line between its expanded and inline
+ * The design system's mini player does not travel in a straight line between its expanded and inline
  * slots: measured off a screen recording, on collapse it slides sideways first and drops
  * about 67ms later, on expand it rises first and widens 33ms later. A single easing on the
  * whole rect (what `tween<Rect>` gives) moves both axes on one clock and reads as a
@@ -166,7 +166,7 @@ internal class AxisStaggerSpec(
 /**
  * The mini player's slide between its expanded slot (above the tab pill, full width) and
  * its inline slot (between the Home circle and Search). Fitted to `m2-res_854p.mp4`, an
- * iPhone screen recording at 30fps, by tracking the artwork thumbnail per frame
+ * phone screen recording at 30fps, by tracking the artwork thumbnail per frame
  * (RMSE 0.013 to 0.029 of the travel). Both overshoot ~3%: bezier y2 above 1.
  */
 internal object BarMotion {

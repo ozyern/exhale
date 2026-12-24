@@ -43,6 +43,12 @@ enum class OHaptic {
     /** A plain button press. */
     Tap,
 
+    /** One crisp click: the control that matters most on the page. */
+    Press,
+
+    /** Barely there: a finger taking hold of a bar, or letting it go. */
+    Grip,
+
     /** A firmer single beat: something has landed (a tab, a choice). */
     Select,
 
@@ -171,6 +177,8 @@ class OHaptics internal constructor(
         fun beatsOf(haptic: OHaptic): List<Beat> = when (haptic) {
             OHaptic.Tick -> listOf(Beat(Beat.Kind.Tick, 0.3f, 0))
             OHaptic.Tap -> listOf(Beat(Beat.Kind.Click, 0.5f, 0))
+            OHaptic.Press -> listOf(Beat(Beat.Kind.Click, 0.9f, 0))
+            OHaptic.Grip -> listOf(Beat(Beat.Kind.Tick, 0.22f, 0))
             OHaptic.Select -> listOf(Beat(Beat.Kind.Tick, 0.4f, 0), Beat(Beat.Kind.Click, 0.75f, 18))
             OHaptic.ToggleOn -> listOf(Beat(Beat.Kind.Tick, 0.35f, 0), Beat(Beat.Kind.Click, 0.85f, 20))
             OHaptic.ToggleOff -> listOf(Beat(Beat.Kind.Click, 0.7f, 0), Beat(Beat.Kind.Tick, 0.3f, 20))
@@ -196,7 +204,8 @@ class OHaptics internal constructor(
 
         fun fallbackOf(haptic: OHaptic): Int = when (haptic) {
             OHaptic.Tick -> HapticFeedbackConstants.CLOCK_TICK
-            OHaptic.Tap -> HapticFeedbackConstants.VIRTUAL_KEY
+            OHaptic.Tap, OHaptic.Press -> HapticFeedbackConstants.VIRTUAL_KEY
+            OHaptic.Grip -> HapticFeedbackConstants.CLOCK_TICK
             OHaptic.Select, OHaptic.Resume, OHaptic.SkipNext, OHaptic.SkipPrevious, OHaptic.Expand, OHaptic.TrackChange ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
             OHaptic.ToggleOn ->

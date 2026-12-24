@@ -27,7 +27,7 @@ import zone.ien.hig.theme.CupertinoColors
 import zone.ien.hig.theme.White
 import zone.ien.hig.theme.isDark
 
-/** Accessibility preferences used by Cupertino components. */
+/** Accessibility preferences used by the design system components. */
 object Accessibility
 
 /** Whether high contrast is enabled. */

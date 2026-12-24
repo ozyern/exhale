@@ -151,43 +151,36 @@ class EightDAudioProcessor : BaseAudioProcessor() {
     private var roomDampAlpha = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        isFloat = when (inputAudioFormat.encoding) {
-            C.ENCODING_PCM_16BIT -> false
-            C.ENCODING_PCM_FLOAT -> true
-            else -> return AudioProcessor.AudioFormat.NOT_SET
-        }
+        val pcm = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        if (!pcm) return AudioProcessor.AudioFormat.NOT_SET
         if (inputAudioFormat.channelCount != 2 || inputAudioFormat.sampleRate <= 0) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
+        return inputAudioFormat
+    }
+
+    // Only once flushed: until then the old track is still playing out in the old format.
+    private fun applyFormat() {
+        isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        if (sampleRate == inputAudioFormat.sampleRate) return
         sampleRate = inputAudioFormat.sampleRate
         maxItdSamples = ((sampleRate * MAX_ITD_US) / 1_000_000.0).roundToInt().coerceAtLeast(1)
         // One more than the longest delay, and one more again for reading between two samples.
         capacity = maxItdSamples + 2
-        limiterGain = 1f
         // Lets go over about 80 ms.
         limiterRelease = 1f - exp(-1f / (0.08f * sampleRate))
         ringL = FloatArray(capacity)
         ringR = FloatArray(capacity)
-        write = 0
-        applied = 0f
         shadowAlpha = 1f - exp(-2f * PI.toFloat() * REAR_CUTOFF_HZ / sampleRate)
-        shadowL = 0f
-        shadowR = 0f
         val twoPi = 2f * PI.toFloat()
         bassAlpha = 1f - exp(-twoPi * BASS_CENTRE_HZ / sampleRate)
         farAlpha = 1f - exp(-twoPi * HEAD_SHADOW_HZ / sampleRate)
-        bass = 0f
-        bassStage = 0f
-        farShade = 0f
         roomTapL = (sampleRate * ROOM_LEFT_MS / 1000f).roundToInt().coerceAtLeast(1)
         roomTapR = (sampleRate * ROOM_RIGHT_MS / 1000f).roundToInt().coerceAtLeast(1)
         roomTapL2 = (sampleRate * ROOM_LEFT_LATE_MS / 1000f).roundToInt().coerceAtLeast(1)
         roomTapR2 = (sampleRate * ROOM_RIGHT_LATE_MS / 1000f).roundToInt().coerceAtLeast(1)
         room = FloatArray(maxOf(roomTapL, roomTapR, roomTapL2, roomTapR2) + 1)
         roomDampAlpha = 1f - exp(-twoPi * ROOM_DAMP_HZ / sampleRate)
-        roomDamp = 0f
-        roomWrite = 0
-        return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -227,8 +220,8 @@ class EightDAudioProcessor : BaseAudioProcessor() {
             val left: Float
             val right: Float
             if (isFloat) {
-                left = input.getFloat(position)
-                right = input.getFloat(position + 4)
+                left = input.getFloat(position).takeIf { it.isFinite() } ?: 0f
+                right = input.getFloat(position + 4).takeIf { it.isFinite() } ?: 0f
             } else {
                 left = input.getShort(position) / 32768f
                 right = input.getShort(position + 2) / 32768f
@@ -366,6 +359,7 @@ class EightDAudioProcessor : BaseAudioProcessor() {
     private var limiterRelease = 0f
 
     override fun onFlush() {
+        if (inputAudioFormat != AudioProcessor.AudioFormat.NOT_SET) applyFormat()
         ringL.fill(0f)
         ringR.fill(0f)
         write = 0

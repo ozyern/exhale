@@ -75,7 +75,7 @@ object ArtistWordmarkAssets {
                 }
                 if (signature == null) return@withLock Bundle(logo, null, signatureUrl)
             }
-            Bundle(logo, signature, signature?.toURI()?.toString())
+            Bundle(logo, signature, signature.toURI()?.toString())
         }
     }
 

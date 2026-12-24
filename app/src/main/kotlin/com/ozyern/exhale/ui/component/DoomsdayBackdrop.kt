@@ -7,7 +7,6 @@ package com.ozyern.exhale.ui.component
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
-import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.draw.drawWithCache
@@ -24,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import com.ozyern.exhale.R
+import com.ozyern.exhale.ui.component.backdrop.compileShader
 import kotlin.math.roundToInt
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
@@ -98,8 +98,9 @@ fun DoomsdayBackdrop(
         },
     ) {
         // Smoke holds no detail: drawn small and stretched, it costs a sliver of the pixels.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ShadedSmoke(pureBlack, time)
+        val smoke = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) compileShader(SMOKE) else null }
+        if (smoke != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ShadedSmoke(smoke, pureBlack, time)
         } else {
             Canvas(Modifier.fillMaxSize().stretchedFrom(SMOKE_SCALE)) {
                 mist(SmokeBody.copy(alpha = 0.16f), Offset(0.50f, 0.02f), 0.95f)
@@ -139,8 +140,7 @@ private fun DrawScope.mist(color: Color, at: Offset, spread: Float) {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun ShadedSmoke(pureBlack: Boolean, time: FloatState) {
-    val shader = remember { RuntimeShader(SMOKE) }
+private fun ShadedSmoke(shader: android.graphics.RuntimeShader, pureBlack: Boolean, time: FloatState) {
     val brush = remember(shader) { ShaderBrush(shader) }
     Canvas(Modifier.fillMaxSize().stretchedFrom(SMOKE_SCALE)) {
         shader.setFloatUniform("size", size.width, size.height)

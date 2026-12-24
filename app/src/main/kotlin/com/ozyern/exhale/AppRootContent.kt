@@ -810,7 +810,7 @@ internal fun AppRootContent(
             val backdropFreezeConnection = backdropState.scrollConnection
 
             // One provider replaces Android's stretch/glow edge effect with the
-            // iOS rubber-band for every scroll container in the app.
+            // the design system rubber-band for every scroll container in the app.
             val iosOverscroll by rememberPreference(IosOverscrollKey, defaultValue = true)
             val iosOverscrollFactory = rememberIosOverscrollFactory()
 

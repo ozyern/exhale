@@ -126,7 +126,7 @@ internal val AppleLyricsFontFamily = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(com.ozyern.exhale.R.font.sfprodisplaybold, FontWeight.Bold),
 )
 
-/** SF Pro Display's tracking at lyric sizes, as a share of the size. */
+/** The interface face's tracking at lyric sizes, as a share of the size. */
 internal const val AppleLyricsTrackingEm = -0.012f
 
 /**

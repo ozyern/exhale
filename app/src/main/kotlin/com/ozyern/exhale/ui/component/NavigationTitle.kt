@@ -118,8 +118,8 @@ fun NavigationTitle(
             }
             // The whole header is clickable; the chevron marks the linked section.
             if (chevron) {
-                // SF chevron.right at Title2 bold: a short heavy stroke about the
-                // title's cap height. The monochrome SF vector is the regular weight
+                // chevron.right at Title2 bold: a short heavy stroke about the
+                // title's cap height. The monochrome vector is the regular weight
                 // and reads thin and oversized beside a bold header, so draw it.
                 val chevronColor = AppTheme.colorScheme.onSurfaceVariant
                 Canvas(Modifier.padding(start = 6.dp, top = 1.dp).size(width = 9.dp, height = 15.dp)) {

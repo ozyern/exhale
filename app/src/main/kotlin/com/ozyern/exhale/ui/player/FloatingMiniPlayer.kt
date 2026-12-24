@@ -226,7 +226,7 @@ fun FloatingMiniPlayer(
     var dragStartTime by remember { mutableLongStateOf(0L) }
     var totalDragDistance by remember { mutableFloatStateOf(0f) }
     val viewConfig = LocalViewConfiguration.current
-    // Natural iOS rubber-band return: settles with subtle micro-bounce past center.
+    // Natural the design system rubber-band return: settles with subtle micro-bounce past center.
     val animationSpec = remember {
         spring<Float>(dampingRatio = 0.73f, stiffness = 620f)
     }

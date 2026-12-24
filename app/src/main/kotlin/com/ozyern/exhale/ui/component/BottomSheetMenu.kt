@@ -184,7 +184,7 @@ fun RootOverlayHost(state: MenuState, backdrop: com.ozyern.exhale.ui.component.b
 }
 
 /**
- * Outer radius for every menu sheet — continuous (superellipse) corners are the iOS
+ * Outer radius for every menu sheet — continuous (superellipse) corners are the design system
  * sheet silhouette; Material's smaller circular-arc default is why sheets didn't match.
  */
 val MenuSheetCornerRadius = 28.dp
@@ -195,7 +195,7 @@ val MenuSheetContentInset = 16.dp
 /** Card/row radius inside a sheet, kept concentric with the sheet's own curve. */
 val MenuSheetItemRadius: Dp = concentricRadius(MenuSheetCornerRadius, MenuSheetContentInset)
 
-/** Cupertino's action-sheet timing (from its source): 400ms in on this cubic-bezier, 150ms of [EaseIn] out. */
+/** The design system's action-sheet timing (from its source): 400ms in on this cubic-bezier, 150ms of [EaseIn] out. */
 val CupertinoSheetEasing = CubicBezierEasing(0.2833f, 0.99f, 0.31833f, 0.99f)
 const val CupertinoSheetEnterMillis = 400
 const val CupertinoSheetExitMillis = 150
@@ -311,7 +311,7 @@ private fun MenuSheet(
 }
 
 /**
- * iOS sheet grabber: a 36x5 capsule under the sheet's top edge. [dragOffsetPx] is the
+ * The design system sheet grabber: a 36x5 capsule under the sheet's top edge. [dragOffsetPx] is the
  * caller's drag-to-dismiss offset — the grabber stretches wider/thinner as the sheet is
  * pulled, same tanh-damped feel as [GlassCircleButton]. Not used by [BottomSheetMenu]'s
  * hig-based sheet, which draws its own grabber.

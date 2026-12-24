@@ -2,7 +2,7 @@ package com.ozyern.exhale.canvas
 
 import kotlinx.serialization.json.*
 
-/** Maps Apple catalog playlist responses into the import model without owning HTTP transport. */
+/** Maps the catalogue catalog playlist responses into the import model without owning HTTP transport. */
 object AppleMusicPlaylistMapper {
     suspend fun fetch(
         link: ApplePlaylistLink,

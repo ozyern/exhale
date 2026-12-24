@@ -109,7 +109,7 @@ private val Cobalt = Color(0xFF1437D6)
 private val Sky = Color(0xFF2F6BFF)
 private val Yellow = Color(0xFFE8E23A)
 
-/** iOS-style ease the Replay type rides in on. */
+/** system-style ease the Replay type rides in on. */
 private val ReplayEase = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
 
 @Composable

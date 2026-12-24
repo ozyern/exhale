@@ -59,7 +59,7 @@ class FileLyricsCache(private val dir: File, private val maxFiles: Int = 2_000) 
     }
 
     private companion object {
-        const val VERSION = "v1"
+        const val VERSION = "v2"
     }
 }
 

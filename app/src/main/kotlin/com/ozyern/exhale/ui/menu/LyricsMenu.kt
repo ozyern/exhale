@@ -133,15 +133,7 @@ fun LyricsMenu(
             initialTextFieldValue = TextFieldValue(lyricsProvider()?.lyrics.orEmpty()),
             singleLine = false,
             onDone = {
-                database.query {
-                    upsert(
-                        LyricsEntity(
-                            id = mediaMetadataProvider().id,
-                            lyrics = it,
-                            provider = lyricsProvider()?.provider ?: "Manual",
-                        ),
-                    )
-                }
+                viewModel.choose(mediaMetadataProvider().id, it, lyricsProvider()?.provider ?: "Manual")
             },
         )
     }
@@ -278,15 +270,7 @@ fun LyricsMenu(
                         .clickable {
                             onDismiss()
                             viewModel.cancelSearch()
-                            database.query {
-                                upsert(
-                                    LyricsEntity(
-                                        id = searchMediaMetadata.id,
-                                        lyrics = result.lyrics,
-                                        provider = result.providerId,
-                                    ),
-                                )
-                            }
+                            viewModel.choose(searchMediaMetadata.id, result.lyrics, result.providerId)
                         }
                         .padding(12.dp)
                         .animateContentSize(),

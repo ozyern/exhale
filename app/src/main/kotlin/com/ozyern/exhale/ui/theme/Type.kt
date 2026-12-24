@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.R
 
-/** SF Pro Text font files used for the app's Latin typography. */
+/** The interface face font files used for the app's Latin typography. */
 val SfProFontFamily = FontFamily(
     Font(R.font.sf_pro_text_regular, FontWeight.Normal),
     Font(R.font.sf_pro_text_medium, FontWeight.Medium),

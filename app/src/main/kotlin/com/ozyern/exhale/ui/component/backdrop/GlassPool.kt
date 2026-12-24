@@ -210,6 +210,10 @@ private class GlassPoolNode(
             n++
         }
         val shader = effectScope.obtainRuntimeShader("MultiRefraction", MultiRefractionShaderString)
+        if (shader == null) {
+            capture.renderEffect = baseEffect
+            return
+        }
         shader.setFloatUniform("rects", rects)
         shader.setFloatUniform("radii", radii)
         shader.setFloatUniform("lens", lens)

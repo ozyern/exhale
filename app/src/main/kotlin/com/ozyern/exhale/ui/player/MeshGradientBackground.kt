@@ -260,7 +260,13 @@ private val BlobSpeeds = listOf(1f, -0.7f, 0.85f, -1.15f)
  * list is read instead, ordered by population, and any shortfall is derived from the
  * art's own colours rather than borrowed.
  */
-private fun paletteOf(bitmap: Bitmap): List<Color> {
+private fun paletteOf(source: Bitmap): List<Color> = runCatching {
+    // A hardware bitmap has no pixels to read.
+    val bitmap = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+    readPalette(bitmap)
+}.getOrDefault(FallbackColors)
+
+private fun readPalette(bitmap: Bitmap): List<Color> {
     fun swatchesOf(builder: Palette.Builder): List<Color> =
         builder.maximumColorCount(24).generate().swatches
             .sortedByDescending { it.population }

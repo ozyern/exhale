@@ -62,7 +62,7 @@ internal fun SharedTransitionScope.InlineBar(
     val hasInlineTab = inlineTab != null
 
     // With an accessory the row spans the full width ([tab][accessory][standalone],
-    // iOS 26 style); without one, the cluster is packed and centered.
+    // the design system style); without one, the cluster is packed and centered.
     Row(
         horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
         verticalAlignment = Alignment.CenterVertically,
@@ -179,7 +179,7 @@ internal fun SharedTransitionScope.InlineTab(
                         boundsTransform = LocalBarBoundsTransforms.current.item,
                         // Just above its pill (z 1) -- at z 0 it was drawn UNDER its own pill's
                         // overlay copy and vanished mid-morph -- and under the mini (z 2), which
-                        // it passes behind on its way down, as on iOS.
+                        // it passes behind on its way down, as on the design system.
                         zIndexInOverlay = 1.5f,
                     ),
                 ) { inlineTab.icon() }

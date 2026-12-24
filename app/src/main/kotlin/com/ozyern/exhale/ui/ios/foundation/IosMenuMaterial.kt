@@ -12,7 +12,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.CornerBasedShape
+import com.ozyern.exhale.ui.component.backdrop.shadow.outerShadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,7 +41,7 @@ import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 /**
- * Colors for the iOS-style menu panel. Burn and dodge blends flatten to solid colors
+ * Colors for the menu panel. Burn and dodge blends flatten to solid colors
  * when composited over the panel's uniform frost.
  */
 @Immutable
@@ -50,7 +51,7 @@ data class IosMenuColors(
     val label: Color,
     val secondaryLabel: Color,
     val separator: Color,
-    /** The rounded fill under the entry the finger is on (iOS 27). */
+    /** The rounded fill under the entry the finger is on (the design system). */
     val highlight: Color,
 )
 
@@ -70,12 +71,12 @@ object IosMenuMaterial {
     )
     val Width = 238.dp
 
-    /** Separator hairline inset from the panel edges (iOS 27 clip: ~16pt). */
+    /** Separator hairline inset from the panel edges (the design system clip: ~16pt). */
     val SeparatorInset = 16.dp
 
     /** Frost only — no lens, no rim: a haze-style blur, not refracting liquid glass. */
     val BlurRadius = 8.dp
-    /** iOS 27 menus carry the page's hue through, noticeably more saturated than it. */
+    /** The design system menus carry the page's hue through, noticeably more saturated than it. */
     const val Saturation = 1.8f
 
     /** Shadow below the menu panel. */
@@ -153,13 +154,12 @@ object IosMenuMaterial {
             }
         }
 
-    /** The glass edge: brighter along the top-leading side, fading round to the bottom. */
+    /** The glass edge: light at the top left, fading evenly to the bottom right. */
     fun rimBrush(size: Size, dark: Boolean): Brush {
-        val a = if (dark) 0.18f else 0.30f
+        val a = if (dark) 0.22f else 0.30f
         return Brush.linearGradient(
             0f to Color.White.copy(alpha = a),
-            0.45f to Color.White.copy(alpha = a * 0.15f),
-            1f to Color.White.copy(alpha = a * 0.55f),
+            1f to Color.White.copy(alpha = 0.06f),
             start = Offset.Zero,
             end = Offset(size.width, size.height),
         )
@@ -205,7 +205,7 @@ fun Modifier.iosMenuSurface(
     // A menu is ~5x a button's size: the button-tuned lean would barely move it.
     val withStretch = if (stretch != null) graphicsLayer(elasticStretchLayerBlock(stretch, magnitude = MenuStretch)) else this
     val surface = if (!frosted) {
-        withStretch.shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
+        withStretch.outerShadow(shape, IosMenuMaterial.PanelShadow)
             .clip(shape)
             .background(fill)
     } else if (!isRenderEffectSupported()) {
@@ -219,9 +219,10 @@ fun Modifier.iosMenuSurface(
             com.ozyern.exhale.ui.component.menuOptics(config, dark).copy(shadowAlpha = 0f)
         }
         withStretch
-            .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
+            .outerShadow(shape, IosMenuMaterial.PanelShadow)
             .liquidDroplet(backdrop, optics) { size ->
-                val corner = IosMenuMaterial.CornerRadius.toPx().coerceAtMost(size.minDimension / 2f)
+                val corner = ((shape as? CornerBasedShape)?.topStart?.toPx(size, this) ?: IosMenuMaterial.CornerRadius.toPx())
+                    .coerceAtMost(size.minDimension / 2f)
                 com.ozyern.exhale.ui.component.glass.DropletGeometry(size.center, size, corner, size.center, 0f, 1f)
             }
             .clip(shape)

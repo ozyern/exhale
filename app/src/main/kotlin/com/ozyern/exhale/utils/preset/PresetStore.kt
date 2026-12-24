@@ -162,7 +162,7 @@ object PresetStore {
             }
             manifest.put("playerIcons", JSONObject(set.toJson()))
 
-            // The V2 (Apple-style) player keeps its glyphs under a separate key and a
+            // The V2 (the catalogue-style) player keeps its glyphs under a separate key and a
             // separate directory. Without this a preset silently dropped every icon the
             // user had chosen there. Asset names are prefixed because the archive is one
             // flat directory and a V1 and V2 slot can produce the same file name.

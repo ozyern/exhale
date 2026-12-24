@@ -72,9 +72,9 @@ fun rememberWindowPosture(): WindowPosture {
     return WindowPosture(
         width = width,
         hinge = hinge,
-        tabletop = splits && feature?.state == FoldingFeature.State.HALF_OPENED &&
+        tabletop = splits && feature.state == FoldingFeature.State.HALF_OPENED &&
             feature.orientation == FoldingFeature.Orientation.HORIZONTAL,
-        book = splits && feature?.orientation == FoldingFeature.Orientation.VERTICAL,
+        book = splits && feature.orientation == FoldingFeature.Orientation.VERTICAL,
     )
 }
 

@@ -130,7 +130,7 @@ object LibraryAnalysis {
                 .apply { setShowBadge(false) },
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(context.getString(R.string.analysis_title))
             .setContentText(context.getString(R.string.analysis_progress, progress.done, progress.total, progress.current.orEmpty()))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.analysis_advice)))

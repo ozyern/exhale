@@ -54,7 +54,7 @@ import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 /**
  * The reference design's album page head: the cover edge to edge from the top of the screen, running down
  * into the page's colour, with the title, the artist and a short line of facts sitting on its foot;
- * shuffle, a wide Play and add-to-library under them; then Apple's notes on the record.
+ * shuffle, a wide Play and add-to-library under them; then the design system's notes on the record.
  *
  * Shares its hero with the artist page ([ArtistHeroImage]), so the two pages read as one design.
  */
@@ -214,5 +214,5 @@ internal fun AlbumHeroHeader(
     }
 }
 
-/** Where the title sits on the cover, as a share of its width: on its foot, as Apple sets it. */
+/** Where the title sits on the cover, as a share of its width: on its foot, as the catalogue sets it. */
 private const val TitleTopOnCover = 0.84f

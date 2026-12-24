@@ -69,7 +69,7 @@ private val DefaultBounce = SfSymbolEffect.Bounce(scope = SfEffectScope.ByLayer)
 private val playedEntries = java.util.Collections.synchronizedSet(HashSet<Any>())
 
 /**
- * App-wide SF Symbol: bold weight, hierarchical layers, optional chrome.
+ * App-wide symbol: bold weight, hierarchical layers, optional chrome.
  *
  * Motion policy (one place, so nothing animates by accident): an icon is still unless a call
  * site opts in. Opt-ins are [bounceOnEnter] (once per composition, or once per process with an
@@ -142,7 +142,7 @@ fun SymbolIcon(
             interactionSource.interactions.collect { if (it is PressInteraction.Press) taps++ }
         }
     }
-    // Chrome is Apple's vibrant fill: neutral glyphs are drawn light grey and colour-dodged onto the
+    // Chrome is the design system's vibrant fill: neutral glyphs are drawn light grey and colour-dodged onto the
     // glass, so the backdrop's hue comes through. Dark glass only (dodge washes light glass out);
     // hearts and explicitly coloured glyphs (selected red, destructive) keep their own colour.
     val chromeStrength = if (chrome > 0f) chrome else if (symbol.name == "chevron.left") MenuIconChrome else 0f
@@ -182,10 +182,10 @@ fun SymbolIcon(
     )
 }
 
-/** Resolves a legacy `SFHeartFill` or Apple `heart.fill` name. */
+/** Resolves a legacy `SFHeartFill` or the catalogue `heart.fill` name. */
 fun sf(name: String): SfSymbol {
     SymbolWarmup.record(name)
-    return symbolCache.getOrPut(name) { SfSymbol.named(name) ?: error("Unknown SF Symbol: $name") }
+    return symbolCache.getOrPut(name) { SfSymbol.named(name) ?: error("Unknown symbol: $name") }
 }
 
 private val symbolCache = java.util.concurrent.ConcurrentHashMap<String, SfSymbol>()

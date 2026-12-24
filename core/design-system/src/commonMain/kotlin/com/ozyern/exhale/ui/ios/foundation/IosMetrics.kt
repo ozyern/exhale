@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
 
-/** SwiftUI's `ControlSize`, read from the environment the way iOS controls read it. */
+/** The design system's `ControlSize`, read from the environment the way the design system controls read it. */
 enum class IosControlSize { Mini, Small, Regular, Large, ExtraLarge }
 
 /** Layout metrics shared by Exhale controls. */

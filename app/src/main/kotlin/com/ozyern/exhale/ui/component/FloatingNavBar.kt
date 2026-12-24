@@ -525,7 +525,7 @@ private fun Screens.glyphSize() = when (this) {
     else -> 32.dp
 }
 
-/** SF Symbol name for destinations that have one; null keeps the destination's own drawable. */
+/** Symbol name for destinations that have one; null keeps the destination's own drawable. */
 internal fun Screens.navSymbol(): String? = when (this) {
     Screens.Home -> "house.fill"
     Screens.Library -> "music.note.square.stack.fill"
@@ -731,7 +731,7 @@ fun NavBarSearchInputBar(
                         if (it.isFocused && !state.keyboardActive) state.onTapBar()
                     }
                     .focusRequester(state.focusRequester)
-                    // Some OEM keyboards (Samsung's included) don't reliably report
+                    // Some OEM keyboards (the vendor's included) don't reliably report
                     // the IME search action through KeyboardActions.onSearch — catch
                     // the raw Enter key too so submit isn't only reachable by tapping
                     // a suggestion.

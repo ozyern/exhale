@@ -455,7 +455,7 @@ private fun edgeFade(share: Float): Float = when {
 
 private fun easeInOut(t: Float): Float = 0.5f - 0.5f * cos(PI.toFloat() * t.coerceIn(0f, 1f))
 
-/** Apple's slanted bolt, corner by corner off their artwork. */
+/** The design system's slanted bolt, corner by corner off their artwork. */
 private fun bolt(path: Path, f: Frame) {
     val points = listOf(
         0.486f to 0.123f, 0.886f to 0.123f, 0.532f to 0.509f, 0.877f to 0.509f,
@@ -490,7 +490,7 @@ private fun heart(path: Path, f: Frame) {
     path.close()
 }
 
-/** A coil that narrows as it falls, like Apple's Feeling Blue twister. */
+/** A coil that narrows as it falls, like the design system's Feeling Blue twister. */
 private fun spiral(path: Path, f: Frame) {
     val turns = 5.5f
     val steps = 320

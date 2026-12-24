@@ -49,13 +49,13 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
 /**
- * The TopAppBar call shape, drawn as the iOS inline navigation bar: 44pt tall, title
+ * The TopAppBar call shape, drawn as the inline navigation bar: 44pt tall, title
  * centred in headline weight, back chevron and actions flanking it.
  *
  * The bar is clear until content slides under it, then its fill and hairline fade in —
- * iOS never draws a bar over empty space. The [scrollBehavior] is only read for that
+ * the design system never draws a bar over empty space. The [scrollBehavior] is only read for that
  * fraction; Material's own collapsing (and its elevation ladder) is not reproduced,
- * because iOS collapses a *large title* into this bar rather than shrinking the bar.
+ * because the design system collapses a *large title* into this bar rather than shrinking the bar.
  */
 @Composable
 fun TopAppBar(
@@ -127,7 +127,7 @@ fun LargeTopAppBar(
     }
 }
 
-/** An iOS grouped card: flat fill, continuous corners, no elevation and no ripple. */
+/** A grouped card: flat fill, continuous corners, no elevation and no ripple. */
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
@@ -175,7 +175,7 @@ fun Card(
 )
 
 /**
- * The FilterChip call shape as an iOS filter capsule: tinted fill when selected, a plain
+ * The FilterChip call shape as a filter capsule: tinted fill when selected, a plain
  * fill when not. No Material outline, no leading check box.
  */
 @Composable
@@ -216,7 +216,7 @@ fun FilterChip(
 }
 
 /**
- * The ToggleButton call shape as an iOS segmented-style capsule: filled when on, a plain
+ * The ToggleButton call shape as a segmented-style capsule: filled when on, a plain
  * fill when off.
  */
 @Composable
@@ -256,7 +256,7 @@ fun ToggleButton(
 }
 
 /**
- * The snackbar host, drawn as the iOS toast: a dark capsule floating over the content,
+ * The snackbar host, drawn as the toast: a dark capsule floating over the content,
  * not a squared Material bar pinned to the bottom edge.
  *
  * The state stays Material's — every `showSnackbar` call site keeps working — because
@@ -301,7 +301,7 @@ fun IosToast(data: androidx.compose.material3.SnackbarData) {
     }
 }
 
-/** Material's expressive loading indicator has no iOS twin; it draws as the iOS ring. */
+/** Material's expressive loading indicator has no twin; it draws as the ring. */
 @Composable
 fun ContainedLoadingIndicator(
     modifier: Modifier = Modifier,

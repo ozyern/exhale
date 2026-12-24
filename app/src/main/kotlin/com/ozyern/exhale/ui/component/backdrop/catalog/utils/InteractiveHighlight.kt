@@ -33,11 +33,11 @@ class InteractiveHighlight(
     private val animationScope: CoroutineScope,
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
     private val radiusScale: Float = 1.5f,
-    // Overall lift and finger-spot strength. Menus (iOS 27) use a much brighter bloom.
+    // Overall lift and finger-spot strength. Menus (the design system) use a much brighter bloom.
     private val sheenAlpha: Float = 0.08f,
     private val spotAlpha: Float = 0.15f,
     /**
-     * iOS 27 menus: letting go sends a soft glow ring out from the finger that fades as
+     * The design system menus: letting go sends a soft glow ring out from the finger that fades as
      * it spreads (the "let go" pulse in the reference clip). Off for buttons.
      */
     private val releasePulse: Boolean = false,

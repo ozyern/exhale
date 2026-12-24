@@ -1,5 +1,8 @@
 package com.ozyern.exhale.lyrics
 
+import com.ozyern.exhale.lyrics.providers.QqMusic
+import com.ozyern.exhale.lyrics.providers.NetEase
+import com.ozyern.exhale.lyrics.providers.JioSaavn
 import com.ozyern.exhale.lyrics.providers.*
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.seconds
@@ -67,7 +70,9 @@ class SyncedLyricsProvider(
                 (this.id.startsWith("BetterLyrics") && raw.none { it.isWordSynced })
             val lines = LyricsSearch.judge(raw, title, loose) ?: continue
             // Timed for another cut of the song: try the next phrasing, then let the next source answer.
-            if (!LyricsSearch.fits(lines, durationMs, title)) {
+            // Asked without the length, a source answers with whichever cut it has: good words, unproven timing.
+            val anyCut = ask.durationMs == 0L && durationMs > 0
+            if (anyCut || !LyricsSearch.fits(lines, durationMs, title)) {
                 if (timedForAnother == null) timedForAnother = lines
                 continue
             }
@@ -124,8 +129,11 @@ object SyncedLyricsProviders {
         },
         SyncedLyricsProvider("SimpMusic", "SimpMusic") { SimpMusicLyrics.lyrics(it.id, it.durationMs) },
         SyncedLyricsProvider("Unison", "Unison") { Unison.lyrics(it.title, it.artist, it.durationMs, it.album) },
-        SyncedLyricsProvider("Megalobiz", "Megalobiz") { Megalobiz.lyrics(it.title, it.artist) },
-        SyncedLyricsProvider("Kugou", "KuGou", lengthFree = true) { KuGou.lyrics(it.title, it.artist, it.durationMs, it.album) },
+        SyncedLyricsProvider("Megalobiz", "Megalobiz") { Megalobiz.lyrics(it.title, it.artist, it.durationMs) },
+        SyncedLyricsProvider("Kugou", "KuGou") { KuGou.lyrics(it.title, it.artist, it.durationMs, it.album) },
+        SyncedLyricsProvider("NetEase", "NetEase") { NetEase.lyrics(it.title, it.artist, it.durationMs, it.album) },
+        SyncedLyricsProvider("QqMusic", "QQ Music") { QqMusic.lyrics(it.title, it.artist, it.durationMs, it.album) },
+        SyncedLyricsProvider("JioSaavn", "JioSaavn") { JioSaavn.lyrics(it.title, it.artist, it.durationMs, it.album) },
         SyncedLyricsProvider("LrcLib", "LRCLIB") { LrcLib.lyrics(it.title, it.artist, it.durationMs, it.album) },
         SyncedLyricsProvider("Musixmatch", "Musixmatch") { Musixmatch.lyrics(it.title, it.artist, it.durationMs) },
         SyncedLyricsProvider("Genius", "Genius") { Genius.lyrics(it.title, it.artist) },

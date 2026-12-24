@@ -102,6 +102,7 @@ class CustomEqualizerAudioProcessorTest {
         processor.queueInput(samples(*values))
         drain()
         processor.queueEndOfStream()
+        processor.queueInput(samples())
         drain()
         return heard.dropWhile { it == 0 }
     }

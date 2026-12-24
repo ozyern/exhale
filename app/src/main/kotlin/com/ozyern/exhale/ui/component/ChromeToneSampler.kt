@@ -38,7 +38,7 @@ import kotlin.math.pow
 
 /**
  * Light/dark appearance of the bottom chrome, decided from the pixels actually behind it
- * (Apple's tab-bar rule: the bar flips between its light and dark material with the
+ * (the design system's tab-bar rule: the bar flips between its light and dark material with the
  * content underneath). Null = not sampled yet / unavailable; fall back to the theme.
  *
  * Read by [glassUsesDarkAppearance], so every glass colour in the subtree follows it.

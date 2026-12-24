@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
 object AppleTokens {
     val AccentRed = ExhaleDesignTokens.Colors.AccentRed
 
-    // Surfaces — Apple-style soft dark greys, not pure black (pure black is an OLED opt-in via PureBlack).
+    // Surfaces — the catalogue-style soft dark greys, not pure black (pure black is an OLED opt-in via PureBlack).
     val Bg = ExhaleDesignTokens.Colors.Background
     val BgElevated = ExhaleDesignTokens.Colors.BackgroundElevated
     val Card = ExhaleDesignTokens.Colors.Card
@@ -73,22 +73,22 @@ object AppleTokens {
     val CardCorner = ExhaleDesignTokens.Metrics.CardCorner
     val CardCornerLarge = ExhaleDesignTokens.Metrics.LargeCardCorner
 
-    // Motion — modelled on SwiftUI `.smooth` (0.5s natural period, zero bounce).
-    // Compose takes stiffness where SwiftUI takes a period: stiffness = (2*pi / period)^2.
+    // Motion — modelled on the design system `.smooth` (0.5s natural period, zero bounce).
+    // Compose takes stiffness where the design system takes a period: stiffness = (2*pi / period)^2.
     object Motion {
         /** (2*pi / 0.5s)^2. The period behind every spec below. */
         const val Stiffness = 158f
 
-        /** SwiftUI `.smooth` — the default for essentially everything. */
+        /** The design system `.smooth` — the default for essentially everything. */
         fun <T> standard() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Stiffness)
 
-        /** SwiftUI `.snappy` / `bounce: 0.15` — selection, toggles, emphasis. */
+        /** The design system `.snappy` / `bounce: 0.15` — selection, toggles, emphasis. */
         fun <T> emphasis() = spring<T>(dampingRatio = 0.85f, stiffness = Stiffness)
 
         /** `bounce: 0.24` — hero and entrance transitions only. */
         fun <T> expressive() = spring<T>(dampingRatio = 0.76f, stiffness = Stiffness)
 
-        /** SwiftUI `.easeInOut(duration: 0.2)` — cross-fades, where a spring has nothing to overshoot. */
+        /** The design system `.easeInOut(duration: 0.2)` — cross-fades, where a spring has nothing to overshoot. */
         fun <T> fade() = tween<T>(durationMillis = 200)
     }
 
@@ -171,7 +171,7 @@ object AppleTokens {
 }
 
 /**
- * Backing local for [AppleTokens.Metadata]. Defaults to iOS `systemGray` — the value
+ * Backing local for [AppleTokens.Metadata]. Defaults to the design system `systemGray` — the value
  * that token has always been — so only a screen that explicitly provides something
  * else sees any change.
  */

@@ -122,6 +122,8 @@ import com.ozyern.exhale.constants.ThumbnailCornerRadiusKey
 import com.ozyern.exhale.constants.ThumbnailCornerRadius
 import com.ozyern.exhale.listentogether.RoomRole
 import com.ozyern.exhale.ui.component.CastButton
+import com.ozyern.exhale.ui.component.backdrop.compileShader
+import androidx.compose.ui.graphics.asImageBitmap
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.constants.CanvasSource
 import com.ozyern.exhale.constants.CanvasSourceKey
@@ -640,7 +642,7 @@ private fun ThumbnailItem(
     val isCurrentItem = item.mediaId == currentMediaId
 
     // InfiniteRepeatable keeps ticking even when paused, so create it only while spinning.
-    val rotation: State<Float> = rememberCoverRotation(coverStyle, isPlaying && isCurrentItem)
+    val rotation: State<Float> = rememberCoverRotation(coverStyle, isPlaying, current = isCurrentItem)
 
     val incrementalSeekSkipEnabled by rememberPreference(SeekExtraSeconds, defaultValue = false)
     var skipMultiplier by remember { mutableIntStateOf(1) }
@@ -1165,7 +1167,11 @@ private fun MeltMorphOverlay(
         OrganicRevealOverlay(outgoing, incoming, progress)
         return
     }
-    val shader = remember { android.graphics.RuntimeShader(MELT_SHADER_SOURCE) }
+    val shader = remember { compileShader(MELT_SHADER_SOURCE) }
+    if (shader == null) {
+        PlainHandover(outgoing, progress)
+        return
+    }
     val outgoingShader = remember(outgoing) {
         android.graphics.BitmapShader(outgoing, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
     }
@@ -1200,7 +1206,11 @@ private fun MeltMorphOverlay(
 @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun OrganicRevealOverlay(outgoing: Bitmap, incoming: Bitmap, progress: () -> Float) {
-    val shader = remember { android.graphics.RuntimeShader(ORGANIC_REVEAL_SOURCE) }
+    val shader = remember { compileShader(ORGANIC_REVEAL_SOURCE) }
+    if (shader == null) {
+        PlainHandover(outgoing, progress)
+        return
+    }
     val outgoingShader = remember(outgoing) {
         android.graphics.BitmapShader(outgoing, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
     }
@@ -1229,6 +1239,17 @@ private fun OrganicRevealOverlay(outgoing: Bitmap, incoming: Bitmap, progress: (
         paint.shader = shader
         drawIntoCanvas { canvas -> canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
     }
+}
+
+/** The old cover fading off the new one, for devices that cannot run the handover shaders. */
+@Composable
+private fun PlainHandover(outgoing: Bitmap, progress: () -> Float) {
+    androidx.compose.foundation.Image(
+        bitmap = outgoing.asImageBitmap(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress().coerceIn(0f, 1f) },
+    )
 }
 
 /** A handover at least this long is a mix, and gets the organic reveal rather than the melt. */

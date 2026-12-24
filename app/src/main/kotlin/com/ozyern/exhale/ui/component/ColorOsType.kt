@@ -47,7 +47,7 @@ val OppoSans: FontFamily = FontFamily(
     },
 )
 
-/** Lays [content] out in OPPO Sans, every text style of the theme switched over to it. */
+/** Lays [content] out in the display face, every text style of the theme switched over to it. */
 @Composable
 fun ColorOsType(content: @Composable () -> Unit) {
     val t = MaterialTheme.typography
@@ -193,7 +193,7 @@ private fun exhalePath(): androidx.compose.ui.graphics.Path {
     return p
 }
 
-/** The version under the wordmark, in OPPO Sans: large, light, white. */
+/** The version under the wordmark, in the display face: large, light, white. */
 @Composable
 fun ColorOsVersionText(version: String, fontSize: TextUnit = 40.sp, modifier: Modifier = Modifier) {
     Text(

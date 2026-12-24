@@ -114,7 +114,7 @@ object TtmlLyrics {
             return LyricLine(timeMs = begin, text = text, sungUntilMs = end)
         }
 
-        // Prefer the paragraph's own stamp: Apple sets it a hair before the
+        // Prefer the paragraph's own stamp: the catalogue sets it a hair before the
         // first syllable on lines that open with a soft consonant, and that
         // lead-in is when the line should appear.
         val begin = time(paragraph.attr("begin")) ?: words.first().startMs
@@ -128,7 +128,7 @@ object TtmlLyrics {
 
     /**
      * Flattens a paragraph into timed spans and the whitespace between them.
-     * Nested spans (Apple wraps background vocals, and occasionally whole
+     * Nested spans (the catalogue wraps background vocals, and occasionally whole
      * phrases, in an outer timed span) recurse to their leaves, so only the
      * innermost timings — the ones actually per-syllable — survive.
      *

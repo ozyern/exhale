@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -77,7 +78,12 @@ object BiniLyrics {
         val body = lyricsGet(url.toString()) ?: return@withContext null
         val response = runCatching { lyricsJson.decodeFromString<Response>(body) }.getOrNull()
             ?: return@withContext null
-        response.results?.firstOrNull()
+        val hits = response.results.orEmpty()
+        if (!isrc.isNullOrBlank()) return@withContext hits.firstOrNull()
+        LyricsMatch.best("BiniLyrics", hits, title, artist, durationMs / 1000.0, album) {
+            // A hit that leaves its name out was matched by the catalogue itself.
+            LyricsMatch.Candidate(it.trackName ?: title, it.artistName ?: artist, it.duration?.toDouble(), it.albumName)
+        }
     }
 
     /**

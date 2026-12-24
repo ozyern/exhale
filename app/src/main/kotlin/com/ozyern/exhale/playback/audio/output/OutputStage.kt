@@ -34,7 +34,7 @@ class OutputStage(sampleRate: Int, private val channels: Int) {
 
     /** Normalization gain, ramped over a few milliseconds so a change never steps. */
     fun setGainDb(db: Double) {
-        val target = if (db == 0.0) 1.0 else 10.0.pow(db / 20.0)
+        val target = if (db == 0.0 || !db.isFinite()) 1.0 else 10.0.pow(db / 20.0)
         if (target == gainTarget) return
         gainTarget = target
         gainStep = (target - gain) / rampLength
@@ -48,6 +48,14 @@ class OutputStage(sampleRate: Int, private val channels: Int) {
         equalizer.process(buffer, frames)
         applyGain(buffer, frames)
         limiter.process(buffer, frames)
+        // A filter that ran away keeps its bad state, and every sample after it, until it is cleared.
+        for (index in 0 until frames * channels) {
+            if (!buffer[index].isFinite()) {
+                buffer.fill(0f, 0, frames * channels)
+                reset()
+                break
+            }
+        }
     }
 
     private fun applyGain(buffer: FloatArray, frames: Int) {
@@ -68,6 +76,7 @@ class OutputStage(sampleRate: Int, private val channels: Int) {
      * than distortion.
      */
     fun toPcm16(sample: Float): Short {
+        if (!sample.isFinite()) return 0
         val scaled = sample * 32768.0
         val whole = scaled.toInt()
         if (scaled == whole.toDouble()) return whole.coerceIn(-32768, 32767).toShort()

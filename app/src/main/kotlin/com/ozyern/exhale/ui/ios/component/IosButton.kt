@@ -45,18 +45,18 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 import com.ozyern.exhale.ui.ios.foundation.iosGlass
 
 /**
- * SwiftUI's ButtonStyle. [Glass] and [GlassProminent] are the iOS 26 materials; the
- * other four have been there since iOS 15.
+ * The design system's ButtonStyle. [Glass] and [GlassProminent] are the materials; the
+ * other four have been there since the design system.
  */
 enum class IosButtonStyle { Plain, Borderless, Bordered, BorderedProminent, Glass, GlassProminent }
 
-/** SwiftUI's ButtonRole. */
+/** The design system's ButtonRole. */
 enum class IosButtonRole { Cancel, Destructive, Confirm }
 
-/** SwiftUI's buttonSizing(_:). */
+/** The design system's buttonSizing(_:). */
 enum class IosButtonSizing { Fitted, Flexible }
 
-/** SwiftUI's buttonBorderShape(_:). iOS 26 defaults buttons to [Capsule]. */
+/** The design system's buttonBorderShape(_:). The design system defaults buttons to [Capsule]. */
 @Immutable
 sealed interface IosButtonBorderShape {
     data object Capsule : IosButtonBorderShape
@@ -79,13 +79,13 @@ private fun metricsFor(size: IosControlSize): ButtonMetrics = when (size) {
 }
 
 /**
- * SwiftUI's Button.
+ * The design system's Button.
  *
  * The role only recolours styles that carry a tint: Destructive turns
  * [Borderless][IosButtonStyle.Borderless] and [Bordered][IosButtonStyle.Bordered]
  * labels red and fills [BorderedProminent][IosButtonStyle.BorderedProminent] red,
  * while [Plain][IosButtonStyle.Plain] keeps the primary label colour — which is what
- * iOS does.
+ * the design system does.
  */
 @Composable
 fun IosButton(
@@ -104,7 +104,7 @@ fun IosButton(
     val metrics = metricsFor(controlSize)
 
     // Destructive overrides the ambient tint; an explicit tint still wins over the
-    // theme accent, exactly as .tint(_:) does inside a role'd button on iOS.
+    // theme accent, exactly as .tint(_:) does inside a role'd button on the design system.
     val resolvedTint = when {
         role == IosButtonRole.Destructive -> colors.systemRed
         tint.isSpecified -> tint

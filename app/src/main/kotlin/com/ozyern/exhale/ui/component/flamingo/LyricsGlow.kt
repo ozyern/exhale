@@ -4,7 +4,7 @@ import android.graphics.BlendMode
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
+import com.ozyern.exhale.ui.component.backdrop.compileShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -109,16 +109,17 @@ private fun dim(level: Float): RenderEffect {
     return RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix))
 }
 
-private fun brightPass(gain: Float, glowColor: Color): RenderEffect =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val shader = RuntimeShader(BRIGHT_PASS).apply {
+private fun brightPass(gain: Float, glowColor: Color): RenderEffect {
+    val shader = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) compileShader(BRIGHT_PASS) else null
+    return if (shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        shader.apply {
             setFloatUniform("threshold", THRESHOLD)
             setFloatUniform("gain", gain)
             setFloatUniform("glowColor", glowColor.red, glowColor.green, glowColor.blue, glowColor.alpha)
         }
         RenderEffect.createRuntimeShaderEffect(shader, "content")
     } else {
-        // API 31-32 have no AGSL: a linear color matrix approximates the same cut-off.
+        // Without the shader, a linear color matrix approximates the same cut-off.
         val scale = 2.5f * gain
         val offset = -THRESHOLD * scale * 255f
         val matrix = ColorMatrix(
@@ -131,3 +132,4 @@ private fun brightPass(gain: Float, glowColor: Color): RenderEffect =
         )
         RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix))
     }
+}

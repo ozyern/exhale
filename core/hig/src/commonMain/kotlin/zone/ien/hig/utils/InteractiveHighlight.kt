@@ -40,6 +40,8 @@ class InteractiveHighlight(
 
     private val shader =
         if (isRuntimeShaderSupported()) {
+            // A driver may refuse to compile it; the plain highlight below is the fallback.
+            runCatching {
             RuntimeShader(
                 """
 uniform float2 size;
@@ -53,6 +55,7 @@ half4 main(float2 coord) {
     return color * intensity;
 }"""
             )
+            }.getOrNull()
         } else {
             null
         }

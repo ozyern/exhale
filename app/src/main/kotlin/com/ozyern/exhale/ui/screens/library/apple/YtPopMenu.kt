@@ -125,7 +125,7 @@ internal fun ytItemMenu(
 
 
 /**
- * A YouTube Music tile with Apple's hold-to-pop: the tile lifts into a preview card with
+ * A YouTube Music tile with the design system's hold-to-pop: the tile lifts into a preview card with
  * [ytItemMenu] under it; a tap still runs [onClick]. [onMore] opens the full sheet menu.
  */
 @Composable

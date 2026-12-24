@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -42,9 +43,9 @@ object LrcLib {
             val exact = album?.takeIf { it.isNotBlank() }
                 ?.let { runCatching { exactMatch(cleanTitle, cleanArtist, seconds, it.clean()) }.getOrNull() }
                 ?: runCatching { exactMatch(cleanTitle, cleanArtist, seconds) }.getOrNull()
-            val synced = exact ?: runCatching { bestSearchHit(cleanTitle, cleanArtist, seconds) }
+            val synced = exact ?: runCatching { bestSearchHit(cleanTitle, cleanArtist, seconds, album) }
                 .getOrNull()
-            synced?.let(::parseLrc)?.takeIf { it.isNotEmpty() }
+            synced?.let { text -> EnhancedLrc.parse(text).ifEmpty { parseLrc(text) } }?.takeIf { it.isNotEmpty() }
         }
 
     private suspend fun exactMatch(title: String, artist: String, seconds: Int, album: String? = null): String? {
@@ -59,24 +60,22 @@ object LrcLib {
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
 
-    /**
-     * Fuzzy fallback. Prefers whichever hit is closest in length to what we're
-     * actually playing — same song, different edit, would drift otherwise.
-     */
-    private suspend fun bestSearchHit(title: String, artist: String, seconds: Int): String? {
+    /** Fuzzy fallback: of the timed hits, the one [LyricsMatch] is surest of. */
+    private suspend fun bestSearchHit(title: String, artist: String, seconds: Int, album: String?): String? {
         val url = "$BASE/search".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", title)
             .addQueryParameter("artist_name", artist)
             .build()
         val body = get(url.toString()) ?: return null
         val hits = json.parseToJsonElement(body) as? JsonArray ?: return null
-        return hits.mapNotNull { it as? JsonObject }
-            .filter { it["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
-            .minByOrNull {
-                val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-                abs(d - seconds)
-            }
-            ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
+        fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull
+        val timed = hits.mapNotNull { it as? JsonObject }.filter { it.text("syncedLyrics")?.isNotBlank() == true }
+        return LyricsMatch.best("LRCLIB", timed, title, artist, seconds.toDouble(), album) {
+            LyricsMatch.Candidate(
+                it.text("trackName").orEmpty(), it.text("artistName").orEmpty(),
+                it["duration"]?.jsonPrimitive?.doubleOrNull, it.text("albumName"),
+            )
+        }?.text("syncedLyrics")
     }
 
     private suspend fun get(url: String): String? = providerGet(url, mapOf("User-Agent" to AGENT))
@@ -98,7 +97,7 @@ object LrcLib {
         .ifBlank { this }
 
     private val NOISE = Regex(
-        """\((?:from|feat\.?|official|lyrical|video|audio|remix)[^)]*\)|\[[^]]*]|""" +
+        """\((?:from|feat\.?|official|lyrical|video|audio)[^)]*\)|\[(?:official|lyrical|video|audio|explicit|4k|hd)[^]]*]|""" +
             """\b(?:official (?:video|audio|music video)|lyrical|full song|4k video)\b""",
         RegexOption.IGNORE_CASE,
     )

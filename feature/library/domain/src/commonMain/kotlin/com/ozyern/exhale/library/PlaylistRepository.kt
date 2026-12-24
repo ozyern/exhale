@@ -314,7 +314,7 @@ class PlaylistCommands(
         repository.removePlaylistSong(entry)
 }
 
-/** Common Koin bindings consumed by Android, iOS, and desktop composition roots. */
+/** Common Koin bindings consumed by Android, the design system, and desktop composition roots. */
 val libraryCoreModule = module {
     factoryOf(::ObservePlaylists)
     factoryOf(::ObservePlaylist)

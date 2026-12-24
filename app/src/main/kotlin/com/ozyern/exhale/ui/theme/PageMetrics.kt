@@ -26,7 +26,7 @@ data class PageMetrics(
     val chevronHeaders: Boolean = false,
 )
 
-/** Default: the Apple rhythm every screen used before per-screen metrics existed. */
+/** Default: the rhythm every screen used before per-screen metrics existed. */
 val LocalPageMetrics = staticCompositionLocalOf { PageMetrics(AppleTokens.Gutter, 12.dp, 12.dp) }
 
 /**

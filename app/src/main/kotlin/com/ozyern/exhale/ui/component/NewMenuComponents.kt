@@ -51,7 +51,7 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 
 /**
- * The action strip at the top of a menu sheet, drawn as SwiftUI's ControlGroup does it:
+ * The action strip at the top of a menu sheet, drawn as the design system's ControlGroup does it:
  * ONE capsule split into equal segments by hairlines, not a row of separate cards.
  *
  * A phone sheet is only about 320dp inside its inset. Cells narrower than
@@ -240,7 +240,7 @@ fun NewActionButton(
     }
 }
 
-/** A single iOS list row, for the places that build rows outside an [IosMenuGroup]. */
+/** A single the design system list row, for the places that build rows outside an [IosMenuGroup]. */
 @Composable
 fun NewMenuItem(
     headlineContent: @Composable () -> Unit,
@@ -318,7 +318,7 @@ fun NewMenuContent(
     }
 }
 
-/** A circular icon button on the iOS fill, no elevation. */
+/** A circular icon button on the fill, no elevation. */
 @Composable
 fun NewIconButton(
     icon: @Composable () -> Unit,

@@ -14,7 +14,7 @@ import com.ozyern.exhale.R
  * A bottom-bar / side-bar destination.
  *
  * One icon per destination per UI style — deliberately not a selected/unselected
- * pair. iOS ships outline/filled pairs because its tab bar has no selection
+ * pair. The design system ships outline/filled pairs because its tab bar has no selection
  * indicator; this bar has both a glass puck and an accent content colour, so a
  * filled variant would be a third signal saying the same thing. Two artworks per
  * tab also have to be optically aligned against each other or the icon visibly
@@ -26,9 +26,9 @@ sealed class Screens(
     @StringRes val titleId: Int,
     val route: String,
     @DrawableRes val icon: Int,
-    // SF Symbols-style lookalike used when the Studio UI style is active.
+    // symbols-style lookalike used when the Studio UI style is active.
     // Defaults to the classic icon, so a destination only names this when it
-    // actually has a distinct iOS drawing.
+    // actually has a distinct the design system drawing.
     @DrawableRes val iosIcon: Int = icon,
 ) {
     /** The icon to draw for the current UI style. */

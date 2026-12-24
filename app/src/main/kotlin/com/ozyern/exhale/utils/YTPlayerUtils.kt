@@ -220,7 +220,7 @@ object YTPlayerUtils {
                             prefix[2] == 0xdf.toByte() && prefix[3] == 0xa3.toByte()
                         val contentRange = result.header("Content-Range")
                         if (result.code == 206 && contentRange?.startsWith("bytes 0-") == true && (mp4 || webm)) {
-                            contentRange.substringAfterLast('/')?.toLongOrNull()
+                            contentRange.substringAfterLast('/').toLongOrNull()
                         } else null
                     }?.takeIf { it > 0L } ?: continue
                     Timber.tag("VideoStream").d("Playable video: %s, %sp", client.clientName, format.height)

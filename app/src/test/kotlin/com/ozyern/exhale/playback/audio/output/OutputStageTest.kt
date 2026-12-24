@@ -240,6 +240,7 @@ class OutputStageTest {
             collected.put(processor.output)
         }
         processor.queueEndOfStream()
+        processor.queueInput(ByteBuffer.allocateDirect(0))
         collected.put(processor.output)
         collected.flip()
         return collected

@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.component
 
+import kotlin.math.sin
+import kotlin.math.PI
+import com.ozyern.exhale.ui.player.controls.rememberPressMotion
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -57,12 +60,13 @@ fun ResizableIconButton(
 ) {
     val custom = if (slot != null) rememberPlayerIcon(slot) else null
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = Motion.press(),
-        label = "ResizableIconPress",
-    )
+    val press = rememberPressMotion(interactionSource, enabled)
+    // A skip leans the way it is going as it is let go.
+    val lean = when (slot) {
+        PlayerIconSlot.NEXT -> 1f
+        PlayerIconSlot.PREVIOUS -> -1f
+        else -> 0f
+    }
     Image(
         painter = if (custom != null) custom.painter else {
             if (iconVector != null) rememberVectorPainter(iconVector) else painterResource(icon)
@@ -71,8 +75,10 @@ fun ResizableIconButton(
         colorFilter = if (custom == null) ColorFilter.tint(color) else custom.colorFilterFor(color),
         modifier = modifier
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val scale = press.scale(if (slot != null) 0.88f else 0.97f)
+                scaleX = scale
+                scaleY = scale
+                translationX = lean * 6.dp.toPx() * sin(PI.toFloat() * press.pulse.value)
             }
             .clickable(
                 indication = indication,

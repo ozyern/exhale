@@ -36,7 +36,7 @@ private val PresentedCornerRadius = 32.dp
 private const val PresentedDim = 0.22f
 
 /**
- * The iOS sheet presentation, applied to the screen a sheet is covering: it scales back,
+ * The sheet presentation, applied to the screen a sheet is covering: it scales back,
  * rounds its corners, slides down under the status bar and dims — so the sheet reads as a
  * card in front of another card rather than a panel pasted over a flat screen.
  *
@@ -45,7 +45,7 @@ private const val PresentedDim = 0.22f
  *
  * @param progress 0 = no sheet, 1 = sheet fully open. Use [rememberSheetPresentation].
  * @param topInset how far down the shrunken screen slides; pass the status bar height so
- *   its top edge clears the clock the way iOS does.
+ *   its top edge clears the clock the way the design system does.
  */
 fun Modifier.iosSheetPresentation(progress: Float, topInset: Dp = 12.dp): Modifier {
     if (progress <= 0.001f) return this
@@ -56,7 +56,7 @@ fun Modifier.iosSheetPresentation(progress: Float, topInset: Dp = 12.dp): Modifi
             val scale = lerp(1f, PresentedScale, p)
             scaleX = scale
             scaleY = scale
-            // Anchored at the top edge: iOS pushes the screen down and back, it does not
+            // Anchored at the top edge: the design system pushes the screen down and back, it does not
             // pull it in toward the middle.
             transformOrigin = TransformOrigin(0.5f, 0f)
             translationY = topInset.toPx() * p
@@ -144,7 +144,7 @@ fun PresentingSheetEffect() {
  * rather than tweens, so opening and closing land the way the sheet's own motion does.
  *
  * [sheetsOpen] is for sheets that do not go through the shared presenter and so cannot
- * register themselves — the menu sheet, which cupertino presents.
+ * register themselves — the menu sheet, which the design system presents.
  */
 @Composable
 fun rememberSheetPresentation(vararg sheetsOpen: Boolean): Float {

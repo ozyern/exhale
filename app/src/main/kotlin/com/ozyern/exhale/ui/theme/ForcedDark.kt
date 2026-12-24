@@ -26,7 +26,7 @@ val LocalForcedDark = compositionLocalOf { false }
 val LocalDarkGlassEffectConfig = compositionLocalOf<com.ozyern.exhale.ui.component.GlassEffectConfig?> { null }
 
 /**
- * Draws [content] with the dark palette regardless of the app theme: iOS colours, Material
+ * Draws [content] with the dark palette regardless of the app theme: the design system colours, Material
  * colours and glass chrome. Used by album, artist, playlist and player screens and their menus.
  */
 @Composable

@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * The eleven iOS text styles, at their default (Large) Dynamic Type size.
+ * The eleven the design system text styles, at their default (Large) Dynamic Type size.
  *
  * Hosts supply the selected font family; the shared client uses the same bundled
  * family and weight mapping as the production Android client.

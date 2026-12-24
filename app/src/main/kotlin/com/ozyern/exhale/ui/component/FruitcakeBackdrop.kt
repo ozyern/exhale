@@ -11,6 +11,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RuntimeShader
+import com.ozyern.exhale.ui.component.backdrop.compileShader
 import android.graphics.Shader
 import android.os.Build
 import android.view.MotionEvent
@@ -81,8 +82,9 @@ internal fun holidaySnow(): HolidaySnow {
 /** The velvet and its snowflakes. [time] moves the dots that catch the light; without it they lie still. */
 @Composable
 internal fun Knit(scene: KnitScene, pureBlack: Boolean, modifier: Modifier = Modifier, light: Float = 1f, time: FloatState? = null) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ShadedKnit(scene, pureBlack, modifier, light, time)
+    val shader = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) compileShader(KNIT) else null }
+    if (shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ShadedKnit(shader, scene, pureBlack, modifier, light, time)
     } else {
         Spacer(
             modifier.fillMaxSize().drawWithCache {
@@ -95,8 +97,7 @@ internal fun Knit(scene: KnitScene, pureBlack: Boolean, modifier: Modifier = Mod
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun ShadedKnit(scene: KnitScene, pureBlack: Boolean, modifier: Modifier, light: Float, time: FloatState?) {
-    val shader = remember { RuntimeShader(KNIT) }
+private fun ShadedKnit(shader: RuntimeShader, scene: KnitScene, pureBlack: Boolean, modifier: Modifier, light: Float, time: FloatState?) {
     val origin = remember { FloatArray(2) }
     Spacer(
         modifier

@@ -2,7 +2,7 @@
  * Convx Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * Ported from Convx PR #53 (MeYashverma/Convxy) — Apple Music-style duet
+ * Ported from Convx PR #53 (MeYashverma/Convxy) — duet
  * left/right alignment only, generalized beyond the hardcoded v1/v2/v1000
  * checks so any "vN" pair alternates sides and composite/group agents
  * (see [primaryAgentId]) center.

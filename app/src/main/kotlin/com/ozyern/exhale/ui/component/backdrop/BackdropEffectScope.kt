@@ -68,7 +68,7 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
 
     private val runtimeShaderCache = RuntimeShaderCacheImpl()
 
-    override fun obtainRuntimeShader(key: String, string: String): RuntimeShader {
+    override fun obtainRuntimeShader(key: String, string: String): RuntimeShader? {
         return runtimeShaderCache.obtainRuntimeShader(key, string)
     }
 

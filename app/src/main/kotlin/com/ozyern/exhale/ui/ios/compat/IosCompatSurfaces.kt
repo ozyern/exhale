@@ -51,7 +51,7 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
  */
 
 /**
- * M3's Surface without the elevation tint ladder — iOS surfaces are flat fills, so
+ * M3's Surface without the elevation tint ladder — the design system surfaces are flat fills, so
  * `tonalElevation` and `shadowElevation` are accepted and ignored rather than turning
  * the card progressively purple.
  */
@@ -73,7 +73,7 @@ fun Surface(
         color = if (color.isSpecified) color else colors.secondarySystemGroupedBackground,
         contentColor = if (contentColor.isSpecified) contentColor else colors.label,
     ) {
-        // Cupertino provides its own content colour through the local we bridged to ours,
+        // The design system provides its own content colour through the local we bridged to ours,
         // but the border is a Material affordance it has no parameter for.
         Box(if (border != null) Modifier.border(border, shape) else Modifier) { content() }
     }
@@ -103,7 +103,7 @@ fun Surface(
     content = content,
 )
 
-/** An iOS grouped card: flat fill, continuous corners, no elevation. */
+/** A grouped card: flat fill, continuous corners, no elevation. */
 @Composable
 fun IosCard(
     modifier: Modifier = Modifier,
@@ -128,7 +128,7 @@ data class IosAlertAction(
 )
 
 /**
- * The iOS 26 alert: a thick rounded card with the message centred, and its actions as
+ * The alert: a thick rounded card with the message centred, and its actions as
  * a split footer.
  */
 @Composable
@@ -174,9 +174,9 @@ fun IosAlertDialog(
 }
 
 /**
- * M3's Switch call shape, drawn as cupertino's iOS switch.
+ * M3's Switch call shape, drawn as the design system's design system switch.
  *
- * [colors] is accepted and ignored: the iOS switch is systemGreen on and systemGray5 off,
+ * [colors] is accepted and ignored: the switch is systemGreen on and systemGray5 off,
  * and a recoloured track stops reading as one. Dropping the parameter would break every
  * settings row that passes M3's.
  */
@@ -206,7 +206,7 @@ fun Switch(
     )
 }
 
-/** M3's Slider call shape, drawn as cupertino's iOS slider. Steps mean the same thing. */
+/** M3's Slider call shape, drawn as the design system's design system slider. Steps mean the same thing. */
 @Composable
 fun Slider(
     value: Float,
@@ -232,7 +232,7 @@ fun Slider(
 )
 
 /**
- * The iOS grouped text field: a filled rounded rect, no floating label and no
+ * The grouped text field: a filled rounded rect, no floating label and no
  * underline.
  */
 @Composable
@@ -258,7 +258,7 @@ fun IosTextField(
     )
 }
 
-/** The iOS search field: the same fill, with a leading magnifier well. */
+/** The search field: the same fill, with a leading magnifier well. */
 @Composable
 fun IosSearchField(
     value: String,

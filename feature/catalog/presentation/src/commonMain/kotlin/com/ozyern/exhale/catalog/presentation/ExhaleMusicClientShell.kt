@@ -21,7 +21,7 @@ import com.ozyern.exhale.ui.ios.foundation.ProvideIosTheme
 import com.ozyern.exhale.ui.ios.foundation.darkIosColors
 import com.ozyern.exhale.ui.ios.foundation.iosTypography
 
-/** Shared client chrome used by the iOS and Android KMP hosts. */
+/** Shared client chrome used by the and Android KMP hosts. */
 @Composable
 fun ExhaleMusicClientShell(
     accountSubtitle: String,

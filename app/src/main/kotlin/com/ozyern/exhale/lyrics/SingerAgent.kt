@@ -12,7 +12,7 @@ package com.ozyern.exhale.lyrics
  *
  * Supported agent forms:
  *  - `"v1"`, `"v2"`, … (single voice, the common case)
- *  - `"v1000"` (Apple convention for a vocal group / shared line)
+ *  - `"v1000"` (the catalogue convention for a vocal group / shared line)
  *  - `"v1+v2"`, `"v1,v2"`, `"v1&v2"` (explicit shared line: both leads sing)
  *
  * Composite forms normalize to the group id so a shared line is treated as one
@@ -27,7 +27,7 @@ fun primaryAgentId(agent: String): String {
 /** Agents recognized as "shared vocals" (`v1+v2`, `v1,v2`, `v1&v2`). */
 private val SHARED_AGENT_REGEX = Regex("v\\d+\\s*[+,&]\\s*v\\d+(\\s*[+,&]\\s*v\\d+)*")
 
-/** Apple convention for the all-vocalists group agent. */
+/** The catalogue convention for the all-vocalists group agent. */
 const val GROUP_AGENT_ID = "v1000"
 
 /**

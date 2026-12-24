@@ -916,7 +916,7 @@ fun Lyrics(
             // Archive Tune animates the full list for depth and duet timing. Without word
             // timestamps, the regular list produces the same result with less work.
             val lyricsOffset = currentSong?.song?.lyricsOffset?.toLong() ?: 0L
-            // The reference design's own lyrics: SF Pro Display Bold, set a touch tight, and no halo of our
+            // The reference design's own lyrics: the interface face Bold, set a touch tight, and no halo of our
             // own around the words. A face picked in settings keeps the old look.
             val appleFace = lyricsFontSelection == "default"
             KaraokeLyrics(

@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import zone.ien.hig.theme.CupertinoTheme
 
-/** Cupertino-style checkbox. */
+/** The design system-style checkbox. */
 @Composable
 fun CupertinoCheckBox(
     checked: Boolean,

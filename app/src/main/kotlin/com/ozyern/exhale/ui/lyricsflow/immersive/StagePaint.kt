@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.RuntimeShader
+import com.ozyern.exhale.ui.component.backdrop.compileShader
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
@@ -214,9 +215,12 @@ private fun DrawScope.word(word: StageWord, print: WordPrint, shape: StageShape,
  * camera costs about what one standing still does.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class WordSmear(taps: Int) {
-    private val shader = RuntimeShader(SmearSource.replace("TAPS", taps.toString()))
+internal class WordSmear private constructor(private val shader: RuntimeShader) {
     private val paint = Paint().apply { shader = this@WordSmear.shader }
+
+    companion object {
+        fun orNull(taps: Int): WordSmear? = compileShader(SmearSource.replace("TAPS", taps.toString()))?.let(::WordSmear)
+    }
 
     fun draw(scope: DrawScope, word: StageWord, print: WordPrint, shape: StageShape, before: Float, now: Float, alpha: Float) = with(scope) {
         val from = nearAt(before)
@@ -309,9 +313,12 @@ internal class Speck(seed: Int) {
 internal class RimState(val seconds: Float, val energy: Float, val level: Float, val beams: Float, val tint: Color, val wisps: Boolean)
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class RimLight {
-    private val shader = RuntimeShader(EdgeLight)
+internal class RimLight private constructor(private val shader: RuntimeShader) {
     private val brush = ShaderBrush(shader)
+
+    companion object {
+        fun orNull(): RimLight? = compileShader(EdgeLight)?.let(::RimLight)
+    }
 
     /** [unit] is the sheet's own pixel, which every width in the light is counted in. */
     fun draw(scope: DrawScope, state: RimState, unit: Float) = with(scope) {

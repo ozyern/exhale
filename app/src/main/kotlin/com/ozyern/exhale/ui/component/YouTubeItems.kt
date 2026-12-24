@@ -136,7 +136,7 @@ fun YouTubeListItem(
     trailingDividerInset: Dp? = null,
     /** See the base ListItem: gap between the row gutter and the thumbnail. */
     thumbnailStartInset: Dp = 12.dp,
-    /** Replaces the generated subtitle (e.g. iOS artist pages show the album, not the artists). */
+    /** Replaces the generated subtitle (e.g. The design system artist pages show the album, not the artists). */
     subtitle: String? = null,
 ) {
     val swipeEnabled = LocalItemPrefs.current.swipeToSong

@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -47,7 +48,7 @@ object Genius {
      * which travels up as "no lyrics for this track" — indistinguishable from
      * a song Genius genuinely does not have.
      */
-    private const val USER_AGENT = "the reference design"
+    private const val USER_AGENT = "Exhale"
 
     private val json by lazy { Json { ignoreUnknownKeys = true; isLenient = true } }
 
@@ -162,39 +163,19 @@ object Genius {
         targetArtist: String,
     ): JsonObject? {
         if (candidates.isEmpty()) return null
-        val normTitle = targetTitle.lowercase()
-        val normArtist = targetArtist.lowercase()
-
-        val scored = candidates.mapNotNull { item ->
-            val title = item["title"]?.jsonPrimitive?.contentOrNull?.lowercase() ?: ""
-            val artist = item["artist_names"]?.jsonPrimitive?.contentOrNull?.lowercase() ?: ""
-            var score = 0
-
-            val titleMatches = normTitle.isNotBlank() && (title == normTitle || title.contains(normTitle) || normTitle.contains(title))
-            val artistMatches = normArtist.isNotBlank() && (artist == normArtist || artist.contains(normArtist) || normArtist.contains(artist))
-
-            if (!titleMatches && !artistMatches) return@mapNotNull null
-
-            if (title == normTitle) score += 50
-            else if (titleMatches) score += 25
-
-            if (artistMatches) {
-                if (artist == normArtist) score += 40
-                else score += 20
-            }
-
-            // Penalize translations / instrumentals / reviews unless specifically requested
-            val path = item["path"]?.jsonPrimitive?.contentOrNull ?: ""
-            if (path.contains("translation", ignoreCase = true) && !normTitle.contains("translation")) score -= 30
-            if (path.contains("türkçe", ignoreCase = true) || path.contains("polskie-tlumaczenie", ignoreCase = true)) score -= 40
-            if (path.contains("tracklist", ignoreCase = true) || path.contains("album-art", ignoreCase = true)) score -= 50
-
-            if (score <= 0) return@mapNotNull null
-
-            Pair(item, score)
+        val songs = candidates.filterNot { item ->
+            val path = item["path"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            NOT_THE_SONG.containsMatchIn(path) && !NOT_THE_SONG.containsMatchIn(targetTitle)
         }
-        return scored.maxByOrNull { it.second }?.first
+        return LyricsMatch.best("Genius", songs, targetTitle, targetArtist, 0.0, untimed = true) {
+            LyricsMatch.Candidate(
+                it["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                it["artist_names"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }
     }
+
+    private val NOT_THE_SONG = Regex("(?i)translation|t[uü]rk[cç]e|tlumaczen|traducci|tracklist|album-art|genius-roman")
 
     /**
      * Parses the Genius lyrics HTML page using Jsoup, extracting text while preserving

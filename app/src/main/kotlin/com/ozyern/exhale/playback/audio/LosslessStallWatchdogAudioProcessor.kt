@@ -23,6 +23,7 @@ class LosslessStallWatchdogAudioProcessor(
     @Volatile
     var armed: Boolean = false
 
+    private var pendingFormat = AudioProcessor.AudioFormat.NOT_SET
     private var sampleRate = 0
     private var channelCount = 0
     private var bytesPerSample = 0
@@ -38,6 +39,12 @@ class LosslessStallWatchdogAudioProcessor(
     private var notifiedThisStall = false
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        pendingFormat = inputAudioFormat
+        return inputAudioFormat
+    }
+
+    // Only once flushed: until then the old track is still playing out in the old format.
+    private fun applyFormat(inputAudioFormat: AudioProcessor.AudioFormat) {
         sampleRate = inputAudioFormat.sampleRate
         channelCount = inputAudioFormat.channelCount
         val (bytes, float) = bytesPerSampleFor(inputAudioFormat.encoding)
@@ -54,10 +61,9 @@ class LosslessStallWatchdogAudioProcessor(
             sampleRate = 0
             channelCount = 0
         }
-        return inputAudioFormat
     }
 
-    override fun isActive(): Boolean = bytesPerSample != 0
+    override fun isActive(): Boolean = bytesPerSampleFor(pendingFormat.encoding).first != 0
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) {
@@ -162,15 +168,14 @@ class LosslessStallWatchdogAudioProcessor(
     override fun flush() {
         outputBuffer = EMPTY_BUFFER
         inputEnded = false
+        applyFormat(pendingFormat)
         resetTracking()
     }
 
     @Deprecated("Deprecated in AudioProcessor")
     override fun reset() {
+        pendingFormat = AudioProcessor.AudioFormat.NOT_SET
         flush()
-        sampleRate = 0
-        channelCount = 0
-        bytesPerSample = 0
         buffer = EMPTY_BUFFER
     }
 

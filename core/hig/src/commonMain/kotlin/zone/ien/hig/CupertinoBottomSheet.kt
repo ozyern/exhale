@@ -64,7 +64,7 @@ import zone.ien.hig.CupertinoSheetState.Companion.Saver
 import zone.ien.hig.theme.CupertinoTheme
 import kotlin.jvm.JvmName
 
-/** Scaffold content for a Cupertino modal bottom sheet. */
+/** Scaffold content for a modal bottom sheet. */
 
 @Composable
 @ExperimentalCupertinoApi
@@ -277,7 +277,7 @@ sealed interface CupertinoSheetValue {
     data object Expanded: CupertinoSheetValue
 }
 
-/** Presentation mode for a Cupertino sheet. */
+/** Presentation mode for a sheet. */
 
 @Immutable
 sealed interface PresentationStyle {

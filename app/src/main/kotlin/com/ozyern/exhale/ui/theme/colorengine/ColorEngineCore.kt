@@ -31,7 +31,7 @@ import kotlin.math.sqrt
 /**
  * How much scene understanding feeds the weight map.
  *
- * The Swift engine drives these from Apple's Vision framework (attention saliency,
+ * The Swift engine drives these from the design system's Vision framework (attention saliency,
  * text and face bounding boxes). There is no equivalent on Android without pulling in
  * ML Kit, so [VisionData] is an open seam: supply it and the balanced/detailed paths
  * behave exactly like the original, leave it null and the pipeline runs on geometric

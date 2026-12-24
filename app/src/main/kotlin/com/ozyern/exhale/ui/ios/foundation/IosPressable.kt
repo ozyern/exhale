@@ -17,10 +17,10 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 
 /**
- * The iOS row press state: the row fills with a flat grey for as long as a finger is on
+ * The row press state: the row fills with a flat grey for as long as a finger is on
  * it, and clears the instant it lifts.
  *
- * This is the whole feedback model on iOS — no ripple, no spread, no release animation.
+ * This is the whole feedback model on the design system — no ripple, no spread, no release animation.
  * Rows built with a bare `clickable` gave no feedback at all, which reads as a dead
  * control rather than a restrained one.
  *

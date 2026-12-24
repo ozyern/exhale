@@ -38,7 +38,7 @@ val DefaultThemeColor = AppleTokens.AccentRed
  * The user's chosen accent color, provided app-wide. ONLY the nav bar uses this
  * as an accent; the rest of the UI is contrast-based (white/black by luminance).
  * Kept separate from [ColorScheme.primary], which is neutralized to white in the
- * dark Apple theme so generic M3 controls don't render red.
+ * dark the catalogue theme so generic M3 controls don't render red.
  */
 val LocalAccentColor = androidx.compose.runtime.compositionLocalOf { DefaultThemeColor }
 
@@ -77,7 +77,7 @@ fun ExhaleTheme(
     val worn = signature?.takeIf { darkTheme }
     val forged = worn != null
     val accent = worn?.accent ?: themeColor
-    // Keep iOS-style neutrals fixed; the user's theme color controls the accent only.
+    // Keep system-style neutrals fixed; the user's theme color controls the accent only.
     val iosColors = remember(darkTheme, themeColor, worn, pureBlack) {
         if (worn != null) signatureColors(worn, pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
     }
@@ -253,7 +253,7 @@ fun Bitmap.extractGradientColors(): List<Color> {
 }
 
 /**
- * Apple-dark surface overrides applied unconditionally in dark mode.
+ * The catalogue-dark surface overrides applied unconditionally in dark mode.
  * pureBlack is applied AFTER this and wins for surface/background when enabled.
  */
 fun ColorScheme.appleSurfaces() = copy(

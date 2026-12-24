@@ -99,7 +99,7 @@ internal fun AboutBento(navController: NavController, modifier: Modifier = Modif
     }
 }
 
-/** The bundled set leaves some of Apple's names out, and `sf` throws on those. */
+/** The bundled set leaves some of the design system's names out, and `sf` throws on those. */
 
 /** Two cards as tall as the taller one, risen into place one row after another the first time. */
 @Composable

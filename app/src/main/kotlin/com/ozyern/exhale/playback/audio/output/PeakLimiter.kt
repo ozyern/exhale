@@ -72,7 +72,7 @@ class PeakLimiter(
      * however their peaks line up, the mix still stays under the ceiling.
      */
     fun setOverlap(overlap: Double) {
-        ceiling = baseCeiling / overlap.coerceAtLeast(1.0)
+        ceiling = baseCeiling / (if (overlap.isFinite()) overlap.coerceAtLeast(1.0) else 1.0)
         kneeStart = ceiling * 10.0.pow(-kneeDb / 40.0)
     }
 

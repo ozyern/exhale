@@ -5,7 +5,7 @@ package com.ozyern.exhale.lyrics.providers
  * Pulls the answering vocal out of a line and hangs it underneath, as
  * [LyricLine.background].
  *
- * Only Apple's TTML says outright which spans are the backing voice
+ * Only the catalogue's TTML says outright which spans are the backing voice
  * (`ttm:role="x-bg"`, read in [TtmlLyrics]). Every other provider — LyricsPlus,
  * SimpMusic's rich sync, LRCLIB — writes it into the line as a bracket:
  *

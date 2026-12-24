@@ -37,6 +37,8 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
     private var stageChannels = 0
     private var scratch = FloatArray(0)
     private var bypassing = false
+    private var tailPending = false
+    private var tailTaken = false
 
     fun applyProfile(parametricEQ: ParametricEQ) {
         require(EqualizerProfileParser.validate(parametricEQ).isEmpty()) { "Invalid EQ profile" }
@@ -58,7 +60,10 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        if (!inputBuffer.hasRemaining()) return
+        if (!inputBuffer.hasRemaining()) {
+            if (tailPending) playTail()
+            return
+        }
         inputBuffer.order(ByteOrder.nativeOrder())
         if (forceBypass || DolbyHandoff.active) {
             bypassing = true
@@ -72,7 +77,7 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
         val count = frames * channels
         if (scratch.size < count) scratch = FloatArray(count)
         if (float) {
-            for (i in 0 until count) scratch[i] = inputBuffer.float
+            for (i in 0 until count) scratch[i] = clean(inputBuffer.float)
         } else {
             for (i in 0 until count) scratch[i] = inputBuffer.short / 32768f
         }
@@ -84,10 +89,20 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
         output.flip()
     }
 
-    // The limiter holds back a couple of milliseconds; play them out at the end instead of losing them.
+    // The limiter holds back a couple of milliseconds, played out at the end. The pipeline repeats this call
+    // until the processor has ended, so the tail is owed once per stream: owed again on every call, the old
+    // track never finished and the next one waited behind it in silence.
     override fun onQueueEndOfStream() {
+        if (tailTaken) return
+        tailTaken = true
+        tailPending = stage != null && !bypassing
+    }
+
+    override fun isEnded(): Boolean = super.isEnded() && !tailPending
+
+    private fun playTail() {
+        tailPending = false
         val stage = stage ?: return
-        if (bypassing) return
         val channels = inputAudioFormat.channelCount
         val frames = stage.limiter.latencyFrames
         val count = frames * channels
@@ -107,6 +122,9 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
             for (i in 0 until count) output.putShort(stage.toPcm16(scratch[i]))
         }
     }
+
+    /** A sample a decoder got wrong must not reach the filters: their memory would keep it for good. */
+    private fun clean(sample: Float) = if (sample.isFinite()) sample.coerceIn(-MAX_INPUT, MAX_INPUT) else 0f
 
     private fun currentStage(): OutputStage {
         var stage = stage
@@ -139,15 +157,21 @@ class CustomEqualizerAudioProcessor : BaseAudioProcessor() {
             stage = null
         }
         bypassing = false
+        tailPending = false
+        tailTaken = false
     }
 
     override fun onReset() {
         stage = null
         scratch = FloatArray(0)
+        bypassing = false
+        tailPending = false
+        tailTaken = false
     }
 
     companion object {
         private const val MAX_CHANNELS = 8
+        private const val MAX_INPUT = 16f
 
         /** The Headroom & peak protection setting, shared by every player. */
         @Volatile

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Fades what is drawn here out toward its start and end edges, each over
- * [width] along [smootherStep] — the way Apple lets a line too long for its
+ * [width] along [smootherStep] — the way the catalogue lets a line too long for its
  * space run out, rather than ending it in an ellipsis or cutting it square.
  *
  * [start] and [end] are how much of each fade is on, from 0 to 1. They are read

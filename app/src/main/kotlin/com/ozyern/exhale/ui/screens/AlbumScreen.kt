@@ -346,7 +346,7 @@ fun AlbumScreen(
         ?: albumWithSongs?.album?.thumbnailUrl
     val bgUrl = instantThumbUrl ?: albumWithSongs?.album?.thumbnailUrl
 
-    // Apple Music colours, unified with the artist page: Apple's server-computed bgColor
+    // Apple Music colours, unified with the artist page: the design system's server-computed bgColor
     // through pageBackground (99% path); unmatched albums fall back to the on-device
     // estimateDirect of that bgColor. Flat white text — the foot wash does the contrast work.
     val appleAlbumState = com.ozyern.exhale.utils.rememberAppleAlbum(
@@ -358,13 +358,13 @@ fun AlbumScreen(
     val albumArtistState = com.ozyern.exhale.utils.rememberAppleArtist(
         albumWithSongs?.artists?.firstOrNull()?.name.orEmpty(),
     )
-    // Only estimate from YouTube's art once Apple has settled without a match.
+    // Only estimate from YouTube's art once the catalogue has settled without a match.
     val estimatedArtworkBg = com.ozyern.exhale.utils.rememberEstimatedArtworkBg(
         bgUrl.takeIf { !appleAlbumLoading && appleAlbum == null },
     )
     // The page in the record's own colour: a deep tint of the artwork's main colour behind
     // everything, and the credits, facts and notes in a pale tint of the same hue.
-    // Seeded from the colour the cover is mostly made of, as the reference reads it; Apple's own
+    // Seeded from the colour the cover is mostly made of, as the reference reads it; the design system's own
     // background colour only while that is still being read.
     val dominantArtwork = rememberDominantArtworkColor(bgUrl)
     val pagePalette = remember(dominantArtwork, appleAlbum?.bgColor, estimatedArtworkBg) {
@@ -578,7 +578,7 @@ fun AlbumScreen(
             }
 
             if (filteredSongs.isNotEmpty()) {
-                // Apple's foot of the track list: how many songs, how long.
+                // The design system's foot of the track list: how many songs, how long.
                 item(key = "album_footer") {
                     val minutes = (filteredSongs.sumOf { it.song.duration } + 59) / 60
                     Text(

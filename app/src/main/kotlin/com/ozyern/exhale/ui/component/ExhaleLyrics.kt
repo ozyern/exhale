@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 /**
- * Exact Apple Music style lyrics animation ported from convx-5.0.3
+ * Exact lyrics animation ported from convx-5.0.3
  * Features:
  * - Word-by-word filling gradient animation
  * - Blur effect for inactive lines (configurable)

@@ -48,6 +48,9 @@ object LyricsProviderRegistry {
         "Kugou",
         "LrcLib",
         "Musixmatch",
+        "NetEase",
+        "QqMusic",
+        "JioSaavn",
         "Genius",
         // Off by default (see YouTubeSubtitleLyricsProvider); last when switched on.
         "YouTubeSubtitle",

@@ -958,7 +958,7 @@ class ExhaleWidgetManager(
     /**
      * Lyrics widget: a three-line window around the current line.
      *
-     * RemoteViews has no animation, so this cannot reproduce the app's Apple-style
+     * RemoteViews has no animation, so this cannot reproduce the app's catalogue-style
      * glide — it steps as the line changes, keeping the same visual language
      * (active line solid, neighbours faded) that ExhaleLyrics uses.
      */

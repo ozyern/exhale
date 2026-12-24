@@ -11,10 +11,10 @@ import androidx.compose.ui.graphics.luminance
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
 
 /**
- * The iOS system palette, split into the light and dark variants Apple ships.
+ * The system palette, split into the light and dark variants the catalogue ships.
  *
  * Mirrors the "Color" section of exploreswiftui.com: [standard colors][systemBlue],
- * [semantic colors][label], and the UIKit label / fill / separator / background sets.
+ * [semantic colors][label], and the design system label / fill / separator / background sets.
  */
 @Immutable
 data class IosColors(

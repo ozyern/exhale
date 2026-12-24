@@ -462,7 +462,7 @@ fun Modifier.exhaleGlass(
     }
 
     val refract = tier == GlassTier.Full && look.refracts && spec.refractionHeightDp > 0f
-    // Full tier: the angle-lit specular (light catching two opposite corners of the rim, as iOS 26
+    // Full tier: the angle-lit specular (light catching two opposite corners of the rim, as the design system
     // glass does) from the backdrop's highlight shader; otherwise the drawn gradient rim.
     val shaderRim = tier == GlassTier.Full
     val rimColor = look.rimColor
@@ -692,7 +692,7 @@ internal fun DrawScope.drawGlassRim(
 
 /**
  * The full tier's specular edge: the backdrop's angle-lit highlight shader, light from the top left
- * catching that corner and, fainter, the opposite one, the sides between them nearly dark, as iOS 26
+ * catching that corner and, fainter, the opposite one, the sides between them nearly dark, as the design system
  * glass does: a fine hairline, as the backdrop's own default highlight is.
  */
 private fun specularRim(

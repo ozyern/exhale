@@ -36,7 +36,7 @@ fun BackdropEffectScope.runtimeShaderEffect(
 
     val effect =
         RuntimeShaderEffect(
-            runtimeShader = obtainRuntimeShader(key, shaderString).apply(block),
+            runtimeShader = (obtainRuntimeShader(key, shaderString) ?: return).apply(block),
             uniformShaderName = uniformShaderName
         )
     renderEffect = renderEffect.chain(effect)

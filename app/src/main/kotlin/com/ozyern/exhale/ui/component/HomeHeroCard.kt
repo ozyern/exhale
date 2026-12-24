@@ -91,9 +91,9 @@ fun HomeHeroCard(
     val cardShape = rememberHomeCardShape()
 
     // Zoom-in entrance: the artwork starts 12 % larger and invisible, settling to
-    // normal scale on Motion.morphEnter (340ms iOS curve, single clock for scale
+    // normal scale on Motion.morphEnter (340ms the design system curve, single clock for scale
     // and alpha). One-shot per composition: keying on thumbnailUrl re-snapped the
-    // entrance when the Apple artwork resolved over YouTube's (double zoom).
+    // entrance when the artwork resolved over YouTube's (double zoom).
     val (reduceMotion) = rememberPreference(ReduceDynamicBlurKey, false)
     val scale = remember { Animatable(1.12f) }
     val alpha = remember { Animatable(0f) }

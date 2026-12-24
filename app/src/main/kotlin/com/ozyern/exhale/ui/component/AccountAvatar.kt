@@ -29,7 +29,7 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.screens.library.apple.SfStyle
 import java.util.Locale
 
-/** Shared reference avatar for tab headers and the iPad account footer. */
+/** Shared reference avatar for tab headers and the account footer. */
 @Composable
 fun AccountAvatar(
     imageUrl: String?,

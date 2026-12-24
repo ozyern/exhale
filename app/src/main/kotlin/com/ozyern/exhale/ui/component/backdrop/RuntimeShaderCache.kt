@@ -13,15 +13,18 @@ import org.intellij.lang.annotations.Language
 
 sealed interface RuntimeShaderCache {
 
-    fun obtainRuntimeShader(key: String, @Language("AGSL") string: String): RuntimeShader
+    /** Null where the shader does not compile; the effect is then left out. */
+    fun obtainRuntimeShader(key: String, @Language("AGSL") string: String): RuntimeShader?
 }
 
 internal class RuntimeShaderCacheImpl : RuntimeShaderCache {
 
-    private val runtimeShaders = mutableMapOf<String, RuntimeShader>()
+    private val runtimeShaders = mutableMapOf<String, RuntimeShader?>()
 
-    override fun obtainRuntimeShader(key: String, string: String): RuntimeShader {
-        return runtimeShaders.getOrPut(key) { RuntimeShader(string) }
+    override fun obtainRuntimeShader(key: String, string: String): RuntimeShader? {
+        // A refusal is remembered too, so it is not compiled again every frame.
+        if (key !in runtimeShaders) runtimeShaders[key] = RuntimeShader(string)
+        return runtimeShaders[key]
     }
 
     fun clear() {

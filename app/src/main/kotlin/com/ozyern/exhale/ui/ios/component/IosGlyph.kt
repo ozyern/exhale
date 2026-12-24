@@ -20,8 +20,8 @@ import com.composables.sfsymbols.SfSymbol
 import com.ozyern.exhale.ui.component.SymbolIcon
 
 /**
- * An SF Symbol (or any glyph) fitted inside a [box] square *without* stretching it.
- * SF Symbols are not square — ellipsis is wide and short, music.note.list wider than
+ * A Symbol (or any glyph) fitted inside a [box] square *without* stretching it.
+ * Symbols are not square — ellipsis is wide and short, music.note.list wider than
  * tall — and forcing them into a square Icon squashes them (the "…" drew as "|||").
  */
 @Composable
@@ -39,7 +39,7 @@ fun IosGlyph(painter: Painter, tint: Color, box: Dp, modifier: Modifier = Modifi
     )
 }
 
-/** Bold, hierarchical, bounce-on-touch SF Symbol fitted in a [box] square. */
+/** Bold, hierarchical, bounce-on-touch symbol fitted in a [box] square. */
 @Composable
 fun IosGlyph(symbol: SfSymbol, tint: Color, box: Dp, modifier: Modifier = Modifier, enterOnly: Boolean = false) =
     SymbolIcon(

@@ -128,7 +128,7 @@ fun ArtistHeroImage(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Keep the base artwork visible while Apple's image loads, then crossfade it over.
+                    // Keep the base artwork visible while the catalogue's image loads, then crossfade it over.
                     if (!appleArtworkUrl.isNullOrBlank() && !com.ozyern.exhale.ui.utils.artworkTransitionRunning()) {
                         AsyncImage(
                             model = ImageRequest.Builder(context)
@@ -466,9 +466,9 @@ internal class HeroBlurNode(
 ) : Modifier.Node(), androidx.compose.ui.node.DrawModifierNode {
     private var sharp: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
     private var small: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
-    private val horizontal = android.graphics.RuntimeShader(HeroBlurShader.replace("AXIS", "float2(1.0, 0.0)"))
-    private val vertical = android.graphics.RuntimeShader(HeroBlurShader.replace("AXIS", "float2(0.0, 1.0)"))
-    private val grain = android.graphics.RuntimeShader(HeroGrainShader)
+    private val horizontal = com.ozyern.exhale.ui.component.backdrop.compileShader(HeroBlurShader.replace("AXIS", "float2(1.0, 0.0)"))
+    private val vertical = com.ozyern.exhale.ui.component.backdrop.compileShader(HeroBlurShader.replace("AXIS", "float2(0.0, 1.0)"))
+    private val grain = com.ozyern.exhale.ui.component.backdrop.compileShader(HeroGrainShader)
     private var effectKey: HeroBlurEffectKey? = null
 
     private data class HeroBlurEffectKey(
@@ -502,7 +502,9 @@ internal class HeroBlurNode(
         val sharp = sharp
         val small = small
         val size = size.toIntSize()
-        if (sharp == null || small == null || size.width == 0 || size.height == 0) {
+        val horizontal = horizontal
+        val vertical = vertical
+        if (sharp == null || small == null || horizontal == null || vertical == null || size.width == 0 || size.height == 0) {
             drawContent()
             return
         }
@@ -547,7 +549,8 @@ internal class HeroBlurNode(
         // The player's foot gets a film-grain tooth at full resolution: drawn at the blur's
         // quarter scale it would smear into blotches. It rises with the blur, so the sharp
         // art above stays clean.
-        if (sideFromHeight > 0f) {
+        val grain = grain
+        if (sideFromHeight > 0f && grain != null) {
             grain.setFloatUniform("side", size.height / sideFromHeight)
             grain.setFloatUniform("strength", HeroGrainStrength)
             drawRect(
@@ -590,7 +593,7 @@ internal const val ArtistScrollBlurPt = 28f
 
 /**
  * One separable pass of the variable gaussian; AXIS is substituted per pass. The radius curve
- * follows [artistHeroBlurPt]. Rows below the square sample it mirrored (Apple's extension).
+ * follows [artistHeroBlurPt]. Rows below the square sample it mirrored (the design system's extension).
  * The vertical pass fades the copy in over the first 1.5px of radius and adds ±0.5/255
  * dither so the dark tail doesn't band.
  */

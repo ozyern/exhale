@@ -121,7 +121,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * A Search category (the reference design's "Spatial Audio"-style page): the plain page with a
  * glass "‹ Search" back pill and the category's large title collapsing into the bar;
  * the first shelf as large editorial cards (eyebrow, title, line, wide artwork), then
- * every other shelf as its own titled row of 154dp covers. Every card pops Apple's menu
+ * every other shelf as its own titled row of 154dp covers. Every card pops the design system's menu
  * on hold.
  */
 @Composable
@@ -260,7 +260,7 @@ private fun YTItem.eyebrow(): String = stringResource(
 ).uppercase()
 
 /**
- * Apple's editorial card: small grey caps eyebrow, the title, a secondary line, then
+ * The design system's editorial card: small grey caps eyebrow, the title, a secondary line, then
  * the artwork wide (3:2, 10dp corners) — 88% of the page wide so the next one peeks.
  */
 @Composable

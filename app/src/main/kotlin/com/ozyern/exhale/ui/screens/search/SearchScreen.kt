@@ -462,7 +462,7 @@ private fun AppleSearchHeader(
 }
 
 /**
- * Apple's segmented control under the field while searching: "YouTube Music" (Apple
+ * The design system's segmented control under the field while searching: "YouTube Music" (the catalogue
  * Music) and "Your Library" — the catalogue, or what is on this device and saved here.
  */
 @Composable

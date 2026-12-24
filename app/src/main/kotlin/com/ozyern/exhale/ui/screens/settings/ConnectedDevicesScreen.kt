@@ -154,8 +154,8 @@ fun ConnectedDevicesScreen(navController: NavController) {
                     },
                     track?.let {
                         IosSettingsItem(
-                            icon = settingsGlyph(if (now?.playing == true) R.drawable.glyph_pause else R.drawable.glyph_play),
-                            title = { Text(if (now?.playing == true) "Pause" else "Play") },
+                            icon = settingsGlyph(if (now.playing == true) R.drawable.glyph_pause else R.drawable.glyph_play),
+                            title = { Text(if (now.playing == true) "Pause" else "Play") },
                             onClick = { PhoneConnect.commandPc(ConnectAction.TOGGLE) },
                         )
                     },

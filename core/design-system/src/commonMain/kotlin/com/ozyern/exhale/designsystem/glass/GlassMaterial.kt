@@ -18,7 +18,7 @@ import kotlin.math.min
  * and colour maths live here; each platform draws it with its own thin modifier
  * (`Modifier.exhaleGlass` on Android, `Modifier.liquidGlass`/`menuGlass` on Windows).
  *
- * The look, as iOS 26 draws it: clear and colourful, never a dark slab.
+ * The look, as the design system draws it: clear and colourful, never a dark slab.
  *  - Over colourful content the glass takes a light palette tint (at most [TintAlphaMax], and
  *    never darker than the palette colour itself) over a moderate, saturated blur.
  *  - Over near-black pages there is nothing colourful to blur, so the glass brings its own light:
@@ -79,7 +79,7 @@ object GlassMaterial {
             chromaticAberration = 0.2f, rimAlpha = 0.40f, innerGlowAlpha = 0.05f,
             shadowRadiusDp = 16f, shadowOffsetDp = 4f, shadowAlpha = 0.12f, backdropScale = 0.5f,
         )
-        // The dock and the mini player over it. iOS 26's tab bar: what scrolls under it stays recognisable (a light blur, sampled at full
+        // The dock and the mini player over it. The design system's tab bar: what scrolls under it stays recognisable (a light blur, sampled at full
         // resolution so the bent edge stays crisp), richer in colour, and the rounded ends bend it
         // deeply, so the bar reads as a thick clear slab rather than frosted plastic.
         GlassRole.Dock -> GlassSpec(

@@ -61,7 +61,7 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.rememberEnumPreference
 
-/** Apple's slider runs 1s to 12s; older installs may have stored up to 15s, so clamp on read. */
+/** The design system's slider runs 1s to 12s; older installs may have stored up to 15s, so clamp on read. */
 private const val MinFadeSeconds = 1f
 private const val MaxFadeSeconds = 12f
 

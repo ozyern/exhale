@@ -1,11 +1,5 @@
 package com.ozyern.exhale.ui.player
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -17,12 +11,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.constants.PlayerArtworkStyle
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
@@ -72,25 +66,12 @@ internal object VinylCoverStyle : PlayerCoverStyle {
 
     @Composable
     override fun Decoration(modifier: Modifier) {
-        Canvas(modifier) {
-            val r = size.minDimension / 2f
-            val c = Offset(size.width / 2f, size.height / 2f)
-            // Black record body drawn as a ring, so the art stays visible in the middle as the paper label.
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.82f),
-                radius = r * 0.67f,
-                center = c,
-                style = Stroke(width = r * 0.66f),
-            )
-            for (i in 1..7) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.05f),
-                    radius = r * (0.40f + i * 0.083f),
-                    center = c,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
-            drawCircle(Color.Black, radius = r * 0.055f, center = c)
+        val finish = rememberVinylFinish()
+        // The wax with its middle left open, so the cover underneath shows through as the label.
+        Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            drawVinylDisc()
+            drawCircle(Color.Black, size.minDimension / 2f * VINYL_LABEL, blendMode = BlendMode.Clear)
+            drawVinylLabel(finish)
         }
     }
 }
@@ -119,26 +100,9 @@ internal fun Modifier.coverMorph(style: PlayerCoverStyle): Modifier =
     if (style.morph == CoverMorph.SHARED) auxiliaryArtworkMorph() else this
 
 /**
- * Shared by the big cover and the header cover so a record keeps turning as it shrinks.
- *
- * The angle comes from the frame clock, which every caller reads, not from a transition each
- * caller starts for itself: two transitions begin at different moments, so swapping the big
- * cover for the header one (or back) jumped the record to a different angle.
+ * The turning of a cover that turns. The big cover and the header's small one read the same platter,
+ * so a record keeps its angle as it shrinks, and a pause leaves it where it stopped.
  */
 @Composable
-internal fun rememberCoverRotation(style: PlayerCoverStyle, isPlaying: Boolean): State<Float> =
-    if (isPlaying && style.spins) {
-        val angle = remember { mutableFloatStateOf(0f) }
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            while (true) {
-                androidx.compose.runtime.withFrameMillis { frame ->
-                    angle.floatValue = (frame % CoverRotationMillis) / CoverRotationMillis.toFloat() * 360f
-                }
-            }
-        }
-        angle
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-
-private const val CoverRotationMillis = 20_000L
+internal fun rememberCoverRotation(style: PlayerCoverStyle, isPlaying: Boolean, current: Boolean = true): State<Float> =
+    if (current && style.spins) rememberPlatterAngle(isPlaying) else remember { mutableFloatStateOf(0f) }

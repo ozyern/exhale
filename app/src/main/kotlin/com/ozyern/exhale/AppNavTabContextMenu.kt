@@ -19,7 +19,7 @@ import com.ozyern.exhale.R
 /**
  * The shortcuts behind a press-and-hold on a nav bar tab.
  *
- * iOS's own tab bar opens a context menu on hold with the destinations that tab leads to
+ * The design system's own tab bar opens a context menu on hold with the destinations that tab leads to
  * but the bar has no room for. Only real routes here -- a menu entry that navigates
  * nowhere is worse than no menu, so a destination with nothing to offer returns an empty
  * list and simply has no menu (see FloatingNavBar's tabContextMenu).

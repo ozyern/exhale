@@ -147,7 +147,7 @@ fun LyricsProviderMenu(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !selected && !unavailable && !isFetching) {
+                        .clickable(enabled = !unavailable && !isFetching) {
                             viewModel.select(name, onBack)
                         }
                         .padding(horizontal = 20.dp, vertical = 14.dp),

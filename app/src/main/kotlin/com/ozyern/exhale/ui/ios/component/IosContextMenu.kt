@@ -21,14 +21,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 
 /**
- * The iOS "hold to open" context menu: press and hold anything, the pressed thing lifts out
+ * The design system "hold to open" context menu: press and hold anything, the pressed thing lifts out
  * of a dimmed screen and a glass menu materialises beside it.
  *
  * Timing read off the reference comparison clip (AQPov…, 30fps): the panel is up in about
  * four frames, arriving as a small, heavily blurred, half-transparent shape that resolves
  * into a crisp full-size card -- a blur that clears, not just an alpha ramp, which is what
  * makes it read as glass condensing rather than a popup appearing. Dismissal is faster and
- * plain (no blur on the way out), as it is on iOS.
+ * plain (no blur on the way out), as it is on the design system.
  *
  * The panel itself is [IosMenu]; this adds the gesture, the lift, the scrim and the motion.
  */

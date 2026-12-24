@@ -23,7 +23,7 @@ object MenuAnchor {
 
 /**
  * True inside the menu panel: groups and action rows drop their own card backgrounds
- * and draw flat on the panel, as iOS menu items do.
+ * and draw flat on the panel, as the design system menu items do.
  */
 val LocalInMenuPanel = compositionLocalOf { false }
 

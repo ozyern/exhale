@@ -401,8 +401,8 @@ private fun Rim(pulse: StagePulse, beams: Boolean, hue: Color?, wisps: Boolean, 
     // Plain light is white; a signature theme's tint eases in and out over it.
     val tint by animateColorAsState(hue ?: Color.White, tween(420), label = "stage_tint")
     if (lit <= 0.004f && !wisps) return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val light = remember { RimLight() }
+    val light = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RimLight.orNull() else null }
+    if (light != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Canvas(
             Modifier
                 .layout { measurable, constraints ->
@@ -497,7 +497,7 @@ private fun Words(tunnel: WordTunnel, shape: StageShape, now: () -> Long, moving
     val density = LocalDensity.current
     val typeface = remember(context) { runCatching { ResourcesCompat.getFont(context, R.font.sfprodisplaybold) }.getOrNull() ?: Typeface.DEFAULT_BOLD }
     val press = remember(tunnel, shape, typeface, icons) { WordPress(tunnel, typeface, shape, with(density) { 14.dp.toPx() }, icons) }
-    val smears = remember(lite) { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) WordSmear(if (lite) 10 else 18) else null }
+    val smears = remember(lite) { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) WordSmear.orNull(if (lite) 10 else 18) else null }
     LaunchedEffect(press) {
         withContext(Dispatchers.Default) {
             while (isActive) {

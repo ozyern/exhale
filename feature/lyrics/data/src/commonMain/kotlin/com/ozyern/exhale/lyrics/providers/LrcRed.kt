@@ -23,7 +23,7 @@ import kotlin.math.abs
  *
  * Line-synced entries are TTML too (`lrc:timing="Line"`), which [TtmlLyrics]
  * already reads, so one parser covers both. The document's own
- * `<audio lyricOffset>` is ignored, as it is for every Apple TTML here — the
+ * `<audio lyricOffset>` is ignored, as it is for every the catalogue TTML here — the
  * stamps are written against the release audio, which is what is playing.
  */
 object LrcRed {

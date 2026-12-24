@@ -28,7 +28,7 @@ class SilenceDetectorAudioProcessor(
 
     private var sampleRate = 0
     private var channelCount = 0
-    private var encoding = C.ENCODING_INVALID
+    private var pendingFormat = AudioProcessor.AudioFormat.NOT_SET
     private var minimumSilentFrames = 0L
 
     private var outputBuffer: ByteBuffer = EMPTY_BUFFER
@@ -48,24 +48,11 @@ class SilenceDetectorAudioProcessor(
     private var trackingGeneration = 0L
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        sampleRate = inputAudioFormat.sampleRate
-        channelCount = inputAudioFormat.channelCount
-        encoding = inputAudioFormat.encoding
-        minimumSilentFrames = kotlin.math.ceil(
-            minSilenceDurationUs.toDouble() * sampleRate / 1_000_000.0,
-        ).toLong().coerceAtLeast(1L)
-
-        // Bypass if not 16-bit PCM (e.g. 24-bit, float, or passthrough)
-        if (encoding != C.ENCODING_PCM_16BIT) {
-            sampleRate = 0
-            channelCount = 0
-            return inputAudioFormat
-        }
-
+        pendingFormat = inputAudioFormat
         return inputAudioFormat
     }
 
-    override fun isActive(): Boolean = encoding == C.ENCODING_PCM_16BIT
+    override fun isActive(): Boolean = pendingFormat.encoding == C.ENCODING_PCM_16BIT
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) {
@@ -159,16 +146,21 @@ class SilenceDetectorAudioProcessor(
     override fun flush() {
         outputBuffer = EMPTY_BUFFER
         inputEnded = false
+        // Bypass if not 16-bit PCM (e.g. 24-bit, float, or passthrough)
+        val supported = isActive()
+        sampleRate = if (supported) pendingFormat.sampleRate else 0
+        channelCount = if (supported) pendingFormat.channelCount else 0
+        minimumSilentFrames = kotlin.math.ceil(
+            minSilenceDurationUs.toDouble() * sampleRate / 1_000_000.0,
+        ).toLong().coerceAtLeast(1L)
         clearSilenceState()
         trackingGeneration = resetGeneration.get()
     }
 
     @Deprecated("Deprecated in AudioProcessor")
     override fun reset() {
+        pendingFormat = AudioProcessor.AudioFormat.NOT_SET
         flush()
-        sampleRate = 0
-        channelCount = 0
-        encoding = C.ENCODING_INVALID
     }
 
     companion object {

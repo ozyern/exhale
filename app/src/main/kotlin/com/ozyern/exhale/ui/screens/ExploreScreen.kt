@@ -136,7 +136,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * Explore, as a reference-style category page (the "Spatial Audio" page pattern): a large
  * title, a row of large editorial cards (new releases), then titled shelves —
  * Recommended for You, New Releases, Top Songs — and Moods & Genres as Search's duotone
- * category tiles. Every card pops Apple's menu on hold.
+ * category tiles. Every card pops the design system's menu on hold.
  */
 @Composable
 fun ExploreScreen(

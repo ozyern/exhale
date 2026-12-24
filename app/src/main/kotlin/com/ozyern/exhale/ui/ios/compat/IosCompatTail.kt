@@ -64,7 +64,7 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
 /**
  * The Scaffold call shape. The layout is kept — slots, insets and nested scroll are not
- * Material-specific — and only its colours move to the iOS palette.
+ * Material-specific — and only its colours move to the palette.
  */
 @Composable
 fun Scaffold(
@@ -87,7 +87,7 @@ fun Scaffold(
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
-        // Cupertino places the fab itself and takes no position; iOS has no fab to place,
+        // The design system places the fab itself and takes no position; the design system has no fab to place,
         // and the one caller that asks for Center gets End, which is where the app's
         // floating controls already sit.
         containerColor = if (containerColor.isSpecified) containerColor else colors.systemGroupedBackground,
@@ -98,7 +98,7 @@ fun Scaffold(
 }
 
 /**
- * iOS has no ripple. A press dims or highlights the thing pressed; it never spreads a
+ * The design system has no ripple. A press dims or highlights the thing pressed; it never spreads a
  * circle out from the finger, so this resolves to no indication at all.
  */
 @Suppress("UnusedReceiverParameter")
@@ -165,7 +165,7 @@ fun ModalBottomSheet(
     }
 }
 
-/** An unstyled dialog container, kept unstyled — the iOS card is the caller's job. */
+/** An unstyled dialog container, kept unstyled — the card is the caller's job. */
 @Composable
 fun BasicAlertDialog(
     onDismissRequest: () -> Unit,
@@ -176,7 +176,7 @@ fun BasicAlertDialog(
     Box(modifier) { content() }
 }
 
-/** iOS shows a small dark capsule, not a Material tooltip plate. */
+/** The design system shows a small dark capsule, not a Material tooltip plate. */
 @Composable
 fun PlainTooltip(
     modifier: Modifier = Modifier,
@@ -204,9 +204,9 @@ fun PlainTooltip(
 }
 
 /**
- * Cupertino's segmented control, driven from M3's call shape.
+ * The design system's segmented control, driven from M3's call shape.
  *
- * Cupertino wants the selected index up front to place its sliding indicator; M3's segments
+ * The design system wants the selected index up front to place its sliding indicator; M3's segments
  * each carry their own `selected` flag instead. The row therefore hands its children a slot
  * to report into: each [SegmentedButton] takes the next index as it composes and, if it is
  * the selected one, writes that index back. The write happens in a [SideEffect] because
@@ -307,12 +307,12 @@ fun RowScope.SegmentedButton(
     }
 }
 
-/** Every segment of an iOS control is the same capsule, so the index does not matter. */
+/** Every segment of a control is the same capsule, so the index does not matter. */
 object SegmentedButtonDefaults {
     fun itemShape(index: Int, count: Int, baseShape: Shape? = null): Shape = ContinuousCapsule()
 }
 
-/** iOS has no FAB; the nearest thing is a floating capsule button on the tint. */
+/** The design system has no FAB; the nearest thing is a floating capsule button on the tint. */
 @Composable
 fun ExtendedFloatingActionButton(
     onClick: () -> Unit,

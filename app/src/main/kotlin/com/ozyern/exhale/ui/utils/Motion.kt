@@ -32,12 +32,12 @@ object Motion {
     fun <T> morph(): FiniteAnimationSpec<T> = MotionTokens.playerMorph()
 
     /**
-     * Card growing OUT of its tile (push): 340ms on the iOS nav curve so the
+     * Card growing OUT of its tile (push): 340ms on the nav curve so the
      * morph and the push behind it stay on one clock. Body staggers 70ms after.
      * Value-duplicates PushEasing below: forward ref illegal in object init order.
      */
     const val MorphEnterMillis = MotionTokens.PlayerMorphEnterMillis
-    // Fitted 2026-09-16 to the iOS 27 beta 5 capture (designRefrence/shared transition
+    // Fitted 2026-09-16 to the beta 5 capture (the reference capture transition
     // animation.mp4), card edge per frame: 21/43/56/74/83/93/97% at 33..233ms open,
     // 32/55/73/85/93/98% at 33..200ms close. The old (0.32, 0.72, 0, 1) curve hit 69% at
     // 67ms -- front-loaded ~1.6x versus the reference. One easing, two durations.
@@ -125,7 +125,7 @@ object Motion {
     /**
      * Duration of a screen push/pop.
      *
-     * UIKit's own is ~0.35s and the reference agrees, but the app's glass chrome
+     * The design system's own is ~0.35s and the reference agrees, but the app's glass chrome
      * samples a RECORDED backdrop layer that freezes for the duration of a push to
      * avoid re-recording the whole tree every frame (see NavTransitionFreeze) --
      * freezing is invisible for a scroll or pager slide, where the backdrop only
@@ -139,7 +139,7 @@ object Motion {
     const val PushMillis = MotionTokens.PushMillis
 
     /**
-     * UIKit's navigation curve. Not `FastOutSlowIn`: Material's curve pulls harder
+     * The design system's navigation curve. Not `FastOutSlowIn`: Material's curve pulls harder
      * out of rest and coasts into the end, which under a full-width slide reads as
      * the screen being thrown rather than pushed.
      */

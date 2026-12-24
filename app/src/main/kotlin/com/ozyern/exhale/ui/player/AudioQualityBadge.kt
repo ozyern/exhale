@@ -1,5 +1,18 @@
 package com.ozyern.exhale.ui.player
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.player.controls.rememberPlayerHaptics
+import com.ozyern.exhale.ui.player.controls.tactileScale
+import com.ozyern.exhale.ui.player.controls.rememberPressMotion
 import com.ozyern.exhale.ui.ios.foundation.iosMenuSurface
 import android.animation.ValueAnimator
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,8 +107,9 @@ fun AudioQualityBadge(
         sampleRate = sampleRate,
         bitDepth = bitDepth,
     ) ?: return
-    // Only a lossless stream is worth announcing; a lossy codec shows nothing there.
-    if (!quality.lossless) return
+    val direct by com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput.status.collectAsState()
+    val untouched = quality.lossless && direct.active && direct.exact && !direct.dacLimited
+    val label = if (untouched) stringResource(R.string.audio_tier_bit_perfect) else quality.label
 
     if (showCard) {
         AudioQualityCard(
@@ -110,43 +124,60 @@ fun AudioQualityBadge(
                 channels = channels,
                 source = if (currentFormat?.itag == ARCHIVE_FLAC_ITAG) stringResource(R.string.lossless_source_name) else null,
             ),
+            live = liveSpecs(untouched),
             onOpenSettings = onOpenQualitySettings,
             onDismiss = { showCard = false },
         )
     }
 
-    // As the reference design draws it: the glyph held steady and the words with a band of light sweeping
-    // through them, for Lossless and Hi-Res alike (the tier is in the words); lossy holds still,
-    // quieter. The sweep never ends, so it keeps the player drawing every frame: only while the
-    // song plays, and not at all when motion is reduced.
+    // Lossless names catch a band of light while the song plays; a lossy one sits still and quieter.
     val ink = if (chrome) VibrantChromeInk else tint
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val (reduceMotion) = rememberPreference(ReduceDynamicBlurKey, false)
     val confirmed = quality.lossless || quality.atmos
     val shimmering = confirmed && isPlaying && !reduceMotion && ValueAnimator.areAnimatorsEnabled()
+    val source = remember { MutableInteractionSource() }
+    val press = rememberPressMotion(source)
+    val haptics = rememberPlayerHaptics()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { showCard = true }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .tactileScale(press, 0.94f)
+            .clip(CircleShape)
+            .background(ink.copy(alpha = 0.07f))
+            .border(
+                Dp.Hairline,
+                Brush.linearGradient(listOf(ink.copy(alpha = 0.32f), ink.copy(alpha = 0.06f))),
+                CircleShape,
+            )
+            .clickable(source, indication = null, role = Role.Button) {
+                haptics.light()
+                showCard = true
+            }
+            .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         if (quality.lossless) {
             Icon(
                 painter = painterResource(R.drawable.ic_lossless),
                 contentDescription = null,
-                tint = ink.copy(alpha = ink.alpha * if (confirmed) 0.7f else 0.45f),
+                tint = ink.copy(alpha = ink.alpha * 0.7f),
                 modifier = Modifier
                     .size(width = 15.dp, height = 8.dp)
                     .vibrantChrome(chrome),
             )
-            Spacer(Modifier.width(4.dp))
+        } else {
+            SymbolIcon(
+                symbol = sf("headphones"),
+                contentDescription = null,
+                size = 11.dp,
+                tint = ink.copy(alpha = ink.alpha * 0.5f),
+                modifier = Modifier.vibrantChrome(chrome),
+            )
         }
+        Spacer(Modifier.width(4.dp))
         QualityText(
-            text = quality.label,
+            text = label,
             ink = ink,
             chrome = chrome,
             base = if (confirmed) 0.55f else 0.45f,
@@ -156,8 +187,7 @@ fun AudioQualityBadge(
 }
 
 /**
- * The tier's name; with [shimmering], a highlight band sweeps across it every three seconds
- *. The words are laid out once and the
+ * The tier's name; with [shimmering], a highlight band sweeps across it every three seconds. The words are laid out once and the
  * band is painted over them in the draw phase with SrcIn, so a frame of the sweep is a redraw of
  * this line only, never a recomposition.
  */
@@ -207,10 +237,8 @@ data class AudioQuality(val label: String, val lossless: Boolean, val hiRes: Boo
 internal const val ARCHIVE_FLAC_ITAG = 9998
 
 /**
- * Apple's wording: "Lossless" up to 48 kHz, "Hi-Res Lossless" above it, "Dolby Atmos" for
- * E-AC-3 JOC. Lossy streams keep the codec + bitrate so the badge still says something
- * useful (Apple shows nothing there; YouTube/Opus is the common case here). Null = no
- * format known yet, badge hidden rather than guessing.
+ * "Lossless" up to 16-bit/48 kHz, "Hi-Res Lossless" above it, "Dolby Atmos" for E-AC-3 JOC, and the
+ * codec with its tier for a lossy stream. Null while no format is known: the badge does not guess.
  */
 fun audioQualityLabel(mime: String?, codecs: String?, bitrate: Int?, sampleRate: Int?, bitDepth: Int? = null): AudioQuality? {
     val normalizedMime = mime.orEmpty().lowercase()
@@ -224,8 +252,7 @@ fun audioQualityLabel(mime: String?, codecs: String?, bitrate: Int?, sampleRate:
         containsFormat("ec-3") || containsFormat("eac3") || containsFormat("joc") || containsFormat("atmos") ->
             AudioQuality("Dolby Atmos", lossless = false, atmos = true)
         containsFormat("flac") || containsFormat("alac") -> {
-            // Past 16-bit or past 48 kHz, the line Tidal, Qobuz and the reference design draw: a 24-bit
-            // FLAC is Hi-Res whatever its rate.
+            // A 24-bit file is Hi-Res whatever its rate.
             val hiRes = isHiRes(sampleRate, bitDepth)
             AudioQuality(if (hiRes) "Hi-Res Lossless" else "Lossless", lossless = true, hiRes = hiRes)
         }
@@ -237,15 +264,30 @@ fun audioQualityLabel(mime: String?, codecs: String?, bitrate: Int?, sampleRate:
                 containsFormat("vorbis") -> "Vorbis"
                 else -> return null
             }
-            AudioQuality(bitrate?.let { "$codec ${it / 1000} kbps" } ?: codec, lossless = false)
+            AudioQuality(listOfNotNull(codec, lossyTier(codec, bitrate)).joinToString(" · "), lossless = false)
         }
+    }
+}
+
+/** Low, Standard or High for a lossy [bitrate], judged by how far each codec makes a bit go. */
+internal fun lossyTier(codec: String, bitrate: Int?): String? {
+    val kbps = (bitrate ?: return null) / 1000
+    val (standard, high) = when (codec) {
+        "Opus" -> 64 to 112
+        "MP3" -> 128 to 224
+        else -> 96 to 192
+    }
+    return when {
+        kbps < standard -> "Low"
+        kbps < high -> "Standard"
+        else -> "High"
     }
 }
 
 internal fun isHiRes(sampleRate: Int?, bitDepth: Int?): Boolean =
     (bitDepth ?: 0) > 16 || (sampleRate ?: 0) > 48_000
 
-/** Card detail line, Apple's style: "24-bit/96 kHz FLAC", "Opus · 151 kbps · 48 kHz". */
+/** Card detail line: "24-bit/96 kHz FLAC", "Opus · 151 kbps · 48 kHz". */
 fun audioQualityDetail(
     mime: String?,
     codecs: String?,
@@ -272,6 +314,8 @@ enum class AudioSpec(@StringRes val label: Int) {
     CHANNELS(R.string.audio_spec_channels),
     BITRATE(R.string.audio_spec_bitrate),
     SOURCE(R.string.audio_spec_source),
+    PROCESSING(R.string.audio_spec_processing),
+    OUTPUT(R.string.audio_spec_output),
 }
 
 /**
@@ -351,24 +395,44 @@ internal fun com.ozyern.exhale.db.entities.FormatEntity.archiveBitDepth(): Int? 
     return (bitrate / (rate * 2)).takeIf { it in setOf(16, 24, 32) }
 }
 
+/** What happens to the stream after it is decoded, and where it comes out. */
+@Composable
+private fun liveSpecs(untouched: Boolean): List<Pair<AudioSpec, String>> {
+    val equalizer = org.koin.compose.koinInject<com.ozyern.exhale.eq.EqualizerService>()
+    val shaped by equalizer.active.collectAsState()
+    val (normalized) = rememberPreference(com.ozyern.exhale.constants.AudioNormalizationKey, true)
+    val output by rememberActiveAudioOutput()
+    val processing = if (untouched) stringResource(R.string.audio_processing_untouched) else listOfNotNull(
+        stringResource(R.string.audio_processing_equalizer).takeIf { shaped },
+        stringResource(R.string.audio_processing_normalized).takeIf { normalized },
+        stringResource(R.string.audio_processing_headroom)
+            .takeIf { com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor.peakProtection },
+    ).ifEmpty { listOf(stringResource(R.string.audio_processing_none)) }.joinToString(" · ")
+    return listOf(
+        AudioSpec.PROCESSING to processing,
+        AudioSpec.OUTPUT to (output?.name ?: stringResource(R.string.phone_speaker)),
+    )
+}
+
 /**
- * Tap card from the reference design: centred liquid-glass panel, big tinted waveform,
- * tier + detail, a translucent "Audio Quality Settings" pill and a white "OK" pill.
- * Every size is a fraction of the screen width so it reads the same on any phone or tablet.
+ * The stream inspector: a glass card that springs out of the badge, with the tier, everything known
+ * about the stream, what is being done to it, and the way to the quality settings. Sized as fractions
+ * of the screen's short side so it reads the same on any phone or tablet.
  */
 @Composable
 private fun AudioQualityCard(
     quality: AudioQuality,
     detail: String,
     specs: List<Pair<AudioSpec, String>>,
+    live: List<Pair<AudioSpec, String>>,
     onOpenSettings: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    // Measured off the reference capture, as fractions of the card width so it scales.
     // Window px through the current density: V2 rescales dp, so screenWidthDp would overshoot.
     val windowPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val shortSide = with(androidx.compose.ui.platform.LocalDensity.current) { minOf(windowPx.width, windowPx.height).toDp() }
-    val cardW = shortSide * 0.79f
+    val cardW = (shortSide * 0.79f).coerceAtMost(380.dp)
+    val panelMax = with(androidx.compose.ui.platform.LocalDensity.current) { windowPx.height.toDp() } * 0.9f
     val edge = cardW * 0.047f // pills to card edge, and card bottom
     val textInset = cardW * 0.09f - edge
     val pillH = cardW * 0.149f
@@ -381,7 +445,9 @@ private fun AudioQualityCard(
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .width(cardW)
+                    .heightIn(max = panelMax)
                     .iosMenuSurface(ContinuousRoundedRectangle(cardW * 0.085f), menuStretch)
+                    .verticalScroll(rememberScrollState())
                     .padding(start = edge, end = edge, bottom = edge, top = if (quality.lossless) cardW * 0.13f else cardW * 0.09f),
             ) {
                 if (quality.lossless) {
@@ -405,7 +471,7 @@ private fun AudioQualityCard(
                     fontSize = 17.sp,
                     modifier = Modifier.padding(start = textInset, top = 4.dp, bottom = cardW * 0.05f),
                 )
-                specs.forEach { (spec, value) ->
+                (specs + live).forEach { (spec, value) ->
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
@@ -413,13 +479,21 @@ private fun AudioQualityCard(
                             .padding(horizontal = textInset, vertical = 3.dp),
                     ) {
                         Text(stringResource(spec.label), color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
-                        Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            value,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.height(cardW * 0.06f))
                 if (onOpenSettings != null) {
                     AudioQualityCardPill(
-                        text = stringResource(R.string.audio_quality_settings),
+                        text = stringResource(R.string.audio_quality_settings) + " →",
                         height = pillH,
                         fill = Color.White.copy(alpha = 0.16f),
                         textColor = Color.White,

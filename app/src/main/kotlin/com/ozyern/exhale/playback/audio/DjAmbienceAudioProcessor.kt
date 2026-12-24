@@ -64,6 +64,11 @@ class DjAmbienceAudioProcessor : BaseAudioProcessor() {
             inputAudioFormat.channelCount !in 1..8 || inputAudioFormat.sampleRate <= 0
         ) return AudioProcessor.AudioFormat.NOT_SET
 
+        return inputAudioFormat
+    }
+
+    // Only once flushed: until then the old track is still playing out in the old format.
+    private fun applyFormat() {
         channels = inputAudioFormat.channelCount
         sampleRate = inputAudioFormat.sampleRate
         val scale = sampleRate / REFERENCE_SAMPLE_RATE
@@ -85,10 +90,10 @@ class DjAmbienceAudioProcessor : BaseAudioProcessor() {
         appliedType = null
         currentMix = 0f
         applyProgram()
-        return inputAudioFormat
     }
 
     override fun onQueueEndOfStream() {
+        if (streamEnded) return
         streamEnded = true
         tailFramesLeft = if (hasTail && channels > 0 && wetMix > 0f) (sampleRate * TAIL_SECONDS).roundToInt() else 0
     }
@@ -249,6 +254,12 @@ class DjAmbienceAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
+        if (inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) {
+            channels = 0
+        } else if (inputAudioFormat.sampleRate != sampleRate || inputAudioFormat.channelCount != channels) {
+            applyFormat()
+        }
+        if (streamEnded) wetMix = 0f
         clearTail()
         currentMix = 0f
         streamEnded = false
@@ -257,6 +268,8 @@ class DjAmbienceAudioProcessor : BaseAudioProcessor() {
 
     override fun onReset() {
         wetMix = 0f
+        streamEnded = false
+        tailFramesLeft = 0
         channels = 0
         sampleRate = 0
         currentMix = 0f

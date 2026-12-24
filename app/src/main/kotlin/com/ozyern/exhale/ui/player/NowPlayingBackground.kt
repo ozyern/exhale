@@ -46,7 +46,7 @@ data class NowPlayingGradient(val top: Int, val bottom: Int, val vivid: Int? = n
 private val gradientCache = android.util.LruCache<String, NowPlayingGradient>(64)
 
 /**
- * iOS 26 Now Playing background: no blur, no mesh -- one vertical gradient from the artwork's
+ * The design system Now Playing background: no blur, no mesh -- one vertical gradient from the artwork's
  * top-edge colour to its bottom-edge colour, the bottom pulled down toward black so the
  * transport reads (Resident Evil 2: sky teal over fire maroon; Flying Lotus: lit yellow over
  * olive). [hero]: the artwork itself fills the top of the screen and fades out at its foot, so

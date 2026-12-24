@@ -124,7 +124,7 @@ fun AccountSettingsScreen(
                             }
                         },
                         trailingContent = if (isLoggedIn) ({
-                            // iOS-style destructive pill: readable on light and dark cards alike.
+                            // system-style destructive pill: readable on light and dark cards alike.
                             Text(
                                 stringResource(R.string.action_logout),
                                 color = com.ozyern.exhale.ui.ios.foundation.IosTheme.colors.systemRed,

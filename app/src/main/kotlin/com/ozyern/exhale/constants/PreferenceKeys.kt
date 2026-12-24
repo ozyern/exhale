@@ -846,7 +846,7 @@ enum class HolidaySnow { SUBTLE, FESTIVE, OFF }
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
 val HomeBackgroundPathKey = stringPreferencesKey("homeBackgroundPath")
 
-/** JSON object of audio output device name to the SF symbol the user picked for it. */
+/** JSON object of audio output device name to the symbol the user picked for it. */
 val AudioDeviceIconsKey = stringPreferencesKey("audioDeviceIcons")
 /** JSON object of audio output device names to user-facing display-name overrides. */
 val AudioDeviceNamesKey = stringPreferencesKey("audioDeviceNames")
@@ -1252,7 +1252,7 @@ val SuggestionRegionSlugToName =
     )
 
 // Lyrics outside the app (see playback/LiveLyricsPublisher).
-/** The ColorOS / OxygenOS Live Space lyric document on the media session. */
+/** The phone's system Live Space lyric document on the media session. */
 val EnableLockScreenLyricsKey = booleanPreferencesKey("enableLockScreenLyrics")
 /** Exhale's own lyrics screen over the keyguard while music plays. */
 val LockScreenLyricsOverlayKey = booleanPreferencesKey("lockScreenLyricsOverlay")

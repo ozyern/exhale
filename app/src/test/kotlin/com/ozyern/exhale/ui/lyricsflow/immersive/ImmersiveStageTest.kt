@@ -151,9 +151,9 @@ class ImmersiveStageTest {
             drawRect(Color.Black.copy(alpha = (0.04f + 0.80f * cover.luma).coerceAtMost(0.56f)))
             val unit = minOf(width, height) / 3f / 620f * 3f
             val state = RimState(3f, 0.7f, 0.8f, 1f, Color.White, wisps = true)
-            if (shaders) RimLight().draw(this, state, unit) else plainRim(state, unit)
+            if (shaders) RimLight.orNull()!!.draw(this, state, unit) else plainRim(state, unit)
             repeat(40) { Speck(it).draw(this, 1.3f, 0.6f) }
-            stageWords(tunnel, press, shape, if (shaders) WordSmear(18) else null, ms, moving = true, calm = false)
+            stageWords(tunnel, press, shape, if (shaders) WordSmear.orNull(18)!! else null, ms, moving = true, calm = false)
         } }
     }
 

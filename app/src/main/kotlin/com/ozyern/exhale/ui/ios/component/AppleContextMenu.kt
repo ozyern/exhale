@@ -167,7 +167,7 @@ fun AppleContextMenu(
     )
 }
 
-/** Drag follows the finger downward/sideways; upward it resists, as on iOS. */
+/** Drag follows the finger downward/sideways; upward it resists, as on the design system. */
 private fun rubberBand(d: Offset) = Offset(d.x * 0.6f, if (d.y < 0f) d.y * 0.3f else d.y)
 
 /** Opens and drops an [AppleContextMenu] whose gesture its caller owns. */

@@ -75,7 +75,7 @@ import zone.ien.hig.theme.systemRed
 
 internal fun KeyboardOptions.enableNativeInput(): KeyboardOptions = this
 
-/** Cupertino-style text field for entering and editing text. */
+/** The design system-style text field for entering and editing text. */
 
 @Composable
 fun CupertinoTextField(

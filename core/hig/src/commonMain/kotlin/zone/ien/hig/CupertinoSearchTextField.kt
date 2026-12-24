@@ -122,7 +122,7 @@ fun rememberCupertinoSearchTextFieldState(
 }
 
 /**
- * Single line search text field like the UIKit/SwiftUI one. Supports slide-in Cancel button and collapsing
+ * Single line search text field like the design system one. Supports slide-in Cancel button and collapsing
  * via nested scroll connection.
  *
  * Whenever the user edits the text, [onValueChange] is called with the most up to date state

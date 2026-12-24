@@ -233,7 +233,7 @@ fun AboutScreen(
     }
 }
 
-// Exhale's About rows, lettered as the OPPO Sans build lettered them.
+// Exhale's About rows, lettered as the display face build lettered them.
 @Composable
 private fun AboutRowTitle(text: String) =
     Text(text, fontFamily = OppoSans, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -56,20 +56,20 @@ import com.ozyern.exhale.ui.utils.nearestProjectedSnap
 import com.ozyern.exhale.ui.utils.projectedEndpoint
 import kotlinx.coroutines.launch
 
-/** SwiftUI's PresentationDetent. */
+/** The design system's PresentationDetent. */
 @Immutable
 sealed interface IosDetent {
     /** Roughly half the screen — the system medium detent. */
     data object Medium : IosDetent
 
-    /** Full height, minus the top safe inset iOS always leaves. */
+    /** Full height, minus the top safe inset the design system always leaves. */
     data object Large : IosDetent
 
     data class Height(val height: Dp) : IosDetent
     data class Fraction(val fraction: Float) : IosDetent
 }
 
-/** SwiftUI's presentationContentInteraction(_:). */
+/** The design system's presentationContentInteraction(_:). */
 enum class IosContentInteraction {
     /** Dragging the content resizes the sheet first (the system default). */
     Resizes,
@@ -78,7 +78,7 @@ enum class IosContentInteraction {
     Scrolls,
 }
 
-/** SwiftUI's presentationBackgroundInteraction(_:). */
+/** The design system's presentationBackgroundInteraction(_:). */
 enum class IosBackgroundInteraction { Automatic, Enabled, Disabled }
 
 @Immutable
@@ -105,7 +105,7 @@ fun rememberIosSheetState(
 }
 
 /**
- * SwiftUI's .sheet(isPresented:).
+ * The design system's .sheet(isPresented:).
  *
  * Place it inside a Box that fills the window — it draws its own scrim and sheet on
  * top of whatever is behind it. It deliberately does not use a Dialog window: a
@@ -151,7 +151,7 @@ fun BoxScope.IosSheet(
                 } else {
                     // alpha is read inside graphicsLayer so the scrim re-draws with the
                     // drag instead of recomposing the whole sheet every frame.
-                    // A scrim that eats taps is what blocks the content behind; iOS's
+                    // A scrim that eats taps is what blocks the content behind; the design system's
                     // .disabled and .automatic both do this for a non-resizable sheet.
                     Modifier
                         .graphicsLayer {

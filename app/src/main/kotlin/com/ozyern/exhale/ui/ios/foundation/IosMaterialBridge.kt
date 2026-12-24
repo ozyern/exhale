@@ -16,18 +16,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Migration bridge: an M3 [ColorScheme] and [Typography] built entirely out of the iOS
+ * Migration bridge: an M3 [ColorScheme] and [Typography] built entirely out of the design system
  * palette and text styles.
  *
  * No screen reads this any more — they all go through `AppTheme` / `IosTheme`. It is
- * still needed because the iOS compat layer delegates to real Material machinery for
+ * still needed because the compat layer delegates to real Material machinery for
  * things that carry no Material styling of their own but do read `MaterialTheme` for
  * internal defaults: `Scaffold`'s layout, `ModalBottomSheet`'s drag/anchor behaviour,
  * `SnackbarHost`'s queueing, `TooltipBox`, `SwipeToDismissBox`, and the wavy slider that
  * backs the user-selectable `SliderStyle.WAVY`.
  *
  * Without this, those internals fall back to Material's stock purple. It is invisible on
- * screen; its whole job is keeping the parts we did not reimplement on the iOS palette.
+ * screen; its whole job is keeping the parts we did not reimplement on the palette.
  *
  * Keep this bridge until every delegated Material component has a native implementation.
  * Removing it while they exist does not remove Material — it just makes it ugly.
@@ -55,7 +55,7 @@ fun iosColorScheme(colors: IosColors): ColorScheme {
         background = colors.systemGroupedBackground,
         onBackground = colors.label,
 
-        // iOS has no elevation tint ladder: a "surface" is a card, and every level of
+        // The design system has no elevation tint ladder: a "surface" is a card, and every level of
         // it is one of the three flat system greys.
         surface = colors.systemBackground,
         onSurface = colors.label,
@@ -85,8 +85,8 @@ fun iosColorScheme(colors: IosColors): ColorScheme {
 }
 
 /**
- * Material typography adapted to the app's iOS palette. Display titles use the
- * heavier weights and tighter tracking used by the reference design; other iOS typography
+ * Material typography adapted to the app's design system palette. Display titles use the
+ * heavier weights and tighter tracking used by the reference design; other the design system typography
  * remains unchanged.
  */
 @Stable

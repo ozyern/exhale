@@ -29,7 +29,7 @@ enum class LyricsSource(
     // name rather than position, so this can be rearranged without disturbing
     // an order somebody has already chosen for themselves.
     //
-    // The three Apple hosts lead, because they carry the same catalogue and
+    // The three the catalogue hosts lead, because they carry the same catalogue and
     // that catalogue is the one with the voices in it. [BINI_LYRICS] goes
     // first of the three: it is the only one that will answer to a recording
     // rather than to a name, and it is where the ISRC the others use comes
@@ -39,21 +39,21 @@ enum class LyricsSource(
     // had.
     //
     // [LRC_RED] is ahead of all of them: it is where [BINI_LYRICS] gets its
-    // documents now, so asking it directly is the same Apple timing without
+    // documents now, so asking it directly is the same timing without
     // the middleman, and it is the one a dead mirror can't take down with it.
     LRC_RED(
         label = "lrc.red",
-        detail = "Apple timings by recording, syllable by syllable",
+        detail = "Timings by recording, syllable by syllable",
         wordSynced = true,
     ),
     BINI_LYRICS(
         label = "BiniLyrics",
-        detail = "The same Apple timings, matched on the recording itself",
+        detail = "The same timings, matched on the recording itself",
         wordSynced = true,
     ),
     BETTER_LYRICS(
         label = "BetterLyrics",
-        detail = "Apple Music timings, word by word",
+        detail = "Catalogue timings, word by word",
         wordSynced = true,
     ),
     BETTER_LYRICS_PORTATO(
@@ -63,7 +63,7 @@ enum class LyricsSource(
     ),
     PAXSENIX(
         label = "PaxSenix",
-        detail = "Apple Music timings through the original keyless provider",
+        detail = "Catalogue timings through the keyless provider",
         wordSynced = true,
     ),
     PAXSENIX_SPOTIFY(

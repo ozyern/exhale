@@ -28,7 +28,7 @@ import com.kyant.capsule.ContinuousRoundedRectangle
 import zone.ien.hig.InternalCupertinoApi
 
 /**
- * Shapes for the Cupertino design system.
+ * Shapes for the design system.
  *
  * @param extraSmall the extra small corner shape
  * @param small the small corner shape
@@ -72,7 +72,7 @@ class Shapes(
 val LocalShapes = staticCompositionLocalOf { Shapes() }
 
 /**
- * Default shapes for the Cupertino design system.
+ * Default shapes for the design system.
  */
 @Immutable
 object ShapeDefaults {

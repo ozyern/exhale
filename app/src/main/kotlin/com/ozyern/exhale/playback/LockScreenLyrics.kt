@@ -21,7 +21,7 @@ import java.lang.ref.WeakReference
 /**
  * Exhale's own lyrics over the lock screen.
  *
- * ColorOS draws lyrics on its lock screen only for players OPPO has whitelisted; a third-party app's
+ * The phone's system draws lyrics on its lock screen only for players the phone's system has whitelisted; a third-party app's
  * lyric document is accepted and never shown. So this does what the big streaming players do on every
  * ROM: when the screen goes off while music plays, an activity marked show-when-locked is put up,
  * and the next time the screen comes on it is there, above the keyguard, with the words in time.
@@ -124,7 +124,7 @@ object LockScreenLyrics {
     }
 
     /**
-     * The path that ColorOS honours: a silent full-screen-intent notification, the mechanism
+     * The path that vendor honours: a silent full-screen-intent notification, the mechanism
      * alarms and incoming calls use to put an activity over the lock screen while the screen is
      * off. The activity takes the notification away the moment it is up.
      */
@@ -150,7 +150,7 @@ object LockScreenLyrics {
         )
         val title = player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Lyrics"
         val notification = androidx.core.app.NotificationCompat.Builder(c, CHANNEL_ID)
-            .setSmallIcon(com.ozyern.exhale.R.drawable.lyrics)
+            .setSmallIcon(com.ozyern.exhale.R.drawable.exhale_notification)
             .setContentTitle(title)
             .setContentText("Lyrics")
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MAX)

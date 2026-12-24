@@ -344,9 +344,8 @@ private fun MusicChemCard(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                // Exhale's GTA VI mark (the splash one), on a transparent ground so it lies on the card.
                 Image(
-                    painter = painterResource(R.drawable.exhale_gtavi_mark),
+                    painter = painterResource(R.drawable.exhale_logo),
                     contentDescription = null,
                     modifier = Modifier.size(38.dp),
                 )

@@ -18,7 +18,7 @@ import zone.ien.hig.theme.lightColorScheme
  * own defaults.
  *
  * Field names match [IosColors]/[IosTypography] one-to-one against compose-hig's
- * [ColorScheme]/[HigTypography], since both were modelled on the same iOS system palette.
+ * [ColorScheme]/[HigTypography], since both were modelled on the same system palette.
  */
 @Composable
 internal fun ProvideHigTheme(
@@ -53,7 +53,7 @@ private fun IosColors.toHigColorScheme(): ColorScheme = if (isDark) {
         placeholderText = placeholderText,
         separator = separator,
         opaqueSeparator = opaqueSeparator,
-        // compose-hig's only role with no counterpart of ours — iOS draws links in the
+        // compose-hig's only role with no counterpart of ours — the design system draws links in the
         // system blue rather than in the app's accent.
         link = systemBlue,
         systemGroupedBackground = systemGroupedBackground,

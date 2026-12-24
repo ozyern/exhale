@@ -46,7 +46,10 @@ fun PlayerSliderTrack(
     sliderState: SliderState,
     modifier: Modifier = Modifier,
     colors: SliderColors = SliderDefaults.colors(),
+    /** The room the bar takes; it never changes while the bar is on screen. */
     trackHeight: Dp = 10.dp,
+    /** How thick it is drawn, read while drawing; null fills [trackHeight]. */
+    thickness: (() -> Dp)? = null,
     /**
      * Draws the Automix overlap the planner has lined up as a brighter stretch of the unplayed
      * bar, and sweeps a sheen along the bar while a mix is actually running. The planner has
@@ -83,7 +86,7 @@ fun PlayerSliderTrack(
                 activeTrackColor,
                 inactiveTickColor,
                 activeTickColor,
-                trackHeight,
+                thickness?.invoke() ?: trackHeight,
                 // Read inside the draw lambda on purpose: the planner republishes this every
                 // 250 ms tick, and reading it here invalidates the draw phase only rather than
                 // recomposing the player chrome around it.

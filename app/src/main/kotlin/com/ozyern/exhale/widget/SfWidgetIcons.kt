@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import com.composables.sfsymbols.SfSymbols
 
-/** Draws the app's SF symbols into bitmaps, since RemoteViews cannot host Compose. */
+/** Draws the app's symbols into bitmaps, since RemoteViews cannot host Compose. */
 internal object SfWidgetIcons {
     val Play: ImageVector get() = SfSymbols.Monochrome.SFPlayFill
     val Pause: ImageVector get() = SfSymbols.Monochrome.SFPauseFill

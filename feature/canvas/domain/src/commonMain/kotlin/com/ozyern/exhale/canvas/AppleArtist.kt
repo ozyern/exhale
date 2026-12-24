@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class AppleArtist(
     val id: String,
     val name: String,
-    /** What iOS shows as the artist hero: motion preview frame > vipSquare > profile artwork. */
+    /** What the design system shows as the artist hero: motion preview frame > vipSquare > profile artwork. */
     val hero: AppleArtwork?,
     /** Artist's uploaded wordmark, white variant preferred. Transparent PNG. */
     val logo: AppleArtwork?,

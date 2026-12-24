@@ -14,7 +14,7 @@
  * Local modifications on top of v1.0.1:
  * - Package renamed.
  * - InlineBar/ExpandedBar use Row/Column instead of ConstraintLayout, and the
- *   tab pill + standalone tab cluster is centered (iOS 26 style) instead of
+ *   tab pill + standalone tab cluster is centered (the design system style) instead of
  *   being pinned to opposite screen edges.
  * - The inline/expanded AnimatedContent is center-aligned so the collapse
  *   animation morphs around the center instead of the start edge.

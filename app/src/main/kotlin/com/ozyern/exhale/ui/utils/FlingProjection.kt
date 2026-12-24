@@ -7,13 +7,13 @@ package com.ozyern.exhale.ui.utils
 import kotlin.math.abs
 
 /**
- * Apple's momentum projection from *Designing Fluid Interfaces* (WWDC 2018).
+ * The design system's momentum projection from *Designing Fluid Interfaces* (WWDC 2018).
  *
  * Don't snap from the release point — project where the gesture is *going*
  * (exponential decay, like scroll deceleration), then pick the snap point
  * nearest that projected endpoint. This is what makes a flick throw.
  *
- * Physics-textbook `v²/(2·decel)` is NOT what Apple ships — use this form.
+ * Physics-textbook `v²/(2·decel)` is NOT what the catalogue ships — use this form.
  *
  * @param velocityPxPerSec release velocity, same units as [current] per second.
  * @param decelerationRate 0.998 normal scroll feel, 0.99 snappier.

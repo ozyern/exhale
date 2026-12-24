@@ -82,7 +82,7 @@ object PlaybackErrorClassifier {
                 error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
                 error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
 
-    /** Samsung's resource manager reclaims the FLAC hardware decoder mid-playback. */
+    /** The vendor's resource manager reclaims the FLAC hardware decoder mid-playback. */
     fun isDecoderReclaimError(error: PlaybackException): Boolean {
         if (error.errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) return false
         val msg = error.cause?.message ?: return false

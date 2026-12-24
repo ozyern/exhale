@@ -12,7 +12,7 @@ class TimedRun(val startMs: Long, val endMs: Long, val raw: String)
  * Glues [runs] into words, each one keeping its runs as [LyricSyllable]s.
  *
  * Every format that times syllables says which ones belong together the same
- * way, by leaving the space out: Apple's `<span>e</span><span>nough</span>`,
+ * way, by leaving the space out: the design system's `<span>e</span><span>nough</span>`,
  * an A2 line's `<00:31.83>e<00:31.99>nough `, QQ's `e(31839,157)nough(31996,533)`.
  * A run that neither ends in whitespace nor is followed by a run starting with
  * it is therefore the front of a word that carries on. A blank run — a lone

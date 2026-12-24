@@ -68,7 +68,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /**
- * The reference design's Search landing (iOS 26 reference, `938cf0…png`): two across, every
+ * The reference design's Search landing (the design system reference, `938cf0…png`): two across, every
  * category a rounded colour tile with a duotone photo in that colour and its name in
  * white at the bottom-left. YouTube Music's moods & genres carry a colour but no picture,
  * so each tile borrows the lead artwork of its own category page, fetched as the tile
@@ -133,7 +133,7 @@ fun AppleSearchBrowse(
     val art by viewModel.art.collectAsStateWithLifecycle()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Two columns on phone; keep tiles near their reference width in the iPad pane.
+        // Two columns on phone; keep tiles near their reference width in the pane.
         val startInset = contentPadding.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)
         val columns = maxOf(2, ((maxWidth - startInset - 24.dp) / 189.dp).toInt())
         LazyVerticalGrid(

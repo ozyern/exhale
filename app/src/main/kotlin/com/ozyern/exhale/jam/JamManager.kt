@@ -676,11 +676,11 @@ class JamManager(
         connection.service.resetJamAudioRecovery()
         val queue = _session.value?.queue
         val inQueue = queue != null && queue.index in queue.items.indices && queue.items[queue.index].videoId == track.videoId
-        val items = if (inQueue) queue!!.items.map { toMediaItem(it) } else listOf(toMediaItem(track))
+        val items = if (inQueue) queue.items.map { toMediaItem(it) } else listOf(toMediaItem(track))
         // The party's own playback must not trip the guest lock that stops the user driving the player.
         connection.allowInternalSync = true
         try {
-            connection.playQueue(ListQueue(title = null, items = items, startIndex = if (inQueue) queue!!.index else 0),
+            connection.playQueue(ListQueue(title = null, items = items, startIndex = if (inQueue) queue.index else 0),
                 force = true, playWhenReady = false)
         } finally {
             connection.allowInternalSync = false

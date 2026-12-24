@@ -132,7 +132,7 @@ fun LazyListState.isTopBarTransparent(topPadding: Dp = 0.dp): Boolean {
 }
 
 /**
- * Top app bar itself does not produce cupertino thin material glass effect.
+ * Top app bar itself does not produce the design system thin material glass effect.
  * This effect works only inside [CupertinoScaffold], [CupertinoBottomSheetScaffold], [CupertinoBottomSheetContent].
  * Use this function to achieve this effect with custom top app bar.
  * It will communicate with scaffold and return either [Color.Transparent] if color was
@@ -185,7 +185,7 @@ fun cupertinoTranslucentTopBarColor(
  * @param isTransparent top bar is usually transparent if scroll container reached or almost reached top.
  * [ScrollableState.isTopBarTransparent] and [LazyListState.isTopBarTransparent] can be used to track it
  * @param isTranslucent works only inside [CupertinoScaffold]. Blurred content behind top bar will be
- * visible if top bar is translucent. Simulates iOS app bars material.
+ * visible if top bar is translucent. Simulates the design system app bars material.
  * @param colors [CupertinoTopAppBarColors] that will be used to resolve the colors used for this top app
  * bar in different states. See [CupertinoTopAppBarDefaults.topAppBarColors].
  */

@@ -76,7 +76,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        // Decode the first screen's SF Symbols while the rest of start-up runs (MainActivity waits).
+        // Decode the first screen's symbols while the rest of start-up runs (MainActivity waits).
         com.ozyern.exhale.ui.component.SymbolWarmup.start(this)
         // Every activity (Welcome, lock-screen lyrics, crash, widget config) waits for it before composing.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

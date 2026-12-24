@@ -139,6 +139,7 @@ fun ExhaleSoundOutputPopup(
                         },
                     )
                     .glassCard(LocalAppBackdrop.current, dark = true, corner = CardCorner, shade = CardShade, saturation = 1.35f)
+                    .clip(ContinuousRoundedRectangle(CardCorner))
                     .touchGlow(ContinuousRoundedRectangle(CardCorner), reach = 0.3f)
                     .padding(horizontal = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

@@ -49,9 +49,9 @@ data class IosSwipeAction(
 private val ActionWidth = 76.dp
 
 /**
- * SwiftUI's `swipeActions`: the row slides aside to reveal coloured buttons underneath.
+ * The design system's `swipeActions`: the row slides aside to reveal coloured buttons underneath.
  *
- * Two behaviours make this read as iOS rather than as a generic swipe-to-dismiss:
+ * Two behaviours make this read as the design system rather than as a generic swipe-to-dismiss:
  * the row settles at exactly the width of the revealed buttons (it does not fly off),
  * and a swipe past [fullSwipeFraction] of the row commits the *first* trailing action
  * outright — which is how Mail deletes a message without you lifting a finger.

@@ -248,7 +248,7 @@ private val Rows = listOf(
     CategoryRowSpec(AppleLibraryDestination.Moments, R.string.lyric_moments, sf("bookmark")),
 )
 
-/** SF Pro at an explicit size — never the theme's font pick. */
+/** The interface face at an explicit size — never the theme's font pick. */
 internal fun SfStyle(size: androidx.compose.ui.unit.TextUnit, line: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.Normal, tracking: androidx.compose.ui.unit.TextUnit = 0.sp) =
     TextStyle(fontFamily = SfProFontFamily, fontSize = size, lineHeight = line, fontWeight = weight, letterSpacing = tracking)
 
@@ -291,7 +291,7 @@ private fun CategoryRow(label: String, icon: SfSymbol, onClick: () -> Unit) {
     }
 }
 
-/** SF chevron.right, 17pt semibold, tertiaryLabel: ~7x12. */
+/** chevron.right, 17pt semibold, tertiaryLabel: ~7x12. */
 @Composable
 internal fun Chevron(modifier: Modifier = Modifier) {
     val color = IosTheme.colors.tertiaryLabel
@@ -345,7 +345,7 @@ private fun LocalItem.subtitle(): String = when (this) {
 /**
  * Pinned items, three across (reference clip A), rearranged with sh.calvin.reorderable.
  *
- * One hold does both, as on iOS: the hold lifts the item and pops its menu; moving the
+ * One hold does both, as on the design system: the hold lifts the item and pops its menu; moving the
  * finger past touch slop drops the menu and the library carries the drag — the item
  * rides the finger and the others make room. Letting go saves the order. A tap opens.
  */

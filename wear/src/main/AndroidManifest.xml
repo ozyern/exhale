@@ -6,7 +6,7 @@
     <!--
         No ambient mode and no background work while the watch only shows the phone: everything
         then runs only while the screen is on and the app is in front, so watches with a second,
-        low-power chip (OnePlus Watch) can spend their time on it. The one exception is the wearer
+        low-power chip can spend their time on it. The one exception is the wearer
         choosing to play on the watch: WatchPlaybackService then plays on with the screen off,
         holding the processor only while it plays.
     -->
