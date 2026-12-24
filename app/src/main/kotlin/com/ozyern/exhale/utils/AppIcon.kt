@@ -36,18 +36,20 @@ import kotlinx.coroutines.launch
 /**
  * Launcher icon aliases; one is enabled at a time and the selection is mirrored in DataStore.
  * [previewRes] is the full 108dp adaptive canvas; the picker zooms it to the 72dp a launcher shows.
- * [updateArtRes] is the software update page's artwork, so the app inside matches the icon on the home
- * screen. [FRUITCAKE] has none: its page is drawn.
+ * [aboutCardRes] and [updateArtRes] are the About card's and the software update page's artwork,
+ * so the app inside matches the icon on the home screen. [FRUITCAKE] has neither: both are drawn for it.
  */
 enum class AppIcon(
     val id: String,
     val alias: String,
     @DrawableRes val previewRes: Int,
     @StringRes val labelRes: Int,
+    @DrawableRes val aboutCardRes: Int = R.drawable.exhale_about_card,
     @DrawableRes val updateArtRes: Int = R.drawable.exhale_update_bg,
 ) {
     DOOMSDAY(
         "doomsday", ".LauncherDoomsday", R.drawable.ic_launcher_doomsday_preview, R.string.app_icon_doomsday,
+        aboutCardRes = R.drawable.exhale_about_card_doomsday,
         updateArtRes = R.drawable.exhale_update_bg_doomsday,
     ),
     FRUITCAKE(
@@ -55,6 +57,7 @@ enum class AppIcon(
     ),
     GTAVI(
         "gtavi", ".LauncherGtavi", R.drawable.ic_launcher_gtavi_preview, R.string.app_icon_gtavi,
+        aboutCardRes = R.drawable.exhale_about_card_gtavi,
         updateArtRes = R.drawable.exhale_update_bg_gtavi,
     ),
     // The gold icon keeps the "white" id and .LauncherWhite alias it shipped under, so people who

@@ -58,12 +58,17 @@ import com.ozyern.exhale.constants.PreferArchiveFlacKey
 import com.ozyern.exhale.core.getActiveAudioOutput
 import com.ozyern.exhale.phoneconnect.PhoneConnect
 import com.ozyern.exhale.ui.component.OppoSans
+import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.glass.touchGlow
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.rememberDuotone
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.player.audioQualityLabel
 import com.ozyern.exhale.ui.player.rememberLiveAudioFormat
+import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.utils.combinedBounceClick
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.wear.WatchHandoff
@@ -73,6 +78,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 private val TileShape = RoundedCornerShape(24.dp)
+private val PlainShape = ContinuousRoundedRectangle(24.dp)
 private val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
 private val TileGap = 12.dp
 
@@ -94,7 +100,11 @@ internal fun AboutBento(navController: NavController, onCopyBuildInfo: () -> Uni
                 icon = R.drawable.glyph_model,
                 label = stringResource(R.string.about_tile_architecture),
                 value = BuildConfig.ARCHITECTURE,
-                detail = stringResource(R.string.about_tile_commit, BuildConfig.GIT_COMMIT),
+                detail = if (rememberAboutGlass() != null) {
+                    stringResource(R.string.about_tile_commit, BuildConfig.GIT_COMMIT)
+                } else {
+                    "Kotlin ${KotlinVersion.CURRENT}, Compose ${BuildConfig.COMPOSE_VERSION}"
+                },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             ) { navController.navigate("settings/commits") }
         }
@@ -136,6 +146,10 @@ private fun BentoTile(
     onClick: () -> Unit,
 ) {
     val glass = rememberAboutGlass()
+    if (glass == null) {
+        PlainTile(icon, label, value, detail, modifier, extra, onClick)
+        return
+    }
     Column(
         modifier
             .combinedBounceClick(onLongClick = onLongClick, onClick = onClick)
@@ -169,12 +183,48 @@ private fun BentoTile(
     }
 }
 
+/** The tile on the theme's own settings plate. */
+@Composable
+private fun PlainTile(
+    @DrawableRes icon: Int,
+    label: String,
+    value: String,
+    detail: String,
+    modifier: Modifier,
+    extra: (@Composable () -> Unit)?,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier
+            .bounceClick(onClick = onClick)
+            .touchGlow(PlainShape, reach = 0.9f)
+            .groupedCard(PlainShape)
+            .heightIn(min = 132.dp)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            SettingsGlyph(settingsGlyph(icon), Modifier.size(20.dp))
+            Text(
+                label, fontFamily = OppoSans, fontSize = 14.sp, color = IosTheme.colors.secondaryLabel,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.weight(1f).heightIn(min = 14.dp))
+        Text(value, fontFamily = OppoSans, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            detail, fontFamily = OppoSans, fontSize = 13.sp, lineHeight = 17.sp, color = IosTheme.colors.secondaryLabel,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp),
+        )
+        extra?.invoke()
+    }
+}
+
 @Composable
 private fun VersionTile(modifier: Modifier, onCopy: () -> Unit, onClick: () -> Unit) = BentoTile(
-    icon = R.drawable.glyph_whats_new,
+    icon = if (rememberAboutGlass() != null) R.drawable.glyph_whats_new else R.drawable.glyph_info,
     label = stringResource(R.string.about_tile_version),
     value = BuildConfig.VERSION_NAME,
-    detail = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() } + " " + exhaleBuildFlavor.uppercase() + " · " +
+    detail = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() } + " " + exhaleBuildFlavor.uppercase() + (if (rememberAboutGlass() != null) " · " else "\n") +
         stringResource(R.string.about_tile_build, BuildConfig.VERSION_CODE),
     modifier = modifier,
     onLongClick = onCopy,
@@ -195,7 +245,7 @@ private fun EngineTile(modifier: Modifier, onClick: () -> Unit) {
         icon = R.drawable.glyph_wave,
         label = stringResource(R.string.about_tile_engine),
         value = output ?: stringResource(R.string.about_tile_speaker),
-        detail = listOfNotNull(quality?.label, rate).joinToString(" · ").ifEmpty { stringResource(R.string.about_tile_idle) },
+        detail = listOfNotNull(quality?.label, rate).joinToString(if (rememberAboutGlass() != null) " · " else ", ").ifEmpty { stringResource(R.string.about_tile_idle) },
         modifier = modifier,
         onClick = onClick,
     )

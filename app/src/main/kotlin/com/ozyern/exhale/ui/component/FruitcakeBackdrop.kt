@@ -171,7 +171,20 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
             }
         }
 
-        /** The update page: one great star opening out from behind the mark, and smaller ones around the rest of a tall page. */
+        /** The About card: one great star opening out from behind the mark in its middle. */
+        val Card = KnitScene { w, h, density ->
+            DotGrid(w, h, density * (min(w, h) / density / 328f).coerceIn(0.5f, 1.4f), veil = clearOf(w, h, KNIT_CARD_MIDDLE, KNIT_CARD_MARK * density)) { columns, rows ->
+                val x = columns / 2
+                val y = (rows * KNIT_CARD_MIDDLE).toInt()
+                buildList {
+                    add(DotGrid.Flake(Motif.rose(12), x, y, 0.95f))
+                    for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) add(DotGrid.Flake(Motif.Star, x + sx * 17, y + sy * 17, 0.80f))
+                    if (columns > 60) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Crystal, x + s * 38, y, 0.76f))
+                }
+            }
+        }
+
+        /** The update page: the same star behind the mark, and smaller ones around the rest of a tall page. */
         val Poster = poster(KNIT_POSTER_MARK)
 
         /** The same page where it has no mark. */
@@ -201,9 +214,11 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
 }
 
 /** How far down each scene its mark sits. */
+internal const val KNIT_CARD_MIDDLE = 0.53f
 internal const val KNIT_POSTER_MIDDLE = 0.42f
 
 /** How wide it is there, in dp. */
+internal const val KNIT_CARD_MARK = 128f
 internal const val KNIT_POSTER_MARK = 148f
 
 /** The ground painted once for a size, for phones without runtime shaders. */

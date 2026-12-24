@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -41,7 +40,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,7 +58,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -71,7 +68,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,17 +78,17 @@ import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.R
 import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.core.updater.UpdateUiState
+import com.ozyern.exhale.ui.component.DotGrid
+import com.ozyern.exhale.ui.component.Motif
 import com.ozyern.exhale.ui.component.OppoSans
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.theme.Doomsday
 import com.ozyern.exhale.ui.theme.Fruitcake
-import com.ozyern.exhale.ui.theme.LocalSignature
 import com.ozyern.exhale.ui.utils.Motion
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.utils.AppIcon
-import com.ozyern.exhale.utils.rememberArtworkIcon
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Taps on the card's hidden side that open the breathing egg. */
 private const val SecretTapCount = 7
@@ -105,9 +101,15 @@ private val WideCard = 480.dp
 
 private val EmblemSize = 110.dp
 private val StageSize = 156.dp
+private val TopInset = 40.dp
+private val WideInset = 44.dp
+
+/** From one dot of the star to the next, in dp: about half the page's own, so the card reads as the finer weave. */
+private const val StarPitch = 4.6f
+private val Star = Motif.rose(11)
 
 /**
- * The card at the head of About: the emblem of the icon in use, lit on dark glass, over the name, the
+ * The card at the head of About in the Fruitcake theme: the emblem, a star in fine dots opening out behind it, over the name, the
  * edition and whether this is the newest Exhale. Tapping it opens Software update.
  *
  * Held, it turns over to graphite and confetti. Each tap there throws another handful, the seventh
@@ -120,6 +122,7 @@ internal fun AboutHero(
     onOpen: () -> Unit,
     onCheck: () -> Unit,
     onSecretUnlocked: () -> Unit,
+    glass: AboutGlass,
     modifier: Modifier = Modifier,
 ) {
     var flipped by remember { mutableStateOf(false) }
@@ -190,6 +193,7 @@ internal fun AboutHero(
     ) {
         ReleaseFace(
             update = update,
+            glass = glass,
             pillEnabled = !flipped,
             onPill = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -216,13 +220,12 @@ internal fun AboutHero(
 @Composable
 private fun ReleaseFace(
     update: UpdateUiState,
+    glass: AboutGlass,
     pillEnabled: Boolean,
     onPill: () -> Unit,
     lean: () -> Offset,
     modifier: Modifier = Modifier,
 ) {
-    val glass = rememberAboutGlass()
-    val emblem = Emblem.of(rememberArtworkIcon())
 
     // Once per visit: coming back from Software update the card is already lit.
     var lit by rememberSaveable { mutableStateOf(false) }
@@ -237,16 +240,17 @@ private fun ReleaseFace(
         modifier
             .fillMaxWidth()
             .aboutPane(HeroShape, glass.card, glass.rim, glass.rimFar)
-            .cornerDots(glass.motif)
             .sweep { light.value },
     ) {
-        if (maxWidth >= WideCard) {
+        val wide = maxWidth >= WideCard
+        DotStar(wide, Modifier.matchParentSize())
+        if (wide) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(48.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = WideInset, vertical = 32.dp),
             ) {
-                EmblemStage(emblem, { light.value }, lean)
+                EmblemStage({ light.value }, lean)
                 Column(Modifier.weight(1f)) {
                     Lockup(glass, centred = false)
                     Spacer(Modifier.height(18.dp))
@@ -256,10 +260,10 @@ private fun ReleaseFace(
         } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 26.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = TopInset, bottom = 28.dp),
             ) {
-                EmblemStage(emblem, { light.value }, lean)
-                Spacer(Modifier.height(20.dp))
+                EmblemStage({ light.value }, lean)
+                Spacer(Modifier.height(28.dp))
                 Lockup(glass, centred = true)
                 Spacer(Modifier.height(22.dp))
                 StatusPill(update, glass, pillEnabled, onPill)
@@ -268,34 +272,13 @@ private fun ReleaseFace(
     }
 }
 
-/** An icon's mark on its own, and the light it gives off. */
-@Immutable
-private class Emblem(
-    @DrawableRes val mark: Int,
-    /** The colour of the light round it, and of the hotter light at its heart. */
-    val glow: Color,
-    val core: Color,
-    /** The picture's width against the mark inside it. */
-    val margin: Float = 1f,
-) {
-    companion object {
-        private val Cherry = Emblem(R.drawable.fruitcake_mark, glow = Color(0xFFB81F35), core = Fruitcake.Champagne)
-        private val Forged = Emblem(R.drawable.doomsday_mark, glow = Color(0xFF1C9A54), core = Color(0xFFD9D46A))
-        private val Neon = Emblem(R.drawable.gtavi_mark, glow = Color(0xFFB02BD0), core = Color(0xFFFFB27A))
-        private val Gold = Emblem(R.drawable.splash_logo_gold, glow = Color(0xFFB8780F), core = Color(0xFFFFE2A0), margin = 512f / 372f)
+/** The light round the emblem, and the hotter light at its heart. */
+private val Glow = Color(0xFFB81F35)
+private val Core = Fruitcake.Champagne
 
-        fun of(icon: AppIcon) = when (icon) {
-            AppIcon.FRUITCAKE -> Cherry
-            AppIcon.DOOMSDAY -> Forged
-            AppIcon.GTAVI -> Neon
-            AppIcon.GOLD, AppIcon.YELLOW -> Gold
-        }
-    }
-}
-
-/** The emblem on its stand: light spilling into the glass, a frosted halo, and its shadow beneath it. */
+/** The emblem on its stand: light spilling into the glass, and its shadow beneath it. */
 @Composable
-private fun EmblemStage(emblem: Emblem, light: () -> Float, lean: () -> Offset) {
+private fun EmblemStage(light: () -> Float, lean: () -> Offset) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(StageSize)) {
         Spacer(
             Modifier
@@ -310,28 +293,20 @@ private fun EmblemStage(emblem: Emblem, light: () -> Float, lean: () -> Offset) 
                     val reach = size.width * 1.02f
                     val ring = size.width / 2f - 1.dp.toPx()
                     val spill = Brush.radialGradient(
-                        0f to emblem.glow.copy(alpha = 0.50f),
-                        0.28f to emblem.glow.copy(alpha = 0.32f),
-                        0.55f to emblem.glow.copy(alpha = 0.12f),
-                        0.8f to emblem.glow.copy(alpha = 0.03f),
-                        1f to emblem.glow.copy(alpha = 0f),
+                        0f to Glow.copy(alpha = 0.40f),
+                        0.28f to Glow.copy(alpha = 0.25f),
+                        0.55f to Glow.copy(alpha = 0.09f),
+                        0.8f to Glow.copy(alpha = 0.03f),
+                        1f to Glow.copy(alpha = 0f),
                         center = middle,
                         radius = reach,
                     )
                     val heart = Brush.radialGradient(
-                        0f to emblem.core.copy(alpha = 0.26f),
-                        0.5f to emblem.core.copy(alpha = 0.09f),
-                        1f to emblem.core.copy(alpha = 0f),
+                        0f to Core.copy(alpha = 0.26f),
+                        0.5f to Core.copy(alpha = 0.09f),
+                        1f to Core.copy(alpha = 0f),
                         center = middle,
                         radius = ring * 0.95f,
-                    )
-                    val frost = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.055f), Color.White.copy(alpha = 0.01f)))
-                    val halo = Brush.linearGradient(
-                        0f to emblem.core.copy(alpha = 0.42f),
-                        0.5f to Color.White.copy(alpha = 0.06f),
-                        1f to emblem.core.copy(alpha = 0.16f),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
                     )
                     val foot = Offset(middle.x, middle.y + EmblemSize.toPx() * 0.56f)
                     val shade = Brush.radialGradient(
@@ -341,21 +316,18 @@ private fun EmblemStage(emblem: Emblem, light: () -> Float, lean: () -> Offset) 
                         center = foot,
                         radius = EmblemSize.toPx() * 0.46f,
                     )
-                    val hairline = Stroke(1.dp.toPx())
                     onDrawBehind {
                         drawCircle(spill, reach, middle)
-                        drawCircle(frost, ring, middle)
                         drawCircle(heart, ring * 0.95f, middle)
-                        drawCircle(halo, ring, middle, style = hairline)
                         scale(1f, 0.2f, pivot = foot) { drawCircle(shade, EmblemSize.toPx() * 0.46f, foot) }
                     }
                 },
         )
         Image(
-            painter = painterResource(emblem.mark),
+            painter = painterResource(R.drawable.fruitcake_mark),
             contentDescription = null,
             modifier = Modifier
-                .size(EmblemSize * emblem.margin)
+                .size(EmblemSize)
                 .graphicsLayer {
                     val rise = 0.94f + 0.06f * light()
                     scaleX = rise
@@ -372,28 +344,8 @@ private fun EmblemStage(emblem: Emblem, light: () -> Float, lean: () -> Offset) 
 
 @Composable
 private fun Lockup(glass: AboutGlass, centred: Boolean) {
-    val theme = LocalSignature.current?.id
-    val edition = stringResource(
-        when (theme) {
-            Fruitcake.Id -> R.string.about_edition_fruitcake
-            Doomsday.Id -> R.string.about_edition_doomsday
-            else -> R.string.about_edition_standard
-        },
-    )
     val align = if (centred) TextAlign.Center else TextAlign.Start
     Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
-        Text(
-            "$edition ·\u00A0${BuildConfig.VERSION_NAME}".uppercase(Locale.getDefault()),
-            fontFamily = OppoSans,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.16.em,
-            color = glass.metal,
-            textAlign = align,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(4.dp))
         Text(
             "Exhale",
             fontFamily = OppoSans,
@@ -405,14 +357,17 @@ private fun Lockup(glass: AboutGlass, centred: Boolean) {
             textAlign = align,
             maxLines = 1,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            stringResource(R.string.about_tagline),
+            "${stringResource(R.string.about_edition_fruitcake)} ·\u00A0${BuildConfig.VERSION_NAME}".uppercase(Locale.getDefault()),
             fontFamily = OppoSans,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            color = Color(0xFFFAF5F0).copy(alpha = 0.62f),
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.16.em,
+            color = glass.metal,
             textAlign = align,
+            maxLines = 2,
         )
     }
 }
@@ -422,7 +377,7 @@ private val PillFill = listOf(Color.White.copy(alpha = 0.115f), Color.White.copy
 /** Whether this is the newest Exhale. A tap looks again, or opens the update once there is one. */
 @Composable
 private fun StatusPill(update: UpdateUiState, glass: AboutGlass, enabled: Boolean, onClick: () -> Unit) {
-    val text = updateStatusText(update)
+    val text = updateStatusText(update).removeSuffix(".")
     val glyph = when {
         !update.enabled -> R.drawable.glyph_info
         update.phase == UpdatePhase.CHECKING -> null
@@ -487,25 +442,33 @@ private fun Spinner(color: Color) {
     )
 }
 
-/** Fine dots in the top right and bottom left corners, gone well before they reach the emblem or the type. */
-private fun Modifier.cornerDots(color: Color): Modifier = drawWithCache {
-    val pitch = 9.dp.toPx()
-    val inset = 13.dp.toPx()
-    val reach = 104.dp.toPx()
-    val count = (reach / pitch).toInt()
-    val corners = listOf(Offset(size.width, 0f) to Offset(-1f, 1f), Offset(0f, size.height) to Offset(1f, -1f)).map { (corner, inward) ->
-        val dots = buildList {
-            for (i in 0..count) for (j in 0..count) {
-                val x = inset + i * pitch
-                val y = inset + j * pitch
-                if (x * x + y * y < reach * reach) add(Offset(corner.x + inward.x * x, corner.y + inward.y * y))
-            }
-        }
-        dots to Brush.radialGradient(listOf(color.copy(alpha = 0.12f), color.copy(alpha = 0f)), center = corner, radius = reach)
-    }
-    onDrawBehind {
-        corners.forEach { (dots, fade) -> drawPoints(dots, PointMode.Points, fade, strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round) }
-    }
+/**
+ * One knitted star in fine dots, whole, opening out from behind the emblem. It ends inside the card and above the
+ * lettering, or on a [wide] card before it.
+ */
+@Composable
+private fun DotStar(wide: Boolean, modifier: Modifier = Modifier) {
+    Spacer(
+        modifier
+            // Kept as a recording, so the light passing over the card does not set the dots out again.
+            .graphicsLayer {}
+            .drawWithCache {
+                val stage = StageSize.toPx()
+                val middle = if (wide) Offset(WideInset.toPx() + stage / 2f, size.height / 2f) else Offset(size.width / 2f, TopInset.toPx() + stage / 2f)
+                val clear = EmblemSize.toPx() * 0.5f
+                val unit = StarPitch * density / DotGrid.PITCH_DP
+                val pitch = (DotGrid.PITCH_DP * unit).roundToInt()
+                val column = ((size.width - middle.x) / pitch).toInt()
+                val row = (middle.y / pitch).toInt()
+                val flake = DotGrid(size.width, size.height, unit, veil = { x, y ->
+                    ((hypot(x * size.width - middle.x, y * size.height - middle.y) - clear) / (clear * 0.3f)).coerceIn(0f, 1f)
+                }) { _, _ -> listOf(DotGrid.Flake(Star, column, row, 1f)) }
+                val shift = Offset(middle.x - flake.centreX(column), middle.y - flake.centreY(row))
+                onDrawBehind {
+                    flake.each { x, y, color -> drawCircle(Color(color), flake.radius, Offset(x, y) + shift) }
+                }
+            },
+    )
 }
 
 /** One band of light crossing the glass from corner to corner as [progress] runs to 1, then nothing. */

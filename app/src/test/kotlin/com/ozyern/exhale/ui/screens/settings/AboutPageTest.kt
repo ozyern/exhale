@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -63,45 +64,28 @@ import java.time.Duration
 @Config(application = Application::class, sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AboutPageTest {
-    private companion object {
-        /** In the stroke down the emblem's left side on a 360 dp phone, in pixels at two to the dp. */
-        const val EMBLEM_X = 276
-        const val EMBLEM_Y = 244
-    }
-
     private val themes = listOf(null, "fruitcake", "doomsday")
 
     @Test
-    fun `the card is exactly black on pure black and never otherwise`() {
-        for (theme in themes) {
-            assertTrue(aboutGlass(theme, black = true, light = false, Color.Blue).card.all { it == Color.Black })
-            assertTrue(aboutGlass(theme, black = false, light = false, Color.Blue).card.none { it == Color.Black })
-        }
-    }
-
-    @Test
     fun `the edition line and tile glyphs stand out from their glass`() {
-        for (theme in themes) for (black in listOf(false, true)) {
-            val glass = aboutGlass(theme, black, light = false, Color(0xFF4C9BFF))
-            val tile = glass.tile[0].compositeOver(Color.Black)
-            assertTrue("$theme edition", contrast(glass.metal, glass.card[0]) > 7f)
-            assertTrue("$theme glyph", contrast(glass.glyph, glass.chip.compositeOver(tile)) > 4.5f)
-        }
+        val tile = FruitcakeGlass.tile[0].compositeOver(Color.Black)
+        assertTrue(contrast(FruitcakeGlass.metal, FruitcakeGlass.card[0]) > 7f)
+        assertTrue(contrast(FruitcakeGlass.glyph, FruitcakeGlass.chip.compositeOver(tile)) > 4.5f)
     }
 
     @Test
-    fun `the page draws in every theme and shape`() {
+    fun `only Fruitcake off pure black wears the smoked glass`() {
         for (theme in themes) for (black in listOf(false, true)) {
             val image = render(theme, black, 720, 1860, UpdateUiState())
             save(image, "${theme ?: "default"}${if (black) "-black" else ""}-phone")
-            val emblem = image.getPixel(EMBLEM_X, EMBLEM_Y)
-            assertTrue("$theme emblem is lit", maxOf(emblem shr 16 and 0xFF, emblem shr 8 and 0xFF) > 90)
-            if (black) assertEquals("$theme card is black", 0, image.getPixel(60, 700) and 0xF0F0F0)
+            assertEquals("$theme, black $black", theme == "fruitcake" && !black, glassWorn)
         }
-        save(render("doomsday", false, 1440, 1480, UpdateUiState()), "doomsday-wide")
+        save(render("fruitcake", false, 1440, 1480, UpdateUiState()), "fruitcake-wide")
         save(render(null, false, 720, 1860, UpdateUiState(), dark = false), "light-phone")
         save(render("fruitcake", false, 640, 2300, UpdateUiState(phase = UpdatePhase.FAILED, error = UpdateFailure.NETWORK), fontScale = 1.5f), "large-type")
     }
+
+    private var glassWorn = false
 
     private fun contrast(a: Color, b: Color): Float {
         val (dim, bright) = listOf(a.luminance(), b.luminance()).sorted()
@@ -120,7 +104,13 @@ class AboutPageTest {
                         Box(Modifier.fillMaxSize().background(IosTheme.colors.systemGroupedBackground)) {
                             LocalSignature.current?.ground?.invoke(black, Modifier.fillMaxSize(), 1f)
                             Column(Modifier.padding(16.dp)) {
-                                AboutHero(update, onOpen = {}, onCheck = {}, onSecretUnlocked = {})
+                                val glass = rememberAboutGlass()
+                                SideEffect { glassWorn = glass != null }
+                                if (glass != null) {
+                                    AboutHero(update, onOpen = {}, onCheck = {}, onSecretUnlocked = {}, glass = glass)
+                                } else {
+                                    AboutReleaseCard(updateStatusText(update), onClick = {}, onSecretUnlocked = {})
+                                }
                                 Spacer(Modifier.height(12.dp))
                                 AboutBento(NavController(activity), onCopyBuildInfo = {})
                             }
@@ -131,6 +121,8 @@ class AboutPageTest {
         }
         activity.setContentView(view, ViewGroup.LayoutParams(width, height))
         repeat(12) {
+            // The plain card waits on a real clock before it lights up.
+            Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
             view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             view.layout(0, 0, width, height)

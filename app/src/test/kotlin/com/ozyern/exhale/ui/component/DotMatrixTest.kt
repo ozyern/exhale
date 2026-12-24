@@ -70,10 +70,9 @@ class DotMatrixTest {
     }
 
     @Test
-    fun `the star on the poster is centred behind the mark`() {
-        for ((w, h, density) in Screens) {
-            val middle = KNIT_POSTER_MIDDLE
-            val grid = KnitScene.Poster.grid(w, h, density)
+    fun `the star on the card and the poster is centred behind the mark`() {
+        for ((w, h, density) in Screens) for ((scene, middle) in listOf(KnitScene.Card to KNIT_CARD_MIDDLE, KnitScene.Poster to KNIT_POSTER_MIDDLE)) {
+            val grid = scene.grid(w, h, density)
             val column = (grid.columns - 1) / 2
             val row = ((grid.rows - 1) * middle).toInt()
             for (side in listOf(-17, 17)) assertTrue(grid.cells[row * grid.columns + column + side] != 0)
@@ -83,10 +82,10 @@ class DotMatrixTest {
     }
 
     @Test
-    fun `no dot shows through the mark on the poster`() {
-        for ((w, h, density) in Screens) {
-            KnitScene.Poster.grid(w, h, density).each { x, y, _ ->
-                assertTrue(kotlin.math.hypot(x - w / 2f, y - h * KNIT_POSTER_MIDDLE) >= KNIT_POSTER_MARK * density / 2f)
+    fun `no dot shows through the mark on the card and the poster`() {
+        for ((w, h, density) in Screens) for ((scene, middle, size) in listOf(Triple(KnitScene.Card, KNIT_CARD_MIDDLE, KNIT_CARD_MARK), Triple(KnitScene.Poster, KNIT_POSTER_MIDDLE, KNIT_POSTER_MARK))) {
+            scene.grid(w, h, density).each { x, y, _ ->
+                assertTrue(kotlin.math.hypot(x - w / 2f, y - h * middle) >= size * density / 2f)
             }
         }
     }
