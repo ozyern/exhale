@@ -278,10 +278,10 @@
 
         <!-- App-icon variants. Exactly one is enabled; see utils/AppIcon.kt. Alias names are
              what launchers pin shortcuts to, so .LauncherWhite keeps its name for the gold icon. -->
-        <!-- Default: the Doomsday icon. -->
+        <!-- The Doomsday icon, the default before Fruitcake. -->
         <activity-alias
             android:name=".LauncherDoomsday"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_doomsday"
             android:label="@string/app_name"
@@ -293,10 +293,10 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- The Fruitcake icon, the holiday theme's. -->
+        <!-- Default: the Fruitcake icon. -->
         <activity-alias
             android:name=".LauncherFruitcake"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_fruitcake"
             android:label="@string/app_name"

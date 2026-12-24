@@ -67,7 +67,7 @@ enum class AppIcon(
     ;
 
     companion object {
-        val DEFAULT = DOOMSDAY
+        val DEFAULT = FRUITCAKE
 
         /** Unknown ids, including the retired colour variants, fall back to [DEFAULT]. */
         fun fromId(id: String?): AppIcon = entries.firstOrNull { it.id == id } ?: DEFAULT
