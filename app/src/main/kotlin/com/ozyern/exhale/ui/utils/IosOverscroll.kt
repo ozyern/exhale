@@ -42,7 +42,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 /**
- * UIKit's rubber band constant. Apple's own value; lower is stiffer.
+ * The design system's rubber band constant. The design system's own value; lower is stiffer.
  */
 private const val RubberBandConstant = 0.55f
 
@@ -87,7 +87,7 @@ class IosOverscrollEffect : OverscrollEffect {
     private val returnPullX = mutableFloatStateOf(0f)
     private val returnPullY = mutableFloatStateOf(0f)
 
-    /** Measured by [IosOverscrollNode]; the rubber band scales with it, as on iOS. */
+    /** Measured by [IosOverscrollNode]; the rubber band scales with it, as on the design system. */
     private var containerWidthPx = 0f
     private var containerHeightPx = 0f
 

@@ -26,8 +26,8 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
 /**
- * SwiftUI's `Text`. Inherits the ambient font and foreground style, so
- * `IosFont(...) { IosText("hi") }` behaves like `.font(_:)` does on iOS.
+ * The design system's `Text`. Inherits the ambient font and foreground style, so
+ * `IosFont(...) { IosText("hi") }` behaves like `.font(_:)` does on the design system.
  */
 @Composable
 fun IosText(
@@ -50,7 +50,7 @@ fun IosText(
 }
 
 /**
- * SwiftUI's `Image(systemName:)` stand-in: a tinted glyph that inherits the ambient
+ * The design system's `Image(systemName:)` stand-in: a tinted glyph that inherits the ambient
  * foreground style. Pass [contentDescription] = null for a purely decorative glyph.
  */
 @Composable

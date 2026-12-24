@@ -22,16 +22,20 @@ class DjFilterAudioProcessor : BaseAudioProcessor() {
 
     @Volatile
     var lowPassHz: Float = OPEN_LOW_PASS_HZ
+        set(value) { field = if (value.isFinite() && value > 0f) value else OPEN_LOW_PASS_HZ }
 
     @Volatile
     var highPassHz: Float = OPEN_HIGH_PASS_HZ
+        set(value) { field = if (value.isFinite() && value > 0f) value else OPEN_HIGH_PASS_HZ }
 
     @Volatile
     var stereoWidth: Float = 1f
+        set(value) { field = if (value.isFinite()) value else 1f }
 
     /** -1 hard left to 1 hard right; stereo only. */
     @Volatile
     var pan: Float = 0f
+        set(value) { field = if (value.isFinite()) value.coerceIn(-1f, 1f) else 0f }
 
     @Volatile
     private var snapRequested = false
@@ -69,18 +73,17 @@ class DjFilterAudioProcessor : BaseAudioProcessor() {
         ) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
+        return inputAudioFormat
+    }
+
+    // Only once flushed: until then the old track is still playing out in the old format.
+    private fun applyFormat() {
         channels = inputAudioFormat.channelCount
         sampleRate = inputAudioFormat.sampleRate
         lowPass = Array(channels) { arrayOf(Biquad(), Biquad()) }
         highPass = Array(channels) { arrayOf(Biquad(), Biquad()) }
-        currentLowPass = lowPassHz
-        currentHighPass = highPassHz
-        currentWidth = stereoWidth.coerceIn(0f, 1f)
-        currentPan = pan
         appliedLowPass = Float.NaN
         appliedHighPass = Float.NaN
-        snapRequested = false
-        return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -189,6 +192,12 @@ class DjFilterAudioProcessor : BaseAudioProcessor() {
                 abs(currentPan) <= PAN_EPSILON && abs(pan) <= PAN_EPSILON)
 
     override fun onFlush() {
+        if (inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) {
+            channels = 0
+        } else if (inputAudioFormat.sampleRate != sampleRate || inputAudioFormat.channelCount != channels) {
+            applyFormat()
+        }
+        snapRequested = false
         if (::lowPass.isInitialized) lowPass.forEach { channel -> channel.forEach { it.reset() } }
         if (::highPass.isInitialized) highPass.forEach { channel -> channel.forEach { it.reset() } }
         currentLowPass = lowPassHz

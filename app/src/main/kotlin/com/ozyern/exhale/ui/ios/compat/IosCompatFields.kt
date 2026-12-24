@@ -39,8 +39,8 @@ import zone.ien.hig.CupertinoCheckBox
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 
 /**
- * The OutlinedTextField call shape, drawn the iOS way: a filled rounded field with the
- * label sitting *above* it as plain text. iOS has no outline, and no floating label that
+ * The OutlinedTextField call shape, drawn the way: a filled rounded field with the
+ * label sitting *above* it as plain text. The design system has no outline, and no floating label that
  * animates up into the border.
  */
 @Composable
@@ -142,7 +142,7 @@ fun OutlinedTextField(
     }
 }
 
-/** The Checkbox call shape, drawn as the iOS checkmark — iOS has no boxed checkbox. */
+/** The Checkbox call shape, drawn as the checkmark — the design system has no boxed checkbox. */
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun Checkbox(
@@ -152,7 +152,7 @@ fun Checkbox(
     enabled: Boolean = true,
     colors: androidx.compose.material3.CheckboxColors? = null,
 ) {
-    // The 44dp box is Apple's minimum touch target and stays ours; cupertino's checkbox
+    // The 44dp box is the design system's minimum touch target and stays ours; the design system's checkbox
     // sizes itself to the glyph.
     Box(
         modifier = modifier.size(44.dp),
@@ -167,7 +167,7 @@ fun Checkbox(
 }
 
 /**
- * The AlertDialog call shape as the iOS 26 alert: a card with 30pt continuous corners,
+ * The AlertDialog call shape as the alert: a card with 30pt continuous corners,
  * everything centred, and the actions stacked as full-width capsules rather than laid
  * out as a trailing row of text buttons.
  */
@@ -214,7 +214,7 @@ fun AlertDialog(
     }
 }
 
-/** The expressive wavy ring has no iOS counterpart, so it draws as the iOS ring. */
+/** The expressive wavy ring has no counterpart, so it draws as the ring. */
 @Composable
 fun CircularWavyProgressIndicator(
     modifier: Modifier = Modifier,
@@ -341,7 +341,7 @@ fun OutlinedTextField(
 }
 
 /**
- * The RadioButton call shape. iOS marks the selected row of a group with a trailing
+ * The RadioButton call shape. The design system marks the selected row of a group with a trailing
  * checkmark — it has no radio ring — so that is what this draws.
  */
 @Composable

@@ -354,7 +354,7 @@ fun ArtistScreen(
     // The floating chrome samples this sibling list backdrop, so it does not capture itself.
     val heroZoom = rememberHeroZoom()
 
-    // Prefer Apple's artwork color, then estimate it from the displayed image.
+    // Prefer the catalogue's artwork color, then estimate it from the displayed image.
     val appleArtistState = com.ozyern.exhale.utils.rememberAppleArtist(
         artistPage?.artist?.title ?: libraryArtist?.artist?.name,
     )
@@ -401,9 +401,9 @@ fun ArtistScreen(
     ) {
     val contentWidth = maxWidth
     val wideArtistHeader = maxWidth > maxHeight && maxWidth >= 600.dp
-    // Tab view: a full-bleed photo that takes most of the first screen, like the reference design on iPad.
+    // Tab view: a full-bleed photo that takes most of the first screen, like the reference design on tablet.
     val fullBleedHeroHeight = (maxHeight * 0.72f).coerceIn(380.dp, 820.dp)
-    // Only Apple supplies wide art; a YouTube-only artist gets the square hero instead of a cropped wide one.
+    // Only the catalogue supplies wide art; a YouTube-only artist gets the square hero instead of a cropped wide one.
     val wideHero = inTabView && (appleLoading || appleArtist?.hero != null)
     val sideBySide = wideHero && wideArtistHeader
     val heroSide = when {
@@ -413,7 +413,7 @@ fun ArtistScreen(
     }
     HeroTintedContent(tint = tint, backdrop = heroBackdrop, darkChrome = true) {
       // HeroTintedContent only sees the flat tint, so provide colors derived from the mesh
-      // for Compose text, metadata, accents, and iOS components.
+      // for Compose text, metadata, accents, and the design system components.
       val baseIosColors = IosTheme.colors
       val meshIosColors = remember(baseIosColors, textTiers, tint) {
           baseIosColors.copy(
@@ -697,7 +697,7 @@ fun ArtistScreen(
                         }
                     } else {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        // Square hero: YouTube's art immediately, Apple's own artist image
+                        // Square hero: YouTube's art immediately, the design system's own artist image
                         // crossfades over it the moment it resolves -- never blocks on the
                         // lookup when a fallback is already known.
                         val fallbackArtworkUrl = thumbnail ?: instantArtistThumb
@@ -751,7 +751,7 @@ fun ArtistScreen(
                                             .height(ArtistWordmarkHeight)
                                             .padding(horizontal = 20.dp),
                                     ) {
-                                        // No name while Apple settles, so a logo never replaces text mid-view.
+                                        // No name while the catalogue settles, so a logo never replaces text mid-view.
                                         if (!appleLoading || viewModel.artistBundledLogo != null || viewModel.artistSignatureUrl != null) ArtistWordmark(
                                             logo = appleArtist?.logo,
                                             signatureUrl = viewModel.artistSignatureUrl,
@@ -1052,7 +1052,7 @@ fun ArtistScreen(
                                 }
                                 }
                                 if (featuredBeside) {
-                                    val release = featuredRelease!!
+                                    val release = featuredRelease
                                     Row(Modifier.fillMaxWidth().animateItem()) {
                                         Column(Modifier.width(FeaturedColumnWidth)) {
                                             ArtistSectionHeader(
@@ -1098,7 +1098,7 @@ fun ArtistScreen(
                                         modifier = Modifier.animateItem().artistTitleChrome(),
                                     )
                                 }
-                                // Keyed by place, not name: Apple lists an album's explicit and clean
+                                // Keyed by place, not name: the catalogue lists an album's explicit and clean
                                 // editions under one name, and a repeated key brings the list down.
                                 itemsIndexed(
                                     items = essentialAlbums,
@@ -1135,7 +1135,7 @@ fun ArtistScreen(
                                 val itemPrefs = com.ozyern.exhale.ui.component.LocalItemPrefs.current
                                 CompositionLocalProvider(
                                     com.ozyern.exhale.ui.component.LocalItemPrefs provides itemPrefs.copy(
-                                        // Albums as Apple shows them on an artist: big covers, two to a screen.
+                                        // Albums as the catalogue shows them on an artist: big covers, two to a screen.
                                         gridCardHeightOverrideDp = if (isVideoShelf) 87 else 186,
                                     ),
                                 ) {
@@ -1386,7 +1386,7 @@ private fun com.music.innertube.pages.ArtistSection.isFeaturedLatest(): Boolean 
 
 /**
  * (section title, album) of the release the header card features: YouTube's "Latest release"
- * when the page has one, otherwise the first album/single shelf's lead item — iOS always shows
+ * when the page has one, otherwise the first album/single shelf's lead item — the design system always shows
  * the card, and plenty of YouTube artist pages carry no "Latest" shelf.
  */
 private fun List<com.music.innertube.pages.ArtistSection>.featuredRelease(): Pair<String, AlbumItem>? =
@@ -1587,7 +1587,7 @@ private fun FeaturedReleaseCard(
 private const val MaxEssentialAlbums = 3
 
 /**
- * One of Apple's Essential Albums: a large cover, the title, Apple's short note on it in two lines,
+ * One of the design system's Essential Albums: a large cover, the title, the design system's short note on it in two lines,
  * and a chevron — a row, not a card, as the reference design draws it.
  */
 @Composable

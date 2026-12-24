@@ -6,15 +6,15 @@ import org.junit.Test
 
 class AudioQualityLabelTest {
     @Test
-    fun `apple wording for lossless, hi-res and atmos`() {
+    fun `names for lossless, hi-res and atmos`() {
         assertEquals(AudioQuality("Lossless", true), audioQualityLabel("audio/flac", null, 900_000, 44_100))
         assertEquals(AudioQuality("Hi-Res Lossless", true, hiRes = true), audioQualityLabel("audio/flac", null, null, 96_000))
         assertEquals(AudioQuality("Dolby Atmos", false, atmos = true), audioQualityLabel("audio/mp4", "ec-3", 768_000, 48_000))
     }
 
     @Test
-    fun `lossy keeps codec and bitrate, unknown hides the badge`() {
-        assertEquals(AudioQuality("Opus 151 kbps", false), audioQualityLabel("audio/webm; codecs=\"opus\"", null, 151_018, 48_000))
+    fun `lossy names its codec and tier, unknown hides the badge`() {
+        assertEquals(AudioQuality("Opus · High", false), audioQualityLabel("audio/webm; codecs=\"opus\"", null, 151_018, 48_000))
         assertEquals(AudioQuality("AAC", false), audioQualityLabel("audio/mp4", "mp4a.40.2", null, null))
         assertNull(audioQualityLabel(null, null, null, null))
     }
@@ -69,5 +69,17 @@ class AudioQualityLabelTest {
         assertEquals("aac", codecFamily("audio/mp4a-latm", "mp4a.40.2"))
         assertEquals("aac", codecFamily("audio/mp4", "mp4a.40.2"))
         assertEquals("eac3", codecFamily("audio/eac3-joc", null))
+    }
+
+    @Test
+    fun `lossy tiers follow the codec`() {
+        assertEquals("Low", lossyTier("Opus", 50_000))
+        assertEquals("Standard", lossyTier("Opus", 70_000))
+        assertEquals("Standard", lossyTier("AAC", 128_000))
+        assertEquals("High", lossyTier("AAC", 256_000))
+        assertEquals("Low", lossyTier("AAC", 48_000))
+        assertEquals("Standard", lossyTier("MP3", 192_000))
+        assertEquals("High", lossyTier("MP3", 320_000))
+        assertNull(lossyTier("MP3", null))
     }
 }

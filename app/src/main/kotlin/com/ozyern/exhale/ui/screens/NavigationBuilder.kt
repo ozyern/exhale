@@ -725,6 +725,9 @@ fun NavGraphBuilder.navigationBuilder(
     sharedComposable("recognition_history") {
         RecognitionHistoryScreen(navController)
     }
+    sharedComposable(com.ozyern.exhale.ui.screens.moments.LyricMomentsRoute) {
+        com.ozyern.exhale.ui.screens.moments.LyricMomentsScreen(navController)
+    }
     sharedComposable(com.ozyern.exhale.ui.screens.flac.FlacRoute) {
         com.ozyern.exhale.ui.screens.flac.FlacScreen(navController)
     }

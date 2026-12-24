@@ -104,7 +104,7 @@ internal val miniArtworkSlot = MorphSlot<MorphArtTarget>()
 internal val fullArtworkSlot = MorphSlot<MorphArtTarget>()
 
 /**
- * Q6 lock: V2's pause-shrink (0.729x), live at rest, frozen in flight.
+ * Q6 lock: the cover's pause shrink, live at rest, frozen in flight.
  *
  * Snapshot state (not a plain field): the overlay reads it in composition and
  * must see the settled pause value the moment a flight starts. Written only from a
@@ -219,7 +219,7 @@ fun PlayerArtworkMorphOverlay(
         if (flying && full.videoPoster) CanvasPosterSource.capture(mediaId) else null
     }
     // onGloballyPositioned can fire once with a degenerate size before layout settles, and
-    // coil3.size.Dimension throws on any px <= 0 (measured crash, Samsung).
+    // coil3.size.Dimension throws on any px <= 0 (measured crash, the vendor system).
     if (mini.rect.width <= 0f || mini.rect.height <= 0f || full.rect.width <= 0f || full.rect.height <= 0f) return
 
     if (!full.travels && thumbnailUrl != null) {
@@ -439,7 +439,7 @@ private class CenteredWindowShape(
 }
 
 /** Shade over the top of a full-bleed cover, enough for white words on a bright one. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: Float, depth: Float, strength: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: Float, depth: Float, strength: Float, width: Float = size.width) {
     if (depth <= 0f || strength <= 0f) return
     val shade = HeroTopShade * strength
     drawRect(
@@ -451,7 +451,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.heroTopShade(top: 
             endY = top + depth,
         ),
         topLeft = Offset(0f, top),
-        size = Size(size.width, depth),
+        size = Size(width, depth),
     )
 }
 

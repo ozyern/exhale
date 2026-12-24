@@ -34,7 +34,7 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 import com.ozyern.exhale.ui.ios.foundation.iosGlass
 
 /**
- * The iOS 26 navigation bar: a large title that shrinks into an inline one as the
+ * The navigation bar: a large title that shrinks into an inline one as the
  * content scrolls under it, with the bar's own background staying clear until it does.
  *
  * Toolbar buttons do not sit on a bar — they float in their own glass capsules, and a
@@ -103,7 +103,7 @@ fun IosNavigationBar(
                     .graphicsLayer {
                         alpha = 1f - collapse
                         // The large title slides up as it fades, rather than just
-                        // disappearing — what makes the iOS collapse read as one move.
+                        // disappearing — what makes the collapse read as one move.
                         translationY = -collapse * 12.dp.toPx()
                     }
             ) {
@@ -121,8 +121,8 @@ fun IosNavigationBar(
 }
 
 /**
- * A group of toolbar buttons riding in one glass capsule — SwiftUI's ToolbarItemGroup
- * as iOS 26 draws it.
+ * A group of toolbar buttons riding in one glass capsule — the design system's ToolbarItemGroup
+ * as the design system draws it.
  */
 @Composable
 fun IosToolbarGroup(
@@ -144,7 +144,7 @@ fun IosToolbarGroup(
     }
 }
 
-/** SwiftUI's ToolbarSpacer: the gap that breaks one capsule into two. */
+/** The design system's ToolbarSpacer: the gap that breaks one capsule into two. */
 @Composable
 fun IosToolbarSpacer() = Box(Modifier.padding(horizontal = 3.dp))
 

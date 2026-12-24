@@ -6,7 +6,7 @@ package com.ozyern.exhale.lyrics.providers
  *
  * Every source here but [SimpMusicLyrics] is asked for a name, and the name
  * this app has is YouTube's, which is not the name anyone catalogued. "Dracula
- * (feat. JENNIE)" is filed by Apple, LRCLIB and everyone else as "Dracula", and
+ * (feat. JENNIE)" is filed by the catalogue, LRCLIB and everyone else as "Dracula", and
  * asked for verbatim it misses all of them — which is exactly how a track ends
  * up answered by whichever source happened to clean the title on its own
  * ([PaxSenix] was the only one that did) regardless of the order the user put
@@ -48,7 +48,7 @@ private val CREDITS = listOf(
     // Bracketed credits: (feat. X), [ft. X], (with X).
     Regex("""\s*[(\[]\s*(feat|ft|featuring|with)\b[^)\]]*[)\]]""", RegexOption.IGNORE_CASE),
     // The same, unbracketed and running to the end of the title.
-    Regex("""\s+(feat|ft|featuring)\.?\s+.*$""", RegexOption.IGNORE_CASE),
+    Regex("""\s+(feat|ft|featuring)\.?\s+[^(\[]*""", RegexOption.IGNORE_CASE),
     // How the upload was labelled, not what was recorded.
     Regex(
         """\s*[(\[]\s*(official\s*)?(music\s*)?""" +

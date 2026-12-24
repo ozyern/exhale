@@ -6,6 +6,7 @@
 package com.ozyern.exhale.ui.screens.settings
 
 import com.ozyern.exhale.ui.component.settingsGlyph
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -81,11 +82,13 @@ fun PrivacySettings(
     }
 
     if (showClearListenHistoryDialog) {
+        val soundChem by com.ozyern.exhale.soundchem.SoundChemCloud.status.collectAsState()
         DefaultDialog(
             onDismiss = { showClearListenHistoryDialog = false },
             content = {
                 Text(
-                    text = stringResource(R.string.clear_listen_history_confirm),
+                    text = stringResource(R.string.clear_listen_history_confirm) +
+                        if (soundChem.signedIn) "\n\n" + stringResource(R.string.sound_chem_clear_everywhere) else "",
                     style = AppTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )

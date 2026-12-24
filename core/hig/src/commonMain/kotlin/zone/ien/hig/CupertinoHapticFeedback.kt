@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 fun rememberCupertinoHapticFeedback(): HapticFeedback = LocalHapticFeedback.current
 
 /**
- * Cupertino haptic feedback types that work only on iOS.
+ * The design system haptic feedback types that work only on the design system.
  *
  * These haptic feedback types are available for public usage in iosMain as
  * extension properties of [HapticFeedbackType.Companion]

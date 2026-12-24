@@ -31,14 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import kotlin.math.roundToInt
 
-/** SwiftUI's SliderTick — a mark drawn on the track at [value] in the slider's range. */
+/** The design system's SliderTick — a mark drawn on the track at [value] in the slider's range. */
 @Immutable
 data class IosSliderTick(val value: Float, val label: String? = null)
 
 /**
- * SwiftUI's Slider, including the iOS 26 tick marks.
+ * The design system's Slider, including the tick marks.
  *
- * @param step snaps the value, and — as on iOS — implies a tick per step when
+ * @param step snaps the value, and — as on the design system — implies a tick per step when
  *   [ticks] is left empty.
  */
 @Composable
@@ -74,7 +74,7 @@ fun IosSlider(
         ticks.isNotEmpty() -> ticks
         step != null && step > 0f -> {
             val count = (span / step).roundToInt()
-            // Ticks only read as ticks while they stay countable; iOS stops drawing
+            // Ticks only read as ticks while they stay countable; the design system stops drawing
             // them once the steps get dense, and so do we.
             if (count in 1..20) {
                 (0..count).map { IosSliderTick(valueRange.start + it * step) }
@@ -94,7 +94,7 @@ fun IosSlider(
         minimumValueLabel?.invoke()
 
         var dragging by remember { mutableStateOf(false) }
-        // The knob swells while it is held. It is the only feedback an iOS slider gives,
+        // The knob swells while it is held. It is the only feedback a slider gives,
         // and without it a drag reads as if nothing has been grabbed.
         val knobScale by animateFloatAsState(
             targetValue = if (dragging) 1.12f else 1f,

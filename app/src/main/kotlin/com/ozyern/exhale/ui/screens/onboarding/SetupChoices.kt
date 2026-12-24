@@ -91,7 +91,8 @@ import com.ozyern.exhale.ui.screens.settings.GlassIntensitySlider
 import com.ozyern.exhale.ui.screens.settings.GlassLivePreview
 import com.ozyern.exhale.ui.screens.settings.ThemeChoice
 import com.ozyern.exhale.ui.theme.DefaultThemeColor
-import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.DoomsdaySignature
+import com.ozyern.exhale.ui.theme.FruitcakeSignature
 import com.ozyern.exhale.ui.utils.ExhaleMotion
 import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.utils.rememberEnumPreference
@@ -111,14 +112,14 @@ internal fun ThemeGroup(look: SetupLook) {
     val (_, setPage) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
     val (_, setInk) = rememberPreference(AppTextColorKey, defaultValue = 0)
     ThemeChoice(
-        doomsday = look.doomsday,
+        chosen = look.signature,
         onDefault = { setTheme("") },
-        onDoomsday = {
+        onSignature = { theme ->
             // A night theme with its own ground and text colours.
             mode = DarkMode.ON
             setPage(0)
             setInk(0)
-            setTheme(Doomsday.Id)
+            setTheme(theme.id)
         },
     )
     Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -127,7 +128,8 @@ internal fun ThemeGroup(look: SetupLook) {
         Text(
             stringResource(
                 when {
-                    look.doomsday -> R.string.setup_caption_doomsday
+                    look.signature === DoomsdaySignature -> R.string.setup_caption_doomsday
+                    look.signature === FruitcakeSignature -> R.string.setup_caption_fruitcake
                     dynamic -> R.string.setup_caption_dynamic
                     look.dark -> R.string.setup_caption_dark
                     else -> R.string.setup_caption_light
@@ -139,7 +141,7 @@ internal fun ThemeGroup(look: SetupLook) {
         )
     }
     AnimatedVisibility(
-        visible = !look.doomsday,
+        visible = look.signature == null,
         enter = fadeIn(ExhaleMotion.settle()) + expandVertically(ExhaleMotion.settle()),
         exit = fadeOut(ExhaleMotion.crisp()) + shrinkVertically(ExhaleMotion.settle()),
     ) {
@@ -149,7 +151,7 @@ internal fun ThemeGroup(look: SetupLook) {
         }
     }
     SetupCard {
-        if (!look.doomsday) {
+        if (look.signature == null) {
             ToggleRow(R.string.setup_follow_system, R.string.setup_follow_system_desc, mode == DarkMode.AUTO) {
                 mode = if (it) DarkMode.AUTO else if (look.dark) DarkMode.ON else DarkMode.OFF
             }
@@ -241,8 +243,8 @@ internal fun AccentLanguageGroup(look: SetupLook) {
     val (language, setLanguage) = rememberPreference(AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
     val ink = AppTheme.colorScheme.onBackground
     SetupCard {
-        // Doomsday brings its own emerald.
-        if (!look.doomsday) {
+        // A signature theme brings its own accent.
+        if (look.signature == null) {
             SetupRow(stringResource(R.string.setup_accent))
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Accents.forEach { colour ->

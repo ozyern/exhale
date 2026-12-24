@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 private const val Side = 48
 
 /**
- * the iOS music app's moving artwork: four slowly counter-rotating, domain-warped samplings of the cover,
+ * the music app's moving artwork: four slowly counter-rotating, domain-warped samplings of the cover,
  * averaged, pushed in saturation and vignetted — evaluated on the GPU in one pass.
  *
  * The Windows app works the same field out on the CPU because a desktop window is enormous; on a phone a
@@ -128,7 +128,11 @@ half4 main(float2 fragCoord) {
 private class Cover(bitmap: Bitmap) {
     val image = bitmap.asImageBitmap()
     val shader: BitmapShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-        setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+        // setFilterMode is Android 13+; below it the RuntimeShader that reads this never exists anyway,
+        // but Cover is still built, and calling it there crashed (#25, #32).
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            filterMode = BitmapShader.FILTER_MODE_LINEAR
+        }
     }
 }
 
@@ -189,8 +193,9 @@ fun FluidArtworkBackground(
                 if (last != 0L) clock.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
                 last = now
             }
-            // Stepped at about 30 a second: the field drifts too slowly for more to show.
-            kotlinx.coroutines.delay(AMBIENT_STEP_MS)
+            // Stepped at about 30 a second: the field drifts too slowly for more to show. On the shared
+            // ambient beat, so the light under the player's cover steps on the same frames as this.
+            com.ozyern.exhale.utils.awaitAmbientStep()
         }
     }
 
@@ -243,7 +248,6 @@ fun FluidArtworkBackground(
     }
 }
 
-private const val AMBIENT_STEP_MS = 33L
 
 /** How many screen pixels each side of one field pixel covers. */
 private const val RenderScale = 2

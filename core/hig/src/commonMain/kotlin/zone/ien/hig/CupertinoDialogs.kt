@@ -194,7 +194,7 @@ fun AlertDialogActionsScope.cancel(
     title = title,
 )
 
-/** Cupertino alert dialog with configurable button layout. */
+/** The design system alert dialog with configurable button layout. */
 
 @Composable
 @ExperimentalCupertinoApi
@@ -262,7 +262,7 @@ fun CupertinoAlertDialog(
     }
 }
 
-/** Cupertino action sheet with optional title, message, content, and buttons. */
+/** The design system action sheet with optional title, message, content, and buttons. */
 
 @Composable
 @ExperimentalCupertinoApi

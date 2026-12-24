@@ -137,8 +137,8 @@ fun LyricsShareSheet(
     LaunchedEffect(request) {
         clips = runCatching { shareClipsFor(context, request.song) }.getOrDefault(emptyMap())
     }
-    // Exhale's own look (Apple Music's lyric card) is where the sheet opens. It is a look of its
-    // own, so it is there for every song and with the mark on; the song's Apple motion artwork
+    // Exhale's own look (the reference lyric card) is where the sheet opens. It is a look of its
+    // own, so it is there for every song and with the mark on; the song's catalogue motion artwork
     // plays behind it when there is one.
     var background by remember(request) { mutableStateOf(ShareBackground.APPLE) }
     // What is actually drawn: a canvas choice the song has no clip for would only be the gradient
@@ -240,7 +240,7 @@ fun LyricsShareSheet(
             )
 
             run {
-                // Exhale (its own card, over Apple's motion artwork when there is some) and Spotify
+                // Exhale (its own card, over the catalogue's motion artwork when there is some) and Spotify
                 // are always shown; Spotify is greyed out when the song has no clip from it, and the
                 // other sources' clip is offered only when there is one.
                 val choices = ShareBackground.entries.filter {

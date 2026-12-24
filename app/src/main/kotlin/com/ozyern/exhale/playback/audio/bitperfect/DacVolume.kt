@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 internal object DacVolume {
 
-    /** Key presses from silent to full, as on iOS. */
+    /** Key presses from silent to full, as on the design system. */
     const val STEPS = 16
 
     private const val FLOOR_DB = -80.0

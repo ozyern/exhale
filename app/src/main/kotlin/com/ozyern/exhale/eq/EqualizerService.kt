@@ -7,6 +7,9 @@ import androidx.media3.common.util.UnstableApi
 import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
 import com.ozyern.exhale.eq.data.ParametricEQ
 import com.ozyern.exhale.eq.data.SavedEQProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 
 /**
@@ -20,6 +23,10 @@ class EqualizerService {
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
     private var bitPerfectBypass: Boolean = false
+    private val _active = MutableStateFlow(false)
+
+    /** Whether a profile is shaping the sound. */
+    val active: StateFlow<Boolean> = _active.asStateFlow()
 
     companion object {
         private const val TAG = "EqualizerService"
@@ -60,6 +67,7 @@ class EqualizerService {
      */
     @OptIn(UnstableApi::class)
     fun applyProfile(profile: SavedEQProfile): Result<Unit> {
+        _active.value = true
         if (!shouldDisable && pendingProfile == profile && audioProcessors.isNotEmpty()) return Result.success(Unit)
         if (audioProcessors.isEmpty()) {
             Timber.tag(TAG)
@@ -101,6 +109,7 @@ class EqualizerService {
      */
     @OptIn(UnstableApi::class)
     fun disable() {
+        _active.value = false
         if (audioProcessors.isEmpty()) {
             Timber.tag(TAG).w("No audio processors set yet. Storing disable as pending")
             shouldDisable = true

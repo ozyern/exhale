@@ -130,7 +130,7 @@ fun AppTopBar(
                     leadingInset = if (showRail) 12.dp else 20.dp,
                     largeTitle = !showRail,
                     leading = {
-                        // SF Pro Text is wider than Apple's Display face at this size.
+                        // The interface face is wider than the design system's Display face at this size.
                         Text(
                             text = titleRes?.let { stringResource(it) } ?: "",
                             style = AppTheme.typography.titleLarge.copy(

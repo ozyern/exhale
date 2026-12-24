@@ -74,7 +74,6 @@ import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.theme.Doomsday
 import kotlinx.coroutines.launch
 
 /**
@@ -318,7 +317,7 @@ private fun ChoicesPage(
                     .padding(bottom = 18.dp)
                     .widthIn(max = 500.dp)
                     .fillMaxWidth(),
-                tint = if (look.doomsday) Doomsday.EmeraldDeep.copy(alpha = 0.22f) else Color.Transparent,
+                tint = look.signature?.accentDeep?.copy(alpha = 0.22f) ?: Color.Transparent,
             )
         }
     }

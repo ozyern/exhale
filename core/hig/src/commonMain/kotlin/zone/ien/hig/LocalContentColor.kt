@@ -28,7 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Content color used by Cupertino widgets. It resolves to the Cupertino or Material 3 local
+ * Content color used by the design system widgets. It resolves to the theme or Material 3 local
  * according to the active theme; provide a custom local with [LocalContentColorProvider].
  */
 val LocalContentColor: ProvidableCompositionLocal<Color>

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.screens.OptionStats
 import com.ozyern.exhale.ui.theme.LocalPageMetrics
+import com.ozyern.exhale.ui.theme.LocalSignature
 
 @Composable
 fun <T> ChipsRow(
@@ -102,7 +103,7 @@ fun <T> ChipsRow(
         activeTint = ambientColor,
         isSelected = false, // Ambient tint for applied filter chip
     )
-    val pillBorder = androidx.compose.foundation.BorderStroke(1.dp, com.ozyern.exhale.ui.theme.GlassTintTokens.borderColor(isDark))
+    val pillBorder = androidx.compose.foundation.BorderStroke(1.dp, LocalSignature.current?.pillRim ?: com.ozyern.exhale.ui.theme.GlassTintTokens.borderColor(isDark))
 
     val effectiveContainerColor = if (containerColor != AppTheme.colorScheme.surfaceContainer) containerColor else defaultContainerColor
     val effectiveSelectedContainerColor = if (selectedContainerColor != AppTheme.colorScheme.secondaryContainer) selectedContainerColor else defaultSelectedContainerColor

@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
  *  - **The media card line.** The line being sung is written into the session's subtitle, which
  *    every Android lock screen's media card draws under the title. No whitelist, no module: this
  *    is the one that works everywhere.
- *  - **The ColorOS / OxygenOS Live Space document.** The whole song as `lyricInfo` on the
+ *  - **The phone's system Live Space document.** The whole song as `lyricInfo` on the
  *    session ([OplusLiveLyrics]), for the lock screen's lyric page and the Live Alert capsule.
  *  - **Exhale's own lyrics screen** over the keyguard ([LockScreenLyrics]).
  *
@@ -120,7 +120,7 @@ class LiveLyricsPublisher(
         if (metadata == null || !liveSpace || payload == null) return
         if (carries(metadata.id, payload)) return
         forceDocument(metadata.id, payload)
-        // One retry, only if the first did not stick: OPlus debounces updates that arrive close
+        // One retry, only if the first did not stick: the phone's system debounces updates that arrive close
         // together, so an unconditional second write is what gets the first one discarded.
         delay(REPUBLISH_DELAY_MS)
         if (!carries(metadata.id, payload)) forceDocument(metadata.id, payload)
@@ -217,7 +217,7 @@ class LiveLyricsPublisher(
     }
 
     /**
-     * Where the ColorOS lyric page really draws the document (the Live Lyrics Bridge, or a system
+     * Where the vendor lyric page really draws the document (the Live Lyrics Bridge, or a system
      * that unlocks the page), rewriting the subtitle every line is what breaks it, so the card
      * line stands down there. Everywhere else the subtitle is the only lyric anyone will see.
      */

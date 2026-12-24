@@ -207,7 +207,7 @@ internal class MenuRowHandle {
 internal val LocalMenuRows = compositionLocalOf<MenuRows?> { null }
 
 /**
- * Makes this the trigger of a [DropdownMenu], iOS-style: the menu opens on touch-down,
+ * Makes this the trigger of a [DropdownMenu], system-style: the menu opens on touch-down,
  * and the finger can slide straight onto a row and lift to choose it — no second tap.
  * A plain tap just opens the menu.
  */
@@ -235,14 +235,14 @@ fun Modifier.menuTrigger(onOpen: () -> Unit): Modifier = composed {
 }
 
 /**
- * True inside a [DropdownMenu] panel. [DropdownMenuItem] then draws as an iOS menu row;
+ * True inside a [DropdownMenu] panel. [DropdownMenuItem] then draws as a menu row;
  * outside one — a few call sites reuse it as a plain list row — it draws a list row.
  */
 private val LocalInIosMenu = compositionLocalOf { false }
 
 /**
- * One row of an iOS context menu: label left, glyph right, hairline above every row but
- * the first. iOS separates menu rows with a line; Material separates them with nothing.
+ * One row of a context menu: label left, glyph right, hairline above every row but
+ * the first. The design system separates menu rows with a line; Material separates them with nothing.
  */
 @Composable
 fun DropdownMenuItem(
@@ -298,7 +298,7 @@ fun DropdownMenuItem(
     }
 }
 
-/** SwiftUI's `Divider()`: a full-bleed hairline on a list, nothing at all on the glass menu. */
+/** The design system's `Divider()`: a full-bleed hairline on a list, nothing at all on the glass menu. */
 @Composable
 fun IosMenuDivider() {
     if (LocalInIosMenu.current) return
@@ -311,7 +311,7 @@ fun IosMenuDivider() {
 }
 
 /**
- * M3's ListItem call shape, drawn as an iOS list row: 44pt minimum, body/footnote type,
+ * M3's ListItem call shape, drawn as a list row: 44pt minimum, body/footnote type,
  * secondary-label supporting text, and no tonal elevation.
  */
 @Composable

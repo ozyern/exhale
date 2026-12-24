@@ -388,9 +388,9 @@ fun LyricsImageCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // The GTA VI splash mark, in full colour; ComposeToImage draws the same.
+                    // ComposeToImage draws the same.
                     Image(
-                        painter = painterResource(id = R.drawable.exhale_gtavi_mark),
+                        painter = painterResource(id = R.drawable.exhale_logo),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                     )

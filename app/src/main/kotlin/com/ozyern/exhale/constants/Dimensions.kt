@@ -21,7 +21,7 @@ const val CONTENT_TYPE_PLAYLIST = 5
 val NavigationBarHeight = 80.dp
 val SlimNavBarHeight = 64.dp
 val MiniPlayerHeight = 64.dp
-// The docked floating accessory (iOS-style row: thumbnail + 2 lines + progress
+// The docked floating accessory (system-style row: thumbnail + 2 lines + progress
 // bar, or the multi-icon tab-style row) runs taller than the classic mini
 // player MiniPlayerHeight was sized for — under-reserving this clips content
 // behind it.
@@ -31,7 +31,7 @@ val MiniPlayerBottomSpacing = 8.dp // Space between MiniPlayer and NavigationBar
 val QueuePeekHeight = 64.dp
 val AppBarHeight = 64.dp
 
-/** iOS list row: 48 artwork + 5 above and below. */
+/** The design system list row: 48 artwork + 5 above and below. */
 val ListItemHeight = 58.dp
 val SuggestionItemHeight = 56.dp
 val SearchFilterHeight = 48.dp
@@ -62,7 +62,7 @@ val PlayerHorizontalPadding = 32.dp
  *  instead of stretching across the wide screen. */
 val CompactPlayerMaxWidth = 480.dp
 
-// Near-critical, as iOS moves its bars: Material's medium bounce on a low stiffness wobbled
+// Near-critical, as the design system moves its bars: Material's medium bounce on a low stiffness wobbled
 // the sheet and bar for most of a second after they had arrived.
 val NavigationBarAnimationSpec = spring<Dp>(
     dampingRatio = 0.86f,

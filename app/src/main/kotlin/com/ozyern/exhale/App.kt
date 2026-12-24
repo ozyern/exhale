@@ -76,7 +76,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        // Decode the first screen's SF Symbols while the rest of start-up runs (MainActivity waits).
+        // Decode the first screen's symbols while the rest of start-up runs (MainActivity waits).
         com.ozyern.exhale.ui.component.SymbolWarmup.start(this)
         // Every activity (Welcome, lock-screen lyrics, crash, widget config) waits for it before composing.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -162,14 +162,14 @@ class App : Application(), SingletonImageLoader.Factory {
         // Warm the preference mirror off Main so the first composition avoids its blocking read.
         applicationScope.launch(Dispatchers.IO) { dataStore.warmPreferenceMirror() }
         // Exhale Connect: keeps the link to a paired PC on the same Wi-Fi, reconnecting by itself.
+        com.ozyern.exhale.soundchem.SoundChemCloud.watch(this)
+        applicationScope.launch(Dispatchers.IO) { com.ozyern.exhale.soundchem.SoundChemCloud.init(this@App) { GlobalContext.get().get() } }
         com.ozyern.exhale.phoneconnect.PhoneConnect.init(this)
         applicationScope.launch(Dispatchers.IO) {
             com.ozyern.exhale.utils.ThemeMigration.run(this@App)
-            com.ozyern.exhale.utils.AppIcon.reconcile(
-                this@App,
-                dataStore.data.first()[com.ozyern.exhale.constants.AppIconKey],
-            )
+            com.ozyern.exhale.utils.AppIcon.followTheme(this@App)
         }
+        com.ozyern.exhale.utils.AppIcon.applyWhenHidden(this, applicationScope)
         applicationScope.launch(Dispatchers.IO) { com.ozyern.exhale.ai.AiDefaults.keepLegacyProvider(this@App) }
 
         CrashHandler.install(this)

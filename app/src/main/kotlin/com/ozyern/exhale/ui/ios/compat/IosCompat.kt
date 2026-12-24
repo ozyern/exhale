@@ -69,12 +69,12 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
 /*
- * Drop-in iOS replacements for the Material 3 widgets, with byte-identical parameter
+ * Drop-in the design system replacements for the Material 3 widgets, with byte-identical parameter
  * lists so a screen converts by rewriting its imports rather than its call sites:
  *
  *     import androidx.compose.material3.Text   ->   import com.ozyern.exhale.ui.ios.compat.Text
  *
- * Everything here draws with the iOS palette, iOS type and iOS geometry. Nothing here
+ * Everything here draws with the palette, the design system type and the design system geometry. Nothing here
  * pulls in `androidx.compose.material3`.
  *
  * The widget underneath is compose-hig's (vendored in the `:hig` module) wherever it ships
@@ -110,7 +110,7 @@ fun Text(
     style: TextStyle = LocalTextStyle.current,
 ) {
     // The style is resolved here rather than handed to CupertinoText as loose arguments:
-    // colour precedence (explicit > style's own > inherited) has to survive, and cupertino
+    // colour precedence (explicit > style's own > inherited) has to survive, and the design system
     // resolves its own inherited colour from a local it owns.
     CupertinoText(
         text = text,
@@ -211,7 +211,7 @@ fun Icon(
     painter = painter,
     contentDescription = contentDescription,
     modifier = modifier,
-    // Cupertino falls back to its own inherited colour; ours is the one call sites expect,
+    // The design system falls back to its own inherited colour; ours is the one call sites expect,
     // and Color.Unspecified would otherwise reach the tint as-is.
     tint = if (tint.isSpecified) tint else IosTheme.contentColor,
 )
@@ -238,10 +238,10 @@ fun Icon(
 )
 
 /**
- * iOS's spinner: twelve tapering spokes, not a Material arc. Cupertino's, which steps
+ * The design system's spinner: twelve tapering spokes, not a Material arc. The design system's, which steps
  * spoke by spoke the way the platform one does.
  *
- * [strokeCap] is accepted and ignored — the spokes are always round-capped on iOS, and
+ * [strokeCap] is accepted and ignored — the spokes are always round-capped on the design system, and
  * dropping the parameter would break the ~30 call sites that pass M3's default.
  */
 @Suppress("UNUSED_PARAMETER")
@@ -259,8 +259,8 @@ fun CircularProgressIndicator(
 )
 
 /**
- * Determinate variant, same call shape as M3's. Cupertino's indicator takes a progress
- * fraction on a second overload and lights that share of its spokes — iOS's determinate
+ * Determinate variant, same call shape as M3's. The design system's indicator takes a progress
+ * fraction on a second overload and lights that share of its spokes — the design system's determinate
  * spinner, rather than the arc M3 sweeps.
  */
 @Suppress("UNUSED_PARAMETER")
@@ -368,11 +368,11 @@ fun VerticalDivider(
 )
 
 /**
- * M3's IconButton, drawn iOS-style: no ripple, no 48dp Material touch circle drawn in
+ * M3's IconButton, drawn system-style: no ripple, no 48dp Material touch circle drawn in
  * the surface — just the glyph, dimmed on press.
  *
- * The 44dp box stays ours: cupertino's icon button sizes itself to its glyph, and the
- * app's layouts were built against Apple's 44pt minimum target being reserved here.
+ * The 44dp box stays ours: the design system's icon button sizes itself to its glyph, and the
+ * app's layouts were built against the design system's 44pt minimum target being reserved here.
  */
 @Composable
 fun IconButton(
@@ -387,7 +387,7 @@ fun IconButton(
         modifier = modifier.size(44.dp),
         enabled = enabled,
         // Plain: no filled capsule behind the glyph. The tint below is what the glyph
-        // takes, and cupertino dims it on press for us.
+        // takes, and the design system dims it on press for us.
         colors = CupertinoButtonDefaults.plainButtonColors(
             contentColor = IosTheme.tint,
             disabledContentColor = IosTheme.colors.tertiaryLabel,
@@ -484,10 +484,10 @@ fun OutlinedButton(
  * The one button the four Material button roles above all resolve to: a [CupertinoButton]
  * whose fill and label colour the caller supplies.
  *
- * iOS has no elevation and no tonal ladder, so "filled", "tonal", "text" and "outlined"
+ * The design system has no elevation and no tonal ladder, so "filled", "tonal", "text" and "outlined"
  * differ only in those two colours plus whether a hairline is drawn — which is exactly
  * what the callers pass down. [shape] is honoured when a caller names one; otherwise the
- * capsule, which is what iOS uses at every size.
+ * capsule, which is what the design system uses at every size.
  */
 @Composable
 private fun CompatCupertinoButton(
@@ -516,7 +516,7 @@ private fun CompatCupertinoButton(
         enabled = enabled,
         shape = shape ?: IosCapsule,
         colors = CupertinoButtonDefaults.plainButtonColors(
-            // Unspecified means "no fill" for the text/outlined roles. Cupertino needs a
+            // Unspecified means "no fill" for the text/outlined roles. The design system needs a
             // real colour, and Transparent is that same nothing.
             containerColor = if (background.isSpecified) background else Color.Transparent,
             contentColor = contentColor,
@@ -535,7 +535,7 @@ private fun CompatCupertinoButton(
         contentPadding = contentPadding,
         interactionSource = interactionSource ?: remember { MutableInteractionSource() },
     ) {
-        // Cupertino gives the slot a RowScope already; the spacing and the body text style
+        // The design system gives the slot a RowScope already; the spacing and the body text style
         // are ours, so a button's label keeps matching the rest of the app.
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

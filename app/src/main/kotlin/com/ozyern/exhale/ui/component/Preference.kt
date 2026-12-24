@@ -118,7 +118,7 @@ fun PreferenceEntry(
         }
 
         HorizontalDivider(
-            // Inset to the text column, clearing the icon gutter — the iOS rule.
+            // Inset to the text column, clearing the icon gutter — the rule.
             modifier = Modifier.padding(start = if (icon != null) 57.dp else 16.dp),
             color = colors.separator,
             thickness = IosMetrics.SeparatorThickness,
@@ -216,7 +216,7 @@ fun SwitchPreference(
         description = description,
         icon = icon,
         trailingContent = {
-            // The iOS switch carries no glyph in its knob — the fill colour is the
+            // The switch carries no glyph in its knob — the fill colour is the
             // whole signal.
             IosToggle(
                 checked = checked,

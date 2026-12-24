@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 class SleepTimer(
     private val scope: CoroutineScope,
     var player: Player,
+    /** Holds the music down to this share of its volume, 0 to 1. */
+    private val setFade: (Float) -> Unit,
 ) : Player.Listener {
     private val policy = PlaybackSleepTimer(
         scope = scope,
@@ -31,12 +33,10 @@ class SleepTimer(
         pausePlayback = {
             player.pause()
             // Back to full for whenever playback is started again.
-            restoreVolume()
+            setFade(1f)
         },
     )
 
-    /** The volume the fade started from, while one is under way. */
-    private var fadeFrom: Float? = null
     val sharedPolicy: PlaybackSleepTimer get() = policy
 
     var triggerTime by mutableLongStateOf(-1L)
@@ -63,29 +63,24 @@ class SleepTimer(
         scope.launch {
             policy.state.map { it.triggerTimeMs }.distinctUntilChanged().collectLatest { trigger ->
                 if (trigger < 0L) {
-                    restoreVolume()
+                    setFade(1f)
                     return@collectLatest
                 }
                 val fadeStart = trigger - FADE_MS
+                // A timer set again part-way through a fade starts over from the full volume.
+                if (fadeStart > System.currentTimeMillis()) setFade(1f)
                 delay((fadeStart - System.currentTimeMillis()).coerceAtLeast(0L))
-                val from = player.volume.takeIf { it > 0f } ?: return@collectLatest
-                fadeFrom = from
                 while (true) {
                     val left = trigger - System.currentTimeMillis()
                     if (left <= 0L) break
                     val t = (left.toFloat() / FADE_MS).coerceIn(0f, 1f)
                     // Eased: loudness falls evenly to the ear rather than dropping off late.
-                    player.volume = from * t * t
+                    setFade(t * t)
                     delay(FADE_STEP_MS)
                 }
-                player.volume = 0f
+                setFade(0f)
             }
         }
-    }
-
-    private fun restoreVolume() {
-        fadeFrom?.let { player.volume = it }
-        fadeFrom = null
     }
 
     fun start(minute: Int) {

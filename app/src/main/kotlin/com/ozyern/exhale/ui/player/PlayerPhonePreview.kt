@@ -86,6 +86,7 @@ import com.ozyern.exhale.constants.PlayerBackgroundStyle
 import com.ozyern.exhale.constants.PlayerHorizontalPadding
 import com.ozyern.exhale.constants.PlayerLook
 import com.ozyern.exhale.constants.SliderStyle
+import com.ozyern.exhale.constants.UnderArtGlow
 import com.ozyern.exhale.ui.component.BlurredBackdropImage
 import com.ozyern.exhale.ui.component.ScrollingWaveformSeekBar
 import com.ozyern.exhale.ui.component.WavySlider
@@ -111,6 +112,8 @@ data class PreviewTrack(
     val artist: String,
     val artworkUrl: String?,
     val durationMs: Long,
+    /** The song in the player, so the playhead shown is its own. */
+    val live: Boolean = true,
 )
 
 /** Everything that changes how the player looks, read from the same preferences the player reads. */
@@ -125,11 +128,18 @@ data class PlayerLookSpec(
     val thumbnailShadow: Boolean,
     val showUpNext: Boolean,
     val showVolumeBar: Boolean = true,
+    val glow: UnderArtGlow = UnderArtGlow.SOFT,
+    val pureBlack: Boolean = false,
 )
 
 /** A phone's logical screen: the preview lays out at this size and is scaled down, so type and spacing match the device. */
 private val ScreenWidth = 390.dp
 private val ScreenHeight = 844.dp
+
+private const val BEZEL = 0.035f
+
+/** A phone's height for its width. */
+internal const val PhoneAspect = (1f - 2f * BEZEL) * 844f / 390f + 2f * BEZEL
 
 /**
  * A phone showing the player exactly as [spec] would draw it, at real size, scaled to [width].
@@ -149,7 +159,7 @@ fun PlayerPhonePreview(
     upNext: String? = null,
     frame: Boolean = true,
 ) {
-    val bezel = if (frame) width * 0.035f else 0.dp
+    val bezel = if (frame) width * BEZEL else 0.dp
     val screenWidth = width - bezel * 2
     val radius = width * 0.13f
     Box(
@@ -166,9 +176,7 @@ fun PlayerPhonePreview(
             ),
     ) {
         Box(Modifier.clip(RoundedCornerShape((radius - bezel).coerceAtLeast(4.dp)))) {
-            ScaledScreen(screenWidth) {
-                PlayerScreen(spec, track, positionMs, isPlaying, upNext)
-            }
+            ScaledScreen(screenWidth) { PlayerScreen(spec, track, positionMs, isPlaying, upNext) }
             if (frame) {
                 // Camera cut-out, so the device reads as a phone at a glance.
                 Box(
@@ -214,7 +222,7 @@ private fun PlayerScreen(
     upNext: String?,
 ) {
     if (spec.design == PlayerDesign.VINYL) {
-        EspressoPreview(track, isPlaying)
+        VinylPreview(spec, track, positionMs, isPlaying)
         return
     }
     val v2 = spec.design == PlayerDesign.STUDIO_V2
@@ -222,7 +230,7 @@ private fun PlayerScreen(
     // The V2 player paints its own artwork-edge gradient for these two, exactly as Player.kt does.
     // Full bleed ignores the background choice; the square layout takes it, except the two it paints itself.
     val v2OwnBackground = v2 && (hero || spec.background in setOf(PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.GRADIENT))
-    val appleChrome = v2 || spec.design == PlayerDesign.STUDIO
+    val studioChrome = v2 || spec.design == PlayerDesign.STUDIO
     val background = if (spec.design == PlayerDesign.STUDIO) PlayerBackgroundStyle.STUDIO else spec.background
     val content = if (background == PlayerBackgroundStyle.DEFAULT && !v2) AppTheme.colorScheme.onSurface else Color.White
 
@@ -237,6 +245,7 @@ private fun PlayerScreen(
             PlayerBackdropPreview(background, track?.artworkUrl, isPlaying, spec, heroArtwork = !v2, modifier = Modifier.fillMaxSize())
         }
         if (v2 && hero) HeroArtwork(track?.artworkUrl)
+        if (v2) CoverLight(track?.artworkUrl, spec.glow, seam = if (hero) 0.60f else 0.56f)
 
         Column(Modifier.fillMaxSize()) {
             StatusBar(content)
@@ -250,7 +259,7 @@ private fun PlayerScreen(
             }
             TitleRow(track, content, v2)
             Spacer(Modifier.height(18.dp))
-            if (appleChrome) AppleSeekBar(track, positionMs, content)
+            if (studioChrome) StudioSeekBar(track, positionMs, content)
             else SeekBar(spec.sliderStyle, track, positionMs, isPlaying, content)
             Spacer(Modifier.height(6.dp))
             Times(track, positionMs, content)
@@ -306,7 +315,7 @@ private fun Artwork(spec: PlayerLookSpec, track: PreviewTrack?, isPlaying: Boole
     }.coverStyle()
     val rotation by rememberCoverRotation(cover, isPlaying && !v2)
     val shape = cover.shape(if (v2) 10.dp else 16.dp)
-    // V2 squares the cover down while paused, as the reference design does.
+    // V2 squares the cover down while paused.
     val pausedScale = if (v2 && !isPlaying) 0.82f else 1f
     Box(
         Modifier
@@ -427,9 +436,9 @@ private fun SeekBar(
     }
 }
 
-/** The reference design's own thin progress capsule: both Apple designs draw this, not a seek bar style. */
+/** The thin progress capsule: both Studio designs draw this, not a seek bar style. */
 @Composable
-private fun AppleSeekBar(track: PreviewTrack?, positionMs: () -> Long, color: Color) {
+private fun StudioSeekBar(track: PreviewTrack?, positionMs: () -> Long, color: Color) {
     val duration = (track?.durationMs ?: 0L).coerceAtLeast(1L)
     val fraction = if (track == null) 0.35f else (positionMs().toFloat() / duration).coerceIn(0f, 1f)
     Box(
@@ -701,89 +710,74 @@ fun rememberPreviewPosition(read: () -> Long, isPlaying: Boolean): () -> Long {
     return { position }
 }
 
-/**
- * Espresso, drawn small: the cover edge to edge at the top dissolving into the room, the song in
- * script in cream, and half a record turning at the foot with the cover as its label.
- */
+/** The light under the cover, as a still: the player's own drifts, which a small phone does not need. */
 @Composable
-private fun EspressoPreview(track: PreviewTrack?, isPlaying: Boolean) {
-    val lounge = Color(0xFF0D0A08)
-    val cream = Color(0xFFF3E7CF)
-    val brass = Color(0xFFD2AA5E)
-    val script = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.pinyon_script)) }
-    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "espressoPreview")
-    val spin by turn.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(6_000, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "espressoPreviewSpin",
+private fun CoverLight(url: String?, glow: UnderArtGlow, seam: Float) {
+    if (glow == UnderArtGlow.OFF) return
+    val color = rememberPreviewPalette(url).firstOrNull() ?: return
+    val strength = if (glow == UnderArtGlow.VIVID) 0.62f else 0.34f
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(color.copy(alpha = strength), color.copy(alpha = strength * 0.35f), Color.Transparent),
+                    center = Offset(size.width / 2f, size.height * (seam + 0.16f)),
+                    radius = size.width * 0.72f,
+                ),
+            )
+        },
     )
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(lounge)) {
-        val w = maxWidth
-        AsyncImage(
-            model = track?.artworkUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(w * 1.05f)
-                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                    )
-                },
-        )
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(top = w * 0.92f),
-        ) {
-            Text(
-                track?.title ?: "Espresso",
-                color = cream,
-                fontFamily = script,
-                fontSize = 40.sp,
-                maxLines = 1,
+}
+
+/** The cover's liveliest colours, empty until they are read. */
+@Composable
+internal fun rememberPreviewPalette(url: String?): List<Color> = rememberArtworkColors(url, glow = true).value
+
+/** The vinyl player drawn small: the same turntable, over the cover's own colours. */
+@Composable
+private fun VinylPreview(spec: PlayerLookSpec, track: PreviewTrack?, positionMs: () -> Long, isPlaying: Boolean) {
+    val finish = rememberVinylFinish()
+    val colors = rememberPreviewPalette(track?.artworkUrl)
+    val ground = colors.firstOrNull() ?: Color(0xFF2A2420)
+    val duration = (track?.durationMs ?: 0L).coerceAtLeast(1L)
+    val position by androidx.compose.runtime.rememberUpdatedState(positionMs)
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).then(
+            if (spec.pureBlack) Modifier else Modifier.background(
+                Brush.verticalGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.lerp(ground, Color.Black, 0.45f),
+                        androidx.compose.ui.graphics.lerp(ground, Color.Black, 0.68f),
+                        androidx.compose.ui.graphics.lerp(ground, Color.Black, 0.86f),
+                    ),
+                ),
+            ),
+        ),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            StatusBar(Color.White)
+            Spacer(Modifier.height(18.dp))
+            VinylStage(
+                artwork = track?.artworkUrl?.resize(600, 600),
+                trackKey = track?.id,
+                progress = { (position().toFloat() / duration).coerceIn(0f, 1f) },
+                playing = isPlaying,
+                visible = isPlaying,
+                finish = finish,
+                glow = { (colors.firstOrNull() ?: finish.accent).copy(alpha = vinylGlow(spec.glow)) },
+                ownPlatter = true,
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp),
             )
-            Text(
-                (track?.artist ?: "Sabrina Carpenter").uppercase(),
-                color = brass,
-                fontSize = 11.sp,
-                letterSpacing = 2.sp,
-                maxLines = 1,
-            )
-        }
-        // Half a record at the foot.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = w * 0.42f)
-                .size(w * 0.9f)
-                .graphicsLayer { rotationZ = if (isPlaying) spin else 0f }
-                .clip(CircleShape)
-                .background(Color(0xFF151110))
-                .drawWithContent {
-                    drawContent()
-                    val r = size.minDimension / 2f
-                    for (i in 1..14) {
-                        drawCircle(Color.White.copy(alpha = 0.035f), radius = r * (0.4f + i * 0.042f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f))
-                    }
-                    drawCircle(brass.copy(alpha = 0.7f), radius = r - 2f,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = track?.artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(w * 0.34f).clip(CircleShape),
-            )
+            TitleRow(track, Color.White, v2 = true)
+            Spacer(Modifier.height(20.dp))
+            StudioSeekBar(track, positionMs, Color.White)
+            Spacer(Modifier.height(6.dp))
+            Times(track, positionMs, Color.White)
+            Spacer(Modifier.height(20.dp))
+            Controls(isPlaying, Color.White, v2 = true)
+            Spacer(Modifier.height(40.dp))
+            BottomRow(Color.White)
+            Spacer(Modifier.height(34.dp))
         }
     }
 }

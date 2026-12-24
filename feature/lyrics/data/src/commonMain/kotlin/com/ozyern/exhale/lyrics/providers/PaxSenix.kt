@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
@@ -16,12 +17,11 @@ import kotlinx.serialization.json.longOrNull
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 
-/** Public Apple lyrics plus optional authenticated Spotify and Musixmatch routes. */
+/** Public the catalogue lyrics plus optional authenticated Spotify and Musixmatch routes. */
 object PaxSenix {
     private const val API = "https://api.paxsenix.org"
     private const val PUBLIC_PROXY = "https://lyrics.paxsenix.org"
     private const val APPLE_SEARCH = "https://amp-api.music.apple.com/v1/catalog/us/search"
-    private const val MINIMUM_MATCH_SCORE = 10
 
     private val tokenMutex = Mutex()
     @Volatile
@@ -153,8 +153,8 @@ object PaxSenix {
 
         return documents.mapNotNull { document ->
             val lines = parseResponse(document.toString()) ?: return@mapNotNull null
-            val metadataScore = (document as? JsonObject)
-                ?.lyricCandidateScore(title, artist, durationMs) ?: 0
+            val metadataScore = ((document as? JsonObject)
+                ?.let { it.lyricCandidateScore(title, artist, durationMs) ?: return@mapNotNull null }) ?: 0
             ParsedDocument(lines, metadataScore, durationDistance(lines, durationMs))
         }.maxWithOrNull(
             compareBy<ParsedDocument> { it.metadataScore }
@@ -180,7 +180,7 @@ object PaxSenix {
         title: String,
         artist: String,
         durationMs: Long,
-    ): Int {
+    ): Int? {
         val details = this["attributes"] as? JsonObject ?: this
         val candidate = Candidate(
             id = firstString(ID_KEYS) ?: "",
@@ -198,16 +198,15 @@ object PaxSenix {
         durationMs: Long,
     ): Candidate? {
         val candidates = buildList { root.collectCandidates(this) }
-        return candidates.map { it to it.score(title, artist, durationMs) }
-            .maxByOrNull { it.second }
-            ?.takeIf { it.second >= MINIMUM_MATCH_SCORE }
-            ?.first
+        return LyricsMatch.best("PaxSenix", candidates, title, artist, durationMs / 1000.0) {
+            LyricsMatch.Candidate(it.title, it.artist, it.durationMs / 1000.0)
+        }
     }
 
     private fun parseResponse(raw: String): List<LyricLine>? =
         parseTimedApple(raw) ?: ProviderLyrics.parse(raw)
 
-    /** Preserve word timestamps when PaxSenix returns its structured Apple payload. */
+    /** Preserve word timestamps when PaxSenix returns its structured the catalogue payload. */
     fun parseTimedApple(raw: String): List<LyricLine>? {
         val root = runCatching { lyricsJson.parseToJsonElement(raw) }.getOrNull() ?: return null
         val content = root.findTimedContent() ?: return null
@@ -310,21 +309,13 @@ object PaxSenix {
         else -> this
     }
 
-    private fun Candidate.score(wantedTitle: String, wantedArtist: String, wantedDuration: Long): Int {
-        var score = textScore(title, wantedTitle, 20, 10) + textScore(artist, wantedArtist, 15, 5)
-        if (wantedDuration > 0 && durationMs > 0) score += when {
-            abs(durationMs - wantedDuration) < 3_000 -> 10
-            abs(durationMs - wantedDuration) < 10_000 -> 5
-            else -> 0
-        }
-        return score
-    }
-
-    private fun textScore(candidate: String, wanted: String, exact: Int, partial: Int): Int = when {
-        candidate.isBlank() || wanted.isBlank() -> 0
-        candidate.equals(wanted, ignoreCase = true) -> exact
-        candidate.contains(wanted, ignoreCase = true) || wanted.contains(candidate, ignoreCase = true) -> partial
-        else -> 0
+    /** Null when the document names another song; a document with no name at all scores nothing. */
+    private fun Candidate.score(wantedTitle: String, wantedArtist: String, wantedDuration: Long): Int? {
+        if (title.isBlank()) return 0
+        return LyricsMatch.score(
+            wantedTitle, wantedArtist, wantedDuration / 1000.0,
+            LyricsMatch.Candidate(title, artist, durationMs / 1000.0),
+        )
     }
 
     private fun apiUrl(path: String) = "$API/$path".toHttpUrl().newBuilder()

@@ -156,6 +156,7 @@ import com.ozyern.exhale.ui.component.SideBarCollapsedWidth
 import com.ozyern.exhale.ui.component.SideBarContentInset
 import com.ozyern.exhale.ui.component.SideBarMargin
 import com.ozyern.exhale.ui.component.TabletWidthThreshold
+import com.ozyern.exhale.ui.utils.WidthClass
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
 import com.ozyern.exhale.ui.component.backdrop.glassPoolScale
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
@@ -181,6 +182,7 @@ import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.menu.YouTubeSongMenu
+import com.ozyern.exhale.ui.lyricsflow.immersive.restUnderStage
 import com.ozyern.exhale.ui.player.BottomSheetPlayer
 import com.ozyern.exhale.ui.component.skipWhenCovered
 import com.ozyern.exhale.ui.player.InstallPlayerMorphLayers
@@ -279,7 +281,7 @@ internal fun AppRootContent(
         darkTheme = useDarkTheme,
         pureBlack = pureBlack,
         themeColor = themeColor,
-        doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id,
+        signature = com.ozyern.exhale.ui.theme.SignatureThemes.byId(appTheme),
     ) {
         val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
         BoxWithConstraints(
@@ -298,6 +300,7 @@ internal fun AppRootContent(
             val focusManager = LocalFocusManager.current
             val density = LocalDensity.current
             val configuration = LocalWindowInfo.current
+            val windowPosture = com.ozyern.exhale.ui.utils.rememberWindowPosture()
             val cutoutInsets = WindowInsets.displayCutout
             val windowsInsets = WindowInsets.systemBars
             val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
@@ -488,10 +491,18 @@ internal fun AppRootContent(
             // A real tablet gets the side bar on its own; the toggle only exists
             // to force it onto a device that wouldn't otherwise qualify.
             val isWideScreen = configuration.containerDpSize.width >= TabletWidthThreshold
-            val showRail = forceTabletLayout || isWideScreen
+            // Between a phone and a tablet (an unfolded phone, a small tablet, a phone on its side)
+            // the side bar comes as an icon rail: the floating bar would take height the window is
+            // short of, and the full panel would take half its width.
+            val railOnly = !forceTabletLayout && !isWideScreen && windowPosture.width == WidthClass.MEDIUM
+            val showRail = forceTabletLayout || isWideScreen || railOnly
             // Settings owns the whole window on tablets too: no side bar, no mini player.
             val isSettingsRoute = currentRoute == Screens.Settings.route || currentRoute?.startsWith("settings/") == true
-            val (sideBarCollapsed, onSideBarCollapsedChange) = rememberPreference(SideBarCollapsedKey, defaultValue = false)
+            val (sideBarPrefCollapsed, onSideBarCollapsedChange) = rememberPreference(SideBarCollapsedKey, defaultValue = false)
+            // The rail opens over the page rather than pushing it aside, and closes again on the next page.
+            var railPeek by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(currentRoute, railOnly) { railPeek = false }
+            val sideBarCollapsed = if (railOnly) !railPeek else sideBarPrefCollapsed
             // The artist page is full-bleed: its navigation moves up into a pill and the page keeps the whole width.
             val topNavigation = showRail && currentRoute?.startsWith("artist/{artistId}?thumb=") == true
             var topNavMenuOpen by remember { mutableStateOf(false) }
@@ -501,7 +512,7 @@ internal fun AppRootContent(
                 targetValue = when {
                     topNavigation && !topNavMenuOpen -> 0.dp
                     isSettingsRoute -> 0.dp
-                    sideBarCollapsed && !topNavigation -> SideBarCollapsedWidth + SideBarMargin * 2
+                    (sideBarCollapsed || railOnly) && !topNavigation -> SideBarCollapsedWidth + SideBarMargin * 2
                     else -> SideBarContentInset
                 },
                 animationSpec = spring(0.9f, 400f),
@@ -569,6 +580,10 @@ internal fun AppRootContent(
                     // The expanded player always samples the shared backdrop.
                     !playerBottomSheetState.isCollapsed
 
+            // The wide layout floats its player, or the search field, over the foot of the page.
+            val hasFloatingPill = showRail && !isSettingsRoute && currentRoute != "ambient_mode" &&
+                (playerMediaMetadata != null || inSearchScreen)
+
             // Reserve a separate row only when the collapsed mini player sits above the dismissed anchor.
             val reservesStandaloneMini = playerBottomSheetState.collapsedBound > playerBottomSheetState.dismissedBound &&
                 !playerBottomSheetState.isDismissed
@@ -578,6 +593,7 @@ internal fun AppRootContent(
                 reservesStandaloneMini,
                 showRail,
                 hasDockedPlayerAccessory,
+                hasFloatingPill,
                 sideBarContentInset,
                 inSearchInputScreen,
             ) {
@@ -587,6 +603,7 @@ internal fun AppRootContent(
                 }
                 if (reservesStandaloneMini && !inSearchInputScreen) bottom += MiniPlayerHeight
                 if (hasDockedPlayerAccessory) bottom += DockedAccessoryHeight
+                if (hasFloatingPill) bottom += MiniPlayerHeight + 12.dp
                 windowsInsets
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                     .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -793,7 +810,7 @@ internal fun AppRootContent(
             val backdropFreezeConnection = backdropState.scrollConnection
 
             // One provider replaces Android's stretch/glow edge effect with the
-            // iOS rubber-band for every scroll container in the app.
+            // the design system rubber-band for every scroll container in the app.
             val iosOverscroll by rememberPreference(IosOverscrollKey, defaultValue = true)
             val iosOverscrollFactory = rememberIosOverscrollFactory()
 
@@ -806,7 +823,9 @@ internal fun AppRootContent(
             val sheetPresentationState = remember { SheetPresentationState() }
 
             val fullscreenVideo = remember { com.ozyern.exhale.ui.player.FullscreenVideoState() }
+            val immersiveLyrics = remember { com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsState() }
             CompositionLocalProvider(
+                com.ozyern.exhale.ui.lyricsflow.immersive.LocalImmersiveLyrics provides immersiveLyrics,
                 com.ozyern.exhale.ui.player.LocalFullscreenVideo provides fullscreenVideo,
                 LocalOverscrollFactory provides
                     if (iosOverscroll) iosOverscrollFactory else LocalOverscrollFactory.current,
@@ -831,6 +850,7 @@ internal fun AppRootContent(
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
                 LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
+                com.ozyern.exhale.ui.utils.LocalWindowPosture provides windowPosture,
                 LocalAppBackdrop provides appBackdrop,
                 LocalIosBackdrop provides appBackdrop,
                 LocalAppBackdropFrozen provides backdropFrozenProvider,
@@ -880,6 +900,24 @@ internal fun AppRootContent(
                 }
 
                 val navBarTotalHeight = bottomInset + NavigationBarHeight
+                val menuState = LocalMenuState.current
+                val bottomSheetPageState = LocalBottomSheetPageState.current
+                val showSongMenu = {
+                    val metadata = playerConnection?.mediaMetadata?.value
+                    if (metadata != null) {
+                        menuState.show(large = true) {
+                            PlayerMenu(
+                                mediaMetadata = metadata,
+                                navController = navController,
+                                playerBottomSheetState = playerBottomSheetState,
+                                onShowDetailsDialog = {
+                                    bottomSheetPageState.showFloating { ShowMediaInfo(metadata.id) }
+                                },
+                                onDismiss = menuState::dismiss,
+                            )
+                        }
+                    }
+                }
 
                 // Top-level tabs and routes without local chrome share this haze source.
 
@@ -910,7 +948,7 @@ internal fun AppRootContent(
                                 chromeVisible = shouldShowTopBar,
                                 showRail = showRail,
                                 startInset = if (showRail) sideBarContentInset +
-                                    (if (sideBarCollapsed) 0.dp else 10.dp) else 0.dp,
+                                    (if (sideBarCollapsed || railOnly) 0.dp else 10.dp) else 0.dp,
                                 hazeState = topBarHazeState,
                                 backdrop = if (topBlurSamplesPage) appBackdrop else null,
                                 cutoutInsets = cutoutInsets,
@@ -1108,8 +1146,11 @@ internal fun AppRootContent(
                                                 pureBlack = pureBlack,
                                                 collapsed = sideBarCollapsed && !topNavigation,
                                                 onToggleCollapsed = {
-                                                    if (topNavigation) topNavMenuOpen = false
-                                                    else onSideBarCollapsedChange(!sideBarCollapsed)
+                                                    when {
+                                                        topNavigation -> topNavMenuOpen = false
+                                                        railOnly -> railPeek = !railPeek
+                                                        else -> onSideBarCollapsedChange(!sideBarCollapsed)
+                                                    }
                                                 },
                                                 onEditClick = { navController.navigate("settings/appearance") },
                                                 puckColorIsDefault = glassConfigState.puckColorIsDefault,
@@ -1188,6 +1229,7 @@ internal fun AppRootContent(
                                                     playerBottomSheetState.expandSoft()
                                                     playerConnection?.requestShowQueue?.value = true
                                                 },
+                                                onMoreClick = showSongMenu,
                                                 pureBlack = pureBlack,
                                             )
                                         }
@@ -1248,7 +1290,7 @@ internal fun AppRootContent(
                             }
 
                             Box(
-                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f),
+                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f).restUnderStage(immersiveLyrics),
                             ) {
                                 ForcedDarkScope {
                                     CompositionLocalProvider(com.ozyern.exhale.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
@@ -1267,8 +1309,6 @@ internal fun AppRootContent(
                 // Keep glass chrome outside its captured content to avoid a recursive RenderNode draw.
                             ForcedDarkScope(enabled = darkRouteActive) {
                             CompositionLocalProvider(LocalPooledGlass provides pooledGlass) {
-                                val menuState = LocalMenuState.current
-                                val bottomSheetPageState = LocalBottomSheetPageState.current
                                 Box(Modifier.fillMaxSize().skipWhenCovered(pageCovered)) {
                                 AppFloatingNavBar(
                                     navigationItems = floatingNavigationItems,
@@ -1288,22 +1328,7 @@ internal fun AppRootContent(
                                     },
                                     // Long-press the mini bar for the same quick-actions menu a
                                     // long-pressed row opens elsewhere (reference: menu pop up.jpg).
-                                    onAccessoryLongClick = {
-                                        val metadata = playerConnection?.mediaMetadata?.value
-                                        if (metadata != null) {
-                                            menuState.show(large = true) {
-                                                PlayerMenu(
-                                                    mediaMetadata = metadata,
-                                                    navController = navController,
-                                                    playerBottomSheetState = playerBottomSheetState,
-                                                    onShowDetailsDialog = {
-                                                        bottomSheetPageState.showFloating { ShowMediaInfo(metadata.id) }
-                                                    },
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            }
-                                        }
-                                    },
+                                    onAccessoryLongClick = showSongMenu,
                                     tabContextMenu = { screen -> navTabContextMenu(screen, navController) },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -1340,17 +1365,20 @@ internal fun AppRootContent(
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .height(bottomInsetDp)
-                                .graphicsLayer {
-                                    val progress = playerBottomSheetState.progress
-                                    alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
-                                }
-                                .background(baseBg)
-                        )
+                        // A theme's own ground runs to the edge of the screen; a plain page gets a base for the gesture bar.
+                        if (com.ozyern.exhale.ui.theme.LocalSignature.current?.ground == null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .height(bottomInsetDp)
+                                    .graphicsLayer {
+                                        val progress = playerBottomSheetState.progress
+                                        alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
+                                    }
+                                    .background(baseBg)
+                            )
+                        }
                     }
                 }
             } // Box end
@@ -1443,6 +1471,7 @@ internal fun AppRootContent(
                         },
                     )
                 }
+                com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsOverlay(immersiveLyrics)
                 com.ozyern.exhale.ui.player.FullscreenVideoOverlay(fullscreenVideo)
             }
         }

@@ -89,7 +89,7 @@ fun ScreenChromeBox(
                 .background(pageColor)
                 .then(chrome.screenModifier()),
         ) {
-            DoomsdayGround(pageColor, Modifier.layerBackdrop(chrome.ground))
+            SignatureGround(pageColor, Modifier.layerBackdrop(chrome.ground))
             content()
         }
 

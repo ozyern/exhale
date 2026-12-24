@@ -64,6 +64,12 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
       - name: Build app and migration instrumentation APKs
         run: ./gradlew :app:assembleUniversalFossDebug :app:assembleUniversalFossDebugAndroidTest -PexhaleTestRunner=com.ozyern.exhale.db.RoomMigrationTestRunner --no-configuration-cache --console=plain
+      # Without access to it the emulator is started with acceleration off, which it refuses to run with.
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Run schema migration on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -19,7 +19,7 @@ import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.MoreMenuItem
 
 /**
- * The Now Playing ellipsis menu's rows, as DrizL Music's floating popup has them: what a listener
+ * The Now Playing ellipsis menu's rows, as a floating popup: what a listener
  * reaches for mid-song, then More options for every other player action (holding the button goes there too). Shown
  * by the app's glass menu host, which samples the open player, so each row closes it, then acts.
  */

@@ -108,7 +108,7 @@ fun DiscordLoginScreen(navController: NavController) {
                     // partway through login with no visible error.
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                    // Motorola WebView needs the Samsung user agent to complete Discord login.
+                    // Motorola WebView needs the vendor user agent to complete Discord login.
                     // See: https://github.com/dead8309/Kizzy/issues/345#issuecomment-2699729072
                     if (Build.MANUFACTURER.equals(MOTOROLA, ignoreCase = true)) {
                         settings.userAgentString = SAMSUNG_USER_AGENT

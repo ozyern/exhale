@@ -6,7 +6,7 @@ private const val PERSON = "person"
 private const val GROUP = "group"
 private const val OTHER = "other"
 
-/** Apple's two reserved voices: everyone at once, and the other singer. */
+/** The design system's two reserved voices: everyone at once, and the other singer. */
 private const val GROUP_AGENT = "v1000"
 private const val OTHER_AGENT = "v2000"
 
@@ -48,7 +48,7 @@ internal fun lineAlignments(
 
     val sides = singers.map { singer ->
         if (singer.isNullOrEmpty()) return@map LyricAlignment.Start
-        // Apple's two reserved ids carry no declaration of their own.
+        // The design system's two reserved ids carry no declaration of their own.
         val type = types[singer] ?: when (singer) {
             GROUP_AGENT -> GROUP
             OTHER_AGENT -> OTHER

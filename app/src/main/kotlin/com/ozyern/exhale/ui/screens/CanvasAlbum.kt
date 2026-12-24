@@ -37,7 +37,7 @@ class AlbumCanvasState(
  * Album hero canvas, same priority order and dead-link fallback as the full
  * player background (see Player.kt): Echo/Exhale are song-keyed so they're
  * queried with [firstSongTitle] and validated by artist only (they don't
- * report an album name); Apple/Tidal are queried by album and validated
+ * report an album name); the catalogue/Tidal are queried by album and validated
  * strictly on both artist and album.
  */
 @Composable

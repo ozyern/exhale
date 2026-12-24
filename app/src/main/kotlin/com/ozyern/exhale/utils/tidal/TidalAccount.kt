@@ -311,7 +311,7 @@ object TidalAccount {
             val request = Request.Builder().url("$API_BASE/sessions").header("Authorization", "Bearer $accessToken").get().build()
             runCatching {
                 client.newCall(request).execute().use { response ->
-                    val payload = response.body?.string().orEmpty()
+                    val payload = response.body.string().orEmpty()
                     if (!response.isSuccessful || payload.isBlank()) return@use null
                     val json = JSONObject(payload)
                     TokenResult(
@@ -346,7 +346,7 @@ object TidalAccount {
             val request = Request.Builder().url(TOKEN_ENDPOINT).post(body).build()
             runCatching {
                 client.newCall(request).execute().use { response ->
-                    val payload = response.body?.string().orEmpty()
+                    val payload = response.body.string().orEmpty()
                     if (!response.isSuccessful || payload.isBlank()) {
                         Timber.tag(TAG).w("token %s failed: %d", what, response.code)
                         lastTokenError = runCatching {
@@ -524,7 +524,7 @@ object TidalAccount {
         return runCatching {
             client.newCall(request).execute().use { response ->
                 if (response.code == 401) throw Unauthorized()
-                val payload = response.body?.string().orEmpty()
+                val payload = response.body.string().orEmpty()
                 if (!response.isSuccessful || payload.isBlank()) return@use null
                 val items = JSONObject(payload).optJSONArray("items") ?: return@use emptyList()
                 (0 until items.length()).mapNotNull { i ->
@@ -557,7 +557,7 @@ object TidalAccount {
         return runCatching {
             client.newCall(request).execute().use { response ->
                 if (response.code == 401) throw Unauthorized()
-                val payload = response.body?.string().orEmpty()
+                val payload = response.body.string().orEmpty()
                 if (!response.isSuccessful || payload.isBlank()) {
                     Timber.tag(TAG).w("playbackinfo failed: %d", response.code)
                     return@use null

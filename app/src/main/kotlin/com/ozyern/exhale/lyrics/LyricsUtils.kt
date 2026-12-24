@@ -772,28 +772,7 @@ object LyricsUtils {
     }
 
     suspend fun romanizeHindi(text: String): String = withContext(Dispatchers.Default) {
-        val sb = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            var consumed = false
-            // Check for 2-character sequences (e.g. char + nukta)
-            if (i + 1 < text.length) {
-                val twoCharCandidate = text.substring(i, i + 2)
-                val mappedTwoChar = DEVANAGARI_ROMAJI_MAP[twoCharCandidate]
-                if (mappedTwoChar != null) {
-                    sb.append(mappedTwoChar)
-                    i += 2
-                    consumed = true
-                }
-            }
-
-            if (!consumed) {
-                val charStr = text[i].toString()
-                sb.append(DEVANAGARI_ROMAJI_MAP[charStr] ?: charStr)
-                i += 1
-            }
-        }
-        sb.toString()
+        romanizeBrahmic(text, DEVANAGARI_ROMAJI_MAP, DEVANAGARI)
     }
 
     fun isPunjabi(text: String): Boolean {
@@ -803,44 +782,80 @@ object LyricsUtils {
     }
 
     suspend fun romanizePunjabi(text: String): String = withContext(Dispatchers.Default) {
-        val sb = StringBuilder(text.length)
+        romanizeBrahmic(text, GURMUKHI_ROMAJI_MAP, GURMUKHI)
+    }
+
+    /** Where a script keeps its consonants, vowel signs and the marks that change them. */
+    private class BrahmicScript(
+        val consonants: List<CharRange>,
+        val vowelSigns: List<CharRange>,
+        val virama: Char,
+        /** Gurmukhi's addak: the consonant after it is doubled. */
+        val geminator: Char? = null,
+    ) {
+        fun isConsonant(c: Char) = consonants.any { c in it }
+        fun isVowelSign(c: Char) = vowelSigns.any { c in it }
+    }
+
+    private val DEVANAGARI = BrahmicScript(
+        consonants = listOf('\u0915'..'\u0939', '\u0958'..'\u095F'),
+        vowelSigns = listOf('\u093E'..'\u094C', '\u0955'..'\u0957', '\u0962'..'\u0963'),
+        virama = '\u094D',
+    )
+
+    private val GURMUKHI = BrahmicScript(
+        consonants = listOf('\u0A15'..'\u0A39', '\u0A59'..'\u0A5E'),
+        vowelSigns = listOf('\u0A3E'..'\u0A4C'),
+        virama = '\u0A4D',
+        geminator = '\u0A71',
+    )
+
+    /** Stands in for a consonant's own "a" until the word is done, so a final one can be dropped. */
+    private const val INHERENT = '\u0001'
+    private val BRAHMIC_WORD_REGEX = Regex("[\\p{L}\u0001]+")
+    private val BRAHMIC_SYLLABLE_REGEX = Regex("[aeiouAEIOU\u0001]+")
+
+    /**
+     * Every consonant carries an "a" of its own unless a vowel sign replaces it or a virama silences it:
+     * "न च" is "na cha", not "n ch". As Hindi and Punjabi are read, a word's last "a" goes unsaid once the
+     * word has more than one syllable ("राम" is "raam"), but a word of one syllable keeps it.
+     */
+    private fun romanizeBrahmic(text: String, map: Map<String, String>, script: BrahmicScript): String {
+        val out = StringBuilder(text.length * 2)
         var i = 0
         while (i < text.length) {
-            val char = text[i]
-            var consumed = false
-
-            // Check for Adhak (Gemination)
-            if (char == '\u0A71') {
-                 // Double next consonant if possible
-                 if (i + 1 < text.length) {
-                     val nextCharStr = text[i+1].toString()
-                     val nextMapped = GURMUKHI_ROMAJI_MAP[nextCharStr]
-                     if (nextMapped != null && nextMapped.isNotEmpty()) {
-                         sb.append(nextMapped[0])
-                     }
-                 }
-                 i++
-                 continue
-            }
-
-            // Check for 2-character sequences (e.g. char + nukta)
-            if (i + 1 < text.length) {
-                val twoCharCandidate = text.substring(i, i + 2)
-                val mappedTwoChar = GURMUKHI_ROMAJI_MAP[twoCharCandidate]
-                if (mappedTwoChar != null) {
-                    sb.append(mappedTwoChar)
-                    i += 2
-                    consumed = true
-                }
-            }
-
-            if (!consumed) {
-                val str = char.toString()
-                sb.append(GURMUKHI_ROMAJI_MAP[str] ?: str)
+            val c = text[i]
+            if (c == script.geminator) {
+                val next = text.getOrNull(i + 1)?.toString()?.let(map::get)
+                if (!next.isNullOrEmpty()) out.append(next[0])
                 i++
+                continue
+            }
+            if (!script.isConsonant(c)) {
+                out.append(map[c.toString()] ?: c)
+                i++
+                continue
+            }
+            // A cluster written as one sound (क्ष, ज्ञ), then a consonant with its nukta, then a lone consonant.
+            val length = listOf(3, 2, 1).first { n -> n == 1 || (i + n <= text.length && map.containsKey(text.substring(i, i + n))) }
+            out.append(map[text.substring(i, i + length)] ?: text.substring(i, i + length))
+            i += length
+            val next = text.getOrNull(i)
+            when {
+                next == script.virama -> i++
+                next != null && script.isVowelSign(next) -> {
+                    out.append(map[next.toString()] ?: "")
+                    i++
+                }
+                else -> out.append(INHERENT)
             }
         }
-        sb.toString()
+        return BRAHMIC_WORD_REGEX.replace(out) { word ->
+            val w = word.value
+            val syllables = BRAHMIC_SYLLABLE_REGEX.findAll(w).count()
+            val trimmed = if (syllables > 1 && w.endsWith(INHERENT)) w.dropLast(1) else w
+            trimmed.replace(INHERENT, 'a')
+        }
     }
 
     private fun isCyrillicVowel(char: Char): Boolean {

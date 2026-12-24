@@ -7,6 +7,7 @@ package com.ozyern.exhale.ui.player
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import com.ozyern.exhale.ui.component.glass.specularRim
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +66,8 @@ internal fun QueueTogglesPill(
             .height(41.dp)
             .clip(CircleShape)
             .background(tint.copy(alpha = if (lightInk) 0.14f else 0.10f))
+            // The same bevel light as the Best Part pill and the title discs: one material.
+            .specularRim(CircleShape, strength = 0.42f)
             .padding(horizontal = 3.dp),
     ) {
         QueueToggle(

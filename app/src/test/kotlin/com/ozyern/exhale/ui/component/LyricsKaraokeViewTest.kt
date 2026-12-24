@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * Guards the conversion from Exhale's own lyrics model into the karaoke renderer's.
- * Everything the Apple-style view can show that the plain styles cannot — duet sides,
+ * Everything the style view can show that the plain styles cannot — duet sides,
  * background vocals, per-syllable lighting — is decided here rather than in the library,
  * so this is where those decisions have to be pinned.
  */

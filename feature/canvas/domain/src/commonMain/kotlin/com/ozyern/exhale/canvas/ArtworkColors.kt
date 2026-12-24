@@ -10,9 +10,9 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * Apple Music artwork colour rules; colours are packed 0xRRGGBB ints. Apple's server-side
+ * Apple Music artwork colour rules; colours are packed 0xRRGGBB ints. The design system's server-side
  * `bgColor` fed through [pageBackground] is the 99% path; [estimateArtworkBackground] is
- * the fallback for non-Apple artwork.
+ * the fallback for non-artwork.
  */
 object ArtworkColors {
     const val WHITE = 0xFFFFFF
@@ -36,7 +36,7 @@ object ArtworkColors {
     /** WCAG relative luminance. */
     fun luminance(c: Int) = 0.2126 * linear(red(c)) + 0.7152 * linear(green(c)) + 0.0722 * linear(blue(c))
 
-    /** Flat page background below the hero: Apple's bgColor darkened by luminance. */
+    /** Flat page background below the hero: the design system's bgColor darkened by luminance. */
     fun pageBackground(artworkBg: Int): Int {
         val y = luminance(artworkBg)
         if (y <= DARKEN_THRESHOLD) return artworkBg and 0xFFFFFF
@@ -48,7 +48,7 @@ object ArtworkColors {
         )
     }
 
-    /** Linear blend; Apple's textColor3/4 = mix(bgColor, textColor1/2, 0.8). */
+    /** Linear blend; the design system's textColor3/4 = mix(bgColor, textColor1/2, 0.8). */
     fun mix(from: Int, to: Int, t: Double) = rgb(
         (red(from) + (red(to) - red(from)) * t).roundToInt(),
         (green(from) + (green(to) - green(from)) * t).roundToInt(),
@@ -90,8 +90,8 @@ object ArtworkColors {
     }
 
     /**
-     * On-device estimate of Apple's server-side bgColor: edge-weighted 32-level bucket
-     * vote over the top quarter, black bucket skipped. Only a fallback for non-Apple artwork.
+     * On-device estimate of the design system's server-side bgColor: edge-weighted 32-level bucket
+     * vote over the top quarter, black bucket skipped. Only a fallback for non-artwork.
      */
     fun estimateArtworkBackground(pixels: IntArray, width: Int, height: Int): Int {
         val levels = 32

@@ -27,7 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 
 /**
- * Text style used by Cupertino widgets. It resolves to the Cupertino or Material 3 local
+ * Text style used by the design system widgets. It resolves to the theme or Material 3 local
  * according to the active theme; provide a custom local with [LocalTextStyleProvider].
  */
 val LocalTextStyle: ProvidableCompositionLocal<TextStyle>

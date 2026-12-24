@@ -42,8 +42,8 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     private val highK = FloatArray(STAGES)
 
     fun setCutoffs(lowPassHz: Float, highPassHz: Float) {
-        targetLowPassHz = lowPassHz.coerceIn(MIN_HZ, OPEN_HZ)
-        targetHighPassHz = highPassHz.coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
+        targetLowPassHz = (if (lowPassHz.isFinite()) lowPassHz else OPEN_HZ).coerceIn(MIN_HZ, OPEN_HZ)
+        targetHighPassHz = (if (highPassHz.isFinite()) highPassHz else OFF_HZ).coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
     }
 
     fun open() = setCutoffs(OPEN_HZ, OFF_HZ)
@@ -59,18 +59,19 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             )
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        channelCount = inputAudioFormat.channelCount
-        sampleRate = inputAudioFormat.sampleRate
-        lowState = FloatArray(channelCount * STAGES * 2)
-        highState = FloatArray(channelCount * STAGES * 2)
-        currentLowPassHz = targetLowPassHz
-        currentHighPassHz = targetHighPassHz
-        appliedLowPassHz = Float.NaN
-        appliedHighPassHz = Float.NaN
         return inputAudioFormat
     }
 
     override fun onFlush() {
+        // Only once flushed: until then the old track is still playing out in the old format.
+        channelCount = inputAudioFormat.channelCount.coerceAtLeast(0)
+        sampleRate = inputAudioFormat.sampleRate.coerceAtLeast(0)
+        if (lowState.size != channelCount * STAGES * 2) {
+            lowState = FloatArray(channelCount * STAGES * 2)
+            highState = FloatArray(channelCount * STAGES * 2)
+        }
+        appliedLowPassHz = Float.NaN
+        appliedHighPassHz = Float.NaN
         lowState.fill(0f)
         highState.fill(0f)
         currentLowPassHz = targetLowPassHz

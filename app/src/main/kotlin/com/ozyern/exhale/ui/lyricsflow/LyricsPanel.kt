@@ -803,7 +803,7 @@ private const val SAME_CLOCK_NANOS = 250_000_000L
  * The clip is recomputed in the draw phase, so a frame costs one clip and one
  * redraw of already-measured text.
  *
- * [glowAlpha] adds Apple's bloom: a third copy, blurred, behind the other two
+ * [glowAlpha] adds the design system's bloom: a third copy, blurred, behind the other two
  * and clipped to the letters of whatever word is being held. Blurring *after*
  * the clip rather than before is what makes the halo bleed out past the letter
  * it belongs to, which is the part that reads as light coming off a carried
@@ -1231,7 +1231,7 @@ private fun ContentDrawScope.growEach(
  * finished: everything from that word to the end of the row is never drawn.
  *
  * Whole rows disappeared that way, and Japanese lines disappeared most, because
- * Apple's word spans there are whole phrases and reach a wrap on their own where
+ * the catalogue's word spans there are whole phrases and reach a wrap on their own where
  * an English word rarely does.
  */
 /**
@@ -2329,7 +2329,7 @@ internal fun LyricsPanel(
                         ),
                         label = "lyricScale",
                     )
-                    // Apple's bloom on the line being sung. Fades in and out with
+                    // The design system's bloom on the line being sung. Fades in and out with
                     // the line rather than switching, so a handover is one line's
                     // light going down as the next one's comes up.
                     val glow by animateFloatAsState(

@@ -104,7 +104,7 @@ fun ThemeScreen(
     )
     val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
     val (appTheme, onAppThemeChange) = rememberPreference(com.ozyern.exhale.constants.AppThemeKey, defaultValue = "")
-    val doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id && darkMode != DarkMode.OFF
+    val signature = com.ozyern.exhale.ui.theme.SignatureThemes.byId(appTheme)?.takeIf { darkMode != DarkMode.OFF }
     val (selectedFontValue) = rememberPreference(SelectedFontKey, defaultValue = AppFont.PLUS_JAKARTA_SANS.value)
     val fontLabel = when (AppFont.fromValue(selectedFontValue)) {
         AppFont.SYSTEM -> stringResource(R.string.font_system)
@@ -115,7 +115,7 @@ fun ThemeScreen(
     }
     val onFontClick: () -> Unit = { navController.navigate("settings/appearance/font") }
 
-    val selectedThemeColor = if (doomsday) com.ozyern.exhale.ui.theme.Doomsday.Emerald else Color(selectedThemeColorInt)
+    val selectedThemeColor = signature?.accent ?: Color(selectedThemeColorInt)
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -143,11 +143,11 @@ fun ThemeScreen(
         if (SabrinaLooks.any { appTextColorInt == it.settings.text.toArgb() }) onAppTextColorChange(0)
     }
 
-    val applyDoomsday: () -> Unit = {
+    val applySignature: (com.ozyern.exhale.ui.theme.SignatureTheme) -> Unit = { theme ->
         onAppBackgroundColorChange(0)
         onAppTextColorChange(0)
         onDarkModeChange(DarkMode.ON)
-        onAppThemeChange(com.ozyern.exhale.ui.theme.Doomsday.Id)
+        onAppThemeChange(theme.id)
     }
     val applyLook: (SabrinaLook) -> Unit = { look ->
         onAppThemeChange("")
@@ -161,10 +161,10 @@ fun ThemeScreen(
     }
     val presets: @Composable (Modifier) -> Unit = { presetsModifier ->
         ThemePresetsSection(
-            selectedLookId = appliedLook?.id?.takeIf { !doomsday },
+            selectedLookId = appliedLook?.id?.takeIf { signature == null },
             onApply = applyLook,
-            doomsday = doomsday,
-            onDoomsday = applyDoomsday,
+            signature = signature,
+            onSignature = applySignature,
             onDefault = { if (appliedLook != null) onReset() else onAppThemeChange("") },
             modifier = presetsModifier,
         )
@@ -647,7 +647,7 @@ fun ThemeMockup(
         darkTheme = useDark,
         pureBlack = pureBlack,
         themeColor = themeColor,
-        doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current,
+        signature = com.ozyern.exhale.ui.theme.LocalSignature.current,
     ) {
         Card(
             modifier = Modifier
@@ -756,7 +756,7 @@ fun ThemeMockupPortrait(
         darkTheme = useDark,
         pureBlack = pureBlack,
         themeColor = themeColor,
-        doomsday = com.ozyern.exhale.ui.theme.LocalDoomsday.current,
+        signature = com.ozyern.exhale.ui.theme.LocalSignature.current,
     ) {
         Card(
             modifier = Modifier

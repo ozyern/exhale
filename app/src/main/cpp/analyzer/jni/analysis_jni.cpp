@@ -42,14 +42,15 @@
 
 namespace {
 
-// The analyzer's strings are its own literals -- key names like "C# minor"
-// and candidate types like "main_drop" -- so they are known ASCII with
-// nothing to escape. Anything unexpected is dropped rather than emitted
-// unescaped.
+// The analyzer's strings are its own literals -- key names like "C♯ minor"
+// and candidate types like "main_drop" -- with nothing to escape. Anything
+// unexpected is dropped rather than emitted unescaped; the accidentals are
+// UTF-8 and must pass, or C sharp reaches the planner as C.
 void AppendString(std::string& out, const std::string& value) {
   out += '"';
   for (const char character : value) {
-    if (character >= 32 && character < 127 && character != '"' && character != '\\') {
+    const auto byte = static_cast<unsigned char>(character);
+    if (byte >= 32 && byte != 127 && character != '"' && character != '\\') {
       out += character;
     }
   }

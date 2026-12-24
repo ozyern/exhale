@@ -117,14 +117,14 @@ object ColorPickerConversions {
 }
 
 /**
- * The swatch grid iOS shows on its Colours tab: hue across, lightness down, with a
+ * The swatch grid the design system shows on its Colours tab: hue across, lightness down, with a
  * neutral row on top. Generated rather than written out — 72 hard-coded hex literals
  * would say nothing that these two loops do not.
  */
 private const val GridColumns = 12
 
 private val gridColors: List<Color> = buildList {
-    // iOS puts the neutrals first: white through black across the top row.
+    // The design system puts the neutrals first: white through black across the top row.
     repeat(GridColumns) { i ->
         val level = 1f - i / (GridColumns - 1f)
         add(Color(level, level, level))
@@ -145,7 +145,7 @@ private enum class PickerTab(val label: String) {
 }
 
 /**
- * iOS colour picker: segmented Grid/Spectrum/Sliders over a swatch grid, HSB area,
+ * The design system colour picker: segmented Grid/Spectrum/Sliders over a swatch grid, HSB area,
  * or RGB sliders, with the chosen colour and hex below. Signature is unchanged from
  * the Material version, so call sites are untouched.
  */
@@ -342,7 +342,7 @@ private fun ColorGrid(selectedColor: Color, onPick: (Color) -> Unit) {
                             .aspectRatio(1f)
                             .clip(CircleShape)
                             .background(swatch)
-                            // iOS rings the chosen swatch; it does not check it.
+                            // The design system rings the chosen swatch; it does not check it.
                             .then(
                                 if (isSelected) {
                                     Modifier.border(2.dp, IosTheme.colors.label, CircleShape)

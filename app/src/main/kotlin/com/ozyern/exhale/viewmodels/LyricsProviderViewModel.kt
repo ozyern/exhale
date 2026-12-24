@@ -1,5 +1,6 @@
 package com.ozyern.exhale.viewmodels
 
+import com.ozyern.exhale.lyrics.LyricsPicks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ozyern.exhale.db.MusicDatabase
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 class LyricsProviderViewModel(
     private val repository: LyricsProviderRepository,
     private val database: MusicDatabase,
+    private val picks: LyricsPicks,
 ) : ViewModel() {
     private var song: MediaMetadata? = null
     private var observation: Job? = null
@@ -63,6 +65,8 @@ class LyricsProviderViewModel(
                 if (song?.id != metadata.id || _requested.value != provider.id) return@launch
                 val lyrics = result.getOrNull()
                 if (lyrics != null) {
+                    // Pinned first: a lookup still running for this song must not write over the choice.
+                    picks.pin(metadata.id, provider.id)
                     database.withTransaction { upsert(LyricsEntity(metadata.id, lyrics, provider.id)) }
                     LyricsTranslationHelper.triggerClearTranslations()
                     kotlinx.coroutines.withContext(Dispatchers.Main) { onSelected() }

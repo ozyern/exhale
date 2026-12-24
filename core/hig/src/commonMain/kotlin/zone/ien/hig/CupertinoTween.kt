@@ -26,8 +26,8 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 
 /**
- * [tween] with Cupertino transition defaults. The default duration and easing match
- * common iOS view transitions, including navigation and alert animations.
+ * [tween] with the design system transition defaults. The default duration and easing match
+ * common view transitions, including navigation and alert animations.
  */
 fun <T> cupertinoTween(
     durationMillis: Int = CupertinoTransitionDuration,
@@ -40,6 +40,6 @@ fun <T> cupertinoTween(
         delayMillis = delayMillis,
     )
 
-/** Easing curve used by Cupertino transitions. */
+/** Easing curve used by the design system transitions. */
 val CupertinoEasing = CubicBezierEasing(0.2833f, 0.99f, 0.31833f, 0.99f)
 private val CupertinoTransitionDuration = 400

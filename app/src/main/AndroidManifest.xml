@@ -52,7 +52,7 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
-        <!-- ColorOS Live Lyrics Bridge, so whether it is installed can be checked. -->
+        <!-- Lock-screen lyrics bridge, so whether it is installed can be checked. -->
         <package android:name="io.github.andrealtb.lockscreenlyrics" />
     </queries>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -74,7 +74,7 @@
         android:theme="@style/Theme.Exhale"
         tools:targetApi="tiramisu">
 
-        <!-- ColorOS keeps a player's lock-screen card alive after its process stops only for
+        <!-- Some phones keep a player's lock-screen card alive after its process stops only for
              apps that ask; inert everywhere else. Lyrics travel as lyricInfo on the session. -->
         <meta-data
             android:name="io.github.andrealtb.lockscreenlyrics.OPLUS_MEDIA_HISTORY"
@@ -293,14 +293,29 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The Fruitcake icon, the holiday theme's. -->
+        <activity-alias
+            android:name=".LauncherFruitcake"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_fruitcake"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_fruitcake"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- The GTA VI celebration icon, the default before Doomsday. -->
         <activity-alias
             android:name=".LauncherGtavi"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/ic_launcher_gtavi"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_gtavi"
             android:targetActivity=".WelcomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

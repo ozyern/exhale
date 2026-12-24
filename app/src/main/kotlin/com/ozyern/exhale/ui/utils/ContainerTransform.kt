@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /*
- * Opening a tile, the way ColorOS opens a widget into its app: the tile becomes a card that grows
+ * Opening a tile the way a widget opens into its app: the tile becomes a card that grows
  * from where it sits to the whole screen. The page is laid out at its own full size the whole way
  * and only scaled to the card, top-aligned, so it reads as the tile turning into the page rather
  * than a page being drawn into a box; the tile's own picture fades out over it as it grows. Back,
@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 const val ContainerMillis = 300
 
 /**
- * The card's travel, as ColorOS moves a widget: about a third of a second each way, landing
+ * The card's travel: about a third of a second each way, landing
  * without overshoot. The softer spring before it took well over half a second to settle, and the
  * trip home read as the page drifting back.
  */
@@ -63,7 +63,7 @@ private val ContainerBounds = spring(
 /**
  * The card is solid the whole way. The page fills it as soon as it leaves the tile and keeps it
  * until the last stretch home, where it hands over to the tile's own picture just before landing,
- * as ColorOS hands a page back to its widget. Both used to fade together over the whole trip, so
+ * as a page is handed back to its widget. Both used to fade together over the whole trip, so
  * the shrinking card was see-through and the page under it showed through the page in it.
  */
 private val PageIn = fadeIn(tween(110))
@@ -120,7 +120,7 @@ object ContainerReturn {
 }
 
 /**
- * The page shrinking into its tile on the way back, as ColorOS returns a page to its widget.
+ * The page shrinking into its tile on the way back.
  *
  * Drawn by the page itself, in the shared-transition overlay. As an exit transition it ran, but
  * underneath the page coming back, which navigation draws on top, so it was never seen: the page
@@ -222,7 +222,7 @@ fun Modifier.sharedPageTarget(): Modifier {
 }
 
 /**
- * Blurs what is behind a moving card, as ColorOS blurs the home screen behind a widget opening.
+ * Blurs what is behind a moving card, as a home screen blurs behind a widget opening.
  * Put it on the content of the shared-transition layout: the card is drawn in that layout's
  * overlay, above this, so only the pages behind it blur. The blur needs Android 12; before that
  * the page only dims (see PageMotion).

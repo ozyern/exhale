@@ -133,15 +133,7 @@ fun LyricsMenu(
             initialTextFieldValue = TextFieldValue(lyricsProvider()?.lyrics.orEmpty()),
             singleLine = false,
             onDone = {
-                database.query {
-                    upsert(
-                        LyricsEntity(
-                            id = mediaMetadataProvider().id,
-                            lyrics = it,
-                            provider = lyricsProvider()?.provider ?: "Manual",
-                        ),
-                    )
-                }
+                viewModel.choose(mediaMetadataProvider().id, it, lyricsProvider()?.provider ?: "Manual")
             },
         )
     }
@@ -278,15 +270,7 @@ fun LyricsMenu(
                         .clickable {
                             onDismiss()
                             viewModel.cancelSearch()
-                            database.query {
-                                upsert(
-                                    LyricsEntity(
-                                        id = searchMediaMetadata.id,
-                                        lyrics = result.lyrics,
-                                        provider = result.providerId,
-                                    ),
-                                )
-                            }
+                            viewModel.choose(searchMediaMetadata.id, result.lyrics, result.providerId)
                         }
                         .padding(12.dp)
                         .animateContentSize(),
@@ -375,6 +359,7 @@ fun LyricsMenu(
         lyricsOffset = songProvider()?.lyricsOffset ?: 0
     }
 
+    val stage = com.ozyern.exhale.ui.lyricsflow.immersive.LocalImmersiveLyrics.current
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
@@ -457,6 +442,18 @@ fun LyricsMenu(
         item {
             IosMenuGroup(
                 items = buildList {
+                    if (stage != null && lyricsProvider()?.lyrics?.trimStart()?.startsWith("[") == true) {
+                        add(
+                            IosMenuItemData(
+                                title = { Text(stringResource(R.string.immersive_lyrics)) },
+                                icon = { SymbolIcon(symbol = sf("sparkles"), contentDescription = null) },
+                                onClick = {
+                                    onDismiss()
+                                    stage.show()
+                                },
+                            )
+                        )
+                    }
                     if (hasApiKey) {
                         add(
                             IosMenuItemData(

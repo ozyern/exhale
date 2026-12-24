@@ -1,0 +1,515 @@
+/*
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
+ */
+
+package com.ozyern.exhale.ui.player
+
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.ozyern.exhale.R
+import com.ozyern.exhale.constants.UnderArtGlow
+import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.Fruitcake
+import com.ozyern.exhale.ui.theme.LocalSignature
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.min
+
+/** The metal and trim a turntable wears. */
+@Immutable
+internal data class VinylFinish(val accent: Color, val light: Color, val metal: Color, val shade: Color)
+
+internal val SilverFinish = VinylFinish(Color(0xFFC9CED6), Color(0xFFF4F6F9), Color(0xFF9DA3AD), Color(0xFF3B3F47))
+internal val EspressoFinish = VinylFinish(Color(0xFFD2AA5E), Color(0xFFF7EBD3), Color(0xFFB08A4A), Color(0xFF3E2C18))
+internal val FruitcakeFinish = VinylFinish(Color(0xFFE0566B), Color(0xFFF8E6C8), Color(0xFFCDA978), Color(0xFF4A1620))
+internal val DoomsdayFinish = VinylFinish(Color(0xFF3FC28A), Color(0xFFEAD9A0), Color(0xFFB49A5A), Color(0xFF12382A))
+
+private val EspressoLookTint = Color(0xFF7A4B2A)
+
+/** The finish that goes with the theme being worn. */
+@Composable
+internal fun rememberVinylFinish(): VinylFinish = when (LocalSignature.current?.id) {
+    Fruitcake.Id -> FruitcakeFinish
+    Doomsday.Id -> DoomsdayFinish
+    else -> if (IosTheme.tint == EspressoLookTint) EspressoFinish else SilverFinish
+}
+
+/** How strongly a record lights the ground behind it. */
+internal fun vinylGlow(level: UnderArtGlow): Float = when (level) {
+    UnderArtGlow.OFF -> 0f
+    UnderArtGlow.SOFT -> 0.6f
+    UnderArtGlow.VIVID -> 1f
+}
+
+/** The label's share of the record. */
+internal const val VINYL_LABEL = 0.40f
+
+/** The stage's half width and height in record radii: room for the arm at rest and the shadow. */
+private const val STAGE_HALF_WIDTH = 1.24f
+private const val STAGE_HALF_HEIGHT = 1.14f
+
+/** The record sits this far left of centre, to balance the arm. */
+private const val RECORD_SHIFT = -0.09f
+
+/**
+ * A record on its turntable: the disc and its label turn, the light across it stands still, and the
+ * arm rides the groove as far as the song has got. It fits itself to the space it is given.
+ */
+@Composable
+internal fun VinylStage(
+    artwork: Any?,
+    trackKey: Any?,
+    /** 0..1 through the song; read while drawing. */
+    progress: () -> Float,
+    playing: Boolean,
+    visible: Boolean,
+    finish: VinylFinish,
+    modifier: Modifier = Modifier,
+    /** A photograph of the song's real record, where there is one. */
+    pressing: Int? = null,
+    /** The light behind the record; its alpha is its strength. */
+    glow: () -> Color = { finish.accent },
+    /** Its own motor, for a preview that must not turn the player's record. */
+    ownPlatter: Boolean = false,
+    onSwipe: ((forward: Boolean) -> Unit)? = null,
+) {
+    val angle = rememberPlatterAngle(playing, visible, ownPlatter)
+    // The arm lifts clear while one record leaves and the next lands.
+    var changing by remember { mutableStateOf(false) }
+    var landed by remember { mutableStateOf(trackKey) }
+    LaunchedEffect(trackKey) {
+        if (landed != trackKey) {
+            landed = trackKey
+            changing = true
+            delay(ARM_CHANGE_MS)
+        }
+        changing = false
+    }
+    val lowered = animateFloatAsState(
+        if (playing && !changing) 1f else 0f,
+        spring(dampingRatio = 0.68f, stiffness = 46f, visibilityThreshold = 0.0005f),
+        label = "tonearm",
+    )
+    val pull = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val swipe by rememberUpdatedState(onSwipe)
+    var forward by remember { mutableStateOf(true) }
+
+    BoxWithConstraints(modifier) {
+        val radius = min((maxWidth / 2).value / STAGE_HALF_WIDTH, (maxHeight / 2).value / STAGE_HALF_HEIGHT).coerceAtLeast(1f).dp
+        val shift = radius * RECORD_SHIFT
+        Spacer(
+            Modifier.fillMaxSize().drawWithCache {
+                val r = radius.toPx()
+                val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
+                // Read here, so the colour fading from one song to the next only redraws.
+                val light = glow()
+                val halo = Brush.radialGradient(
+                    0f to light.copy(alpha = 0.64f * light.alpha),
+                    0.62f to light.copy(alpha = 0.38f * light.alpha),
+                    1f to Color.Transparent,
+                    center = centre,
+                    radius = r * 1.34f,
+                )
+                fun shadow(reach: Float, strength: Float) = Brush.radialGradient(
+                    0f to Color.Black.copy(alpha = strength),
+                    1f / reach to Color.Black.copy(alpha = strength * 0.86f),
+                    1f to Color.Transparent,
+                    center = Offset(centre.x, centre.y + r * 0.05f),
+                    radius = r * reach,
+                )
+                val near = shadow(1.07f, 0.62f)
+                val far = shadow(1.22f, 0.40f)
+                onDrawBehind {
+                    drawCircle(halo, r * 1.34f, centre)
+                    drawCircle(far, r * 1.22f, Offset(centre.x, centre.y + r * 0.05f))
+                    drawCircle(near, r * 1.07f, Offset(centre.x, centre.y + r * 0.05f))
+                }
+            },
+        )
+        AnimatedContent(
+            targetState = Triple(trackKey, artwork, pressing),
+            contentKey = { it.first },
+            transitionSpec = {
+                val side = if (forward) 1 else -1
+                val glide = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.86f, stiffness = 210f)
+                (slideInHorizontally(glide) { it * side / 2 } + fadeIn(tween(280)) + scaleIn(tween(360), 0.9f)) togetherWith
+                    (slideOutHorizontally(glide) { -it * side / 2 } + fadeOut(tween(220)) + scaleOut(tween(300), 0.9f)) using
+                    androidx.compose.animation.SizeTransform(clip = false)
+            },
+            contentAlignment = Alignment.Center,
+            label = "record",
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(x = shift)
+                .size(radius * 2)
+                .graphicsLayer { translationX = pull.value }
+                .then(
+                    if (onSwipe == null) Modifier else Modifier.pointerInput(Unit) {
+                        val tracker = VelocityTracker()
+                        detectHorizontalDragGestures(
+                            onDragStart = { tracker.resetTracking() },
+                            onDragCancel = { scope.launch { pull.animateTo(0f, RecordHome) } },
+                            onDragEnd = {
+                                val speed = tracker.calculateVelocity().x
+                                val at = pull.value
+                                val thrown = abs(speed) > 520.dp.toPx() && speed * at > 0f
+                                if (abs(at) > size.width * 0.26f || thrown) {
+                                    forward = at < 0f
+                                    swipe?.invoke(at < 0f)
+                                }
+                                scope.launch { pull.animateTo(0f, RecordHome, speed) }
+                            },
+                        ) { change, amount ->
+                            tracker.addPointerInputChange(change)
+                            change.consume()
+                            scope.launch { pull.snapTo(pull.value + amount) }
+                        }
+                    },
+                ),
+        ) { (_, art, photo) ->
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = angle.value }) {
+                    // Drawn once into its own texture; a frame of spinning only turns the texture.
+                    Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                        if (photo != null) {
+                            Image(painterResource(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        } else {
+                            Spacer(Modifier.fillMaxSize().drawBehind { drawVinylDisc() })
+                            AsyncImage(
+                                model = art,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                placeholder = painterResource(R.drawable.exhale_logo),
+                                error = painterResource(R.drawable.exhale_logo),
+                                fallback = painterResource(R.drawable.exhale_logo),
+                                modifier = Modifier.align(Alignment.Center).fillMaxSize(VINYL_LABEL).clip(CircleShape),
+                            )
+                            Spacer(Modifier.fillMaxSize().drawBehind { drawVinylLabel(finish) })
+                        }
+                    }
+                }
+                VinylSheen(finish)
+            }
+        }
+        Spacer(
+            Modifier.fillMaxSize().drawWithCache {
+                val r = radius.toPx()
+                val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
+                val arm = Tonearm(r, finish)
+                val pivot = Offset(centre.x + ArmGeometry.PIVOT_X * r, centre.y + ArmGeometry.PIVOT_Y * r)
+                onDrawBehind {
+                    val down = lowered.value
+                    val at = ArmGeometry.playing(progress())
+                    with(arm) { draw(pivot, ArmGeometry.REST_DEGREES + (at - ArmGeometry.REST_DEGREES) * down, 1f - down) }
+                }
+            },
+        )
+    }
+}
+
+private const val ARM_CHANGE_MS = 460L
+private val RecordHome = spring<Float>(dampingRatio = 0.72f, stiffness = 320f, visibilityThreshold = 0.5f)
+
+/** The black wax: grooves, the gaps between songs, the glossy run-out and the bevelled rim. */
+internal fun DrawScope.drawVinylDisc(label: Float = VINYL_LABEL) {
+    val c = center
+    val r = size.minDimension / 2f
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color(0xFF0A0A0C),
+            label to Color(0xFF0C0C0F),
+            0.72f to Color(0xFF141418),
+            0.955f to Color(0xFF0F0F12),
+            0.965f to Color(0xFF1D1D22),
+            1f to Color(0xFF08080A),
+            center = c,
+            radius = r,
+        ),
+        r,
+        c,
+    )
+    val fine = Stroke(r * 0.0022f)
+    var at = label + 0.075f
+    var ring = 0
+    while (at < 0.95f) {
+        val gap = ring % 23 == 22
+        if (gap) {
+            drawCircle(Color.Black.copy(alpha = 0.62f), r * at, c, style = Stroke(r * 0.009f))
+            drawCircle(Color.White.copy(alpha = 0.055f), r * (at + 0.005f), c, style = fine)
+        } else {
+            drawCircle(Color.White.copy(alpha = if (ring % 3 == 0) 0.048f else 0.024f), r * at, c, style = fine)
+        }
+        at += if (gap) 0.014f else 0.0052f
+        ring++
+    }
+    // The run-out is smooth and polished, with one locked groove.
+    val wax = label + 0.036f
+    drawCircle(Color(0xFF17171C), r * wax, c, style = Stroke(r * 0.066f))
+    drawCircle(Color.White.copy(alpha = 0.10f), r * (label + 0.045f), c, style = fine)
+    val line = 1.dp.toPx()
+    drawCircle(
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)),
+            start = Offset(c.x - r, c.y - r),
+            end = Offset(c.x + r, c.y + r),
+        ),
+        r - line / 2f,
+        c,
+        style = Stroke(line),
+    )
+}
+
+/** The label's recessed edge, its matte ring and the hole through it. */
+internal fun DrawScope.drawVinylLabel(finish: VinylFinish, label: Float = VINYL_LABEL) {
+    val c = center
+    val r = size.minDimension / 2f
+    val edge = r * label
+    drawCircle(
+        Brush.radialGradient(0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f), center = c, radius = edge),
+        edge,
+        c,
+    )
+    drawCircle(finish.accent.copy(alpha = 0.85f), edge, c, style = Stroke(r * 0.010f))
+    drawCircle(Color.Black.copy(alpha = 0.5f), edge + r * 0.011f, c, style = Stroke(r * 0.012f))
+    drawCircle(finish.shade, r * 0.052f, c)
+    drawCircle(finish.metal.copy(alpha = 0.9f), r * 0.052f, c, style = Stroke(r * 0.007f))
+    drawCircle(Color.Black, r * 0.024f, c)
+}
+
+/** The light on the grooves: two opposing fans from a lamp that does not move with the record. */
+@Composable
+private fun VinylSheen(finish: VinylFinish) {
+    val lit = remember(finish) { lerp(Color.White, finish.light, 0.45f) }
+    val shader = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { GrooveLight() }.getOrNull() else null
+    }
+    Spacer(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val r = size.minDimension / 2f
+                val light = if (shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { shader.brush(c, r, lit) }.getOrNull()
+                } else null
+                if (light != null) {
+                    onDrawBehind { drawCircle(light, r, c) }
+                } else {
+                    val fans = Brush.sweepGradient(*FanStops.map { (at, a) -> at to lit.copy(alpha = a) }.toTypedArray(), center = c)
+                    val fall = Brush.radialGradient(
+                        VINYL_LABEL to Color.Transparent,
+                        VINYL_LABEL + 0.05f to Color.Black,
+                        0.92f to Color.Black,
+                        1f to Color.Transparent,
+                        center = c,
+                        radius = r,
+                    )
+                    onDrawBehind {
+                        drawCircle(fans, r, c)
+                        drawCircle(fall, r, c, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    }
+                }
+            },
+    )
+}
+
+/** Round the record from three o'clock: a bright fan at the top left and its opposite. */
+private val FanStops = listOf(
+    0f to 0f, 0.06f to 0f, 0.105f to 0.07f, 0.14f to 0.26f, 0.175f to 0.07f, 0.22f to 0f,
+    0.56f to 0f, 0.605f to 0.08f, 0.64f to 0.32f, 0.675f to 0.08f, 0.72f to 0f, 1f to 0f,
+)
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class GrooveLight {
+    private val shader = RuntimeShader(GROOVE_LIGHT)
+
+    fun brush(centre: Offset, radius: Float, tint: Color): Brush {
+        shader.setFloatUniform("centre", centre.x, centre.y)
+        shader.setFloatUniform("radius", radius)
+        shader.setFloatUniform("label", VINYL_LABEL)
+        shader.setFloatUniform("tint", tint.red, tint.green, tint.blue)
+        return ShaderBrush(shader)
+    }
+}
+
+private const val GROOVE_LIGHT = """
+uniform float2 centre;
+uniform float radius;
+uniform float label;
+uniform float3 tint;
+
+half4 main(float2 p) {
+    float2 d = (p - centre) / radius;
+    float r = length(d);
+    if (r <= label || r >= 1.0) return half4(0.0);
+    float a = atan(d.y, d.x) + 2.25;
+    float wide = pow(abs(cos(a)), 22.0);
+    float side = 0.34 * pow(abs(cos(a - 0.5)), 46.0);
+    float groove = 0.84 + 0.16 * sin(r * 380.0);
+    float fall = smoothstep(label, label + 0.06, r) * (1.0 - smoothstep(0.93, 1.0, r));
+    float light = clamp((wide + side) * groove * fall * 0.36, 0.0, 1.0);
+    return half4(half3(tint * light), half(light));
+}
+"""
+
+/** The arm, built once for a record's size and turned about its pivot. */
+private class Tonearm(private val r: Float, private val finish: VinylFinish) {
+    private val length = ArmGeometry.LENGTH * r
+    private val tube = Path().apply {
+        val wide = r * 0.026f
+        val slim = r * 0.015f
+        moveTo(-wide, 0f)
+        lineTo(wide, 0f)
+        lineTo(slim, length * 0.88f)
+        lineTo(-slim, length * 0.88f)
+        close()
+    }
+    private val brushed = Brush.horizontalGradient(
+        0f to finish.shade,
+        0.3f to finish.metal,
+        0.5f to finish.light,
+        0.72f to finish.metal,
+        1f to finish.shade,
+        startX = -r * 0.03f,
+        endX = r * 0.03f,
+    )
+    private val weight = Brush.horizontalGradient(
+        0f to finish.shade,
+        0.35f to finish.metal,
+        0.5f to finish.light,
+        1f to finish.shade,
+        startX = -r * 0.07f,
+        endX = r * 0.07f,
+    )
+
+    /** [lift] 0 with the stylus down, 1 raised: the shadow falls further from a raised arm. */
+    fun DrawScope.draw(pivot: Offset, degrees: Float, lift: Float) {
+        val fall = r * (0.018f + 0.05f * lift.coerceIn(0f, 1.2f))
+        translate(pivot.x + fall * 0.5f, pivot.y + fall) {
+            rotate(degrees - 90f, Offset.Zero) {
+                for (layer in 1..3) {
+                    drawLine(
+                        Color.Black.copy(alpha = 0.13f),
+                        Offset(0f, -r * 0.12f),
+                        Offset(0f, length),
+                        r * (0.03f + 0.022f * layer),
+                        StrokeCap.Round,
+                    )
+                }
+            }
+        }
+        // The base stays put; the arm turns on it.
+        drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.145f, pivot + Offset(0f, r * 0.02f))
+        drawCircle(
+            Brush.linearGradient(
+                listOf(finish.metal, finish.shade),
+                start = pivot - Offset(r * 0.13f, r * 0.13f),
+                end = pivot + Offset(r * 0.13f, r * 0.13f),
+            ),
+            r * 0.13f,
+            pivot,
+        )
+        drawCircle(finish.light.copy(alpha = 0.55f), r * 0.13f, pivot, style = Stroke(r * 0.006f))
+        translate(pivot.x, pivot.y) {
+            rotate(degrees - 90f, Offset.Zero) {
+                drawRoundRect(
+                    weight,
+                    Offset(-r * 0.06f, -r * 0.13f),
+                    Size(r * 0.12f, r * 0.10f),
+                    androidx.compose.ui.geometry.CornerRadius(r * 0.02f),
+                )
+                drawPath(tube, brushed)
+                rotate(9f, Offset(0f, length * 0.88f)) {
+                    drawRoundRect(
+                        finish.shade,
+                        Offset(-r * 0.034f, length * 0.855f),
+                        Size(r * 0.068f, length * 0.145f),
+                        androidx.compose.ui.geometry.CornerRadius(r * 0.014f),
+                    )
+                    drawRoundRect(
+                        finish.accent,
+                        Offset(-r * 0.034f, length * 0.965f),
+                        Size(r * 0.068f, length * 0.035f),
+                        androidx.compose.ui.geometry.CornerRadius(r * 0.012f),
+                    )
+                    drawLine(
+                        finish.light.copy(alpha = 0.6f),
+                        Offset(-r * 0.022f, length * 0.87f),
+                        Offset(-r * 0.022f, length * 0.95f),
+                        r * 0.006f,
+                        StrokeCap.Round,
+                    )
+                }
+            }
+        }
+        drawCircle(finish.light, r * 0.045f, pivot)
+        drawCircle(finish.shade, r * 0.045f, pivot, style = Stroke(r * 0.008f))
+    }
+
+    private inline fun DrawScope.translate(x: Float, y: Float, block: DrawScope.() -> Unit) {
+        drawContext.transform.translate(x, y)
+        block()
+        drawContext.transform.translate(-x, -y)
+    }
+}

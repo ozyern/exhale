@@ -2,8 +2,8 @@
  * Convx Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * The iOS volume control: a capsule track that fills, with the speaker glyph riding
- * inside it. No thumb, no stop indicator, no wavy active track — iOS has none of them;
+ * The volume control: a capsule track that fills, with the speaker glyph riding
+ * inside it. No thumb, no stop indicator, no wavy active track — the design system has none of them;
  * the bar simply grows taller while it is being dragged.
  */
 

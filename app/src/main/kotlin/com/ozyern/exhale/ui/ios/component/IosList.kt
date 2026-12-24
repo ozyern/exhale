@@ -47,13 +47,13 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 import com.ozyern.exhale.ui.ios.foundation.TopRoundedShape
 
-/** SwiftUI's ListStyle. */
+/** The design system's ListStyle. */
 enum class IosListStyle { Plain, Inset, Grouped, InsetGrouped, Sidebar }
 
-/** SwiftUI's listRowSeparator(_:) / listSectionSeparator(_:). */
+/** The design system's listRowSeparator(_:) / listSectionSeparator(_:). */
 enum class IosSeparatorVisibility { Automatic, Visible, Hidden }
 
-/** How one row is configured — the SwiftUI listRow* modifiers, gathered up. */
+/** How one row is configured — the listRow* modifiers, gathered up. */
 @Immutable
 data class IosRowStyle(
     /** listRowBackground(_:) — Unspecified keeps the style's own row colour. */
@@ -84,7 +84,7 @@ class IosListScope internal constructor(
         content: @Composable RowScope.() -> Unit,
     ) = section(key = key) { row(rowStyle = rowStyle, content = content) }
 
-    /** SwiftUI's Section, with the optional header and footer. */
+    /** The design system's Section, with the optional header and footer. */
     fun section(
         key: Any? = null,
         header: (@Composable () -> Unit)? = null,
@@ -154,7 +154,7 @@ internal data class SectionRow(
 )
 
 /**
- * SwiftUI's List.
+ * The design system's List.
  *
  * [IosListStyle.InsetGrouped] is the settings look: a grouped background with each
  * section on its own rounded card.
@@ -196,7 +196,7 @@ private fun IosSectionHeader(header: @Composable () -> Unit, inset: Dp, grouped:
         )
     ) {
         CompositionLocalProvider(
-            // iOS 26 dropped the all-caps grouped header: it is sentence case now.
+            // The design system dropped the all-caps grouped header: it is sentence case now.
             LocalIosTextStyle provides IosTheme.typography.subheadline,
             LocalIosContentColor provides colors.secondaryLabel,
         ) { header() }
@@ -285,7 +285,7 @@ private fun IosListRowContainer(
             Box(
                 Modifier
                     // The separator starts at the text, not the card edge — the inset
-                    // that makes an iOS list read as a list.
+                    // that makes a list read as a list.
                     .padding(start = IosMetrics.ListRowInset)
                     .fillMaxWidth()
                     .height(IosMetrics.SeparatorThickness)

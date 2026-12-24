@@ -100,8 +100,8 @@ internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
         // Word timings may run a little past the next line's start: that still joins, from where
         // the previous take ended, so nothing is heard twice.
         val joins = gap != null && gap in -MAX_JOIN_GAP_MS..MAX_JOIN_GAP_MS
-        val start = if (joins && gap!! < 0) last!!.second else sungFrom
-        val lead = if (joins) maxOf(gap!!, 0L) else 0L
+        val start = if (joins && gap < 0) last!!.second else sungFrom
+        val lead = if (joins) maxOf(gap, 0L) else 0L
         val room = MAX_SHARE_MS - cursor - lead
         if (room <= MIN_LINE_MS) return@forEachIndexed
         val end = minOf(line.endMs ?: run { joinable = false; return@forEachIndexed }, start + room)

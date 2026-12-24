@@ -85,7 +85,7 @@ object SettingsHubs {
                 "Player",
                 listOf(
                     SettingsLink("Player design", R.drawable.glyph_tap, { systemPink }, SettingsAction.PlayerDesign,
-                        "Card, Vinyl, Clover, Studio — live previews", "theme layout background seek bar slider up next shadow volume bar"),
+                        "Classic, Vinyl, Clover, Studio, Immersive", "theme layout background seek bar slider up next shadow volume bar"),
                     SettingsLink("Controls & layout", R.drawable.glyph_controls, { systemIndigo }, route("settings/appearance/advanced"),
                         "Thumbnail, mini player, buttons and badges", "mini player comment button audio quality badge thumbnail"),
                     SettingsLink("Player icons", R.drawable.glyph_buttons, { systemOrange }, route("settings/appearance/playericons"),
@@ -223,7 +223,7 @@ object SettingsHubs {
                     SettingsLink("Spotify", R.drawable.glyph_spotify, { systemGreen }, route("settings/spotify"), "Connect and import playlists", "import"),
                     SettingsLink("Apple Music import", R.drawable.glyph_notes_import, { systemRed }, SettingsAction.AppleMusicImport, "Import playlists from a link or export", "apple music playlist import export"),
                     SettingsLink("Connected devices", R.drawable.glyph_devices, { systemBlue }, route("settings/connected_devices"), "Exhale for Windows on your Wi-Fi", "pc windows desktop computer connect pair remote handoff continue"),
-                    SettingsLink("Exhale for Wear OS", R.drawable.glyph_watch, { systemIndigo }, route("settings/wear"), "Now playing and lyrics on your watch", "watch wear os smartwatch wrist install oneplus galaxy pixel"),
+                    SettingsLink("Exhale for Wear OS", R.drawable.glyph_watch, { systemIndigo }, route("settings/wear"), "Now playing and lyrics on your watch", "watch wear os smartwatch wrist install"),
                     SettingsLink("Discord", R.drawable.glyph_discord, { systemIndigo }, route("settings/integrations/discord"), "Listening status", "rich presence"),
                     SettingsLink("Last.fm", R.drawable.glyph_lastfm, { systemRed }, route("settings/integrations/lastfm"), "Scrobbling", "scrobble"),
                 ),
@@ -289,13 +289,15 @@ fun rememberSettingsActionHandler(navController: NavController): (SettingsAction
 @Composable
 fun SettingsSheetHost(navController: NavController) {
     val close = { SettingsSheets.open = null }
+    PlayerDesignHost(
+        open = SettingsSheets.open == SettingsAction.PlayerDesign,
+        onClose = close,
+        onMoreOptions = {
+            close()
+            navController.navigate("settings/appearance/playertheme") { launchSingleTop = true }
+        },
+    )
     when (SettingsSheets.open) {
-        SettingsAction.PlayerDesign -> IosPageSheet("Player design", close) {
-            PlayerDesignSheetContent(onMoreOptions = {
-                close()
-                navController.navigate("settings/appearance/playertheme")
-            })
-        }
         SettingsAction.LyricsStyle -> IosPageSheet("Lyrics style", close) { LyricsAnimationSheetContent() }
         SettingsAction.AppleMusicImport -> AppleMusicImportDialogHost(
             navController = navController,
@@ -305,7 +307,7 @@ fun SettingsSheetHost(navController: NavController) {
     }
 }
 
-/** A category's page: its groups of rows, iOS inset-grouped. */
+/** A category's page: its groups of rows, the design system inset-grouped. */
 @Composable
 fun SettingsHubScreen(navController: NavController, hub: SettingsHub) {
     val onAction = rememberSettingsActionHandler(navController)

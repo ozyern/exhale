@@ -24,11 +24,11 @@ object GlassTintTokens {
     val TintNeutralLight = Color(0xFF3C3C43).copy(alpha = 0.05f)  // rgba(60, 60, 67, 0.05)
 
     // §3.2. Hero Tint Opacity (+10 percentage points over baseline)
-    // iOS 26/27 glass is not tinted by the page it floats over (dark): measured 0 on artist pages.
+    // the design system glass is not tinted by the page it floats over (dark): measured 0 on artist pages.
     const val HeroTintOpacityDark = 0f
     const val HeroTintOpacityLight = 0.25f // was 0.15, +10% -> 0.25
 
-    // §4.4. Accent Selected Red Tokens (iOS systemRed)
+    // §4.4. Accent Selected Red Tokens (the systemRed)
     val AccentSelectedRedDark = Color(0xFFFF453A)  // #FF453A, dark mode
     val AccentSelectedRedLight = Color(0xFFFF3B30) // #FF3B30, light mode
 
@@ -81,7 +81,7 @@ object GlassTintTokens {
 
     // §2 & §5B. Base Surface Opacities
     /**
-     * Dark glass is a white lift, not a dark smoke: on the iOS 27 reference screenshots the
+     * Dark glass is a white lift, not a dark smoke: on the reference screenshots the
      * tab bar capsule over a luminance-104 list reads 124 = +13% white, the same value the
      * common CSS recreation lands on (rgba(255,255,255,.13) + blur 12px + saturate 170%).
      */

@@ -35,7 +35,7 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.utils.backToMain
 
 /**
- * The settings dialect of [ScreenPage] and friends: iOS grouped background, iOS
+ * The settings dialect of [ScreenPage] and friends: the design system grouped background, the design system
  * large-title type, and the back button wired to the nav stack (long-press jumps
  * straight to the root, which is how these pages have always behaved).
  *
@@ -93,7 +93,7 @@ fun SettingsPage(
         modifier = modifier,
         onBack = onBack ?: { navController.navigateUp(); Unit },
         onBackLongClick = navController::backToMain,
-        // Cards are painted on the iOS grouped fill, so the page behind them must be too.
+        // Cards are painted on the grouped fill, so the page behind them must be too.
         pageColor = IosTheme.colors.systemGroupedBackground,
         horizontalPadding = settingsGutter(horizontalPadding, maxContentWidth),
         actions = actions,

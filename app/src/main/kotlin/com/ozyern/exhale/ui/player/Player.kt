@@ -5,6 +5,13 @@
 
 package com.ozyern.exhale.ui.player
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.VisibilityThreshold
+import com.ozyern.exhale.ui.player.controls.MorphSpring
+import com.ozyern.exhale.ui.player.controls.tactileClick
+import com.ozyern.exhale.ui.player.controls.tactileScale
+import com.ozyern.exhale.ui.player.controls.rememberPressMotion
 import com.ozyern.exhale.ui.player.controls.PlayerIcons
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
@@ -136,13 +143,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -495,7 +498,9 @@ fun BottomSheetPlayer(
     val systemVolumeHolder = rememberSystemVolume()
     val audioManager = systemVolumeHolder.audioManager
     val maxSystemVolume = systemVolumeHolder.max
-    val systemVolume by systemVolumeHolder.volume
+    val phoneVolume by systemVolumeHolder.volume
+    val outputLevel by com.ozyern.exhale.phoneconnect.OutputVolume.level.collectAsStateWithLifecycle()
+    val systemVolume = outputLevel ?: phoneVolume
 
     val defaultGradientColors = listOf(AppTheme.colorScheme.surface, AppTheme.colorScheme.surfaceVariant)
     val fallbackColor = AppTheme.colorScheme.surface.toArgb()
@@ -859,7 +864,7 @@ fun BottomSheetPlayer(
     BottomSheet(
         state = state,
         modifier = modifier,
-        // iOS 27 container morph: the player grows out of the mini player as one card.
+        // The design system container morph: the player grows out of the mini player as one card.
         morphEnabled = PlayerMorph.enabled,
         // Keep content composed while collapsed so it is ready when the opening morph starts.
         keepContentComposed = true,
@@ -956,6 +961,7 @@ fun BottomSheetPlayer(
                         // swipe can leave resting a hair short of 1, and the bleed then never came
                         // back after the player was closed once. Expanded means the morph is over.
                         bleedVisible = { PlayerMorph.rise || state.isExpanded },
+                        pureBlack = useBlackBackground,
                         // Lyrics and the queue keep this ground; PlayerV2 darkens it with its own scrim as they open.
                         modifier = Modifier
                             .fillMaxSize()
@@ -1234,6 +1240,7 @@ fun BottomSheetPlayer(
                                         videoLook = videoLook,
                                         transitionMillis = maxOf(bgFadeMs, 800),
                                         bleedVisible = { PlayerMorph.rise || (state.isExpanded && !PlayerMorph.active) },
+                                        pureBlack = useBlackBackground,
                                         modifier = Modifier.fillMaxSize(),
                                     )
 
@@ -1678,7 +1685,6 @@ fun BottomSheetPlayer(
                                         mediaMetadata?.id?.let { id ->
                                             bottomSheetPageState.showFloating { ShowMediaInfo(id) }
                                         }
-                                        Unit
                                     }
                                     if (useNewPlayerDesign) {
                                         PlayerMenu(
@@ -1919,17 +1925,7 @@ fun BottomSheetPlayer(
                         if (mediaMetadata.explicit) MIcon.Explicit()
 
                         if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
-                            val annotatedString = buildAnnotatedString {
-                                mediaMetadata.artists.forEachIndexed { index, artist ->
-                                    val tag = "artist_${artist.id.orEmpty()}"
-                                    pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
-                                    withStyle(SpanStyle(color = TextBackgroundColor, fontSize = 16.sp)) {
-                                        append(artist.name)
-                                    }
-                                    pop()
-                                    if (index != mediaMetadata.artists.lastIndex) append(", ")
-                                }
-                            }
+                            val artistLine = mediaMetadata.artists.joinToString { it.name }
 
                             Box(
                                 modifier = Modifier
@@ -1940,52 +1936,23 @@ fun BottomSheetPlayer(
                                     .flamingoChrome(additiveChrome)
                                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                             ) {
-                                var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-                                var clickOffset by remember { mutableStateOf<Offset?>(null) }
+                                val openArtist = rememberArtistOpener(navController, state::collapseSoft)
                                 Text(
-                                    text = annotatedString,
-                                    style = AppTheme.typography.titleMedium.copy(color = TextBackgroundColor),
+                                    text = artistLine,
+                                    style = AppTheme.typography.titleMedium.copy(color = TextBackgroundColor, fontSize = 16.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    onTextLayout = { layoutResult = it },
                                     modifier = Modifier
-                                        .pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    val event = awaitPointerEvent()
-                                                    val tapPosition = event.changes.firstOrNull()?.position
-                                                    if (tapPosition != null) {
-                                                        clickOffset = tapPosition
-                                                    }
-                                                }
-                                            }
-                                        }
                                         .combinedClickable(
                                             enabled = true,
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() },
-                                            onClick = {
-                                                val tapPosition = clickOffset
-                                                val layout = layoutResult
-                                                if (tapPosition != null && layout != null) {
-                                                    val offset = layout.getOffsetForPosition(tapPosition)
-                                                    annotatedString
-                                                        .getStringAnnotations(offset, offset)
-                                                        .firstOrNull()
-                                                        ?.let { ann ->
-                                                            val artistId = ann.item
-                                                            if (artistId.isNotBlank()) {
-                                                                navController.navigate("artist/$artistId") { launchSingleTop = true }
-                                                                state.collapseSoft()
-                                                            }
-                                                        }
-                                                }
-                                            },
+                                            onClick = { openArtist(mediaMetadata.artists) },
                                             onLongClick = {
                                                 val clip =
                                                     ClipData.newPlainText(
                                                         context.getString(R.string.copied_artist),
-                                                        annotatedString
+                                                        artistLine
                                                     )
                                                 clipboardManager.setPrimaryClip(clip)
                                                 Toast
@@ -2372,13 +2339,10 @@ fun BottomSheetPlayer(
                     val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
                     val isTrackActive = (isTrackDragged || isTrackPressed) && !useNewPlayerDesign
 
-                    val trackHeight by animateDpAsState(
-                        targetValue = if (isTrackActive) 16.dp else 10.dp,
-                        animationSpec = spring(
-                            dampingRatio = 0.8f,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "trackHeight"
+                    val thickness = animateDpAsState(
+                        targetValue = if (isTrackActive) 9.dp else 4.dp,
+                        animationSpec = MorphSpringDp,
+                        label = "seekThickness"
                     )
 
                     Slider(
@@ -2423,7 +2387,7 @@ fun BottomSheetPlayer(
                         track = { sliderState ->
                             PlayerSliderTrack(
                                 sliderState = sliderState,
-                                trackHeight = trackHeight,
+                                thickness = { thickness.value },
                                 colors = PlayerSliderColors.getSliderColors(
                                     activeColor = if (useNewPlayerDesign) seekBarActiveColor else seekBarActiveColor.copy(alpha = 0.7f),
                             // A hairline, not a grey rail: it only reads this faint because
@@ -2490,6 +2454,7 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(4.dp))
 
+            val scrubGrip = animateFloatAsState(if (sliderPosition != null) 1f else 0f, MorphSpring, label = "scrubTime")
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -2502,165 +2467,55 @@ fun BottomSheetPlayer(
             ) {
                 Text(
                     text = makeTimeString(sliderPosition ?: effectivePosition),
-                    style = AppTheme.typography.labelMedium,
+                    modifier = Modifier.graphicsLayer {
+                        val grown = 1f + 0.1f * scrubGrip.value
+                        scaleX = grown
+                        scaleY = grown
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+                    style = AppTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = TextBackgroundColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                if (showAudioQualityBadge || sleepTimerEnabled) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(TextBackgroundColor.copy(alpha = 0.08f))
-                            .border(
-                                width = 0.5.dp,
-                                color = TextBackgroundColor.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(4.dp)
+                AnimatedContent(
+                    targetState = sleepTimerEnabled,
+                    transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+                    contentAlignment = Alignment.Center,
+                    label = "QualityTimerSwitcher",
+                ) { timerActive ->
+                    if (timerActive) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .tactileClick(0.94f, TextBackgroundColor) { showSleepTimerDialog = true }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            SymbolIcon(symbol = sf("timer"), contentDescription = null, size = 12.dp, tint = TextBackgroundColor.copy(alpha = 0.8f))
+                            Text(
+                                text = makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0)),
+                                style = AppTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                color = TextBackgroundColor.copy(alpha = 0.8f),
+                                maxLines = 1,
                             )
-                            .clickable {
-                                if (sleepTimerEnabled) {
-                                    showSleepTimerDialog = true
-                                } else {
-                                    mediaMetadata.id.let {
-                                        bottomSheetPageState.showFloating {
-                                            ShowMediaInfo(it)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = sleepTimerEnabled,
-                            transitionSpec = {
-                                fadeIn(animationSpec = tween(300)) togetherWith
-                                        fadeOut(animationSpec = tween(300))
-                            },
-                            label = "QualityTimerSwitcher"
-                        ) { isTimerActive ->
-                            if (isTimerActive) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    SymbolIcon(symbol = sf("timer"), contentDescription = null, size = 12.dp, tint = TextBackgroundColor.copy(alpha = 0.8f))
-                                    Text(
-                                        text = makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0)),
-                                        style = AppTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.5.sp
-                                        ),
-                                        color = TextBackgroundColor.copy(alpha = 0.8f),
-                                        maxLines = 1,
-                                    )
-                                }
-                            } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    // An infiniteRepeatable never finishes, so this decorative
-                                    // sweep kept awaiting a frame for as long as the player was
-                                    // on screen — the whole app redrew every vsync, paused
-                                    // included. Spin it only while something is actually playing.
-                                    val animatedRotation = if (isPlaying && !state.isCollapsed && !backgroundMotionReduced) {
-                                        val infiniteTransition =
-                                            rememberInfiniteTransition(label = "QualityIconTransition")
-                                        infiniteTransition.animateFloat(
-                                            initialValue = 0f,
-                                            targetValue = 360f,
-                                            animationSpec = infiniteRepeatable(
-                                                animation = tween(2000, easing = LinearEasing),
-                                                repeatMode = RepeatMode.Restart
-                                            ),
-                                            label = "QualityIconRotation"
-                                        )
-                                    } else {
-                                        remember { mutableFloatStateOf(0f) }
-                                    }
-
-                                    val iconBrush = Brush.sweepGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            TextBackgroundColor.copy(alpha = 1.0f),
-                                            Color.Transparent
-                                        )
-                                    )
-
-                                    Icon(
-                                        painter = painterResource(R.drawable.stream_old_player),
-                                        contentDescription = null,
-                                        tint = Color.Unspecified,
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .graphicsLayer(alpha = 0.99f)
-                                            .drawWithCache {
-                                                onDrawWithContent {
-                                                    drawContent()
-                                                    rotate(animatedRotation.value) {
-                                                        drawRect(iconBrush, blendMode = BlendMode.SrcIn)
-                                                    }
-                                                }
-                                            }
-                                    )
-                                    Text(
-                                        text = run {
-                                            val format = playerFormat ?: currentFormat?.let {
-                                                // Fallback to DB info if live format not yet available
-                                                androidx.media3.common.Format.Builder()
-                                                    .setSampleMimeType(it.mimeType)
-                                                    .setCodecs(it.codecs)
-                                                    .setAverageBitrate(it.bitrate)
-                                                    .setSampleRate(it.sampleRate ?: 0)
-                                                    .build()
-                                            }
-                                            
-                                            val codecLabel = format?.let { f ->
-                                                val mime = f.sampleMimeType?.lowercase() ?: ""
-                                                val codecs = f.codecs?.lowercase() ?: ""
-                                                when {
-                                                    mime.contains("flac") || codecs.contains("flac") -> "FLAC"
-                                                    mime.contains("opus") || codecs.contains("opus") -> "OPUS"
-                                                    mime.contains("mp4a") || mime.contains("aac") || codecs.contains("mp4a") || codecs.contains("aac") -> "AAC"
-                                                    mime.contains("mp3") || mime.contains("mpeg") || codecs.contains("mp3") || codecs.contains("mpeg") -> "MP3"
-                                                    mime.contains("vorbis") || codecs.contains("vorbis") -> "OGG"
-                                                    mime.contains("webm") || codecs.contains("webm") -> "WEBM"
-                                                    else -> null
-                                                }
-                                            }
-                                            
-                                            val bitrate = format?.bitrate?.takeIf { it > 0 } ?: format?.averageBitrate?.takeIf { it > 0 }
-                                            val bitrateLabel = bitrate?.let { "${it / 1000}kbps" }
-                                            
-                                            val sampleRate = format?.sampleRate?.takeIf { it > 0 }
-                                            val sampleRateLabel = sampleRate?.let { "${it / 1000}.${(it % 1000) / 100}kHz" }
-
-                                            buildString {
-                                                append(codecLabel ?: if (isLosslessStream) "LOSSLESS" else "AUTO")
-                                                if (bitrateLabel != null) append(" • $bitrateLabel")
-                                                if (sampleRateLabel != null) append(" • $sampleRateLabel")
-                                            }
-                                        },
-                                        style = AppTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.0.sp
-                                        ),
-                                        color = TextBackgroundColor.copy(alpha = 0.8f),
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
                         }
+                    } else {
+                        AudioQualityBadge(
+                            playerConnection = playerConnection,
+                            tint = TextBackgroundColor,
+                            onOpenQualitySettings = {
+                                state.collapseSoft()
+                                navController.navigate("settings/player")
+                            },
+                        )
                     }
                 }
 
                 Text(
                     text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
-                    style = AppTheme.typography.labelMedium,
+                    style = AppTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = TextBackgroundColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2720,36 +2575,9 @@ fun BottomSheetPlayer(
                             val nextInteractionSource = remember { MutableInteractionSource() }
                             val playPauseInteractionSource = remember { MutableInteractionSource() }
 
-                            val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
-                            val isBackPressed by backInteractionSource.collectIsPressedAsState()
-                            val isNextPressed by nextInteractionSource.collectIsPressedAsState()
-
-                            val playPauseWeight by animateFloatAsState(
-                                targetValue = if (isPlayPausePressed) 1.9f else if (isBackPressed || isNextPressed) 1.1f else 1.3f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.6f,
-                                    stiffness = 500f
-                                ),
-                                label = "playPauseWeight"
-                            )
-
-                            val backButtonWeight by animateFloatAsState(
-                                targetValue = if (isBackPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.6f,
-                                    stiffness = 500f
-                                ),
-                                label = "backButtonWeight"
-                            )
-
-                            val nextButtonWeight by animateFloatAsState(
-                                targetValue = if (isNextPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.6f,
-                                    stiffness = 500f
-                                ),
-                                label = "nextButtonWeight"
-                            )
+                            val playPausePress = rememberPressMotion(playPauseInteractionSource)
+                            val backPress = rememberPressMotion(backInteractionSource)
+                            val nextPress = rememberPressMotion(nextInteractionSource)
 
                             FilledIconButton(
                                 onClick = playerConnection::seekToPrevious,
@@ -2762,7 +2590,8 @@ fun BottomSheetPlayer(
                                 ),
                                 modifier = Modifier
                                     .height(68.dp)
-                                    .weight(backButtonWeight)
+                                    .weight(0.45f)
+                                    .tactileScale(backPress, 0.88f)
                                     .widthIn(min = 44.dp)
                                     .flamingoChrome(additiveChrome)
                                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
@@ -2804,7 +2633,8 @@ fun BottomSheetPlayer(
                                 ),
                                 modifier = Modifier
                                     .height(68.dp)
-                                    .weight(playPauseWeight)
+                                    .weight(1.3f)
+                                    .tactileScale(playPausePress, 0.94f)
                                     .widthIn(min = 44.dp)
                                     .flamingoChrome(additiveChrome)
                                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
@@ -2862,7 +2692,8 @@ fun BottomSheetPlayer(
                                 ),
                                 modifier = Modifier
                                     .height(68.dp)
-                                    .weight(nextButtonWeight)
+                                    .weight(0.45f)
+                                    .tactileScale(nextPress, 0.88f)
                                     .widthIn(min = 44.dp)
                                     .flamingoChrome(additiveChrome)
                                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
@@ -2905,14 +2736,13 @@ fun BottomSheetPlayer(
                             Box(
                                 modifier =
                                 Modifier
-                                    .size(100.dp) //100
-                                    .clip(RoundedCornerShape(playPauseRoundness))
+                                    .size(100.dp)
                                     .flamingoChrome(additiveChrome)
                                     .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
-                                    .clickable {
+                                    .tactileClick(0.86f, textButtonColor, primary = true) {
                                         if (isListenTogetherGuest) {
                                             playerConnection.toggleMute()
-                                            return@clickable
+                                            return@tactileClick
                                         }
                                         if (isCasting) {
                                             if (castIsPlaying) {
@@ -3024,13 +2854,10 @@ fun BottomSheetPlayer(
                                 if (isVolumeActive) dragVolume else animatedSystemVolume
                             }
                             
-                            val volumeTrackHeight by animateDpAsState(
-                                targetValue = if (isVolumeActive) 12.dp else 8.dp,
-                                animationSpec = spring(
-                                    dampingRatio = 0.7f, // Slightly more stable damping
-                                    stiffness = 600f // Balanced stiffness for high-speed stability
-                                ),
-                                label = "volumeTrackHeight"
+                            val volumeThickness = animateDpAsState(
+                                targetValue = if (isVolumeActive) 9.dp else 4.dp,
+                                animationSpec = MorphSpringDp,
+                                label = "volumeThickness"
                             )
 
                             // The glyphs keep their slot size while the track grows; scaling them clipped the row edges.
@@ -3047,6 +2874,8 @@ fun BottomSheetPlayer(
                                     dragVolume = newVolume
                                     if (isCasting) {
                                         castHandler?.setVolume(newVolume)
+                                    } else if (outputLevel != null) {
+                                        com.ozyern.exhale.phoneconnect.OutputVolume.set(newVolume)
                                     } else {
                                         // Non-blocking update to prevent "fast swipe" lag
                                         scope.launch(Dispatchers.Default) {
@@ -3066,7 +2895,7 @@ fun BottomSheetPlayer(
                                             activeTrackColor = seekBarActiveColor.copy(alpha = 0.7f),
                                             inactiveTrackColor = seekBarActiveColor.copy(alpha = 0.15f)
                                         ),
-                                        trackHeight = volumeTrackHeight,
+                                        thickness = { volumeThickness.value },
                                         // Volume, not position: the mix window means nothing here.
                                         showAutomix = false
                                     )
@@ -3120,7 +2949,7 @@ fun BottomSheetPlayer(
                                 if (showRoutePopover) ExhaleSoundOutputPopup(
                                     onDismiss = { showRoutePopover = false },
                                     title = mediaMetadata.title.orEmpty(),
-                                    artist = mediaMetadata.artists?.joinToString { it.name }.orEmpty(),
+                                    artist = mediaMetadata.artists.joinToString { it.name },
                                     artworkUrl = mediaMetadata.thumbnailUrl,
                                     onMore = { showAudioDeviceBottomSheet = true },
                                 )
@@ -3529,6 +3358,14 @@ fun InlineLyricsView(
 }
 
 
+private val MorphSpringDp = spring(0.8f, 520f, Dp.VisibilityThreshold)
+
+private fun Modifier.moreRim() = border(
+    1.dp,
+    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f))),
+    CircleShape,
+)
+
 @Composable
 fun MoreActionsButton(
     mediaMetadata: MediaMetadata,
@@ -3543,9 +3380,7 @@ fun MoreActionsButton(
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(textButtonColor)
-            .clickable {
+            .tactileClick(0.86f, textButtonColor) {
                 menuState.show(large = true) {
                     PlayerMenu(
                         mediaMetadata = mediaMetadata,
@@ -3562,6 +3397,10 @@ fun MoreActionsButton(
                     )
                 }
             }
+            .clip(CircleShape)
+            .background(textButtonColor)
+            .moreRim(),
+        contentAlignment = Alignment.Center,
     ) {
         // Routed through PlayerGlyph like every other control: this one drew the stock
         // glyph straight from resources, so the More slot in player-icon settings did
@@ -3590,9 +3429,7 @@ private fun PlayerMoreMenuButton(
         modifier =
         Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(textButtonColor)
-            .clickable {
+            .tactileClick(0.86f, textButtonColor) {
                 menuState.show(large = true) {
                     PlayerMenu(
                         mediaMetadata = mediaMetadata,
@@ -3608,7 +3445,10 @@ private fun PlayerMoreMenuButton(
                         onDismiss = menuState::dismiss,
                     )
                 }
-            },
+            }
+            .clip(CircleShape)
+            .background(textButtonColor)
+            .moreRim(),
     ) {
         // PlayerGlyph, not a raw Image with an unconditional tint: a user's own
         // image for this slot was being flattened to a solid colour regardless of

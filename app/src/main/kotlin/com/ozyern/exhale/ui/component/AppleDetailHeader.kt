@@ -51,7 +51,7 @@ import com.ozyern.exhale.utils.readLocalAudioProperties
 import com.ozyern.exhale.utils.rememberPreference
 
 /*
- * The Apple-Music album/playlist detail header, in three pieces:
+ * The catalogue-Music album/playlist detail header, in three pieces:
  *
  *   [DetailArtworkCard]  a bounded, shadowed square instead of a full-bleed one
  *   [DetailMetaLine]     "Album · 2026 · ⌇ Lossless"

@@ -36,10 +36,10 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 
 /**
- * An iOS inset-grouped settings section: a sentence-case header over one rounded card
+ * An inset-grouped settings section: a sentence-case header over one rounded card
  * whose rows are split by separators inset to the text column.
  *
- * @param title the section header. iOS 26 sets these in sentence case, not caps.
+ * @param title the section header. The design system sets these in sentence case, not caps.
  */
 @Composable
 fun IosSettingsGroup(

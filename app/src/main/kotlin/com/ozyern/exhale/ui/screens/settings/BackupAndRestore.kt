@@ -116,6 +116,8 @@ fun BackupAndRestore(
         pageColor = AppTheme.colorScheme.background,
         horizontalPadding = 16.dp,
     ) {
+        SoundChemCloudSettings()
+        Spacer(Modifier.height(27.dp))
         IosSettingsGroup(
             items = listOf(
                 IosSettingsItem(

@@ -12,7 +12,7 @@ import kotlin.math.pow
  * The numbers behind Exhale's liquid glass: the Clear ↔ Tinted curve every glass surface follows, and
  * the floating "more" menu.
  *
- * Measured off DrizL Music (iOS 26 style, premium quality) on a OnePlus 9 Pro at 4 px/dp, stepping its
+ * Measured off DrizL Music (the design system style, premium quality) on the test phone at 4 px/dp, stepping its
  * slider over the same content. The slider is a frost control first: 0 has no blur at all, 0.35 a
  * sigma near 5px, 0.5 near 6.5px, and 1 dissolves text completely. The edge lens and the rim barely
  * change on the way, and the pane only lifts a few levels, so tinted glass is still glass, not a slab.
@@ -74,7 +74,6 @@ object ExhaleGlassTokens {
      * droplet the size of that button.
      */
     object MoreMenu {
-        /** Reads as a round corner of this size; the curve itself starts earlier, so it has no seam. */
         const val CornerRadiusDp = 40f
         const val MinWidthDp = 216f
         const val MaxWidthDp = 264f
@@ -93,10 +92,9 @@ object ExhaleGlassTokens {
         const val EdgeMarginDp = 16f
 
         /** A hairline of caught light. */
-        const val RimWidthDp = 0.8f
-        const val RimAlpha = 0.42f
-        /** Darkening just inside the edge where no light lands: the thickness of the pane. */
-        const val InnerShade = 0.10f
+        const val RimWidthDp = 0.6f
+        /** At the top left; it fades to 0.06 at the bottom right. */
+        const val RimAlpha = 0.22f
         const val BlurDp = 15f
         /** Labels have to survive the clear end of the slider, so the menu never goes unfrosted. */
         const val MinBlurDp = 6f
@@ -140,7 +138,7 @@ object ExhaleGlassTokens {
         /** On top of the menu's own frost, shade and rim. */
         const val BlurScale = 2.2f
         const val Shade = 0.06f
-        const val RimScale = 0.8f
+        const val RimScale = 1f
         const val EnterScale = 0.92f
         const val EnterStiffness = 620f
         const val EnterDamping = 0.86f

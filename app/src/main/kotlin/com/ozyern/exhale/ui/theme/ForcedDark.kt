@@ -26,7 +26,7 @@ val LocalForcedDark = compositionLocalOf { false }
 val LocalDarkGlassEffectConfig = compositionLocalOf<com.ozyern.exhale.ui.component.GlassEffectConfig?> { null }
 
 /**
- * Draws [content] with the dark palette regardless of the app theme: iOS colours, Material
+ * Draws [content] with the dark palette regardless of the app theme: the design system colours, Material
  * colours and glass chrome. Used by album, artist, playlist and player screens and their menus.
  */
 @Composable
@@ -36,8 +36,9 @@ fun ForcedDarkScope(enabled: Boolean = true, content: @Composable () -> Unit) {
         return
     }
     val accent = IosTheme.tint
-    // Doomsday is dark already, and keeps its own palette here.
-    val forged = LocalDoomsday.current
+    // A signature theme is dark already, and keeps its own palette here.
+    val signature = LocalSignature.current
+    val forged = signature != null
     val current = IosTheme.colors
     val colors = remember(accent, forged, current) { if (forged) current else darkIosColors(accent) }
     val darkGlass = LocalDarkGlassEffectConfig.current
@@ -48,7 +49,7 @@ fun ForcedDarkScope(enabled: Boolean = true, content: @Composable () -> Unit) {
             (darkGlass ?: com.ozyern.exhale.ui.component.LocalGlassEffectConfig.current),
     ) {
         IosTheme(darkTheme = true, accent = accent, palette = colors.takeIf { forged }) {
-            MaterialTheme(colorScheme = iosColorScheme(colors).let { if (forged) it.forged() else it }) {
+            MaterialTheme(colorScheme = iosColorScheme(colors).let { if (signature != null) it.signed(signature) else it }) {
                 // Icons and text that take their colour from the surrounding content colour
                 // (search bar glyphs, menu icons) follow the dark palette too.
                 CompositionLocalProvider(

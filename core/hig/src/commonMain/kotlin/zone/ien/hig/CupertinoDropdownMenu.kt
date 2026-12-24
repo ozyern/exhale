@@ -17,7 +17,7 @@
  */
 
 /**
- * Contains the implementation of Cupertino-style dropdown menus.
+ * Contains the implementation of the design system-style dropdown menus.
  */
 package zone.ien.hig
 

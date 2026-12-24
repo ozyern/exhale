@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Apple API bgColor → page background measured in the 27 colorExtractionTest reference screenshots. */
+/** The catalogue API bgColor → page background measured in the 27 colorExtractionTest reference screenshots. */
 class AppleColorsTest {
 
     private val cases = listOf(

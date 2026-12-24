@@ -23,7 +23,7 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 
 /**
- * The full-screen iOS page sheet the New Playlist sheet uses: edge to edge, just under the
+ * The full-screen the design system page sheet the New Playlist sheet uses: edge to edge, just under the
  * status bar, a close button and a centred title, rising on a critically damped spring.
  */
 @Composable

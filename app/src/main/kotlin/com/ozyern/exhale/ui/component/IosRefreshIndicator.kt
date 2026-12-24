@@ -30,16 +30,16 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import kotlin.math.ceil
 
-/** iOS's activity indicator has eight spokes. */
+/** The design system's activity indicator has eight spokes. */
 private const val SPOKES = 8
 
-/** One spoke's step while spinning: eight steps a turn, about one turn a second, as iOS does. */
+/** One spoke's step while spinning: eight steps a turn, about one turn a second, as the design system does. */
 private const val STEP_MS = 125L
 
 /**
- * The pull-to-refresh indicator as iOS draws it (UIRefreshControl): eight grey spokes that come in
+ * The pull-to-refresh indicator as the design system draws it (UIRefreshControl): eight grey spokes that come in
  * one at a time, clockwise from the top, as the list is pulled down; once let go past the
- * threshold they spin in iOS's stepped way, a bright head and a fading tail; when the refresh ends
+ * threshold they spin in the design system's stepped way, a bright head and a fading tail; when the refresh ends
  * the spinner shrinks and fades. It rides down with the pull and waits at the threshold while
  * refreshing. A drop-in for `PullToRefreshDefaults.LoadingIndicator` in a `PullToRefreshBox`.
  *
@@ -82,7 +82,7 @@ fun IosRefreshIndicator(
         modifier
             .size(28.dp)
             .graphicsLayer {
-                // Rides down with the pull (iOS's spinner sits in the gap the pull opens), and
+                // Rides down with the pull (the design system's spinner sits in the gap the pull opens), and
                 // waits at the threshold while the refresh runs.
                 val travel = if (isRefreshing) 1f else pull.coerceAtMost(1.4f)
                 translationY = travel * threshold.toPx() * 0.5f

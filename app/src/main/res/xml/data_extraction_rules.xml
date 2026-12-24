@@ -16,6 +16,8 @@
         <exclude
             domain="database"
             path="exoplayer_internal.db" />
+        <exclude domain="sharedpref" path="sound_chem.xml" />
+        <exclude domain="file" path="sound-chem" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="spotify_provider_credentials.xml" />
@@ -29,5 +31,7 @@
         <exclude
             domain="database"
             path="exoplayer_internal.db" />
+        <exclude domain="sharedpref" path="sound_chem.xml" />
+        <exclude domain="file" path="sound-chem" />
     </device-transfer>
 </data-extraction-rules>

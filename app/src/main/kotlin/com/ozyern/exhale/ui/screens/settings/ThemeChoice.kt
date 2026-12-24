@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.DoomsdayBackdrop
+import com.ozyern.exhale.ui.component.FruitcakeBackdrop
 import com.ozyern.exhale.rememberGlassConfigState
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
@@ -59,42 +60,74 @@ import com.ozyern.exhale.ui.component.glass.touchGlow
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.theme.DefaultThemeColor
-import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.DoomsdaySignature
+import com.ozyern.exhale.ui.theme.FruitcakeSignature
+import com.ozyern.exhale.ui.theme.SignatureTheme
 import com.ozyern.exhale.ui.utils.ExhaleMotion
 import com.ozyern.exhale.ui.utils.bounceClick
 
-/** Exhale's own look beside Doomsday, each a small live picture of the app wearing it. */
+/**
+ * The signature themes side by side, then Exhale's own look, each a small live picture of the app
+ * wearing it. [chosen] is the signature theme worn now, or null.
+ */
 @Composable
 fun ThemeChoice(
-    doomsday: Boolean,
+    chosen: SignatureTheme?,
     onDefault: () -> Unit,
-    onDoomsday: () -> Unit,
+    onSignature: (SignatureTheme) -> Unit,
     modifier: Modifier = Modifier,
-    default: Boolean = !doomsday,
+    default: Boolean = chosen == null,
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ThemePreview(
+                name = stringResource(R.string.app_icon_doomsday),
+                detail = stringResource(R.string.theme_doomsday_short),
+                chosen = chosen === DoomsdaySignature,
+                accent = DoomsdaySignature.accent,
+                onAccent = DoomsdaySignature.onAccent,
+                onChoose = { onSignature(DoomsdaySignature) },
+                modifier = Modifier.weight(1f).aspectRatio(0.70f),
+                ground = { DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.2f) },
+                emblem = { PictureEmblem(R.drawable.welcome_icon_doomsday) },
+            )
+            ThemePreview(
+                name = stringResource(R.string.theme_fruitcake),
+                detail = stringResource(R.string.theme_fruitcake_short),
+                chosen = chosen === FruitcakeSignature,
+                accent = FruitcakeSignature.accent,
+                onAccent = FruitcakeSignature.onAccent,
+                onChoose = { onSignature(FruitcakeSignature) },
+                modifier = Modifier.weight(1f).aspectRatio(0.70f),
+                ground = { FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.2f) },
+                emblem = { PictureEmblem(R.drawable.welcome_icon_fruitcake) },
+            )
+        }
         ThemePreview(
             name = stringResource(R.string.theme_default),
             detail = stringResource(R.string.theme_default_desc),
             chosen = default,
             accent = DefaultThemeColor,
+            onAccent = Color.White,
             onChoose = onDefault,
-            modifier = Modifier.weight(1f),
-            emblem = R.drawable.theme_icon_dark,
+            modifier = Modifier.fillMaxWidth().aspectRatio(2.2f),
+            wide = true,
+            emblem = { PictureEmblem(R.drawable.theme_icon_dark) },
             ground = { DefaultGround() },
-        )
-        ThemePreview(
-            name = stringResource(R.string.app_icon_doomsday),
-            detail = stringResource(R.string.theme_doomsday_short),
-            chosen = doomsday,
-            accent = Doomsday.Emerald,
-            onChoose = onDoomsday,
-            modifier = Modifier.weight(1f),
-            ground = { DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.2f) },
-            emblem = R.drawable.welcome_icon_doomsday,
         )
     }
 }
+
+@Composable
+private fun PictureEmblem(@DrawableRes picture: Int) = Image(
+    painter = painterResource(picture),
+    contentDescription = null,
+    contentScale = ContentScale.Crop,
+    modifier = Modifier
+        .size(58.dp)
+        .clip(RoundedCornerShape(16.dp))
+        .specularRim(RoundedCornerShape(16.dp), strength = 0.5f),
+)
 
 /**
  * A card that is a page of the app in miniature, with a glass dock and a glass name plate bending
@@ -106,17 +139,19 @@ private fun ThemePreview(
     detail: String,
     chosen: Boolean,
     accent: Color,
+    onAccent: Color,
     onChoose: () -> Unit,
     modifier: Modifier,
     ground: @Composable () -> Unit,
-    @DrawableRes emblem: Int,
+    emblem: @Composable () -> Unit,
+    /** A short, wide card: the name on the left and the emblem beside it, rather than stacked. */
+    wide: Boolean = false,
 ) {
     val shape = RoundedCornerShape(28.dp)
     val picture = rememberLayerBackdrop()
     val on by animateFloatAsState(if (chosen) 1f else 0f, ExhaleMotion.fluid(), label = "themeChosen")
     Box(
         modifier
-            .aspectRatio(0.70f)
             .graphicsLayer {
                 scaleX = 0.965f + 0.035f * on
                 scaleY = scaleX
@@ -137,19 +172,9 @@ private fun ThemePreview(
                 Spacer(Modifier.height(7.dp))
                 Bar(0.30f, 5, 0.35f)
             }
-            Image(
-                painter = painterResource(emblem),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(bottom = 26.dp)
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .specularRim(RoundedCornerShape(16.dp), strength = 0.5f),
-            )
+            Box(if (wide) Modifier.align(Alignment.CenterEnd).padding(end = 24.dp) else Modifier.align(Alignment.Center).padding(bottom = 26.dp)) { emblem() }
         }
-        // Both looks are pictured at night, whatever the page around them is wearing.
+        // Every look is pictured at night, whatever the page around them is wearing.
         CompositionLocalProvider(
             LocalAppBackdrop provides picture,
             LocalSampledChromeDark provides true,
@@ -157,9 +182,9 @@ private fun ThemePreview(
         ) {
             Column(
                 Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (wide) Alignment.BottomStart else Alignment.BottomCenter)
                     .padding(8.dp)
-                    .fillMaxWidth()
+                    .fillMaxWidth(if (wide) 0.62f else 1f)
                     .pageChromeGlass(RoundedCornerShape(20.dp), glow = false)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
@@ -179,7 +204,7 @@ private fun ThemePreview(
                     .pageChromeGlass(CircleShape, glow = false)
                     .drawBehind { drawCircle(accent, radius = size.minDimension / 2f - 5.dp.toPx()) },
                 contentAlignment = Alignment.Center,
-            ) { SymbolIcon(symbol = sf("checkmark"), contentDescription = null, size = 10.dp, tint = if (accent == Doomsday.Emerald) Doomsday.OnEmerald else Color.White) }
+            ) { SymbolIcon(symbol = sf("checkmark"), contentDescription = null, size = 10.dp, tint = onAccent) }
         }
     }
 }

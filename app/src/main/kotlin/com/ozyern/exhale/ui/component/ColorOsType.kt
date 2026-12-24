@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.R
 
 /**
- * OPPO Sans, the ColorOS system face, cut down to Latin. One variable file, named at each weight
+ * The app's sans face, cut down to Latin. One variable file, named at each weight
  * so `FontWeight` picks the right point on its axis.
  */
 val OppoSans: FontFamily = FontFamily(
@@ -47,7 +47,7 @@ val OppoSans: FontFamily = FontFamily(
     },
 )
 
-/** Lays [content] out in OPPO Sans, every text style of the theme switched over to it. */
+/** Lays [content] out in the display face, every text style of the theme switched over to it. */
 @Composable
 fun ColorOsType(content: @Composable () -> Unit) {
     val t = MaterialTheme.typography
@@ -69,7 +69,7 @@ private val Gold = Color(0xFFFFC24A)
 private val GoldDeep = Color(0xFFE08A12)
 
 /**
- * The "Exhale" wordmark, lettered the way ColorOS letters its own name: a monoline geometric face
+ * The "Exhale" wordmark: a monoline geometric face
  * with round ends, a round "Ɛ" for the capital, single-storey "a", and a gold that is pale at the
  * top of the strokes and deep at their feet, glowing warm behind them.
  *
@@ -85,7 +85,7 @@ fun ExhaleGlowWordmark(
     val width = height * (WordmarkWidth / WordmarkH)
     val path = remember { exhalePath() }
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
-        // A soft shadow under the letters, as the ColorOS mark sits on its wallpaper: it lifts
+        // A soft shadow under the letters, as a mark sits on its wallpaper: it lifts
         // them off a bright background without a glow drawing attention to itself.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             androidx.compose.foundation.Canvas(
@@ -193,7 +193,7 @@ private fun exhalePath(): androidx.compose.ui.graphics.Path {
     return p
 }
 
-/** The version under the wordmark, in OPPO Sans: large, light, white. */
+/** The version under the wordmark, in the display face: large, light, white. */
 @Composable
 fun ColorOsVersionText(version: String, fontSize: TextUnit = 40.sp, modifier: Modifier = Modifier) {
     Text(

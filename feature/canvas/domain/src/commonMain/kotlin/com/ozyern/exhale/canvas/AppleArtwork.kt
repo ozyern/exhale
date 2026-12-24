@@ -2,7 +2,7 @@ package com.ozyern.exhale.canvas
 
 import kotlinx.serialization.Serializable
 
-/** One Apple Music image plus the colours Apple's servers computed for it (0xRRGGBB, null when absent). */
+/** One Apple Music image plus the colours the design system's servers computed for it (0xRRGGBB, null when absent). */
 @Serializable
 data class AppleArtwork(
     val url: String,
@@ -14,7 +14,7 @@ data class AppleArtwork(
     val textColor3: Int? = null,
     val textColor4: Int? = null,
 ) {
-    /** Concrete URL for a [px]-wide request. Apple scales server-side, capped at the source size.
+    /** Concrete URL for a [px]-wide request. The catalogue scales server-side, capped at the source size.
      * [png] keeps transparency for logos; some templates hard-code a `.jpg` suffix.
      */
     fun sized(px: Int, png: Boolean = false): String {

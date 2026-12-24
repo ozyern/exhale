@@ -14,7 +14,7 @@ import com.ozyern.exhale.lyrics.providers.forLyricsSearch
  * two rules Exhale's Windows app (and master's Android app) puts every source through, which is why
  * songs that found nothing here, or the wrong words, found the right ones there.
  *
- * Plain Kotlin throughout: this module also builds for iOS.
+ * Plain Kotlin throughout: this module also builds for other platforms.
  */
 object LyricsSearch {
     /**
@@ -104,7 +104,7 @@ object LyricsSearch {
     private const val MIN_LINES = 4
 
     private val creditLine = Regex(
-        """(?i)(publishing|publisher|warner|chappell|universal music|sony/?atv|kobalt|songwriter|composer|lyricist|arranger|all rights reserved|℗|©|作词|作曲|编曲|制作人)""",
+        """(?i)(publishing|publisher|warner|chappell|universal music|sony/?atv|kobalt|songwriter|composer|lyricist|arranger|all rights reserved|(?:lyrics|written|composed|produced|arranged) by\s*[:：]|℗|©|作词|作曲|编曲|制作人)""",
     )
     private val writerList = Regex("""[^\s/]{2,}(/[^\s/]{2,}){2,}""")
 
@@ -118,8 +118,10 @@ object LyricsSearch {
     private fun bare(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
 
     private fun isTitleHeading(line: String, title: String): Boolean {
-        val heading = bare(line.substringBefore(" - "))
-        return heading.isNotEmpty() && (heading == bare(title) || heading == bare(cleanTitle(title)))
+        val heading = line.substringBefore(" - ")
+        // "Espresso (Explicit) - Sabrina Carpenter" is a heading; its brackets come off as the title's do.
+        val names = setOf(bare(heading), bare(cleanTitle(heading))) - ""
+        return bare(title) in names || bare(cleanTitle(title)) in names
     }
 
     private val minorWords = setOf("the", "and", "feat", "with", "from", "for", "you", "your")
@@ -143,7 +145,7 @@ object LyricsSearch {
     private val noise = Regex(
         """(?i)\b(feat\.?|ft\.?|featuring|with|official|video|audio|lyrics?|lyrical|visuali[sz]er|m/?v|hd|hq|4k|explicit|clean|remaster(ed)?|prod\.?|song|full|teaser|promo|title\s+track)\b""",
     )
-    private val trailingFeature = Regex("""(?i)\s+(feat\.?|ft\.?|featuring)\s.*$""")
+    private val trailingFeature = Regex("""(?i)\s+(feat\.?|ft\.?|featuring)\s[^(\[]*""")
     private val trailingRemaster = Regex("""(?i)\s+-\s+[^-]*remaster[^-]*$""")
     private val trailingDashNoise =
         Regex("""(?i)\s+[-–—]\s+[^-–—]*\b(full|official|video|audio|lyrics?|lyrical|song|teaser|promo|visuali[sz]er)\b[^-–—]*$""")
@@ -153,10 +155,13 @@ object LyricsSearch {
 
     internal fun cleanTitle(title: String): String {
         val head = title.substringBefore('|').trim().ifBlank { title }
-        var cleaned = bracketed.replace(head) { match -> if (noise.containsMatchIn(match.groupValues[1])) "" else match.value }
-        cleaned = trailingFeature.replace(cleaned, "")
+        var cleaned = bracketed.replace(head) { match ->
+            val note = match.groupValues[1]
+            if (noise.containsMatchIn(note) && LyricsMatch.versionOf(match.value).isEmpty()) "" else match.value
+        }
+        cleaned = trailingFeature.replace(cleaned, " ")
         cleaned = trailingRemaster.replace(cleaned, "")
-        cleaned = trailingDashNoise.replace(cleaned, "")
+        cleaned = trailingDashNoise.replace(cleaned) { if (LyricsMatch.versionOf(it.value).isEmpty()) "" else it.value }
         return cleaned.replace(spaces, " ").trim().ifBlank { head.trim() }
     }
 

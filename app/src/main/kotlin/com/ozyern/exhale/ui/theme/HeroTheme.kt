@@ -56,7 +56,7 @@ fun HeroTintedContent(
     val contentColor = if (appTextColorInt != 0) Color(appTextColorInt) else AppleTokens.onColor(tint)
     val headingColor = if (appTextColorInt != 0) Color(appTextColorInt) else AppleTokens.onColorHeading(tint)
 
-    // Keep iOS labels in sync because these screens read colors through AppTheme/IosTheme.
+    // Keep the design system labels in sync because these screens read colors through AppTheme/IosTheme.
     val baseIos = IosTheme.colors
     val heroIosColors = remember(baseIos, contentColor, headingColor, tint) {
         baseIos.copy(

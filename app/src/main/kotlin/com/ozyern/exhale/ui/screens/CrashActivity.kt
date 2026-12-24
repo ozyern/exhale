@@ -147,7 +147,7 @@ fun CrashScreen(
             .background(colors.systemBackground)
             .safeDrawingPadding(),
     ) {
-        // Center the title independently of the trailing controls, as on iPad.
+        // Center the title independently of the trailing controls, as on tablet.
         Box(Modifier.fillMaxWidth().height(52.dp)) {
             Text(
                 text = stringResource(R.string.crash_title),

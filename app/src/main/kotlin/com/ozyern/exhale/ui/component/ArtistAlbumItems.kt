@@ -101,7 +101,7 @@ fun ArtistListItem(
             val imageRequest = remember(displayUrl, targetPx) {
                 ImageRequest.Builder(context)
                     .data(displayUrl?.resize(targetPx, targetPx))
-                    // Keep the YouTube photo up while Apple's sharper one downloads (no grey gap).
+                    // Keep the YouTube photo up while the catalogue's sharper one downloads (no grey gap).
                     .apply {
                         artist.artist.thumbnailUrl?.takeIf { it != displayUrl }
                             ?.let { placeholderMemoryCacheKey(it.resize(targetPx, targetPx)) }
@@ -163,7 +163,7 @@ fun ArtistGridItem(
             val imageRequest = remember(displayUrl, targetPx) {
                 ImageRequest.Builder(context)
                     .data(displayUrl?.resize(targetPx, targetPx))
-                    // Keep the YouTube photo up while Apple's sharper one downloads (no grey gap).
+                    // Keep the YouTube photo up while the catalogue's sharper one downloads (no grey gap).
                     .apply {
                         artist.artist.thumbnailUrl?.takeIf { it != displayUrl }
                             ?.let { placeholderMemoryCacheKey(it.resize(targetPx, targetPx)) }

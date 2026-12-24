@@ -1,5 +1,6 @@
 package com.ozyern.exhale.di
 
+import com.ozyern.exhale.lyrics.LyricsPicks
 import android.content.Context
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -111,6 +112,7 @@ val androidAppDependenciesModule = module {
     single { ListenTogetherManager(get(), androidContext(), get()) }
     single { JamManager(androidContext(), get(), ValueProvider { getKoin().get() }) }
     single { LyricsProviderRepository(androidContext()) }
+    single { LyricsPicks(androidContext()) }
     single { LyricsHelper(androidContext(), get(), get()) }
     single { SyncUtils(androidContext(), get(), get(), get()) }
     single { EqualizerService() }

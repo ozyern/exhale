@@ -30,7 +30,7 @@ import zone.ien.hig.InternalCupertinoApi
 import zone.ien.hig.isHighContrastEnabled
 
 /**
- * A color scheme for the Cupertino design system.
+ * A color scheme for the design system.
  *
  * @param isDark whether the theme is dark or light
  * @param accent the accent color used for interactive elements

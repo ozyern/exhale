@@ -58,6 +58,7 @@ import kotlin.random.Random
 fun BootSplash(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    @androidx.annotation.DrawableRes markRes: Int = R.drawable.splash_logo_gold,
     onReveal: (Float) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -86,7 +87,7 @@ fun BootSplash(
 
     val mark = remember {
         runCatching {
-            android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.splash_logo_gold)
+            android.graphics.BitmapFactory.decodeResource(context.resources, markRes)
                 ?.asImageBitmap()
         }.getOrNull()
     }

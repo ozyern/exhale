@@ -12,7 +12,6 @@ import com.ozyern.exhale.connect.ConnectTrack
 import com.ozyern.exhale.connect.LibrarySync
 import com.ozyern.exhale.connect.PlayEntry
 import com.ozyern.exhale.db.MusicDatabase
-import com.ozyern.exhale.db.entities.Event
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.models.toMediaMetadata
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +20,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -65,9 +63,11 @@ class PhoneLibrarySync(
 
     /** Brings the phone's likes and history in line with what the PC sent. */
     fun apply(message: ConnectMessage.Library) {
+        // Plays go by what is in the database already, whichever way it got there: see SoundChemCloud.
+        com.ozyern.exhale.soundchem.SoundChemCloud.receive(message.plays)
         scope.launch(Dispatchers.IO) {
             val merge = sync.merge(message)
-            if (merge.isEmpty) return@launch
+            if (merge.like.isEmpty() && merge.unlike.isEmpty()) return@launch
             database.transaction {
                 merge.like.forEach { track ->
                     insert(track.toMediaMetadata())
@@ -79,19 +79,6 @@ class PhoneLibrarySync(
                     getSongByIdBlocking(id)?.song?.let { song ->
                         if (song.liked) update(song.copy(liked = false, likedDate = null))
                     }
-                }
-                merge.plays.forEach { play ->
-                    insert(play.track.toMediaMetadata())
-                    insert(
-                        Event(
-                            songId = play.track.id,
-                            // The PC's own time of the play, so it lands in its place in history
-                            // and the sync recognises it if it comes back round.
-                            timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(play.atMs), ZoneId.systemDefault()),
-                            // How long the PC heard it; an older PC build only sends the song's length.
-                            playTime = play.listenedMs.takeIf { it > 0 } ?: play.track.durationMs,
-                        ),
-                    )
                 }
             }
         }

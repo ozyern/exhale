@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
  * Word-timed lyrics from BetterLyrics — the backend behind the YouTube Music
  * browser extension of the same name.
  *
- * One key-less call keyed on title, artist and duration, answering with Apple
+ * One key-less call keyed on title, artist and duration, answering with the catalogue
  * Music's own TTML. That combination is why it leads the chain: no track-id
  * lookup, no token to scrape, no login, and the timing is per-syllable.
  *

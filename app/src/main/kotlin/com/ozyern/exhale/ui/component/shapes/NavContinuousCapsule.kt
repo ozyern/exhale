@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.abs
 
 /**
- * Apple's continuous (G2) capsule, for the nav bar only (user ask).
+ * The design system's continuous (G2) capsule, for the nav bar only (user ask).
  *
  * App-wide shapes emit a plain rrect because a path outline costs a CPU mask + upload
  * whenever a clipped surface moves (see [ContinuousRoundedRectangle]). The bar's pills are
  * the exception the user asked for; they are few, and static except during their own
- * transitions. A square (the search / inline tab circle) stays a TRUE circle, as on iOS --
+ * transitions. A square (the search / inline tab circle) stays a TRUE circle, as on the design system --
  * a G2 capsule of a square would read as a squircle -- and stays on the cheap rrect path.
  *
  * Clip and cast shadows with [circularEnds], never with this.

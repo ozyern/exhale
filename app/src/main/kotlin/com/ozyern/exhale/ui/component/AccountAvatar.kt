@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 import com.ozyern.exhale.ui.ios.compat.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +29,7 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.screens.library.apple.SfStyle
 import java.util.Locale
 
-/** Shared reference avatar for tab headers and the iPad account footer. */
+/** Shared reference avatar for tab headers and the account footer. */
 @Composable
 fun AccountAvatar(
     imageUrl: String?,
@@ -40,7 +39,7 @@ fun AccountAvatar(
     description: String? = null,
 ) {
     val sizePx = with(LocalDensity.current) { size.toPx() }
-    val ground = if (LocalDoomsday.current) ForgedGround else Ground
+    val ground = com.ozyern.exhale.ui.theme.LocalSignature.current?.avatarGround ?: Ground
     Box(
         modifier.size(size).clip(CircleShape)
             .background(Brush.radialGradient(
@@ -70,7 +69,6 @@ fun AccountAvatar(
 }
 
 private val Ground = listOf(Color(0xFFAABEDB), Color(0xFF7B80AE))
-private val ForgedGround = listOf(Color(0xFF7C8885), Color(0xFF232B29))
 
 /**
  * The account button of a page header: a circle of clear glass with a quiet person in it, or the

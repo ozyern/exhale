@@ -191,7 +191,7 @@ fun FrostedTopBar(
                         .padding(start = sideInset + 16.dp),
                     size = 36.dp,
                 ) {
-                    // Apple's proportion: a semibold chevron a little under half the button, not two thirds.
+                    // The design system's proportion: a semibold chevron a little under half the button, not two thirds.
                     SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back", size = 17.dp, weight = SfWeight.Semibold)
                 }
             } else {

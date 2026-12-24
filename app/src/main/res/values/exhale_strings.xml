@@ -471,7 +471,7 @@
 
     <!-- Offload -->
     <string name="audio_offload">Enable offload</string>
-    <string name="audio_offload_description">Use the offload audio path for audio playback. Disabling this may increase power usage but can be useful if you experience issues with audio playback or post processing</string>
+    <string name="audio_offload_description">Use the offload audio path for audio playback. Disabling this may increase power usage but can be useful if you experience issues with audio playback. Stays off while the equaliser, loudness normalisation or another effect is on</string>
     <string name="audio_offload_disabled_by_crossfade">Disabled because Crossfade is active</string>
 
     <!-- Bit Perfect -->
@@ -983,7 +983,7 @@
 
     <!-- Theme Palette Names -->
     <string name="palette_dynamic">Dynamic</string>
-    <string name="palette_apple_red">Apple Red</string>
+    <string name="palette_apple_red">Signal Red</string>
     <string name="palette_crimson">Crimson</string>
     <string name="palette_rose">Rose</string>
     <string name="palette_purple">Purple</string>
@@ -1154,7 +1154,7 @@
     <string name="feat_quality_desc">Stream and download.</string>
 
     <string name="feat_glass_title">Clear Chem UI</string>
-    <string name="feat_glass_desc">An iOS-inspired frosted glass design across the whole app.</string>
+    <string name="feat_glass_desc">A frosted liquid glass design across the whole app.</string>
 
     <string name="feat_discord_title">Discord Rich Presence</string>
     <string name="feat_discord_desc">Show what you\'re listening to right on your Discord profile.</string>
@@ -1261,7 +1261,7 @@
     <string name="share_smart_link">Share smart link</string>
     <string name="playlist_description">Description</string>
     <string name="ios_overscroll">Bouncy scroll</string>
-    <string name="ios_overscroll_desc">iOS-style rubber-band overscroll on lists</string>
+    <string name="ios_overscroll_desc">Rubber-band overscroll on lists</string>
     <string name="force_tablet_layout">Tab view</string>
     <string name="force_tablet_layout_desc">Wide screens use the side bar automatically. Turn this on to force it on a phone too</string>
     <string name="scan_result_summary">Found %1$d files — %2$d new, %3$d already in your library</string>
@@ -1363,7 +1363,7 @@
     <string name="hide_volume_bar_desc">Hide the volume slider in the player\'s menu</string>
     <string name="nav_bar_style">Navigation Bar Style</string>
     <string name="floating_nav_bar">Floating navigation bar</string>
-    <string name="floating_nav_bar_desc">iOS style floating tab bar that shrinks while scrolling</string>
+    <string name="floating_nav_bar_desc">Floating tab bar that shrinks while scrolling</string>
     <string name="liquid_glass_performance_warning">Rendering Clear Chem is performance heavy and may reduce smoothness and battery life on some devices</string>
     <string name="liquid_glass_requires_floating_nav_bar">Requires the floating navigation bar to be enabled</string>
     <string name="color_picker_hex">Hex</string>
@@ -1592,6 +1592,39 @@
 
     <!-- Your Music Chem (the monthly listening capsule) -->
     <string name="music_chem">Your Music Chem</string>
+    <string name="sound_chem_cloud_group">Google Cloud Sync (Music Chem)</string>
+    <string name="sound_chem_cloud">Google Cloud Sync</string>
+    <string name="sound_chem_sign_in">Sign in with Google</string>
+    <string name="sound_chem_cloud_about">Keeps every month of Your Music Chem in a private folder of your Google Drive, the same on your phone and PC. Uninstalling Exhale doesn\'t touch it.</string>
+    <string name="sound_chem_not_configured">This build was made without a Google client ID, so it can\'t sign in. Export and import work without one.</string>
+    <string name="sound_chem_signing_in">Waiting for Google. Finish there, then come back to Exhale.</string>
+    <string name="sound_chem_sign_in_again">Google ended the last sign-in. Sign in again to keep syncing.</string>
+    <string name="sound_chem_sync_now">Sync now</string>
+    <string name="sound_chem_auto">Sync automatically</string>
+    <string name="sound_chem_auto_about">A few minutes after you\'ve listened, and when you open or leave Exhale.</string>
+    <string name="sound_chem_sign_out">Sign out</string>
+    <string name="sound_chem_sign_out_about">What is in Google Drive stays there.</string>
+    <string name="sound_chem_export">Export Music Chem</string>
+    <string name="sound_chem_import">Import Music Chem</string>
+    <string name="sound_chem_import_about">Adds the file\'s plays to what\'s here. Nothing is replaced or counted twice.</string>
+    <string name="sound_chem_exported">Saved.</string>
+    <string name="sound_chem_export_failed">Couldn\'t export: %1$s</string>
+    <string name="sound_chem_import_failed">Couldn\'t import: %1$s</string>
+    <string name="sound_chem_import_not_one">That isn\'t a Music Chem file.</string>
+    <string name="sound_chem_import_nothing_new">Everything in that file was already here.</string>
+    <plurals name="sound_chem_imported">
+        <item quantity="one">Added %1$d play.</item>
+        <item quantity="other">Added %1$d plays.</item>
+    </plurals>
+    <string name="sound_chem_syncing">Syncing</string>
+    <string name="sound_chem_offline">Offline, will sync later</string>
+    <string name="sound_chem_failed">Sync didn\'t work, will try again</string>
+    <string name="sound_chem_never">Not synced yet</string>
+    <string name="sound_chem_just_now">Last synced just now</string>
+    <string name="sound_chem_last_synced">Last synced %1$s</string>
+    <string name="sound_chem_clear_everywhere">It is removed from your Google Drive and your other devices too.</string>
+    <string name="sound_chem_cancelled">Sign-in was cancelled.</string>
+    <string name="sound_chem_no_browser">There is no browser to sign in with.</string>
     <string name="music_chem_time_listened">Time listened</string>
     <string name="music_chem_minutes_value">%1$s minutes</string>
     <string name="music_chem_minutes_of_music">minutes of music</string>
@@ -1612,8 +1645,8 @@
 
     <!-- Theme presets -->
     <string name="theme_presets">Themes</string>
-    <string name="theme_sabrina_name">Sabrina Carpenter</string>
-    <string name="theme_sabrina_description">Her favourite colours: yellow and blue, with Short n\' Sweet sky</string>
+    <string name="theme_sabrina_name">Sunny Blue</string>
+    <string name="theme_sabrina_description">Sunny yellow and a clear blue, under a pale summer sky</string>
 
     <!-- Album page header -->
     <string name="album_about_heading">About the album</string>
@@ -1652,9 +1685,17 @@
     <string name="audio_spec_channels">Channels</string>
     <string name="audio_spec_bitrate">Bitrate</string>
     <string name="audio_spec_source">Source</string>
+    <string name="audio_spec_processing">Processing</string>
+    <string name="audio_spec_output">Output</string>
+    <string name="audio_processing_none">None</string>
+    <string name="audio_processing_untouched">None, bit-perfect</string>
+    <string name="audio_processing_equalizer">Equalizer</string>
+    <string name="audio_processing_normalized">Normalized</string>
+    <string name="audio_processing_headroom">Peak headroom</string>
+    <string name="audio_tier_bit_perfect">Bit-Perfect</string>
 
     <!-- What the quality card calls the lossless (FLAC) source -->
-    <string name="lossless_source_name">Sabrina\'s Basement</string>
+    <string name="lossless_source_name">The Basement</string>
     <!-- Player options -->
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_desc">The scrubber shows how long the song is instead of the time left</string>
@@ -1680,6 +1721,7 @@
     <string name="output_prefix_bluetooth">Bluetooth</string>
     <string name="output_prefix_wired">Wired</string>
     <string name="output_prefix_hdmi">HDMI</string>
+    <string name="audio_output">Audio output</string>
     <string name="output_device_label">Audio output: %1$s</string>
     <string name="search_queue_mode">When playing from search, queue</string>
     <string name="search_queue_mode_mix">Mix based on the song</string>
@@ -1772,6 +1814,13 @@
     <string name="theme_default">Default</string>
     <string name="theme_default_desc">Clear dark glass, lit by what is playing</string>
     <string name="theme_doomsday_short">Candlelit gold and a green cloak</string>
+    <string name="theme_fruitcake">Fruitcake</string>
+    <string name="theme_fruitcake_short">Knitted snowflakes on cranberry velvet</string>
+    <string name="holiday_snow">Holiday Snow</string>
+    <string name="holiday_snow_desc">Snow drifting down behind every page while Fruitcake is on</string>
+    <string name="holiday_snow_subtle">Subtle</string>
+    <string name="holiday_snow_festive">Festive</string>
+    <string name="holiday_snow_off">Off</string>
     <string name="setup_wordmark">Exhale\nMusic</string>
     <string name="setup_name_hint">Enter your name</string>
     <string name="setup_privacy">Your name, library and settings stay on this phone. Music is streamed from the sources you pick.</string>
@@ -1790,6 +1839,7 @@
     <string name="setup_caption_dark">Solid dark page and glass</string>
     <string name="setup_caption_dynamic">Tinted by what is playing</string>
     <string name="setup_caption_doomsday">Always dark, with emerald for what is active</string>
+    <string name="setup_caption_fruitcake">Always dark, with cranberry for what is active</string>
     <string name="setup_follow_system">Match the phone</string>
     <string name="setup_follow_system_desc">Switch between light and dark with the system</string>
     <string name="setup_glass_enable">Enable Liquid Glass</string>
@@ -1808,4 +1858,46 @@
     <string name="setup_import_file">Playlists from a file</string>
     <string name="setup_import_file_desc">Restore a backup or import a CSV</string>
     <string name="setup_skip">Skip</string>
+
+    <!-- Immersive lyrics -->
+    <string name="immersive_lyrics">Immersive lyrics</string>
+    <string name="immersive_lyrics_desc">Words fly towards you as they are sung</string>
+    <string name="immersive_lyrics_none">No synced lyrics for this song</string>
+    <string name="immersive_lyrics_back">Back to the player</string>
+    <string name="immersive_beams">Edge beams</string>
+    <string name="immersive_beams_desc">Light runs around the screen and swells with the song</string>
+    <string name="immersive_emerald">Emerald beams</string>
+    <string name="immersive_emerald_desc">The light takes the Doomsday theme\'s colour</string>
+    <string name="immersive_cranberry">Cranberry beams</string>
+    <string name="immersive_cranberry_desc">The light takes the Fruitcake theme\'s colour</string>
+    <string name="immersive_clock">Clock</string>
+    <string name="immersive_clock_desc">The time and date above the words</string>
+    <string name="immersive_icons">Word icons</string>
+    <string name="immersive_icons_desc">A small picture beside words like love, night and fire</string>
+    <string name="immersive_calm">Reduced motion</string>
+    <string name="immersive_calm_desc">Words fade in place instead of flying past</string>
+    <string name="immersive_style">Style</string>
+    <string name="immersive_style_open">Style and atmosphere</string>
+    <string name="immersive_style_tunnel">Word tunnel</string>
+    <string name="immersive_style_perimeter">Perimeter Night</string>
+    <string name="immersive_style_constellation">Constellation</string>
+    <string name="immersive_style_highlighter">Editorial Highlighter</string>
+    <string name="immersive_style_bubbles">Tactile Bubbles</string>
+    <string name="immersive_style_poster">Kinetic Poster</string>
+    <string name="immersive_style_spotlight">Spotlight Stage</string>
+    <string name="immersive_intensity">Intensity</string>
+    <string name="immersive_glow">Glow</string>
+    <string name="immersive_motion">Motion</string>
+    <string name="immersive_atmosphere_reset">Reset atmosphere</string>
+    <string name="immersive_on">On</string>
+    <string name="immersive_off">Off</string>
+    <string name="lyric_moments">Lyric Moments</string>
+    <string name="lyric_moment_save">Save to Lyric Moments</string>
+    <string name="lyric_moment_saved">Saved to Lyric Moments</string>
+    <string name="lyric_moment_play">Play from this line</string>
+    <string name="lyric_moment_change_style">Change card style</string>
+    <string name="lyric_moments_empty_title">No moments yet</string>
+    <string name="lyric_moments_empty_body">Long-press a line in the lyrics, pick the ones you love, then tap the bookmark to keep them here.</string>
+    <string name="peak_protection">Headroom &amp; peak protection</string>
+    <string name="peak_protection_desc">Keeps EQ boosts, loudness and crossfades from clipping at full volume. Bit Perfect leaves it out</string>
 </resources>

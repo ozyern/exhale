@@ -105,7 +105,7 @@ fun BoxScope.ListenTogetherOverlay(
         label = "ltDuck",
     )
     LaunchedEffect(volume, playerConnection) {
-        runCatching { playerConnection?.player?.volume = volume }
+        runCatching { playerConnection?.service?.setRequestDuck(volume) }
     }
 
     Column(

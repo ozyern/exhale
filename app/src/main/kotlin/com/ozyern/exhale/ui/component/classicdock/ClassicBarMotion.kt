@@ -28,7 +28,7 @@ import androidx.compose.ui.geometry.Rect
  * no velocity to hand on, a fold reversed halfway stopped dead and set off again from rest.
  *
  * Springs keep their speed when they are retargeted, so a fold caught by an unfold turns round in
- * one smooth motion, and these are tuned to iOS's tab bar: about half a second of response, damped
+ * one smooth motion, and these are tuned to the design system's tab bar: about half a second of response, damped
  * just short of critical so a body lands with a breath of settle rather than a bounce.
  *
  * The order matters as much as the curves. Folding, the tab pill starts retracting at once and the

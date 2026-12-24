@@ -9,7 +9,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.core.graphics.createBitmap
 import androidx.media3.common.util.BitmapLoader
 import coil3.imageLoader
 import coil3.request.ErrorResult
@@ -21,7 +20,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
-import timber.log.Timber
+import java.io.IOException
 
 class CoilBitmapLoader(
     private val context: Context,
@@ -30,54 +29,32 @@ class CoilBitmapLoader(
     
     override fun supportsMimeType(mimeType: String): Boolean = mimeType.startsWith("image/")
 
-    private fun createFallbackBitmap(): Bitmap =
-        createBitmap(64, 64)
-
-    private fun Bitmap.copyIfNeeded(): Bitmap {
-        return if (isRecycled) {
-            createFallbackBitmap()
-        } else {
-            try {
-                copy(Bitmap.Config.ARGB_8888, false) ?: createFallbackBitmap()
-            } catch (e: Exception) {
-                createFallbackBitmap()
-            }
-        }
-    }
-
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> =
         scope.future(Dispatchers.IO) {
-            try {
-                val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size)
-                bitmap?.copyIfNeeded() ?: createFallbackBitmap()
-            } catch (e: Exception) {
-                Timber.tag("CoilBitmapLoader").w(e, "Failed to decode bitmap data")
-                createFallbackBitmap()
-            }
+            BitmapFactory.decodeByteArray(data, 0, data.size) ?: throw IOException("Artwork bytes could not be decoded")
         }
 
+    /**
+     * The cover for exactly [uri], or a failure. A blank picture handed back in its place would be kept by
+     * the system as this song's artwork; without one it falls back to the app's own icon.
+     */
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> =
         scope.future(Dispatchers.IO) {
             val request = ImageRequest.Builder(context)
                 .data(uri)
+                .size(SIZE_PX)
                 .allowHardware(false)
                 .build()
-
-            val result = context.imageLoader.execute(request)
-
-            when (result) {
-                is ErrorResult -> {
-                    createFallbackBitmap()
-                }
-                is SuccessResult -> {
-                    try {
-                        val bitmap = result.image.toBitmap()
-                        bitmap.copyIfNeeded()
-                    } catch (e: Exception) {
-                        Timber.tag("CoilBitmapLoader").w(e, "Failed to convert image to bitmap")
-                        createFallbackBitmap()
-                    }
-                }
+            when (val result = context.imageLoader.execute(request)) {
+                is ErrorResult -> throw IOException("Artwork unavailable", result.throwable)
+                // A copy: the system may recycle what it is given, and the original stays in the image cache.
+                is SuccessResult -> result.image.toBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IOException("Artwork could not be copied")
             }
         }
+
+    private companion object {
+        /** What the lock screen draws at; a larger one only slows the hand-over to the system. */
+        const val SIZE_PX = 720
+    }
 }

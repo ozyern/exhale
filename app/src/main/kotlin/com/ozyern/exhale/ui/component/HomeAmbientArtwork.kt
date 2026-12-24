@@ -34,8 +34,9 @@ import com.ozyern.exhale.utils.rememberPreference
  * Taken further than master's:
  * - it arrives: faded up over a second when a song first plays, not cut in, and a new song's
  *   field crossfades into the last one's;
- * - it rests: still while the song is paused, and while the player covers Home (nobody can see
- *   it move, and every frame of it is a full-screen shader pass);
+ * - it rests: still while the song is paused, while the player covers Home (nobody can see
+ *   it move, and every frame of it is a full-screen shader pass), and while the feed is being
+ *   scrolled, when the drift is too slow to see but each step still redraws the glass over it;
  * - it steps back as the feed is read: the scrim deepens and the field drifts up a little as
  *   Home scrolls, so the rows further down sit on a calmer ground than the top of the page;
  * - it suits the theme: a light page lays a heavier scrim of its own colour over the field,
@@ -58,6 +59,7 @@ fun BoxScope.HomeAmbientArtwork(
     val isPlaying by remember(playerConnection) { playerConnection.isPlaying }.collectAsState()
     val url = metadata?.thumbnailUrl
     // The player over Home: the field holds still under it.
+    val motionFrozen = LocalAppMotionFrozen.current
     val playerCovering by remember {
         derivedStateOf { com.ozyern.exhale.ui.player.PlayerMorph.progress > 0.98f }
     }
@@ -84,7 +86,7 @@ fun BoxScope.HomeAmbientArtwork(
         FluidArtworkBackground(
             url = url,
             brightness = 0.66f,
-            paused = !isPlaying || playerCovering || BackdropStillness.held,
+            paused = !isPlaying || playerCovering || BackdropStillness.held || motionFrozen.value,
             modifier = Modifier.fillMaxSize(),
         )
     }

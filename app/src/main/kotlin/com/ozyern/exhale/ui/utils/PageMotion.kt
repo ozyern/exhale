@@ -17,7 +17,7 @@ import com.ozyern.exhale.ui.screens.Screens
  *
  * Tabs swap outright: the bar is the navigation and carries its own movement, so a fade between
  * two of them only reads as a stutter; back swaps them too, since the title and the bar stand still. A page opened from a tile grows out of that tile as a card,
- * the way ColorOS opens a widget into its app (see ContainerTransform), and shrinks back into it.
+ * the way a widget opens into its app (see ContainerTransform), and shrinks back into it.
  * Every other page crossfades in, quickly, so the app answers the tap rather than performing at it,
  * and goes back as a card under the finger ([BackMotion]).
  */

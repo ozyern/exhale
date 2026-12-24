@@ -50,10 +50,10 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 val MenuGroupCornerRadius = 32.dp
 
 /**
- * An iOS inset-grouped action list: one continuous-cornered card whose rows are split
+ * An inset-grouped action list: one continuous-cornered card whose rows are split
  * by hairline separators inset to the text column.
  *
- * This replaced a stack of individually rounded Material cards — iOS never breaks a
+ * This replaced a stack of individually rounded Material cards — the design system never breaks a
  * group into separate cards, and the per-row rounding was the loudest Material tell in
  * every menu sheet.
  */
@@ -128,9 +128,9 @@ private fun FlatMenuGroup(items: List<IosMenuItemData>, modifier: Modifier) {
 private fun IosMenuItemRow(item: IosMenuItemData) {
     val colors = IosTheme.colors
     // A destructive row colours its label as well as its icon — that, not a red fill,
-    // is how iOS marks "Delete" apart from the rows above it.
+    // is how the design system marks "Delete" apart from the rows above it.
     val contentColor = if (item.tint.isSpecified) item.tint else IosMenuMaterial.colors.label
-    // Finger-tracking press glow over the flat iOS fill.
+    // Finger-tracking press glow over the flat fill.
     val glowScope = rememberCoroutineScope()
     val glow = remember(glowScope) { InteractiveHighlight(animationScope = glowScope) }
 
@@ -182,7 +182,7 @@ private fun IosMenuItemRow(item: IosMenuItemData) {
 }
 
 /**
- * Pushes a colour and text style into both the iOS locals and the Material ones, so a
+ * Pushes a colour and text style into both the locals and the Material ones, so a
  * row's slot content lands the same whether it was written with [com.ozyern.exhale.ui.ios.component.IosText]
  * or a still-Material `Text`.
  */

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.ui.component.BackdropStillness
+import com.ozyern.exhale.ui.component.GroundTouch
 import com.ozyern.exhale.ui.component.LocalPageCovered
 import com.ozyern.exhale.viewmodels.TopPickMood
 import kotlinx.coroutines.flow.first
@@ -52,12 +53,15 @@ private const val STATION_PERIOD_MS = 9_000
 /** The slow loops move on every third 120 Hz frame: the glass over the page redraws with them. */
 private const val MOTION_STEP_NANOS = 24_000_000L
 
+/** How long they go on for after the page was last touched: a screen left open then costs nothing. */
+private const val MOTION_LASTS_NANOS = 20_000_000_000L
+
 /** Asks whether the page or the row holding the artwork is being scrolled. */
 internal val LocalArtworkScrolling = compositionLocalOf<() -> Boolean> { { false } }
 
 /**
  * A 0 to 1 loop of [periodMs]. It holds where it is while the page is scrolled, covered by the player
- * or sampled by moving glass, and carries on from there.
+ * or sampled by moving glass, and once the page has been left alone a while, and carries on from there.
  */
 @Composable
 private fun loopPhase(periodMs: Int): State<Float> {
@@ -69,7 +73,9 @@ private fun loopPhase(periodMs: Int): State<Float> {
         while (true) {
             snapshotFlow { held() }.first { !it }
             var last = withFrameNanos { it }
-            while (!held()) {
+            val since = last
+            val stirs = GroundTouch.stirs
+            while (!held() && last - since < MOTION_LASTS_NANOS) {
                 withFrameNanos { now ->
                     if (now - last >= MOTION_STEP_NANOS) {
                         phase.floatValue = (phase.floatValue + (now - last) / (periodMs * 1_000_000f)) % 1f
@@ -77,6 +83,7 @@ private fun loopPhase(periodMs: Int): State<Float> {
                     }
                 }
             }
+            if (!held()) snapshotFlow { held() || GroundTouch.stirs != stirs }.first { it }
         }
     }
     return phase
@@ -448,7 +455,7 @@ private fun edgeFade(share: Float): Float = when {
 
 private fun easeInOut(t: Float): Float = 0.5f - 0.5f * cos(PI.toFloat() * t.coerceIn(0f, 1f))
 
-/** Apple's slanted bolt, corner by corner off their artwork. */
+/** The design system's slanted bolt, corner by corner off their artwork. */
 private fun bolt(path: Path, f: Frame) {
     val points = listOf(
         0.486f to 0.123f, 0.886f to 0.123f, 0.532f to 0.509f, 0.877f to 0.509f,
@@ -483,7 +490,7 @@ private fun heart(path: Path, f: Frame) {
     path.close()
 }
 
-/** A coil that narrows as it falls, like Apple's Feeling Blue twister. */
+/** A coil that narrows as it falls, like the design system's Feeling Blue twister. */
 private fun spiral(path: Path, f: Frame) {
     val turns = 5.5f
     val steps = 320

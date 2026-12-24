@@ -119,7 +119,7 @@ private fun usbOutputSampleRates(context: Context): Set<Int>? {
  * The system's own output picker: the media output switcher on Android 14+, the media output
  * panel on 11–13. False where neither exists, so the caller can show Exhale's picker instead.
  */
-private fun openSystemOutputSwitcher(context: Context): Boolean {
+internal fun openSystemOutputSwitcher(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         if (MediaRouter2.getInstance(context).showSystemOutputSwitcher()) return true
     }

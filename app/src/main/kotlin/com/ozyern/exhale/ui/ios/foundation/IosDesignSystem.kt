@@ -14,7 +14,7 @@ import com.ozyern.exhale.constants.AppTextColorKey
 import com.ozyern.exhale.utils.rememberPreference
 
 /**
- * Semantic iOS-style colors for content and Liquid Glass surfaces.
+ * Semantic system-style colors for content and Liquid Glass surfaces.
  *
  * Use these roles instead of hard-coded colors so light/dark themes stay
  * consistent. User-selected background and text colors override the defaults

@@ -119,7 +119,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val PresetCardWidth = 148.dp
 
-private enum class PlayerDesignPreset { CARD, VINYL, STUDIO, STUDIO_V2 }
 
 
 /**
@@ -175,12 +174,7 @@ fun PlayerThemeScreen(
     val artworkLocked = background == PlayerBackgroundStyle.STUDIO
     // V17 uses its own thumbnail layout — VINYL and CLOVER don't apply.
     val v17Active = useStudioPlayer
-    val selectedDesign = when {
-        v17Active -> PlayerDesignPreset.STUDIO_V2
-        background == PlayerBackgroundStyle.STUDIO -> PlayerDesignPreset.STUDIO
-        artworkStyle == PlayerArtworkStyle.VINYL -> PlayerDesignPreset.VINYL
-        else -> PlayerDesignPreset.CARD
-    }
+    val selectedDesign = designInUse(v17Active, background, artworkStyle)
 
     // Preview the song that is actually playing; fall back to the app icon.
     val playerConnection = LocalPlayerConnection.current
@@ -206,12 +200,7 @@ fun PlayerThemeScreen(
     SettingsPage(navController = navController, title = stringResource(R.string.player_theme)) {
         SectionTitle("Player design")
         SettingRow(
-            title = when (selectedDesign) {
-                PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
-                PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-                PlayerDesignPreset.STUDIO -> "Studio"
-                PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
-            },
+            title = selectedDesign.title,
             onClick = { SettingsSheets.open = SettingsAction.PlayerDesign },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -422,13 +411,6 @@ fun PlayerThemeScreen(
     }
 }
 
-@Composable
-private fun PlayerDesignPreset.displayName(): String = when (this) {
-    PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
-    PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-    PlayerDesignPreset.STUDIO -> "Studio"
-    PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
-}
 
 /**
  * Multi-stop gradient editor: tap a stop to recolour it, add or remove stops, and

@@ -178,7 +178,7 @@ fun Modifier.foldingDockGlass(
 internal fun BackdropEffectScope.dockGlassEffects() {
     // Vibrancy 1.6 and an 8dp frost, sampled live every frame, on the search circle as much as on
     // the pill. At 2.0 and 3dp a bright cover behind the folded circles turned them neon purple
-    // or orange; iOS's tab bar takes the colour of what is under it, softened, not amplified.
+    // or orange; the design system's tab bar takes the colour of what is under it, softened, not amplified.
     colorControls(saturation = 1.6f)
     blur(8f.dp.toPx())
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

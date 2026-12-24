@@ -51,18 +51,20 @@ class DjTailAudioProcessor : BaseAudioProcessor() {
         ) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
+        return inputAudioFormat
+    }
+
+    // Only once flushed: until then the old track is still playing out in the old format.
+    private fun applyFormat() {
         channels = inputAudioFormat.channelCount
         sampleRate = inputAudioFormat.sampleRate
         ringFrames = sampleRate * RING_SECONDS
         ring = ShortArray(ringFrames * channels)
-        writeFrame = 0
-        mode = Mode.OFF
-        return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
-        if (remaining == 0) return
+        if (remaining == 0 || channels == 0) return
         val output = replaceOutputBuffer(remaining)
         val frameCount = remaining / 2 / channels
 
@@ -106,6 +108,11 @@ class DjTailAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         mode = Mode.OFF
+        if (inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) {
+            channels = 0
+        } else if (inputAudioFormat.sampleRate != sampleRate || inputAudioFormat.channelCount != channels) {
+            applyFormat()
+        }
         writeFrame = 0
         if (ring.isNotEmpty()) ring.fill(0)
     }

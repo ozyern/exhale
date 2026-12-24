@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import zone.ien.hig.InternalCupertinoApi
 
 /**
- * Typography for the Cupertino design system.
+ * Typography for the design system.
  *
  * @param largeTitle the large title text style
  * @param title1 the title 1 text style

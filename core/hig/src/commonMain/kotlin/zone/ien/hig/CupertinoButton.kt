@@ -90,7 +90,7 @@ enum class CupertinoButtonSize(
     ),
 }
 
-/** Clickable Cupertino-style button. */
+/** Clickable the design system-style button. */
 @Composable
 @ExperimentalCupertinoApi
 fun CupertinoButton(
@@ -147,7 +147,7 @@ fun CupertinoButton(
     }
 }
 
-/** Circular icon button with Cupertino styling. */
+/** Circular icon button with the design system styling. */
 @ExperimentalCupertinoApi
 @Composable
 fun CupertinoIconButton(
@@ -184,7 +184,7 @@ fun CupertinoIconButton(
 }
 
 
-/** Enabled and disabled colors for Cupertino buttons. */
+/** Enabled and disabled colors for the design system buttons. */
 
 @Immutable
 class CupertinoButtonColors internal constructor(
@@ -227,7 +227,7 @@ fun contentColor(enabled: Boolean): State<Color> {
 }
 
 
-/** Default color presets for Cupertino buttons. */
+/** Default color presets for the design system buttons. */
 
 @Immutable
 object CupertinoButtonDefaults {

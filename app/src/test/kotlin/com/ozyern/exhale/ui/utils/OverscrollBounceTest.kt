@@ -46,7 +46,7 @@ class OverscrollBounceTest {
     @Test
     fun `rubber band starts near one to one and self-limits`() {
         val viewport = 2000f
-        // Immediate near the edge -- iOS never feels mushy on the first few px.
+        // Immediate near the edge -- the design system never feels mushy on the first few px.
         assertEquals(10f, rubberBand(10f, viewport), 1f)
         // Asymptotes toward dim/c rather than slamming into a hard cap.
         val far = rubberBand(100_000f, viewport)

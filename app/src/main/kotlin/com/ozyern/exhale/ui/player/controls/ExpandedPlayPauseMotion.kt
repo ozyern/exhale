@@ -2,84 +2,49 @@
 package com.ozyern.exhale.ui.player.controls
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.sin
 
-/**
- * The two silhouettes dissolve through each other at full size: one blurs away while the other
- * comes into focus, over about 300ms.
- * Keep the older shared morph unchanged for mini-player/navigation-bar callers.
- */
-private object ExpandedPlayPauseSpec {
-    const val Damping = 1f
-    const val Stiffness = 520f
-    const val Threshold = 0.0001f
-    const val MinimumScale = 0.94f
-    const val MaximumScale = 1f
-    const val BlurFraction = 0.20f
-    const val PressScale = 0.90f
-    const val PressMs = 100
-    const val CircleHoldMs = 85
-    const val CircleRemaining = 0.20f
-}
+/** How far the glyph turns and gives at the middle of its change. */
+private const val TURN_DEGREES = 5f
+private const val GIVE = 0.05f
 
-internal fun expandedSymbolScale(weight: Float): Float =
-    weight.coerceIn(ExpandedPlayPauseSpec.MinimumScale, ExpandedPlayPauseSpec.MaximumScale)
-
-internal fun expandedSymbolAlpha(weight: Float): Float {
-    val w = weight.coerceIn(0f, 1f)
-    return w * w * (3f - 2f * w)
-}
-
-/** Fraction of the unchanged icon slot, before the symbol's inner scale transform. */
-internal fun expandedSymbolBlur(weight: Float): Float =
-    ExpandedPlayPauseSpec.BlurFraction * (1f - weight.coerceIn(0f, 1f))
-
+/** Where the shape is between play (0) and pause (1), and whether it may animate there. */
 internal class ExpandedPlayPauseMotion(
     private val playing: State<Boolean>,
     internal val visible: State<Boolean>,
     internal val reduceMotion: State<Boolean>,
 ) {
-    internal val phase = Animatable(if (playing.value) 1f else 0f,
-        visibilityThreshold = ExpandedPlayPauseSpec.Threshold)
+    internal val phase = Animatable(if (playing.value) 1f else 0f)
     internal var previousPlaying = playing.value
     internal var wasVisible = visible.value
-    // Animatable resets its velocity when a keyed effect is cancelled. Retain
-    // the last frame's velocity so rapid reversals continue instead of restarting.
+
+    // Animatable drops its velocity when its effect is cancelled; kept so a quick second tap turns
+    // the shape round where it is instead of starting it again.
     internal var carriedVelocity = 0f
-    internal var taps by mutableIntStateOf(0)
 
     internal fun target(): Float = if (playing.value) 1f else 0f
 
     internal fun animates(): Boolean = visible.value && wasVisible && !reduceMotion.value
 
     internal fun shownPhase(): Float = if (animates()) phase.value else target()
-
-    fun onTap() { taps++ }
 }
 
 @Composable
@@ -99,20 +64,10 @@ internal fun rememberExpandedPlayPauseMotion(
         motion.previousPlaying = isPlaying
         motion.wasVisible = active && foreground
         if (animate) {
-            motion.phase.animateTo(
-                targetValue = motion.target(),
-                animationSpec = spring(
-                    dampingRatio = ExpandedPlayPauseSpec.Damping,
-                    stiffness = ExpandedPlayPauseSpec.Stiffness,
-                    visibilityThreshold = ExpandedPlayPauseSpec.Threshold,
-                ),
-                initialVelocity = motion.carriedVelocity,
-            ) {
+            motion.phase.animateTo(motion.target(), MorphSpring, motion.carriedVelocity) {
                 motion.carriedVelocity = velocity
             }
         } else {
-            // Initial/reopened/hidden/loading/reduced-motion states never replay
-            // missed transitions. shownPhase also guards the pre-effect frame.
             motion.phase.snapTo(motion.target())
         }
         motion.carriedVelocity = 0f
@@ -120,83 +75,44 @@ internal fun rememberExpandedPlayPauseMotion(
     return motion
 }
 
-/**
- * Original painters at every frame, including exact endpoints. Coordinated
- * scale/blur/opacity conceals replacement at reduced size, never two crisp
- * full-size icons. One spring phase makes a reversal continuous in both layers.
- * Native RenderEffect blur is ignored before Android 12; scale/opacity remain.
- */
+/** The play and pause glyph, one path redrawn as it turns from one into the other. */
 @Composable
 internal fun ExpandedPlayPauseGlyph(
     motion: ExpandedPlayPauseMotion,
-    interactionSource: MutableInteractionSource,
-    playPainter: Painter,
-    pausePainter: Painter,
     contentDescription: String,
     tint: Color,
+    /** A signature theme's colour, let into the glyph's lower edge; the glyph stays near white. */
+    sheen: Color? = null,
     modifier: Modifier = Modifier,
 ) {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale = animateFloatAsState(
-        targetValue = if (pressed && motion.animates()) ExpandedPlayPauseSpec.PressScale else 1f,
-        animationSpec = tween(ExpandedPlayPauseSpec.PressMs, easing = LinearOutSlowInEasing),
-        label = "expandedPlayPausePress",
-    )
-    Box(
-        modifier = modifier
+    Spacer(
+        modifier
             .semantics { this.contentDescription = contentDescription }
             .graphicsLayer {
-                val scale = if (motion.animates()) pressScale.value else 1f
-                scaleX = scale
-                scaleY = scale
-            },
-    ) {
-        for (pause in listOf(false, true)) {
-            Icon(
-                painter = if (pause) pausePainter else playPainter,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        val p = motion.shownPhase()
-                        val weight = if (pause) p else 1f - p
-                        alpha = expandedSymbolAlpha(weight)
-                        val radius = size.width * expandedSymbolBlur(weight)
-                        // Blur the scaled silhouette, not the whole player or
-                        // its backdrop. Decal prevents edge-colour smearing.
-                        renderEffect = if (alpha > 0f && radius > 0f) {
-                            BlurEffect(radius, radius, TileMode.Decal)
-                        } else null
+                val middle = sin(PI.toFloat() * motion.shownPhase().coerceIn(0f, 1f))
+                rotationZ = -TURN_DEGREES * middle
+                scaleX = 1f - GIVE * middle
+                scaleY = 1f - GIVE * middle
+            }
+            .drawWithCache {
+                val path = Path()
+                val scratch = PlayPauseMorph.Scratch()
+                var built = Float.NaN
+                val unit = size.minDimension / PlayPauseMorph.VIEWPORT
+                val ink = Brush.linearGradient(
+                    0.35f to tint,
+                    1f to if (sheen == null) tint else lerp(tint, sheen.copy(alpha = tint.alpha), 0.38f),
+                    start = Offset.Zero,
+                    end = Offset(PlayPauseMorph.VIEWPORT, PlayPauseMorph.VIEWPORT),
+                )
+                onDrawBehind {
+                    val phase = motion.shownPhase()
+                    if (phase != built) {
+                        PlayPauseMorph.build(path, phase, scratch)
+                        built = phase
                     }
-                    .graphicsLayer {
-                        val p = motion.shownPhase()
-                        val weight = if (pause) p else 1f - p
-                        val scale = expandedSymbolScale(weight)
-                        scaleX = scale
-                        scaleY = scale
-                    },
-            )
-        }
-    }
+                    withTransform({ scale(unit, unit, Offset.Zero) }) { drawPath(path, ink) }
+                }
+            },
+    )
 }
-
-@Composable
-internal fun Modifier.expandedPlayPausePressCircle(
-    motion: ExpandedPlayPauseMotion,
-    interactionSource: MutableInteractionSource,
-    tint: Color,
-    glyphSize: Dp,
-    diameter: Dp,
-): Modifier = playerPressCircle(
-    interactionSource = interactionSource,
-    trigger = motion.taps,
-    enabled = motion.visible.value,
-    reduceMotion = motion.reduceMotion.value,
-    tint = tint,
-    glyphSize = glyphSize,
-    diameter = diameter,
-    minimumHoldMs = ExpandedPlayPauseSpec.CircleHoldMs,
-    hasMotion = { false }, // External playback changes do not manufacture touch feedback.
-    settled = { abs(motion.phase.value - motion.target()) <= ExpandedPlayPauseSpec.CircleRemaining },
-)

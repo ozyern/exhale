@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics
 
+import android.provider.MediaStore
 import android.content.Context
 import android.net.Uri
 import timber.log.Timber
@@ -84,6 +85,7 @@ object EmbeddedLyrics {
     /** The raw LRC text for the file, preferring this app's word-timed field. */
     private fun read(context: Context, uri: Uri): String? =
         sidecar(uri.path.takeIf { uri.scheme == "file" })
+            ?: beside(if (uri.scheme == "file") uri.path else filePath(context, uri))
             ?: open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) }
 
     /**
@@ -111,6 +113,23 @@ object EmbeddedLyrics {
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
     }
+
+    /** `Song.lrc` kept next to `Song.mp3`, where the system lets this app read it. */
+    internal fun beside(path: String?): String? {
+        val song = path?.let(::File) ?: return null
+        val folder = song.parentFile ?: return null
+        return listOf("lrc", "LRC").firstNotNullOfOrNull { ending ->
+            val file = File(folder, "${song.nameWithoutExtension}.$ending")
+            if (!file.isFile || file.length() !in 1..MAX_TAG_BYTES.toLong()) return@firstNotNullOfOrNull null
+            runCatching { file.readText().removePrefix("\uFEFF") }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun filePath(context: Context, uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { row ->
+            if (row.moveToFirst()) row.getString(0) else null
+        }
+    }.getOrNull()
 
     /**
      * The raw LRC text in [head], whichever of the three containers it is.

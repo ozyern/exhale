@@ -8,7 +8,7 @@ package com.ozyern.exhale.ui.lyricsflow
 /**
  * One word of a line, with the stretch of the song it is sung over.
  *
- * Apple's TTML splits long words into syllables. The word is still the unit
+ * The catalogue's TTML splits long words into syllables. The word is still the unit
  * the line is laid out, lifted and lit in — "e" and "nough" are one word on
  * screen — so [startMs] is the first syllable's start and [endMs] the last
  * one's end. But the syllables keep their own timing in [syllables], and the
@@ -118,7 +118,7 @@ data class LyricSyllable(
 /**
  * Which side of the panel a line is sung from.
  *
- * A duet is written in TTML as a `ttm:agent` per line, and Apple lays the two
+ * A duet is written in TTML as a `ttm:agent` per line, and the catalogue lays the two
  * voices out on opposite sides so a call-and-response reads as two people
  * rather than one long verse. [Start] is the default and the only side a
  * single-voice song ever uses — see `TtmlLyrics` for how the sides are worked

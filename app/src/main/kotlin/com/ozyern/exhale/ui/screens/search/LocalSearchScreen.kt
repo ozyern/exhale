@@ -97,7 +97,6 @@ import com.ozyern.exhale.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Brush
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -157,7 +156,7 @@ fun LocalSearchScreen(
         songs = result.map[LocalFilter.SONG]?.filterIsInstance<Song>()?.map { it.song.thumbnailUrl to false } ?: emptyList()
     )
     // Use the theme background unless pure-black mode is enabled.
-    val doomsday = LocalDoomsday.current
+    val doomsday = (com.ozyern.exhale.ui.theme.LocalSignature.current != null)
     val tint = if (pureBlack) Color.Black else rememberAppBackgroundColor(AppTheme.colorScheme.background)
     val onTint = AppleTokens.onColor(tint)
 

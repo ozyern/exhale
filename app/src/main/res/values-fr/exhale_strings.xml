@@ -936,7 +936,7 @@
 
     <!-- Theme Palette Names -->
     <string name="palette_dynamic">Dynamique</string>
-    <string name="palette_apple_red">Rouge Apple</string>
+    <string name="palette_apple_red">Rouge vif</string>
     <string name="palette_crimson">Cramoisi</string>
     <string name="palette_rose">Rose</string>
     <string name="palette_purple">Pourpre</string>
@@ -1107,7 +1107,7 @@
     <string name="feat_quality_desc">Écoutez en streaming et téléchargez.</string>
 
     <string name="feat_glass_title">Interface Liquid Glass</string>
-    <string name="feat_glass_desc">Un design en verre dépoli d\'inspiration iOS dans toute l\'application.</string>
+    <string name="feat_glass_desc">Un design en verre dépoli dans toute l\'application.</string>
 
     <string name="feat_discord_title">Discord Rich Presence</string>
     <string name="feat_discord_desc">Affichez ce que vous écoutez directement sur votre profil Discord.</string>
@@ -1214,7 +1214,7 @@
     <string name="share_smart_link">Partager le lien intelligent</string>
     <string name="playlist_description">Description</string>
     <string name="ios_overscroll">Défilement rebondissant</string>
-    <string name="ios_overscroll_desc">Effet d\'étirement en fin de liste (style iOS)</string>
+    <string name="ios_overscroll_desc">Effet d\'étirement en fin de liste</string>
     <string name="force_tablet_layout">Vue par onglets</string>
     <string name="force_tablet_layout_desc">Les grands écrans utilisent automatiquement le panneau latéral. Activez ceci pour le forcer également sur téléphone</string>
     <string name="scan_result_summary">%1$d fichiers trouvés — %2$d nouveaux, %3$d déjà dans votre bibliothèque</string>
@@ -1316,7 +1316,7 @@
     <string name="hide_volume_bar_desc">Masquer le curseur de volume dans le menu du lecteur</string>
     <string name="nav_bar_style">Style de la barre de navigation</string>
     <string name="floating_nav_bar">Barre de navigation flottante</string>
-    <string name="floating_nav_bar_desc">Barre d\'onglets flottante de style iOS qui se réduit lors du défilement</string>
+    <string name="floating_nav_bar_desc">Barre d\'onglets flottante qui se réduit lors du défilement</string>
     <string name="liquid_glass_performance_warning">Le rendu de Liquid Glass nécessite beaucoup de ressources et peut réduire la fluidité et l\'autonomie de la batterie sur certains appareils</string>
     <string name="liquid_glass_requires_floating_nav_bar">Nécessite l\'activation de la barre de navigation flottante</string>
     <string name="color_picker_hex">Hex</string>

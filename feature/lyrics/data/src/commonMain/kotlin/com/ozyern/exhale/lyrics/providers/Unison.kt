@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -11,7 +12,7 @@ import kotlinx.serialization.Serializable
  * contents are contributed rather than licensed.
  *
  * That is its whole character. Every other source is a window onto somebody's
- * catalogue — Apple's, Musixmatch's, KuGou's — and carries whatever that
+ * catalogue — the catalogue's, Musixmatch's, KuGou's — and carries whatever that
  * catalogue has. This one carries what people have uploaded, which means it
  * occasionally has a track none of the others do, and means its coverage is
  * thin and uneven everywhere else. It sits low in the default order for
@@ -23,7 +24,7 @@ import kotlinx.serialization.Serializable
  * nearly the whole database, and the alternative to a lightly-voted entry is
  * usually no lyrics rather than better ones.
  *
- * Three shapes come back, and it says which: Apple-style TTML, ordinary
+ * Three shapes come back, and it says which: the catalogue-style TTML, ordinary
  * line-stamped LRC, or plain text with no timing at all.
  */
 object Unison {
@@ -50,7 +51,10 @@ object Unison {
         val response = runCatching { lyricsJson.decodeFromString<Response>(body) }.getOrNull()
             ?: return@withContext null
         if (response.success != true) return@withContext null
-        linesOf(response.data ?: return@withContext null)
+        val entry = response.data ?: return@withContext null
+        val named = LyricsMatch.Candidate(entry.song ?: title, entry.artist ?: artist, null, entry.album)
+        if (LyricsMatch.score(title, artist, durationMs / 1000.0, named, album) == null) return@withContext null
+        linesOf(entry)
     }
 
     /** The three shapes, told apart by what the entry says it is. */

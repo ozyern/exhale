@@ -29,6 +29,9 @@ val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
 val DonationPromptLastShownKey = longPreferencesKey("donationPromptLastShown")
 val DonationPromptDismissedKey = booleanPreferencesKey("donationPromptDismissed")
 val AppIconKey = stringPreferencesKey("appIcon")
+/** The whole-app theme the icon was last matched to, and the icon to go back to when that theme goes. */
+val AppIconThemeKey = stringPreferencesKey("appIconTheme")
+val AppIconBeforeThemeKey = stringPreferencesKey("appIconBeforeTheme")
 
 /**
  * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
@@ -124,6 +127,15 @@ enum class PlayerLook {
 }
 
 val PlayerLookKey = stringPreferencesKey("playerLook")
+
+/** How much light the cover casts into the player under it, on the Studio v2 player. */
+enum class UnderArtGlow {
+    OFF,
+    SOFT,
+    VIVID,
+}
+
+val UnderArtGlowKey = stringPreferencesKey("underArtGlow")
 /** Studio v2 opens full bleed until someone picks square artwork. */
 val DefaultPlayerLook = PlayerLook.HERO
 val ShowUpNextKey = booleanPreferencesKey("showUpNext")
@@ -322,6 +334,8 @@ val ShuffleModeKey = booleanPreferencesKey("shuffleMode")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
+/** EQ pre-amp headroom and the true-peak limiter on the output; Bit Perfect skips them regardless. */
+val PeakProtectionKey = booleanPreferencesKey("peakProtection")
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
 /** What a song tapped in search queues after it: its mix, or the rest of the results. */
 val SearchQueueModeKey = stringPreferencesKey("searchQueueMode")
@@ -823,12 +837,16 @@ val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
 val AppThemeKey = stringPreferencesKey("appTheme")
 /** The slow embers behind Home and the player in the Doomsday theme. */
 val DoomsdayEmbersKey = booleanPreferencesKey("doomsdayEmbers")
+/** How much snow falls behind the pages in the Fruitcake theme. */
+val HolidaySnowKey = stringPreferencesKey("holidaySnow")
+
+enum class HolidaySnow { SUBTLE, FESTIVE, OFF }
 
 /** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
 val HomeBackgroundPathKey = stringPreferencesKey("homeBackgroundPath")
 
-/** JSON object of audio output device name to the SF symbol the user picked for it. */
+/** JSON object of audio output device name to the symbol the user picked for it. */
 val AudioDeviceIconsKey = stringPreferencesKey("audioDeviceIcons")
 /** JSON object of audio output device names to user-facing display-name overrides. */
 val AudioDeviceNamesKey = stringPreferencesKey("audioDeviceNames")
@@ -898,6 +916,17 @@ enum class LyricsAnimationStyle {
     /** Exhale master's Melody: every word a note on one curving line, a point of light running along it. */
     MELODY,
 }
+
+/** The immersive lyrics stage: light round the rim, the clock, pictures beside words, and no flight. */
+val ImmersiveBeamsKey = booleanPreferencesKey("immersiveBeams")
+val ImmersiveEmeraldKey = booleanPreferencesKey("immersiveEmerald")
+val ImmersiveClockKey = booleanPreferencesKey("immersiveClock")
+val ImmersiveWordIconsKey = booleanPreferencesKey("immersiveWordIcons")
+val ImmersiveCalmKey = booleanPreferencesKey("immersiveCalm")
+val ImmersiveStyleKey = stringPreferencesKey("immersiveStyle")
+val ImmersiveIntensityKey = floatPreferencesKey("immersiveIntensity")
+val ImmersiveGlowKey = floatPreferencesKey("immersiveGlow")
+val ImmersiveMotionKey = floatPreferencesKey("immersiveMotion")
 
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")
@@ -1223,7 +1252,7 @@ val SuggestionRegionSlugToName =
     )
 
 // Lyrics outside the app (see playback/LiveLyricsPublisher).
-/** The ColorOS / OxygenOS Live Space lyric document on the media session. */
+/** The phone's system Live Space lyric document on the media session. */
 val EnableLockScreenLyricsKey = booleanPreferencesKey("enableLockScreenLyrics")
 /** Exhale's own lyrics screen over the keyguard while music plays. */
 val LockScreenLyricsOverlayKey = booleanPreferencesKey("lockScreenLyricsOverlay")

@@ -377,7 +377,7 @@
     <string name="playlist_created">Playlist created</string>
     <string name="playlist_creation_failed">Couldn’t create playlist. Try again.</string>
     <string name="player_theme_colour_mesh">Colour mesh</string>
-    <string name="lyrics_animation_karaoke_apple">Karaoke (Apple)</string>
+    <string name="lyrics_animation_karaoke_apple">Karaoke (Glow)</string>
     <string name="karaoke_vocal_reduction">Vocal reduction</string>
     <string name="playlist_created_sync_failed">Playlist created, but syncing to YouTube Music failed</string>
 
@@ -696,7 +696,7 @@
     <!-- App icon -->
     <string name="app_icon">App icon</string>
     <string name="app_icon_desc">Pick the icon Exhale shows on your home screen</string>
-    <string name="app_icon_change_warning">The icon may take a few seconds to update, and some launchers drop the shortcut from your home screen until you re-add it.</string>
+    <string name="app_icon_change_warning">The icon changes a moment after you leave Exhale, and some launchers drop the shortcut from your home screen until you re-add it.</string>
     <string name="app_icon_doomsday">Doomsday</string>
     <string name="theme_doomsday">Avengers: Doomsday</string>
     <string name="theme_doomsday_desc">Forged gunmetal, brushed steel and a glint of emerald</string>

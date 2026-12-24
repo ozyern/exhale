@@ -11,7 +11,7 @@ import com.composables.sfsymbols.SfWeight
 import java.io.File
 
 /**
- * Decodes the SF Symbols the first screen draws off the main thread, while the rest of start-up
+ * Decodes the symbols the first screen draws off the main thread, while the rest of start-up
  * runs. The symbol library decodes its glyph data (Base64 blocks, inflated) the first time a glyph
  * is drawn, and at launch that decode was about a quarter of the main thread's work.
  *

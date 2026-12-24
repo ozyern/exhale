@@ -288,7 +288,7 @@ internal fun rememberCanvasMediaSourceFactory(): DefaultMediaSourceFactory {
         }
 }
 
-/** HLS vs MP4 for a canvas URL; unknown extensions on the primary default to HLS (Apple). */
+/** HLS vs MP4 for a canvas URL; unknown extensions on the primary default to HLS (the catalogue). */
 internal fun canvasMimeType(normalized: String, primary: String?, fallback: String?): String =
     when {
         normalized.contains(".m3u8", ignoreCase = true) ||

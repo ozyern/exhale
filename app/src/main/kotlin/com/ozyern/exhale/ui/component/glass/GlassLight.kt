@@ -19,7 +19,7 @@ import kotlin.math.abs
 
 /**
  * Where the light falling on glass comes from, in degrees (the highlight shader's convention: 45 is
- * the resting top-left light). As on iOS 26, tilting the phone moves the light, so the specular
+ * the resting top-left light). As on the design system, tilting the phone moves the light, so the specular
  * corners glide round every glass rim and the bevel's shade follows. Read it only in draw or
  * highlight lambdas: it changes while the phone moves and must never recompose anything.
  */

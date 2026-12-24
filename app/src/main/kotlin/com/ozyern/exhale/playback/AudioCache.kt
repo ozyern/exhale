@@ -26,8 +26,39 @@ object AudioCache {
     private var downloadCache: SimpleCache? = null
 
     val keyFactory = CacheKeyFactory { spec ->
-        spec.key ?: spec.uri.getQueryParameter("v") ?: spec.uri.toString()
+        spec.key ?: spec.uri.getQueryParameter("v") ?: canonicalKey(spec.uri)
     }
+
+    /** For the player's own cache: a piece fetched without a key of its own is keyed by [canonicalKey]. */
+    val playerKeyFactory = CacheKeyFactory { spec -> spec.key ?: canonicalKey(spec.uri) }
+
+    /**
+     * The URL without what changes each time it is signed: expiry, signature, session and edge-routing
+     * parameters. A re-signed URL for the same piece of the same file then finds what is already cached,
+     * rather than fetching a lossless stream again because its link was refreshed. A URL with none of
+     * these keeps its exact text, so existing cache entries stay valid.
+     */
+    fun canonicalKey(uri: Uri): String {
+        val names = uri.queryParameterNames.takeIf { it.isNotEmpty() } ?: return uri.toString()
+        if (names.none(::isVolatile)) return uri.toString()
+        val builder = uri.buildUpon().clearQuery()
+        for (name in names) {
+            if (isVolatile(name)) continue
+            for (value in uri.getQueryParameters(name)) builder.appendQueryParameter(name, value)
+        }
+        return builder.build().toString()
+    }
+
+    private fun isVolatile(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower in VOLATILE_PARAMETERS || lower.startsWith("x-amz-")
+    }
+
+    private val VOLATILE_PARAMETERS = setOf(
+        "expire", "expires", "exp", "sig", "signature", "lsig", "sparams", "lsparams", "token", "policy",
+        "key-pair-id", "hdnts", "hdnea", "ei", "ip", "ipbits", "initcwndbps", "mh", "mm", "mn", "ms", "mv",
+        "mvi", "pl", "rqh", "n", "spc", "pcm2cms", "cps",
+    )
 
     fun init(playerCache: SimpleCache, downloads: SimpleCache? = null) {
         cache = playerCache

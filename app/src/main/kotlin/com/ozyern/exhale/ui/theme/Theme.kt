@@ -38,7 +38,7 @@ val DefaultThemeColor = AppleTokens.AccentRed
  * The user's chosen accent color, provided app-wide. ONLY the nav bar uses this
  * as an accent; the rest of the UI is contrast-based (white/black by luminance).
  * Kept separate from [ColorScheme.primary], which is neutralized to white in the
- * dark Apple theme so generic M3 controls don't render red.
+ * dark the catalogue theme so generic M3 controls don't render red.
  */
 val LocalAccentColor = androidx.compose.runtime.compositionLocalOf { DefaultThemeColor }
 
@@ -70,18 +70,19 @@ fun ExhaleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
-    /** The Doomsday theme; it is a night theme, so it only shows with [darkTheme]. */
-    doomsday: Boolean = false,
+    /** A signature theme such as Doomsday; they are night themes, so one only shows with [darkTheme]. */
+    signature: SignatureTheme? = null,
     content: @Composable () -> Unit,
 ) {
-    val forged = doomsday && darkTheme
-    val accent = if (forged) Doomsday.Emerald else themeColor
-    // Keep iOS-style neutrals fixed; the user's theme color controls the accent only.
-    val iosColors = remember(darkTheme, themeColor, forged, pureBlack) {
-        if (forged) doomsdayColors(pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
+    val worn = signature?.takeIf { darkTheme }
+    val forged = worn != null
+    val accent = worn?.accent ?: themeColor
+    // Keep system-style neutrals fixed; the user's theme color controls the accent only.
+    val iosColors = remember(darkTheme, themeColor, worn, pureBlack) {
+        if (worn != null) signatureColors(worn, pureBlack) else if (darkTheme) darkIosColors(themeColor) else lightIosColors(themeColor)
     }
-    val baseColorScheme = remember(iosColors, forged) {
-        iosColorScheme(iosColors).let { if (forged) it.forged() else it }
+    val baseColorScheme = remember(iosColors, worn) {
+        iosColorScheme(iosColors).let { if (worn != null) it.signed(worn) else it }
     }
 
     val (appTextColorInt) = rememberPreference(AppTextColorKey, defaultValue = 0)
@@ -109,7 +110,7 @@ fun ExhaleTheme(
     val oHaptics = rememberOHaptics()
     val hapticFeedback = remember(oHaptics) { OHapticFeedback(oHaptics) }
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalDoomsday provides forged,
+        LocalSignature provides worn,
         LocalAccentColor provides accent,
         // OHaptics: primitives where supported; follows the app switch and system Touch feedback.
         LocalOHaptics provides oHaptics,
@@ -252,7 +253,7 @@ fun Bitmap.extractGradientColors(): List<Color> {
 }
 
 /**
- * Apple-dark surface overrides applied unconditionally in dark mode.
+ * The catalogue-dark surface overrides applied unconditionally in dark mode.
  * pureBlack is applied AFTER this and wins for surface/background when enabled.
  */
 fun ColorScheme.appleSurfaces() = copy(

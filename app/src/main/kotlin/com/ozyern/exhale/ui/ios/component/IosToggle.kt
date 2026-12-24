@@ -34,14 +34,14 @@ import com.ozyern.exhale.ui.ios.foundation.IosCapsule
 import com.ozyern.exhale.ui.ios.foundation.IosCircle
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 
-/** SwiftUI's ToggleStyle. */
+/** The design system's ToggleStyle. */
 enum class IosToggleStyle { Switch, Checkbox, Button }
 
 /**
- * SwiftUI's Toggle.
+ * The design system's Toggle.
  *
- * The switch keeps iOS's own geometry: a 51x31pt capsule with a 27pt knob, and green
- * — not the accent — when on, which is what SwiftUI's default toggle does.
+ * The switch keeps the design system's own geometry: a 51x31pt capsule with a 27pt knob, and green
+ * — not the accent — when on, which is what the design system's default toggle does.
  */
 @Composable
 fun IosToggle(

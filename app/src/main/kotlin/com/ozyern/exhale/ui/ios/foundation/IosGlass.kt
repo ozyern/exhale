@@ -32,15 +32,15 @@ import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
 import com.ozyern.exhale.ui.ios.foundation.IosTheme.colors
 
 /**
- * The two liquid-glass materials iOS 26 exposes: `.glass` (clear, lets the backdrop
+ * The two liquid-glass materials the design system exposes: `.glass` (clear, lets the backdrop
  * read through) and `.glassProminent` (tinted, used for the primary action).
  *
- * SwiftUI calls the same distinction `GlassButtonStyle` vs `GlassProminentButtonStyle`.
+ * The design system calls the same distinction `GlassButtonStyle` vs `GlassProminentButtonStyle`.
  */
 enum class IosGlassStyle { Regular, Prominent }
 
 /**
- * The tuning of one glass surface. Defaults follow the values Apple's own chrome
+ * The tuning of one glass surface. Defaults follow the values the design system's own chrome
  * reads at: a small blur, a tall shallow lens, and a bright specular rim.
  */
 @Immutable
@@ -79,7 +79,7 @@ data class IosGlassSpec(
  * branch on device capability themselves.
  *
  * @param interactive when true the surface stretches and lifts toward the finger,
- *   the way iOS 26 glass buttons do.
+ *   the way the design system glass buttons do.
  * @param tint hue pushed into the glass — `.glassEffect(.regular.tint(_:))`.
  */
 @Composable

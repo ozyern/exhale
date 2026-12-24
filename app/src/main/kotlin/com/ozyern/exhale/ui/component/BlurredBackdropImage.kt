@@ -75,7 +75,7 @@ fun BlurredBackdropImage(
         baked = ArtworkProcessing.cached("blur|$cacheKey", { blurredBackdropCache.get(cacheKey) }) {
             val request = ImageRequest.Builder(context)
                 .data(source)
-                .size(decodeSize)
+                .size(decodeSize.coerceAtLeast(1))
                 .allowHardware(false) // pixel readback for the bake
                 .build()
             val bmp = context.imageLoader.execute(request).image?.toBitmap() ?: return@cached null

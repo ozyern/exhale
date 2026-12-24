@@ -117,7 +117,7 @@ private val EMOJI_PALETTE = listOf(
 )
 
 /**
- * Samsung-HomeUp-style layout editor for the player.
+ * vendor-HomeUp-style layout editor for the player.
  *
  * The mockup fills the whole screen at the size the real player will be — nothing is shrunk into a
  * card — so a sticker placed here lands exactly where it looked like it would. Every control

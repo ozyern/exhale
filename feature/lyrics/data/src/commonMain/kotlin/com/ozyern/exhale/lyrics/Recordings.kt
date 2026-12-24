@@ -14,7 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Which recording a song is, by ISRC, as Exhale for Windows works it out: asked of Binimum once per
  * song, before anyone is asked for lyrics, and handed to the sources that can look a recording up
- * by its code (lrc.red files Apple's syllable-timed lyrics by ISRC, and LyricsPlus takes one too).
+ * by its code (lrc.red files the catalogue's syllable-timed lyrics by ISRC, and LyricsPlus takes one too).
  * Named rather than described, a single never gets its album cut's timing or the clean edit's words.
  *
  * Remembered for the session, misses included, so a song that Binimum does not know costs one

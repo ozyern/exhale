@@ -654,7 +654,7 @@ class ListenTogetherClient(
         val content = context.getString(R.string.listen_together_join_request_notification, payload.username)
 
         val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.share)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(context.getString(R.string.listen_together))
             .setContentText(content)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -690,7 +690,7 @@ class ListenTogetherClient(
         val content = context.getString(R.string.listen_together_suggestion_received, payload.fromUsername, payload.trackInfo.title)
 
         val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.share)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(context.getString(R.string.listen_together))
             .setContentText(content)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

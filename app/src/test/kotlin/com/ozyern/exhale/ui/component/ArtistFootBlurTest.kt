@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The hero foot blur curve fitted on the iOS 27 artist page references. */
+/** The hero foot blur curve fitted on the artist page references. */
 class ArtistFootBlurTest {
     @Test
     fun `player hero mask preserves the top and reaches transparency at the foot`() {

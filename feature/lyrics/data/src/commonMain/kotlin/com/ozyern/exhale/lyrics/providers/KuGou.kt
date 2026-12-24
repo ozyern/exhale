@@ -1,6 +1,7 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.lyrics.providers
 
+import com.ozyern.exhale.lyrics.LyricsMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -22,8 +23,6 @@ import kotlin.math.min
  */
 object KuGou {
 
-    private const val DURATION_TOLERANCE_SECONDS = 8
-
     suspend fun lyrics(
         title: String,
         artist: String,
@@ -33,22 +32,20 @@ object KuGou {
         val keyword = keyword(title, artist, album)
         val seconds = (durationMs / 1000).toInt()
 
-        val candidate = searchSongs(keyword, seconds)?.firstNotNullOfOrNull { hash ->
+        val candidate = searchSongs(keyword, title, artist, seconds)?.take(3)?.firstNotNullOfOrNull { hash ->
             searchLyrics(hash = hash)?.firstOrNull()
-        } ?: searchLyrics(keyword = keyword, seconds = seconds)?.firstOrNull()
-            ?: return@withContext null
+        } ?: searchLyrics(keyword = keyword, seconds = seconds)?.let { found ->
+            LyricsMatch.best("KuGou", found, title, artist, seconds.toDouble()) {
+                LyricsMatch.Candidate(it.song, it.singer, it.duration / 1000.0)
+            }
+        } ?: return@withContext null
 
         val lrc = download(candidate.id, candidate.accesskey) ?: return@withContext null
         LrcLib.parseLrc(lrc).takeIf { it.isNotEmpty() }
     }
 
-    /**
-     * Song hashes worth trying, restricted to cuts within
-     * [DURATION_TOLERANCE_SECONDS] of the track being played — otherwise the
-     * first result for a common title is as likely to be a cover or a remix
-     * as the right recording — and ordered closest match first.
-     */
-    private suspend fun searchSongs(keyword: Keyword, seconds: Int): List<String>? {
+    /** Hashes of the cuts [LyricsMatch] accepts as this recording, surest first. */
+    private suspend fun searchSongs(keyword: Keyword, title: String, artist: String, seconds: Int): List<String>? {
         val url = "https://mobileservice.kugou.com/api/v3/search/song".toHttpUrl().newBuilder()
             .addQueryParameter("version", "9108")
             .addQueryParameter("plat", "0")
@@ -58,10 +55,9 @@ object KuGou {
             .build()
         val body = lyricsGet(url.toString()) ?: return null
         val response = runCatching { lyricsJson.decodeFromString<SearchSongResponse>(body) }.getOrNull()
-        return response?.data?.info.orEmpty()
-            .filter { seconds <= 0 || abs(it.duration - seconds) <= DURATION_TOLERANCE_SECONDS }
-            .sortedBy { abs(it.duration - seconds) }
-            .map { it.hash }
+        return LyricsMatch.ranked("KuGou", response?.data?.info.orEmpty(), title, artist, seconds.toDouble()) {
+            LyricsMatch.Candidate(it.songname, it.singername, it.duration.toDouble())
+        }.map { it.hash }
     }
 
     private suspend fun searchLyrics(hash: String? = null, keyword: Keyword? = null, seconds: Int = -1): List<Candidate>? {
@@ -145,14 +141,25 @@ object KuGou {
         data class Data(val info: List<Info> = emptyList())
 
         @Serializable
-        data class Info(val hash: String, val duration: Int = -1)
+        data class Info(
+            val hash: String,
+            val duration: Int = -1,
+            val songname: String = "",
+            val singername: String = "",
+        )
     }
 
     @Serializable
     private data class SearchLyricsResponse(val candidates: List<Candidate> = emptyList())
 
     @Serializable
-    private data class Candidate(val id: String, val accesskey: String)
+    private data class Candidate(
+        val id: String,
+        val accesskey: String,
+        val song: String = "",
+        val singer: String = "",
+        val duration: Long = 0,
+    )
 
     @Serializable
     private data class DownloadResponse(val content: String = "")

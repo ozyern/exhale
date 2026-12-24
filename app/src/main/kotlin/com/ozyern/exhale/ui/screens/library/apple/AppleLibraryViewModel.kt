@@ -82,7 +82,7 @@ class AppleLibraryViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Pinned albums and playlists together, in pin order (Apple's grid order). */
+    /** Pinned albums and playlists together, in pin order (the design system's grid order). */
     val pinned: StateFlow<List<LocalItem>> = combine(database.pinnedAlbums(), playlists, localOnly) { albums, lists, local ->
         (albums.filter { !local || it.album.isLocal }.map { it to it.album.pinnedAt } +
             lists.filter { it.playlist.pinnedAt != null }.map { it to it.playlist.pinnedAt })
@@ -117,7 +117,7 @@ class AppleLibraryViewModel(
 
     /**
      * Pinned order is the pinnedAt order; a drag-rearrange rewrites the stamps in the new
-     * order so it survives (Apple lets pinned items be dragged around).
+     * order so it survives (the catalogue lets pinned items be dragged around).
      */
     fun reorderPinned(ordered: List<LocalItem>) {
         val base = LocalDateTime.now()

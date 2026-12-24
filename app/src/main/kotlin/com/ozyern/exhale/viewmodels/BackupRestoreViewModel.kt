@@ -149,6 +149,7 @@ class BackupRestoreViewModel(
 
                 AtomicFileReplacement.commit(stagedFiles.values.toList())
                 restoreCommitted = true
+                com.ozyern.exhale.soundchem.SoundChemCloud.historyReplaced(appContext)
             } finally {
                 stagedFiles.values.forEach { replacement ->
                     replacement.stagedFile.delete()
@@ -207,7 +208,7 @@ class BackupRestoreViewModel(
             val stagedFile = Files.createTempFile(
                 parent.toPath(),
                 "exhale-restore-${canonicalDestination.name}-",
-                ".staged",
+                BackupArchiveEntryPolicy.stagedSuffix(canonicalDestination.name),
             ).toFile()
             StagedFileReplacement(stagedFile, canonicalDestination).also {
                 stagedFiles[canonicalDestination] = it

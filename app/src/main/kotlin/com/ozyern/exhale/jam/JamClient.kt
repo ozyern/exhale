@@ -136,7 +136,7 @@ class JamClient(
 
             override fun onResponse(call: Call, response: Response) {
                 try {
-                    val result = response.use { HttpResult(it.code, it.body?.string().orEmpty()) }
+                    val result = response.use { HttpResult(it.code, it.body.string().orEmpty()) }
                     if (continuation.isActive) continuation.resume(result)
                 } catch (e: IOException) {
                     if (continuation.isActive) continuation.resumeWithException(e)

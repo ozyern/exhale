@@ -47,7 +47,7 @@ import com.ozyern.exhale.ui.ios.foundation.LocalIosContentColor
 import com.ozyern.exhale.ui.ios.foundation.LocalIosTextStyle
 import com.ozyern.exhale.ui.ios.foundation.iosGlass
 
-/** SwiftUI's TabRole. A Search tab breaks out into its own trailing capsule. */
+/** The design system's TabRole. A Search tab breaks out into its own trailing capsule. */
 enum class IosTabRole { Standard, Search }
 
 /** One entry of an [IosTabBar]. */
@@ -56,11 +56,11 @@ data class IosTab(
     val title: String,
     val icon: @Composable (Color) -> Unit,
     val role: IosTabRole = IosTabRole.Standard,
-    /** SwiftUI's .badge(_:). Null hides it; an empty string draws a bare dot. */
+    /** The design system's .badge(_:). Null hides it; an empty string draws a bare dot. */
     val badge: String? = null,
 )
 
-/** SwiftUI's tabBarMinimizeBehavior(_:). */
+/** The design system's tabBarMinimizeBehavior(_:). */
 enum class IosTabBarMinimizeBehavior { Never, OnScrollDown, OnScrollUp }
 
 /**
@@ -84,7 +84,7 @@ class IosTabBarState internal constructor(
                 IosTabBarMinimizeBehavior.OnScrollUp -> !scrollingDown
                 IosTabBarMinimizeBehavior.Never -> false
             }
-            // A single gesture direction settles the bar; iOS does not track it
+            // A single gesture direction settles the bar; the design system does not track it
             // proportionally either, it snaps once the direction is unambiguous.
             if (kotlin.math.abs(available.y) > 1f) {
                 minimizeProgress = if (shouldMinimize) 1f else 0f
@@ -100,13 +100,13 @@ fun rememberIosTabBarState(
 ): IosTabBarState = remember(behavior) { IosTabBarState(behavior) }
 
 /**
- * The iOS 26 floating tab bar: a glass capsule that hugs its items rather than
+ * The floating tab bar: a glass capsule that hugs its items rather than
  * spanning the window, with the selected item wearing a filled pill.
  *
  * A [IosTabRole.Search] tab is lifted out into its own trailing capsule, which is
- * what iOS 26 does with `role: .search`.
+ * what the design system does with `role: .search`.
  *
- * @param accessory SwiftUI's tabViewBottomAccessory — a second capsule that floats
+ * @param accessory The design system's tabViewBottomAccessory — a second capsule that floats
  *   directly above the bar. Exhale uses it for the mini player.
  */
 @Composable
@@ -130,7 +130,7 @@ fun IosTabBar(
             .padding(horizontal = 16.dp)
             .graphicsLayer {
                 // Minimising slides the bar down behind the home indicator and fades
-                // it, leaving the accessory in place — the iOS 26 behaviour.
+                // it, leaving the accessory in place — the behaviour.
                 translationY = minimize * 40.dp.toPx()
                 alpha = 1f - 0.35f * minimize
             },
@@ -238,7 +238,7 @@ private fun TabBarItem(
     }
 }
 
-/** The red count bubble SwiftUI's .badge(_:) draws. An empty label draws a dot. */
+/** The red count bubble the design system's .badge(_:) draws. An empty label draws a dot. */
 @Composable
 fun IosBadge(label: String, modifier: Modifier = Modifier) {
     val colors = IosTheme.colors

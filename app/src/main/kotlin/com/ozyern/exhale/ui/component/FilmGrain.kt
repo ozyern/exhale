@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlin.random.Random
 
 /**
- * A fine, still grain over a colour field — what makes iOS's artwork grounds read as a surface
+ * A fine, still grain over a colour field — what makes the design system's artwork grounds read as a surface
  * rather than as a gradient on glass, and what stops a slow dark gradient from banding into
  * visible steps on an 8-bit panel.
  *

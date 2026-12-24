@@ -5,6 +5,10 @@
 
 package com.ozyern.exhale.ui.screens.musicchem
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.ozyern.exhale.ui.screens.settings.soundChemStatus
+import com.ozyern.exhale.soundchem.SoundChemCloud
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -133,6 +137,25 @@ internal fun ChemMonthHeader(
         ChemChevron("chevron.left", stringResource(R.string.music_chem_older_month), ink, canGoOlder, onOlder)
         Spacer(Modifier.width(8.dp))
         ChemChevron("chevron.right", stringResource(R.string.music_chem_newer_month), ink, canGoNewer, onNewer)
+    }
+}
+
+/** How the copy in the listener's Google Drive is doing. Tapped, it syncs now. Not there while signed out. */
+@Composable
+internal fun ChemSyncChip(ink: Color, modifier: Modifier = Modifier) {
+    val status by SoundChemCloud.status.collectAsState()
+    if (!status.signedIn) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(ink.copy(alpha = 0.10f))
+            .clickable(enabled = !status.syncing, onClick = SoundChemCloud::syncNow)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        SymbolIcon(symbol = sf("arrow.clockwise"), contentDescription = null, size = 12.dp, tint = ink.copy(alpha = 0.7f))
+        Spacer(Modifier.width(6.dp))
+        Text(soundChemStatus(status), fontSize = 13.sp, color = ink.copy(alpha = 0.7f), maxLines = 1)
     }
 }
 

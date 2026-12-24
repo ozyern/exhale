@@ -90,7 +90,7 @@ internal suspend fun lyricsCardPainter(
 
 /**
  * How the card looks. [GRADIENT]: the song's cover blurred behind the words, with a frosted panel
- * in a story. [EXHALE]: Apple Music's lyric card: one solid panel in the cover's colour with the
+ * in a story. [EXHALE]: the reference lyric card: one solid panel in the cover's colour with the
  * sleeve, title and artist across its top, the words in bold under them and the mark at its foot.
  */
 internal enum class ShareLook { GRADIENT, EXHALE }
@@ -199,7 +199,7 @@ private fun layoutExhale(
             canvas.drawRect(0f, 0f, CARD_W.toFloat(), height, fill)
             fill.shader = null
         }
-        // Lifted off the frame by a soft shadow, as the card sits on Apple's story.
+        // Lifted off the frame by a soft shadow, as the card sits on the design system's story.
         fill.color = colour
         fill.setShadowLayer(48f, 0f, 16f, 0x59000000)
         canvas.drawRoundRect(panel, STORY_RADIUS, STORY_RADIUS, fill)
@@ -220,7 +220,7 @@ private fun layoutExhale(
     canvas.drawText(ellipsised(card.song.title, title, textRoom), textX, mid - (if (story) 6f else 8f), title)
     canvas.drawText(ellipsised(card.song.artist, artist, textRoom), textX, mid + (if (story) 40f else 54f), artist)
 
-    // The mark at the foot, where Apple's card carries its own.
+    // The mark at the foot, where the design system's card carries its own.
     if (mark != null) {
         val markH = if (story) 34f else LOGO_SIZE
         val markY = top + panelH - pad - markH
@@ -405,7 +405,6 @@ internal class LyricsCardPainter internal constructor(
             canvas.drawText(row.text, placed.x, placed.baseline, scratch)
             return
         }
-        timing!!
         // How far the sweep has got, in this row's own characters.
         val revealedInLine = if (row.isSub) {
             val lead = timing.text.length.coerceAtLeast(1)

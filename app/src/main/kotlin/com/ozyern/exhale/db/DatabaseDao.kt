@@ -41,6 +41,7 @@ import com.ozyern.exhale.db.entities.Playlist
 import com.ozyern.exhale.db.entities.PlaylistEntity
 import com.ozyern.exhale.db.entities.PlaylistSong
 import com.ozyern.exhale.db.entities.PlaylistSongMap
+import com.ozyern.exhale.db.entities.LyricMoment
 import com.ozyern.exhale.db.entities.RecognitionHistory
 import com.ozyern.exhale.db.entities.RelatedSongMap
 import com.ozyern.exhale.db.entities.SearchHistory
@@ -1472,7 +1473,7 @@ interface DatabaseDao {
     fun allSearchablePlaylists(localOnly: Boolean = false): Flow<List<Playlist>>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC")
     fun events(): Flow<List<EventWithSong>>
 
     @Transaction
@@ -1488,7 +1489,7 @@ interface DatabaseDao {
             JOIN artist ON artist.id = song_artist_map.artistId
             WHERE song_artist_map.songId = event.songId AND artist.name LIKE '%' || :query || '%'
         ))
-        ORDER BY rowId DESC LIMIT :limit OFFSET :offset""",
+        ORDER BY timestamp DESC, rowId DESC LIMIT :limit OFFSET :offset""",
     )
     suspend fun historyEventsPage(
         limit: Int,
@@ -1499,17 +1500,28 @@ interface DatabaseDao {
 
     /** Newest [limit] plays, for Home's Recently Played — bounded so it never loads the whole event table. */
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT :limit")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC LIMIT :limit")
     fun recentEvents(limit: Int): Flow<List<EventWithSong>>
 
     /** Latest play only — hot paths (quick picks seed, explore seed) must not load the full event table. */
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, rowId DESC LIMIT 1")
     fun latestEvent(): Flow<EventWithSong?>
 
     @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
+    @Query("SELECT * FROM event ORDER BY timestamp ASC, rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
+
+    /** Plays written after row [id], in the order they were written. */
+    @Transaction
+    @Query("SELECT * FROM event WHERE id > :id ORDER BY id ASC LIMIT :limit")
+    fun eventsAfter(id: Long, limit: Int): List<EventWithSong>
+
+    @Query("SELECT COALESCE(MAX(id), 0) FROM event")
+    fun newestEventId(): Long
+
+    @Query("DELETE FROM event WHERE songId = :songId AND timestamp = :timestamp")
+    fun deleteEvent(songId: String, timestamp: LocalDateTime)
 
     @Query("SELECT COUNT(*) FROM event")
     fun eventCount(): Flow<Int>
@@ -1559,6 +1571,19 @@ interface DatabaseDao {
 
     @Delete
     fun delete(recognitionHistory: RecognitionHistory)
+
+    // Lyric moments
+    @Query("SELECT * FROM lyric_moment ORDER BY createdAt DESC")
+    fun lyricMoments(): Flow<List<LyricMoment>>
+
+    @Insert
+    fun insert(moment: LyricMoment): Long
+
+    @Query("DELETE FROM lyric_moment WHERE id = :id")
+    fun deleteLyricMoment(id: Long)
+
+    @Query("UPDATE lyric_moment SET style = :style WHERE id = :id")
+    fun updateLyricMomentStyle(id: Long, style: String)
 
     @Query("UPDATE song SET totalPlayTime = totalPlayTime + :playTime WHERE id = :songId")
     fun incrementTotalPlayTime(songId: String, playTime: Long)

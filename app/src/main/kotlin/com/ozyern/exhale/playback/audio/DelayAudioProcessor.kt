@@ -240,6 +240,7 @@ class DelayAudioProcessor(
     }
 
     override fun queueEndOfStream() {
+        if (inputEnded) return
         inputEnded = true
         tailFramesLeft = if (active && wetMix > 0f && sampleRate > 0) (sampleRate * TAIL_SECONDS).toInt() else 0
     }
@@ -258,6 +259,12 @@ class DelayAudioProcessor(
     @Deprecated("Deprecated in AudioProcessor")
     override fun flush() {
         outputBuffer = AudioProcessor.EMPTY_BUFFER
+        if (inputEnded) {
+            // The track these belonged to has played out; the next one starts dry.
+            wetMix = 0f
+            frozen = false
+            dryLevel = 1f
+        }
         inputEnded = false
         tailFramesLeft = 0
         applyFormat(pendingFormat)

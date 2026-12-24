@@ -332,7 +332,7 @@ fun AppleMiniPlayer(
                             }
                             if (isCasting) {
                                 val castIsPlaying = castHandler?.castIsPlaying?.value ?: false
-                                if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+                                if (castIsPlaying) castHandler.pause() else castHandler?.play()
                             } else if (playbackState == Player.STATE_ENDED) {
                                 playerConnection.player.seekTo(0, 0)
                                 playerConnection.player.playWhenReady = true

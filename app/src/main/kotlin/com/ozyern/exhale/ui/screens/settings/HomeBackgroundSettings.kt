@@ -265,6 +265,7 @@ fun HomeBackgroundControls() {
         val (liveArtwork, onLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.HomeLiveArtworkKey, true)
         val (playerLiveArtwork, onPlayerLiveArtworkChange) = rememberPreference(com.ozyern.exhale.constants.PlayerLiveArtworkKey, true)
         val (embers, onEmbersChange) = rememberPreference(com.ozyern.exhale.constants.DoomsdayEmbersKey, true)
+        val snow = com.ozyern.exhale.ui.theme.LocalSignature.current?.id == com.ozyern.exhale.ui.theme.Fruitcake.Id
         IosSettingsGroup(
             title = "Live artwork",
             items = listOf(
@@ -292,18 +293,22 @@ fun HomeBackgroundControls() {
                     },
                     onClick = { onPlayerLiveArtworkChange(!playerLiveArtwork) },
                 ),
-                IosSettingsItem(
-                    icon = settingsGlyph(R.drawable.glyph_flame),
-                    title = { Text("Doomsday embers") },
-                    description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
-                    trailingContent = {
-                        Switch(
-                            checked = embers,
-                            onCheckedChange = onEmbersChange,
-                        )
-                    },
-                    onClick = { onEmbersChange(!embers) },
-                ),
+                if (snow) {
+                    IosSettingsItem(title = { HolidaySnowChoice() })
+                } else {
+                    IosSettingsItem(
+                        icon = settingsGlyph(R.drawable.glyph_flame),
+                        title = { Text("Doomsday embers") },
+                        description = { Text("A few slow embers behind Home and the player while the Doomsday theme is on.") },
+                        trailingContent = {
+                            Switch(
+                                checked = embers,
+                                onCheckedChange = onEmbersChange,
+                            )
+                        },
+                        onClick = { onEmbersChange(!embers) },
+                    )
+                },
             ),
         )
 

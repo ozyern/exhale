@@ -438,7 +438,7 @@ fun SongMenu(
                         onClick = {
                             onDismiss()
                             // Odesli/song.link cross-platform link. Deterministic YouTube form
-                            // (song.link/y/<id>) resolves to Spotify/Apple/etc. — no API call.
+                            // (song.link/y/<id>) resolves to Spotify/the catalogue/etc. — no API call.
                             val intent = Intent().apply {
                                 action = Intent.ACTION_SEND
                                 type = "text/plain"
@@ -602,6 +602,7 @@ fun SongMenu(
                                     onDismiss()
                                     database.query {
                                         delete(event)
+                                        com.ozyern.exhale.soundchem.SoundChemCloud.removed(event)
                                     }
                                 }
                             )

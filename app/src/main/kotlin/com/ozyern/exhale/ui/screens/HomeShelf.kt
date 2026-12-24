@@ -133,7 +133,7 @@ internal data class ShelfEntry(
     val title: String,
     val subtitle: String,
     val onClick: () -> Unit,
-    /** What press-and-hold pops (Apple menu); null = no menu. */
+    /** What press-and-hold pops (the catalogue menu); null = no menu. */
     val pop: HomePop? = null,
     /** Artwork identity when an entry has custom click handling instead of a menu item. */
     val sharedArtworkId: String? = null,

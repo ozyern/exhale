@@ -13,7 +13,7 @@ import com.ozyern.exhale.library.PlaylistTrack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Room-backed implementation used by the new iOS and desktop clients. */
+/** Room-backed implementation used by the new and desktop clients. */
 class RoomPlaylistRepository(
     private val database: MusicLibraryDatabase,
 ) : PlaylistRepository, MusicLibraryWriter {

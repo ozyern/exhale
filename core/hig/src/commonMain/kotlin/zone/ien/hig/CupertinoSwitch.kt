@@ -80,7 +80,7 @@ import zone.ien.hig.theme.Gray
 import zone.ien.hig.theme.systemGreen
 import zone.ien.hig.utils.DampedDragAnimation
 
-/** Cupertino-style switch with optional thumb content. */
+/** The design system-style switch with optional thumb content. */
 
 @OptIn(InternalCupertinoApi::class)
 @Composable

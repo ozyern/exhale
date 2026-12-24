@@ -5,7 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
-import com.ozyern.exhale.ui.component.DoomsdayGround
+import com.ozyern.exhale.ui.component.SignatureGround
 import com.ozyern.exhale.ui.utils.plusStart
 import com.ozyern.exhale.ui.utils.bleedStart
 import androidx.compose.foundation.lazy.LazyRow
@@ -136,7 +136,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * Explore, as a reference-style category page (the "Spatial Audio" page pattern): a large
  * title, a row of large editorial cards (new releases), then titled shelves —
  * Recommended for You, New Releases, Top Songs — and Moods & Genres as Search's duotone
- * category tiles. Every card pops Apple's menu on hold.
+ * category tiles. Every card pops the design system's menu on hold.
  */
 @Composable
 fun ExploreScreen(
@@ -211,7 +211,7 @@ fun ExploreScreen(
 
     // The activity owns the shared title and frosted top bar.
     Box(Modifier.fillMaxSize().background(colors.systemBackground)) {
-    DoomsdayGround(colors.systemBackground)
+    SignatureGround(colors.systemBackground)
     val exploreListState = rememberLazyListState()
     com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { exploreListState.animateScrollToItem(0) }
     androidx.compose.foundation.lazy.LazyColumn(

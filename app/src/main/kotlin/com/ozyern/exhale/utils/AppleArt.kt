@@ -40,7 +40,7 @@ object AppleArt {
     }
 
     /**
-     * How long an image waits for Apple before showing YouTube's. The lookup itself keeps running
+     * How long an image waits for the catalogue before showing YouTube's. The lookup itself keeps running
      * in the catalog's own scope, so a slow answer still lands in the cache for next time.
      */
     const val WAIT_MS = 2_000L
@@ -122,7 +122,7 @@ object AppleArt {
         (286 * context.resources.displayMetrics.density).toInt().coerceIn(1, 1200)
 }
 
-/** Apple artwork is preferred; existing art can paint immediately during a cold lookup. */
+/** The catalogue artwork is preferred; existing art can paint immediately during a cold lookup. */
 sealed interface ArtState {
     data object Loading : ArtState
     data class Ready(val url: String?) : ArtState

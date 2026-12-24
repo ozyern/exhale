@@ -19,18 +19,26 @@ class CustomEqualizerAudioProcessorTest {
         processor.applyProfile(ParametricEQ(-6.020599913, listOf(ParametricEQBand(16000.0, 6.0))))
         processor.configure(AudioProcessor.AudioFormat(22050, 1, C.ENCODING_PCM_16BIT))
         processor.flush()
-        processor.queueInput(samples(10000))
-        assertEquals(5000, processor.output.order(ByteOrder.nativeOrder()).short.toInt())
+        // Well past the 25 ms a new tuning takes to fade in; dither moves it by up to one either way.
+        assertEquals(5000.0, played(processor, *IntArray(2205) { 10000 })[1500].toDouble(), 2.0)
     }
 
     @Test
-    fun `flat tuning leaves full scale samples unchanged`() {
-        val processor = CustomEqualizerAudioProcessor().apply {
-            configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-            applyProfile(ParametricEQ(0.0, listOf(ParametricEQBand(1000.0, 0.0))))
+    fun `flat tuning leaves samples under the ceiling unchanged`() {
+        val quiet = intArrayOf(12000, -12000, 9000, -9000)
+        assertEquals(quiet.toList(), played(flat(), *quiet).take(4))
+    }
+
+    @Test
+    fun `full scale is held under the ceiling, and left alone without peak protection`() {
+        val loud = intArrayOf(32767, -32768, 30000, -30000)
+        assertTrue(played(flat(), *loud).all { it in -29205..29205 })
+        CustomEqualizerAudioProcessor.peakProtection = false
+        try {
+            assertEquals(loud.toList(), played(flat(), *loud).take(4))
+        } finally {
+            CustomEqualizerAudioProcessor.peakProtection = true
         }
-        processor.queueInput(samples(32767, -32768, 30000, -30000))
-        assertEquals(samples(32767, -32768, 30000, -30000), processor.output)
     }
 
     @Test
@@ -76,6 +84,27 @@ class CustomEqualizerAudioProcessorTest {
         assertTrue(EqualizerProfileParser.validate(ParametricEQ(0.0, listOf(ParametricEQBand(Double.NaN, 0.0)))).isNotEmpty())
         assertTrue(EqualizerProfileParser.validate(ParametricEQ(0.0, listOf(ParametricEQBand(1000.0, Double.POSITIVE_INFINITY)))).isNotEmpty())
         assertTrue(EqualizerProfileParser.validate(ParametricEQ(0.0, listOf(ParametricEQBand(1000.0, 0.0, Double.NaN)))).isNotEmpty())
+    }
+
+    private fun flat() = CustomEqualizerAudioProcessor().apply {
+        configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
+        flush()
+        applyProfile(ParametricEQ(0.0, listOf(ParametricEQBand(1000.0, 0.0))))
+    }
+
+    /** Everything [processor] plays for [values], from the first sound on: the limiter runs a moment behind. */
+    private fun played(processor: CustomEqualizerAudioProcessor, vararg values: Int): List<Int> {
+        val heard = mutableListOf<Int>()
+        fun drain() {
+            val shorts = processor.output.order(ByteOrder.nativeOrder()).asShortBuffer()
+            while (shorts.hasRemaining()) heard += shorts.get().toInt()
+        }
+        processor.queueInput(samples(*values))
+        drain()
+        processor.queueEndOfStream()
+        processor.queueInput(samples())
+        drain()
+        return heard.dropWhile { it == 0 }
     }
 
     private fun samples(vararg values: Int) = ByteBuffer.allocateDirect(values.size * 2).order(ByteOrder.nativeOrder()).apply {

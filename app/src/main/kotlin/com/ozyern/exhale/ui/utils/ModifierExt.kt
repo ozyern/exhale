@@ -71,7 +71,7 @@ fun Modifier.flamingoChrome(enabled: Boolean = true, strength: Float = 1f, bleed
     additiveChrome(enabled, strength, bleed, passes = 1)
 
 /**
- * Apple's "vibrant" secondary fill -- the Now Playing unplayed track and time labels.
+ * The design system's "vibrant" secondary fill -- the Now Playing unplayed track and time labels.
  * Content is drawn mid-grey ([VibrantChromeInk]) and colour-dodged onto whatever is
  * behind it: dodge by 50% grey doubles the backdrop, so a dark green tint comes back
  * as a brighter, *more saturated* green rather than a washed-out white.
@@ -226,7 +226,7 @@ fun Modifier.combinedBounceClick(
 )
 
 /**
- * Apple's specular edge: a hairline that catches light along the top of a surface and
+ * The design system's specular edge: a hairline that catches light along the top of a surface and
  * has faded out by its equator, so a sheet, pill or button reads as a raised material
  * instead of a flat fill.
  *
@@ -269,7 +269,7 @@ fun Modifier.rimLight(
 
 /**
  * The radius an inner element needs for its curve to stay concentric with the [outer]
- * one it sits [inset] inside. Apple's rule, and the reason a card inside a sheet looks
+ * one it sits [inset] inside. The design system's rule, and the reason a card inside a sheet looks
  * wrong at the same radius as the sheet: parallel curves must differ by the gap between
  * them. Floors at 4dp so a large inset cannot square the corners off entirely.
  */

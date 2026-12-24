@@ -294,7 +294,7 @@ fun AmbientCanvasFitPreview(
 }
 
 /**
- * Which fake canvas the preview simulates. The aspects are the ones Apple/YouTube canvases
+ * Which fake canvas the preview simulates. The aspects are the ones the catalogue/YouTube canvases
  * really ship, and [LANDSCAPE_16_9] is here to show the one case Position & Fit steps back from.
  */
 private enum class AmbientCanvasPreviewShape(

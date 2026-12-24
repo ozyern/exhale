@@ -115,7 +115,7 @@ internal object TidalMatch {
     /** Words that make a title a different recording; both sides must carry the same ones. */
     private val VersionWords = setOf(
         "live", "remix", "acoustic", "instrumental", "karaoke", "slowed", "sped", "reverb",
-        "nightcore", "cover", "demo", "edit", "unplugged", "orchestral", "piano",
+        "nightcore", "cover", "demo", "edit", "unplugged", "orchestral", "piano", "lofi", "8d", "reprise",
     )
 
     private val NonWord = Regex("""[^\p{L}\p{N}]+""")

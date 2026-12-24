@@ -24,7 +24,6 @@ import android.database.SQLException
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
-import android.media.audiofx.LoudnessEnhancer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -82,6 +81,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
@@ -188,7 +188,6 @@ import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectMode
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectRoutingSink
 import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectSettings
-import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
 import com.ozyern.exhale.playback.audio.bitperfect.usb.UsbDirectDevices
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
@@ -254,6 +253,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import android.os.PowerManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -342,6 +342,7 @@ class MusicService :
     PlaybackStatsListener.Callback {
     private val database: MusicDatabase by inject()
     private val lyricsHelper: LyricsHelper by inject()
+    private val lyricsPicks: com.ozyern.exhale.lyrics.LyricsPicks by inject()
     private val networkRepository: com.ozyern.storage.data.NetworkMusicRepository by inject()
     private val syncUtils: SyncUtils by inject()
     private val downloadUtil: DownloadUtil by inject()
@@ -443,6 +444,11 @@ class MusicService :
     private var crossfade: CrossfadeController? = null
     private var trackAnalyzer: TrackAnalyzer? = null
 
+    /** The measured beat of [mediaId], for pictures that move with the song; null until it has been worked out. */
+    fun songBeat(mediaId: String): com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat? =
+        trackAnalyzer?.analysisFor(mediaId)?.takeIf { it.isUsable && it.beatConfidence >= 0.5 && it.beatInterval > 0 }
+            ?.let { com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat(it.downbeats, it.firstBeat, it.beatInterval) }
+
     private var sparePlayer: ExoPlayer? = null
     // Keep sibling service tasks alive if one coroutine fails.
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -495,12 +501,31 @@ class MusicService :
     fun toggleMute() {
         val newMutedState = !isMuted.value
         isMuted.value = newMutedState
-        player.volume = if (newMutedState) 0f else playerVolume.value
+        applyVolume()
     }
 
     fun setMuted(muted: Boolean) {
         isMuted.value = muted
-        player.volume = if (muted) 0f else playerVolume.value
+        applyVolume()
+    }
+
+    private val outputLevel = OutputLevel()
+
+    /**
+     * Puts the playing song at the volume it should have. Called on every change to that volume, and again
+     * when a song starts, so a fade cut short can't leave the next one silent. A crossfade under way sets
+     * its own two volumes from the same level.
+     */
+    private fun applyVolume() {
+        if (::playerVolume.isInitialized) outputLevel.chosen = playerVolume.value
+        outputLevel.muted = isMuted.value
+        if (crossfade?.isFading() != true) player.volume = outputLevel.value
+    }
+
+    fun setRequestDuck(share: Float) {
+        if (outputLevel.requestDuck == share) return
+        outputLevel.requestDuck = share
+        applyVolume()
     }
 
     fun setPreferredAudioDevice(deviceId: Int?) {
@@ -561,7 +586,6 @@ class MusicService :
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
     private var isAudioEffectSessionOpened = false
-    private var loudnessEnhancer: LoudnessEnhancer? = null
 
     private var discordRpc: DiscordRPC? = null
     private var lastPlaybackSpeed = 1.0f
@@ -745,9 +769,9 @@ class MusicService :
         }.distinctUntilChanged().drop(1).onEach { reopenAudioOutput() }.launchIn(scope)
         scope.launch {
             var available = false
-            DacVolume.level.collect { level ->
+            com.ozyern.exhale.phoneconnect.OutputVolume.level.collect { level ->
                 val now = level != null
-                com.ozyern.exhale.phoneconnect.PcMirror.dacVolumeChanged(routeChanged = now != available)
+                com.ozyern.exhale.phoneconnect.PcMirror.outputVolumeChanged(routeChanged = now != available)
                 available = now
             }
         }
@@ -831,6 +855,7 @@ class MusicService :
             djEngine = djEngine,
             warmUpcoming = streamResolver::prefetchUpcoming,
             allowed = { !roomPlaybackBridge.jamActive.value },
+            fullVolume = { outputLevel.value },
         )
         crossfade?.start()
 
@@ -843,7 +868,10 @@ class MusicService :
                 cachedPersistentQueue = prefs[PersistentQueueKey] ?: true
             }
         }
-        sleepTimer = SleepTimer(scope, player)
+        sleepTimer = SleepTimer(scope, player) { share ->
+            outputLevel.sleepFade = share
+            applyVolume()
+        }
         player.addListener(sleepTimer)
 
         playerInitialized.value = true
@@ -958,12 +986,9 @@ class MusicService :
         scope.launch {
             while (isActive) {
                 delay(VOLUME_WATCHDOG_MS)
-                if (player.isPlaying && !isMuted.value && crossfade?.isTransitioning() != true &&
-                    duckVolumeRestoreJob == null && player.volume < MIN_AUDIBLE_VOLUME &&
-                    playerVolume.value >= MIN_AUDIBLE_VOLUME
-                ) {
-                    Timber.tag(TAG).w("Player volume stuck at ${player.volume}; restoring ${playerVolume.value}")
-                    player.volume = playerVolume.value
+                if (player.isPlaying && crossfade?.isFading() != true && player.volume != outputLevel.value) {
+                    Timber.tag(TAG).w("Player volume was ${player.volume}, should be ${outputLevel.value}")
+                    applyVolume()
                 }
             }
         }
@@ -971,11 +996,7 @@ class MusicService :
 
     private fun observePlaybackUiAndLyrics() {
         startVolumeWatchdog()
-        combine(playerVolume, isMuted) { volume, muted ->
-            if (muted) 0f else volume
-        }.collectLatest(scope) {
-            player.volume = it
-        }
+        combine(playerVolume, isMuted) { _, _ -> }.collectLatest(scope) { applyVolume() }
 
         playerVolume.debounce(1000).collect(scope) { volume ->
             dataStore.edit { settings ->
@@ -1006,6 +1027,7 @@ class MusicService :
             val existing = database.lyrics(metadata.id).first()
             if (existing != null) {
                 val provider = LyricsProviderRegistry.getProviderForStoredName(existing.provider)
+                if (lyricsPicks.holds(metadata.id, existing.provider)) return@collectLatest
                 // Embedded or manually edited lyrics keep their own source.
                 if (provider == null && existing.provider != "Unknown") return@collectLatest
                 if (!changed && provider != null && LyricsProviderSettings.isEnabled(this, provider) &&
@@ -1080,7 +1102,7 @@ class MusicService :
                 // 8D and loudness normalisation rewrite every sample too: off with the EQ, and back
                 // as they were when Bit Perfect goes off.
                 EightDAudioProcessor.enabled = cachedEightD && !bitPerfect
-                audioEffects.setupLoudnessEnhancer()
+                audioEffects.applyNormalization()
                 // Spatial widening rewrites every sample, so it bypasses under Bit
                 // Perfect for the same reason the EQ does — the toggle's own value is
                 // left alone and restores when Bit Perfect goes back off.
@@ -1114,6 +1136,15 @@ class MusicService :
             }
 
         dataStore.data
+            .map { it[com.ozyern.exhale.constants.PeakProtectionKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { protect ->
+                CustomEqualizerAudioProcessor.peakProtection = protect
+                // A normalization lift is only allowed while the limiter guards it.
+                audioEffects.applyNormalization()
+            }
+
+        dataStore.data
             .map { it[SpatialAudioKey] ?: false }
             .distinctUntilChanged()
             .collectLatest(scope) { spatial ->
@@ -1137,12 +1168,22 @@ class MusicService :
         ) { format, normalizeAudio ->
             format to normalizeAudio
         }.collectLatest(scope) {
-            audioEffects.setupLoudnessEnhancer()
+            audioEffects.applyNormalization()
         }
 
-        combine(dataStore.data, bitPerfectEngaged) { preferences, bitPerfect ->
-            val transitionsEnabled = (preferences[CrossfadeEnabledKey] ?: false) && !bitPerfect
-            (preferences[AudioOffload] ?: false) && !transitionsEnabled
+        combine(dataStore.data, bitPerfectEngaged, equalizerService.active) { preferences, bitPerfect, equalizer ->
+            // An offloaded track never passes through the app's own processing, and switching to and from
+            // that path between songs is where a device can drop the sound. Any effect in use keeps it off.
+            val processed = !bitPerfect && (
+                equalizer ||
+                    (preferences[CrossfadeEnabledKey] ?: false) ||
+                    (preferences[AudioNormalizationKey] ?: true) ||
+                    (preferences[SkipSilenceKey] ?: false) ||
+                    (preferences[SpatialAudioKey] ?: false) ||
+                    (preferences[com.ozyern.exhale.constants.EightDEnabledKey] ?: false) ||
+                    (preferences[VocalSuppressionKey] ?: 0f) > 0f
+                )
+            (preferences[AudioOffload] ?: false) && !processed
         }
             .distinctUntilChanged()
             .collectLatest(scope) { useOffload ->
@@ -1544,7 +1585,7 @@ class MusicService :
                         Intent(this, MainActivity::class.java),
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
-                ).setBitmapLoader(CoilBitmapLoader(this, scope))
+                ).setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this, scope)))
                 .build()
         player.repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
 
@@ -1569,7 +1610,7 @@ class MusicService :
             }
         }
 
-        // Lyrics on the lock screen, the media card and ColorOS's Live Space.
+        // Lyrics on the lock screen, the media card and the vendor's Live Space.
         liveLyricsPublisher = LiveLyricsPublisher(
             context = this,
             scope = scope,
@@ -1747,7 +1788,8 @@ class MusicService :
                     hasAudioFocus = true
                     duckVolumeRestoreJob?.cancel()
                     duckVolumeRestoreJob = null
-                    player.volume = if (isMuted.value) 0f else playerVolume.value
+                    outputLevel.focusDuck = 1f
+                    applyVolume()
                     resumeAfterFocusGain()
                 }
 
@@ -1768,16 +1810,16 @@ class MusicService :
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     hasAudioFocus = false
                     if (player.isPlaying) {
-                        player.volume = if (isMuted.value) 0f else (playerVolume.value * 0.2f)
+                        outputLevel.focusDuck = 0.2f
+                        applyVolume()
                         // Safety net: some devices deliver CAN_DUCK and never follow
                         // up with AUDIOFOCUS_GAIN, leaving volume at 20% indefinitely.
                         duckVolumeRestoreJob?.cancel()
                         duckVolumeRestoreJob = scope.launch {
                             delay(DUCK_RESTORE_MS)
-                            if (isActive && player.isPlaying) {
-                                player.volume = if (isMuted.value) 0f else playerVolume.value
-                                Timber.tag(TAG).w("Restoring volume after unreleased audio duck")
-                            }
+                            outputLevel.focusDuck = 1f
+                            applyVolume()
+                            Timber.tag(TAG).w("Restoring volume after unreleased audio duck")
                             duckVolumeRestoreJob = null
                         }
                     }
@@ -1787,7 +1829,8 @@ class MusicService :
                     hasAudioFocus = true
                     duckVolumeRestoreJob?.cancel()
                     duckVolumeRestoreJob = null
-                    player.volume = if (isMuted.value) 0f else playerVolume.value
+                    outputLevel.focusDuck = 1f
+                    applyVolume()
                 }
             }
         }
@@ -2136,7 +2179,7 @@ class MusicService :
             }
         }
 
-        /** Samsung's resource manager reclaims the FLAC hardware decoder mid-playback. */
+        /** The vendor's resource manager reclaims the FLAC hardware decoder mid-playback. */
         fun handleDecoderReclaimError(mediaId: String?) {
             if (mediaId == null) { handleFinalFailure(); return }
             incrementRetryCount(mediaId)
@@ -2739,6 +2782,8 @@ class MusicService :
     /** Loudness normalization + spatial audio + the system audio-effect-session broadcast, grouped as one effects chain. */
     inner class AudioEffectsChain {
 
+        private var normalizationJob: Job? = null
+
         fun applySpatialAudio() {
             val on = cachedSpatialAudio && !cachedBitPerfect
             playerSpatialProcessors.values.forEach { it.enabled = on }
@@ -2749,97 +2794,48 @@ class MusicService :
             playerVocalSuppressionProcessors.values.forEach { it.amount = amount }
         }
 
-        fun setupLoudnessEnhancer() {
-            val audioSessionId = player.audioSessionId
-
-            if (audioSessionId == C.AUDIO_SESSION_ID_UNSET || audioSessionId <= 0) {
-                Timber.tag(TAG).w("setupLoudnessEnhancer: invalid audioSessionId ($audioSessionId), cannot create effect yet")
-                return
-            }
-
-            if (loudnessEnhancer == null) {
-                try {
-                    loudnessEnhancer = LoudnessEnhancer(audioSessionId)
-                    Timber.tag(TAG).d("LoudnessEnhancer created for sessionId=$audioSessionId")
-                } catch (e: Exception) {
-                    reportException(e)
-                    loudnessEnhancer = null
-                    return
-                }
-            }
-
-            scope.launch {
-                try {
-                    val currentMediaId = withContext(Dispatchers.Main) {
-                        player.currentMediaItem?.mediaId
-                    }
-
-                    val normalizeAudio = withContext(Dispatchers.IO) {
+        /**
+         * Loudness normalization, applied as a gain inside the output stage of the player that is
+         * playing (the platform loudness effect it replaces compressed and distorted loud masters).
+         * The gain brings the song to the service's reference level, about -14 LUFS. Cuts are always
+         * applied; a lift only while peak protection is on, because without a measured peak only the
+         * limiter can promise the lift won't clip.
+         */
+        fun applyNormalization() {
+            val target = player
+            val processor = playerEqualizers[target] ?: return
+            val mediaId = target.currentMediaItem?.mediaId
+            normalizationJob?.cancel()
+            normalizationJob = scope.launch {
+                val gainDb = try {
+                    val normalize = withContext(Dispatchers.IO) {
                         dataStore.data.map { it[AudioNormalizationKey] ?: true }.first()
                     }
-
-                    // Bit Perfect: no gain change of any kind, normalisation included.
-                    if (normalizeAudio && !cachedBitPerfect && currentMediaId != null) {
-                        val format = withContext(Dispatchers.IO) {
-                            database.format(currentMediaId).first()
-                        }
-
-                        Timber.tag(TAG).d("Audio normalization enabled: $normalizeAudio")
-                        Timber.tag(TAG).d("Format loudnessDb: ${format?.loudnessDb}, perceptualLoudnessDb: ${format?.perceptualLoudnessDb}")
-
-                        val loudness = format?.loudnessDb ?: format?.perceptualLoudnessDb
-
-                        withContext(Dispatchers.Main) {
-                            if (loudness != null) {
-                                val loudnessDb = loudness.toFloat()
-                                val targetGain = (-loudnessDb * 100).toInt()
-                                val clampedGain = targetGain.coerceIn(MIN_GAIN_MB, MAX_GAIN_MB)
-
-                                Timber.tag(TAG).d("Calculated raw normalization gain: $targetGain mB (from loudness: $loudnessDb)")
-
-                                try {
-                                    loudnessEnhancer?.setTargetGain(clampedGain)
-                                    loudnessEnhancer?.enabled = true
-                                    Timber.tag(TAG).i("LoudnessEnhancer gain applied: $clampedGain mB")
-                                } catch (e: Exception) {
-                                    Timber.tag(TAG).e(e, "Failed to apply loudness enhancement")
-                                    reportException(e)
-                                    releaseLoudnessEnhancer()
-                                }
-                            } else {
-                                loudnessEnhancer?.enabled = false
-                                Timber.tag(TAG).w("Normalization enabled but no loudness data available - no normalization applied")
-                            }
-                        }
+                    if (!normalize || cachedBitPerfect || mediaId == null) {
+                        0.0
                     } else {
-                        withContext(Dispatchers.Main) {
-                            loudnessEnhancer?.enabled = false
-                            Timber.tag(TAG).d("setupLoudnessEnhancer: normalization disabled or mediaId unavailable")
-                        }
+                        val format = withContext(Dispatchers.IO) { database.format(mediaId).first() }
+                        val loudness = format?.loudnessDb ?: format?.perceptualLoudnessDb
+                        val maxLift = if (CustomEqualizerAudioProcessor.peakProtection) MAX_NORMALIZATION_LIFT_DB else 0.0
+                        loudness?.takeIf { it.isFinite() }?.let { (-it).coerceIn(MIN_NORMALIZATION_DB, maxLift) } ?: 0.0
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     reportException(e)
-                    releaseLoudnessEnhancer()
+                    0.0
                 }
-            }
-        }
-
-        fun releaseLoudnessEnhancer() {
-            try {
-                loudnessEnhancer?.release()
-                Timber.tag(TAG).d("LoudnessEnhancer released")
-            } catch (e: Exception) {
-                reportException(e)
-                Timber.tag(TAG).e(e, "Error releasing LoudnessEnhancer: ${e.message}")
-            } finally {
-                loudnessEnhancer = null
+                // The player has moved on: this figure belongs to another song.
+                if (target.currentMediaItem?.mediaId != mediaId) return@launch
+                processor.normalizationDb = gainDb
+                Timber.tag(TAG).d("Normalization gain for $mediaId: $gainDb dB")
             }
         }
 
         fun openAudioEffectSession() {
             if (isAudioEffectSessionOpened) return
             isAudioEffectSessionOpened = true
-            setupLoudnessEnhancer()
+            applyNormalization()
             sendBroadcast(
                 Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
                     putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
@@ -2852,7 +2848,6 @@ class MusicService :
         fun closeAudioEffectSession() {
             if (!isAudioEffectSessionOpened) return
             isAudioEffectSessionOpened = false
-            releaseLoudnessEnhancer()
             sendBroadcast(
                 Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
                     putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
@@ -2921,6 +2916,7 @@ class MusicService :
             }
         }
         previousMediaItemIndex = player.currentMediaItemIndex
+        applyVolume()
         // Normal track changes use the default artwork dissolve; DJ handoffs bypass this listener.
         _crossfadeDurationMs.value = 0L
         if (player.isPlaying) audioResources.acquireWifiLock()
@@ -2934,7 +2930,7 @@ class MusicService :
 
         lastPlaybackSpeed = -1.0f // force update song
 
-        audioEffects.setupLoudnessEnhancer()
+        audioEffects.applyNormalization()
 
         discordUpdateJob?.cancel()
 
@@ -3106,6 +3102,10 @@ class MusicService :
         }
     }
 
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) applyVolume()
+    }
+
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         // Asked for from a headset, the notification or the watch; on screen the button has been felt already.
         if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) {
@@ -3156,7 +3156,7 @@ class MusicService :
         }
 
         if (playWhenReady) {
-            audioEffects.setupLoudnessEnhancer()
+            audioEffects.applyNormalization()
         }
         scheduleIdleStop(playWhenReady)
     }
@@ -3667,6 +3667,7 @@ class MusicService :
                     CacheDataSource
                         .Factory()
                         .setCache(playerCache)
+                        .setCacheKeyFactory(AudioCache.playerKeyFactory)
                         // SMB / WebDAV songs (exhale-network://) are read by the network source;
                         // every other URI falls through to the normal upstream.
                         .setUpstreamDataSourceFactory(networkRepository.dataSourceFactory(youtubeUpstreamFactory())),
@@ -4360,13 +4361,13 @@ class MusicService :
                     enableAudioTrackPlaybackParams: Boolean,
                 ): androidx.media3.exoplayer.audio.AudioSink = DefaultAudioSink
                     .Builder(this@MusicService)
-                    // The effects chain consumes PCM16, including decoded hi-res.
+                    // Float output would send audio past every processor below untouched, so the chain
+                    // stays PCM16; the output stage does its own maths in float and dithers back down.
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             if (analysisOnly) arrayOf(bpmAnalyzer) else arrayOf(
-                                eqProcessor,
                                 silenceProcessor,
                                 stallWatchdog,
                                 bpmAnalyzer,
@@ -4381,6 +4382,8 @@ class MusicService :
                                 djTail,
                                 djDelay,
                                 djAmbience,
+                                // Last, so its limiter holds the ceiling over everything above.
+                                eqProcessor,
                             ),
                             SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                             SonicAudioProcessor(),
@@ -4406,7 +4409,7 @@ class MusicService :
                 setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 setEnableDecoderFallback(true)
                 setMediaCodecSelector { mime, secure, tunneling ->
-                    // Samsung's FLAC decoder loses its place when asked for float, the only form that
+                    // The vendor's FLAC decoder loses its place when asked for float, the only form that
                     // carries 24 bits to a DAC.
                     val exactFlac = mime == MimeTypes.AUDIO_FLAC && BitPerfectOutput.ready.value
                     val selector = if (exactFlac) MediaCodecSelector.PREFER_SOFTWARE else MediaCodecSelector.DEFAULT
@@ -4464,6 +4467,7 @@ class MusicService :
                                 playTime = playbackStats.totalPlayTimeMs,
                             ),
                         )
+                        com.ozyern.exhale.soundchem.SoundChemCloud.heard()
                     } catch (_: SQLException) {
                         // A track can be removed between playback and event insertion.
                     }
@@ -4570,7 +4574,6 @@ class MusicService :
         connectivityObserver.unregister()
         audioResources.releaseWifiLock()
         audioResources.abandonAudioFocus()
-        audioEffects.releaseLoudnessEnhancer()
         djEngine.release()
         crossfade?.release()
         trackAnalyzer?.release()
@@ -4837,7 +4840,7 @@ class MusicService :
         val ms = android.os.SystemClock.elapsedRealtime() - seekStartedAt
         seekStartedAt = 0L
         val mediaId = player.currentMediaItem?.mediaId ?: return
-        val format = (player as? androidx.media3.exoplayer.ExoPlayer)?.audioFormat
+        val format = player.audioFormat
         Timber.tag("SeekTiming").i(
             "seek to ${seekTarget / 1000}s ready in $ms ms: id=$mediaId downloaded=${downloadCache.isCached(downloadKey(mediaId), 0, 1)} " +
                 "container=${format?.containerMimeType} codec=${format?.sampleMimeType} bitrate=${format?.bitrate}",
@@ -4874,6 +4877,8 @@ class MusicService :
         }
 
         sleepTimer.notifySongTransition()
+        // The incoming song's own normalization, before its fade-in is heard.
+        audioEffects.applyNormalization()
         if (player.isPlaying) audioResources.acquireWifiLock()
     }
 
@@ -5030,8 +5035,8 @@ class MusicService :
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
         // Constants for audio normalization
-        private const val MAX_GAIN_MB = 300 // Maximum gain in millibels (3 dB)
-        private const val MIN_GAIN_MB = -1500 // Minimum gain in millibels (-15 dB)
+        private const val MAX_NORMALIZATION_LIFT_DB = 3.0
+        private const val MIN_NORMALIZATION_DB = -15.0
 
         private const val TAG = "MusicService"
 

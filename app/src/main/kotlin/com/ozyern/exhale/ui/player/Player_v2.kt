@@ -6,6 +6,8 @@
 
 package com.ozyern.exhale.ui.player
 
+import com.ozyern.exhale.ui.player.controls.litGlass
+import com.ozyern.exhale.ui.player.controls.rememberToggleMotion
 import com.ozyern.exhale.ui.theme.holdTouches
 import androidx.lifecycle.repeatOnLifecycle
 
@@ -58,6 +60,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -342,7 +348,8 @@ private fun PlayerV2Content(
     val hasLyricsAiKey = if (lyricsAiProvider == "DeepL") lyricsDeeplKey.isNotBlank() else lyricsOpenRouterKey.isNotBlank()
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val paneState: androidx.compose.runtime.MutableState<PlayerInternalState> =
-        auxiliaryPageState ?: remember { mutableStateOf(PlayerInternalState.COVER) }
+        // Saved, so lyrics or the queue stay open through a rotation, a fold or the rail appearing.
+        auxiliaryPageState ?: androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayerInternalState.COVER) }
     var playerState by paneState
     // Mounted from the classic player the page has no inner transition to play (it starts on the
     // page), so lift its list in the way V2's own page change does.
@@ -485,10 +492,10 @@ private fun PlayerV2Content(
     val maxSystemVolume = remember { audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() }
 
     var systemVolume by remember { mutableFloatStateOf(audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maxSystemVolume) }
-    // Direct USB output answers to the DAC's volume, not the phone's.
-    val dacLevel by com.ozyern.exhale.playback.audio.bitperfect.DacVolume.level.collectAsStateWithLifecycle()
+    // The PC's or a DAC's volume, while the sound is there.
+    val outputLevel by com.ozyern.exhale.phoneconnect.OutputVolume.level.collectAsStateWithLifecycle()
     val animatedVolume by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = dacLevel ?: systemVolume,
+        targetValue = outputLevel ?: systemVolume,
         animationSpec = androidx.compose.animation.core.tween(
             durationMillis = 150,
             easing = androidx.compose.animation.core.FastOutLinearInEasing
@@ -719,6 +726,7 @@ private fun PlayerV2Content(
     )
     val coverColours by rememberNowPlayingGradient(mediaMetadata?.thumbnailUrl, isHeroLook)
     val coverBar = remember(coverColours) { coverColours?.let(::coverBarGradient) }
+    val controlAccent = com.ozyern.exhale.ui.theme.LocalSignature.current?.accent ?: coverBar?.end ?: Color.White
     // The hero's title and artist, larger (the reference design's size); the square keeps the reference design's 17.
     val trackMetaStyle = AppTheme.typography.bodyLarge.copy(
         fontSize = if (isHeroLook) 22.sp else 17.sp,
@@ -744,9 +752,15 @@ private fun PlayerV2Content(
     val (compactPlayerInTabView) = rememberPreference(CompactPlayerInTabViewKey, false)
     // Low-power setting: the cover holds still rather than drifting under the glass every frame.
     val coverMotionReduced by rememberPreference(com.ozyern.exhale.constants.ReduceDynamicBlurKey, false)
+    // A foldable half open on the table has a landscape window, but its bottom half lies flat: the
+    // cover goes on the standing half and the controls on the flat one, stacked as on a phone. A
+    // preview with a forced orientation is drawn on no real fold.
+    val windowPosture = com.ozyern.exhale.ui.utils.LocalWindowPosture.current
+    val tabletop = windowPosture.tabletop && forcedOrientation == null
     val isWidePlayerLayout =
         diyOrientation == DiyOrientation.LANDSCAPE &&
-            !(LocalTabView.current && compactPlayerInTabView)
+            !(LocalTabView.current && compactPlayerInTabView) &&
+            !tabletop
     // The wide layout has room for the controls beside the pane, so lyrics and the queue never hide them.
     val controlsShown = controlsVisible || isWidePlayerLayout
 
@@ -836,9 +850,24 @@ private fun PlayerV2Content(
         label = "pageHeaderShown",
     )
 
+    // The light under the cover (NowPlayingBackground) needs to know where the cover is and which of
+    // its edges faces the controls. Reported in this box's pixels, which are the background's too.
+    val playerRoot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    // The design previews run this player too, at a thumbnail's size: only the real one reports.
+    androidx.compose.runtime.SideEffect { if (!isPreviewOnly) UnderArtStage.sideBySide = isWidePlayerLayout }
+    androidx.compose.runtime.DisposableEffect(isPreviewOnly) {
+        if (!isPreviewOnly) UnderArtStage.pageProgress = { pageProgress.value }
+        onDispose {
+            if (!isPreviewOnly) {
+                UnderArtStage.cover = androidx.compose.ui.geometry.Rect.Zero
+                UnderArtStage.pageProgress = { 0f }
+            }
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onPlaced { playerRoot[0] = it }
             // The background stays the artwork's own; lyrics and the queue only darken it a little.
             .drawBehind { drawRect(Color.Black, alpha = PageMorph.SCRIM_MAX * pageProgress.value) }
             .pointerInput(Unit) {
@@ -866,18 +895,30 @@ private fun PlayerV2Content(
         val wideLyrics = isWidePlayerLayout && playerState == PlayerInternalState.LYRICS
         // Title, artist, actions, then the credits block as a whole (it travels on the phone's page change)
         // and the DJ readout under it (it fades).
+        val openArtist = rememberArtistOpener(navController, state::collapseSoft)
         val trackMetaRow: @Composable RowScope.(Modifier, Modifier, Modifier, Modifier, Modifier) -> Unit =
             { titleModifier, artistModifier, actionsModifier, creditsModifier, readoutModifier ->
         Column(modifier = Modifier.weight(1f)) {
-            // The reference design's credits: the title in white, the artist at 55%, both 20sp, each scrolling
-            // when it overflows, the artist a beat after the title. Cross-faded on a track change.
-            androidx.compose.animation.Crossfade(
+            // The new song's words come in from the side the queue moved, the old ones leave ahead of them.
+            val queueIndex by playerConnection.currentWindowIndex.collectAsStateWithLifecycle()
+            val lane = remember { intArrayOf(-1, 1) }
+            if (queueIndex != lane[0]) {
+                if (lane[0] >= 0 && queueIndex >= 0) lane[1] = if (queueIndex > lane[0]) 1 else -1
+                lane[0] = queueIndex
+            }
+            androidx.compose.animation.AnimatedContent(
                 targetState = Triple(
                     textMetadata?.title ?: "Unknown",
                     com.ozyern.exhale.phoneconnect.rememberArtistLine(textMetadata?.artists?.joinToString { it.name }.orEmpty()),
                     textMetadata?.explicit == true,
                 ),
-                animationSpec = tween(300),
+                transitionSpec = {
+                    val side = lane[1]
+                    val slide = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 320f)
+                    (androidx.compose.animation.slideInHorizontally(slide) { it * side / 5 } + fadeIn(tween(240, delayMillis = 50))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(slide) { -it * side / 5 } + fadeOut(tween(150))) using
+                        androidx.compose.animation.SizeTransform(clip = false)
+                },
                 label = "playerCredits",
                 modifier = creditsModifier,
             ) { (title, artist, explicit) ->
@@ -905,10 +946,7 @@ private fun PlayerV2Content(
                         color = Color.White.copy(alpha = 0.55f),
                         enabled = !state.isCollapsed,
                         startDelayMillis = if (titleOverflowing) com.ozyern.exhale.ui.player.controls.MARQUEE_ARTIST_STAGGER_MS else 0L,
-                        modifier = artistModifier.clickable {
-                            state.collapseSoft()
-                            mediaMetadata?.artists?.firstOrNull()?.id?.let { navController.navigate("artist/$it") }
-                        },
+                        modifier = artistModifier.clickable { openArtist(mediaMetadata?.artists.orEmpty()) },
                     )
                 }
             }
@@ -930,13 +968,12 @@ private fun PlayerV2Content(
                     remember { { PageMorph.playerChrome(pageProgress.value) } },
             ) {
             LikeGlyphSwap(shownLike) { liked, songId ->
-                com.ozyern.exhale.ui.player.controls.TitleGlyph(
-                    icon = if (liked) com.ozyern.exhale.ui.player.controls.PlayerIcons.StarFilled
-                    else com.ozyern.exhale.ui.player.controls.PlayerIcons.Star,
+                com.ozyern.exhale.ui.player.controls.FavouriteGlyph(
+                    liked = liked,
+                    songId = songId,
+                    accent = controlAccent,
                     contentDescription = stringResource(if (liked) R.string.liked else R.string.action_like),
-                    size = 32.dp,
                     onClick = playerConnection::toggleLike,
-                    glyphModifier = Modifier.likePop(liked, songId),
                 )
             }
             Box {
@@ -962,10 +999,9 @@ private fun PlayerV2Content(
                         } else null,
                     )
                 }
-                com.ozyern.exhale.ui.player.controls.TitleGlyph(
-                    icon = com.ozyern.exhale.ui.player.controls.PlayerIcons.Ellipsis,
+                com.ozyern.exhale.ui.player.controls.MoreGlyph(
+                    open = showV2Options,
                     contentDescription = stringResource(R.string.more_options),
-                    size = 24.dp,
                     onClick = { showV2Options = true },
                     onLongClick = openFullMenu,
                 )
@@ -974,7 +1010,7 @@ private fun PlayerV2Content(
         }
             }
         // The lyrics and queue header's menu button: the lyrics menu, or with the queue up the song's options.
-        val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
+        val pageMenuButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
                                         IconButton(
                                             modifier = Modifier.size(40.dp),
                                             onClick = {
@@ -1031,6 +1067,12 @@ private fun PlayerV2Content(
                                                 )
                                             }
                                         }
+        }
+        val pageOptionsButton: @Composable (isQueue: Boolean) -> Unit = { isQueue ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isQueue) com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsButton(currentLyrics?.lyrics, tint = adaptivePrimary)
+                pageMenuButton(isQueue)
+            }
         }
         // The queue, as the queue page shows it.
         val queuePanel: @Composable () -> Unit = {
@@ -1109,6 +1151,7 @@ private fun PlayerV2Content(
             overlayHandle = isHeroLook && !videoActive,
             bleedPane = isHeroLook && !videoActive,
             fillPane = isWidePlayerLayout && playerState == PlayerInternalState.QUEUE,
+            hinge = windowPosture.hinge.takeIf { forcedOrientation == null && (tabletop || windowPosture.book) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = if (isHeroLook && !videoActive) 0.dp else systemBarsTopPadding)
@@ -1129,15 +1172,17 @@ private fun PlayerV2Content(
             // Kept through the page change (fading on its progress) rather than cut on the tap.
             val showVideoSwitch = canWatchVideo && videoSwitchEnabled &&
                 (playerState == PlayerInternalState.COVER || !onPage)
+            val windowWidth = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
                         // White words over the cover's top edge: shaded just enough for a bright one.
+                        // Wide, the strip only spans the artwork, but the shade still runs the whole top.
                         if (isHeroLook && !videoActive) Modifier.drawBehind {
                             val depth = size.height + 40.dp.toPx()
                             PlayerMorph.heroShadeDepth = depth
-                            heroTopShade(top = 0f, depth = depth, strength = PageMorph.playerChrome(pageProgress.value))
+                            heroTopShade(top = 0f, depth = depth, strength = PageMorph.playerChrome(pageProgress.value), width = maxOf(size.width, windowWidth))
                         } else Modifier,
                     )
                     .padding(top = if (isHeroLook && !videoActive) systemBarsTopPadding + 16.dp else 16.dp, bottom = 8.dp),
@@ -1167,8 +1212,15 @@ private fun PlayerV2Content(
                     modifier = Modifier
                         .width(54.dp)
                         .height(5.dp)
+                        .graphicsLayer {
+                            // Stretches and lights up as the sheet is pulled, then hands over to the mini player.
+                            val pulled = ((1f - state.progress) / 0.22f).coerceIn(0f, 1f)
+                            scaleX = 1f + 0.45f * pulled
+                            scaleY = 1f + 0.2f * pulled
+                            alpha = (0.42f + 0.58f * pulled) * ((state.progress - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                        }
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(adaptivePrimary.copy(alpha = 0.3f))
+                        .background(adaptivePrimary.copy(alpha = 0.72f))
                         .clickable { state.collapseSoft() }
                 )
                 PlayingFromLabel(
@@ -1227,10 +1279,10 @@ private fun PlayerV2Content(
                     derivedStateOf { pageProgress.value > 0f && pageProgress.value < 1f }
                 }
                 val heroScale by animateFloatAsState(
-                    targetValue = if (isPlaying || isHeroLook) 1f else 0.729f,
+                    targetValue = if (isPlaying || isHeroLook) 1f else PausedCoverScale,
                     animationSpec = spring(
-                        dampingRatio = if (isPlaying || isHeroLook) 0.6f else 0.95f,
-                        stiffness = 160f,
+                        dampingRatio = 0.72f,
+                        stiffness = 150f,
                     ),
                     label = "heroScale",
                 )
@@ -1248,7 +1300,7 @@ private fun PlayerV2Content(
                     } else if (heroWasUnsettled && !PlayerMorph.active) {
                         heroWasUnsettled = false
                         artworkRestScaleState.floatValue =
-                            if (isHeroLook || playerConnection.player.playWhenReady) 1f else 0.729f
+                            if (isHeroLook || playerConnection.player.playWhenReady) 1f else PausedCoverScale
                     }
                 }
                 val heroCrossfadeMs by playerConnection.crossfadeDurationMs.collectAsStateWithLifecycle()
@@ -1522,6 +1574,7 @@ private fun PlayerV2Content(
                                 })
                                     .onGloballyPositioned { coordinates ->
                                         anchors.boundsOf(coordinates)?.let { anchors.cover = it }
+                                        if (!isPreviewOnly) reportUnderArtCover(playerRoot[0], coordinates)
                                     }
                                     // Where a dock-to-player flight lands while the player page is up.
                                     .then(
@@ -1866,7 +1919,7 @@ private fun PlayerV2Content(
                         modifier = Modifier.fillMaxSize(),
                     ) { targetState ->
                         if (targetState == PlayerInternalState.COVER && videoCover) {
-                            val frameRatio = videoStream?.let { it.width.coerceAtLeast(1).toFloat() / it.height.coerceAtLeast(1) } ?: (16f / 9f)
+                            val frameRatio = videoStream.let { it.width.coerceAtLeast(1).toFloat() / it.height.coerceAtLeast(1) }
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Box(
                                     Modifier
@@ -2043,9 +2096,9 @@ private fun PlayerV2Content(
                                     // frame, so only Squared's floating card does the pause-shrink.
                                     val heroScale by animateFloatAsState(
                                         // Use more damping on pause to avoid overshoot.
-                                        targetValue = if (isPlaying || isHeroLook) 1f else 0.729f,
+                                        targetValue = if (isPlaying || isHeroLook) 1f else PausedCoverScale,
                                         animationSpec = spring(
-                                            dampingRatio = if (isPlaying || isHeroLook) 0.6f else 0.95f,
+                                            dampingRatio = 0.72f,
                                             stiffness = 160f,
                                         ),
                                         label = "heroScale",
@@ -2067,7 +2120,7 @@ private fun PlayerV2Content(
                                         } else if (heroWasUnsettled && !PlayerMorph.active) {
                                             heroWasUnsettled = false
                                             artworkRestScaleState.floatValue =
-                                                if (isHeroLook || playerConnection.player.playWhenReady) 1f else 0.729f
+                                                if (isHeroLook || playerConnection.player.playWhenReady) 1f else PausedCoverScale
                                         }
                                     }
                                     // Bounds morph separately from scale, so animate scale on the
@@ -2592,6 +2645,10 @@ private fun PlayerV2Content(
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
                         accent = coverBar,
+                        buffered = {
+                            val d = duration
+                            if (d > 0) playerConnection.player.bufferedPosition.toFloat() / d else 0f
+                        },
                         onScrub = { fraction ->
                             if (!isListenTogetherGuest) sliderPosition = (fraction * duration).toLong()
                         },
@@ -2633,6 +2690,12 @@ private fun PlayerV2Content(
                             else playerConnection.player.togglePlayPause()
                         },
                         onNext = { playerConnection.requestSkip(forward = true) },
+                        onHoldSeek = if (isListenTogetherGuest) null else { forward ->
+                            val step = if (forward) HOLD_SEEK_STEP_MS else -HOLD_SEEK_STEP_MS
+                            val target = (playerConnection.player.currentPosition + step).coerceIn(0L, duration.coerceAtLeast(0L))
+                            playerConnection.player.seekTo(target)
+                            position = target
+                        },
                     )
                     }
 
@@ -2650,8 +2713,8 @@ private fun PlayerV2Content(
                         com.ozyern.exhale.ui.player.controls.VolumeRow(
                             value = { animatedVolume },
                             onValueChange = { newValue ->
-                                if (dacLevel != null) {
-                                    com.ozyern.exhale.playback.audio.bitperfect.DacVolume.set(newValue)
+                                if (outputLevel != null) {
+                                    com.ozyern.exhale.phoneconnect.OutputVolume.set(newValue)
                                 } else if (!hideVolumeBar) {
                                     systemVolume = newValue
                                     audioManager.setStreamVolume(
@@ -2729,6 +2792,8 @@ private fun PlayerV2Content(
                         onOpenListenTogetherMembers = {},
                         eightDEnabled = eightD,
                         onToggleEightD = { eightD = !eightD },
+                        playing = isPlaying && !state.isCollapsed,
+                        accent = controlAccent,
                         outputSymbol = rememberRemoteOutputSymbol()
                             ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "airplayaudio",
                     )
@@ -2754,89 +2819,6 @@ private fun PlayerV2Content(
             AudioDeviceMenu(onDismiss = { showAudioDeviceBottomSheet = false })
         }
         }
-    }
-}
-
-/**
- * Seek bar, playback times, and quality control for Player V2.
- *
- * Position is read inside this scope so playback progress does not recompose the parent.
- * [V2TimeText] only re-lays out when the displayed second changes.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun V2SeekSection(
-    positionProvider: () -> Long,
-    durationProvider: () -> Long,
-    enabled: Boolean,
-    onScrub: (Long) -> Unit,
-    onScrubEnd: () -> Unit,
-    additiveChrome: Boolean,
-    activeColor: Color,
-    timeColor: Color,
-    playerConnection: PlayerConnection,
-    onOpenQualitySettings: () -> Unit,
-) {
-    val trackInteractionSource = remember { MutableInteractionSource() }
-    val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
-    val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-    val trackHeight by animateDpAsState(
-        targetValue = if (isTrackDragged || isTrackPressed) 12.dp else 7.dp,
-        // Settles before the scrub gets going: a slow bouncy spring was still jiggling under the finger.
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
-        label = "trackScale",
-    )
-    val duration = durationProvider().coerceAtLeast(0)
-    // Keep a 23dp visual slot while the Slider retains its 48dp touch target.
-    Box(Modifier.fillMaxWidth().height(23.dp), contentAlignment = Alignment.Center) {
-    Slider(
-        value = positionProvider().coerceIn(0, duration.coerceAtLeast(1)).toFloat(),
-        valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
-        onValueChange = { if (enabled) onScrub(it.toLong()) },
-        onValueChangeFinished = { if (enabled) onScrubEnd() },
-        enabled = enabled && duration > 0,
-        interactionSource = trackInteractionSource,
-        thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-        track = { sliderState ->
-            PlayerSliderTrack(
-                sliderState = sliderState,
-                trackHeight = trackHeight,
-                colors = PlayerSliderColors.getSliderColors(
-                    activeColor = activeColor,
-                    inactiveAlpha = if (additiveChrome) 0.05f else 0.3f,
-                ),
-                modifier = Modifier.flamingoChrome(additiveChrome).graphicsLayer {
-                    if (additiveChrome) alpha = 0.45f
-                },
-            )
-        },
-        modifier = Modifier.fillMaxWidth().requiredHeight(48.dp),
-    )
-    }
-    // Keep the quality badge centered between elapsed and remaining time.
-    val ink = timeColor
-    val timeModifier = Modifier.flamingoChrome(additiveChrome)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp), // Align with internal slider padding
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        V2TimeText({ elapsedPlaybackSeconds(positionProvider()) }, prefix = "", color = ink, modifier = timeModifier, animate = isTrackDragged || isTrackPressed)
-        AudioQualityBadge(
-            playerConnection,
-            activeColor,
-            chrome = additiveChrome,
-            onOpenQualitySettings = onOpenQualitySettings,
-        )
-        V2TimeText(
-            { remainingPlaybackSeconds(durationProvider(), positionProvider()) },
-            prefix = "-",
-            color = ink,
-            modifier = timeModifier,
-            animate = isTrackDragged || isTrackPressed,
-        )
     }
 }
 
@@ -2934,34 +2916,30 @@ private const val EXPLICIT_CAP_HEIGHT = 0.72f
 /** Draws a selected tab as a readable, softly tinted disc. */
 @Composable
 internal fun V2TabGlyph(active: Boolean, tint: Color, chrome: Modifier = Modifier, glyph: @Composable (Modifier, Color) -> Unit) {
-    if (!active) {
-        glyph(Modifier.size(32.dp).then(chrome), tint)
-        return
+    val motion = rememberToggleMotion(active)
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp).litGlass(motion, tint, 42.dp, 36.dp)) {
+        glyph(Modifier.size(28.dp).then(chrome), tint)
     }
-    // A real translucent fill stays visible over very dark art, where color-dodge
-    // on mid-grey can collapse back into the background.
-    val lightInk = tint.luminance() > 0.5f
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(41.dp)) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    if (lightInk) Color.White.copy(alpha = 0.34f) else tint.copy(alpha = 0.86f),
-                    androidx.compose.foundation.shape.CircleShape,
-                ),
-        )
-        glyph(Modifier.size(28.dp), if (lightInk) Color.Black.copy(alpha = 0.82f) else Color.White)
-    }
+}
+
+/**
+ * Hands the cover's bounds to [UnderArtStage], in the player root's pixels. Written only when they
+ * really move, so the light under the cover redraws on a rotation or a fold, not on every pass.
+ */
+private fun reportUnderArtCover(
+    root: androidx.compose.ui.layout.LayoutCoordinates?,
+    cover: androidx.compose.ui.layout.LayoutCoordinates,
+) {
+    if (root == null || !root.isAttached || !cover.isAttached) return
+    val bounds = runCatching { root.localBoundingBoxOf(cover, clipBounds = false) }.getOrNull() ?: return
+    val known = UnderArtStage.cover
+    val moved = kotlin.math.abs(known.left - bounds.left) > 1f || kotlin.math.abs(known.top - bounds.top) > 1f ||
+        kotlin.math.abs(known.right - bounds.right) > 1f || kotlin.math.abs(known.bottom - bounds.bottom) > 1f
+    if (moved) UnderArtStage.cover = bounds
 }
 
 /** Height the wide control stack is laid out for; shorter screens scale it down to fit. */
 private val WideControlsDesignHeight = 380.dp
-
-/** Elapsed or remaining time that updates once per displayed second. */
-@Composable
-private fun V2TimeText(seconds: () -> Long, prefix: String, color: Color, modifier: Modifier, animate: Boolean = false) {
-    RollingPlaybackTime(seconds, prefix, color, modifier, animate = animate)
-}
 
 /**
  * The V17 player's outer frame, in one of two arrangements.
@@ -2990,77 +2968,114 @@ private fun PlayerV2Frame(
     bleedPane: Boolean = false,
     /** Lyrics and the queue are text, so they use the whole half instead of a cover-sized square. */
     fillPane: Boolean = false,
+    /**
+     * A foldable's fold, in window pixels, when it is bent or has a gap. Upright (a book) on the wide
+     * layout, the pane ends at it and the controls start past it; across (on a table), the pane
+     * takes the standing half and the controls the flat one. Nothing is laid across the fold.
+     */
+    hinge: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val widePane = if (bleedPane || fillPane) Modifier.fillMaxSize() else Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
-    BoxWithConstraints(modifier = modifier) {
-    val controlsWidth = (maxWidth * 0.49f).coerceAtMost(417.dp)
+    // Where this frame sits in the window, so the fold can be measured in its own pixels. Written
+    // only when it moves, which is a rotation, a fold or the insets changing.
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier = modifier.then(
+            if (hinge != null) Modifier.onGloballyPositioned {
+                val at = it.positionInWindow()
+                if (at != origin) origin = at
+            } else Modifier,
+        ),
+    ) {
+    val local = hinge?.takeIf { origin.isSpecified }?.translate(-origin)
+    val frameWidth = constraints.maxWidth.toFloat()
+    val frameHeight = constraints.maxHeight.toFloat()
+    // Only a fold that actually crosses this frame changes the arrangement.
+    val bookFold = local?.takeIf { isWide && it.height >= it.width && it.left > 0f && it.right < frameWidth }
+    val tableFold = local?.takeIf { !isWide && it.width > it.height && it.top > 0f && it.bottom < frameHeight }
+    val controlsWidth = if (bookFold != null) {
+        with(density) { (frameWidth - bookFold.right).toDp() } - 21.dp
+    } else {
+        (maxWidth * 0.49f).coerceAtMost(417.dp)
+    }
+    // Beside a book fold the pane ends at the fold: the artwork never runs into the crease.
+    val paneSlot: Modifier = if (bookFold != null) {
+        Modifier.width(with(density) { bookFold.left.toDp() }).fillMaxHeight()
+    } else {
+        Modifier.fillMaxHeight()
+    }
+    val gap = if (bookFold != null) with(density) { bookFold.width.toDp() } else 13.dp
+    val wideRow: @Composable (Modifier) -> Unit = { rowModifier ->
+        // Right-align artwork beside controls, which are capped at 417dp.
+        Row(
+            modifier = rowModifier.padding(end = 21.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            Box(
+                modifier = (if (bookFold != null) paneSlot else Modifier.weight(1f).then(paneSlot)),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                pane(widePane)
+            }
+            Column(
+                modifier = Modifier.width(controlsWidth).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
+                    this@Column.controls()
+                }
+            }
+        }
+    }
+    // On the table: the pane down to the fold, the controls fitted into the flat half below it.
+    val stacked: @Composable ColumnScope.() -> Unit = {
+        if (tableFold != null) {
+            val above = with(density) { tableFold.top.toDp() }
+            val below = with(density) { (frameHeight - tableFold.bottom).toDp() }
+            pane(Modifier.fillMaxWidth().height(above))
+            Spacer(Modifier.height(with(density) { tableFold.height.toDp() }))
+            Column(
+                modifier = Modifier.fillMaxWidth().height(below),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                com.ozyern.exhale.ui.utils.ProvideFittedDensity(below - 16.dp, WideControlsDesignHeight) {
+                    this@Column.controls()
+                }
+            }
+        } else {
+            pane(Modifier.weight(1f))
+            controls()
+        }
+    }
     if (overlayHandle) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (isWide) {
-                // Right-align artwork beside controls, which are capped at 417dp.
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(end = 21.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(13.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        pane(widePane)
-                    }
-                    Column(
-                        modifier = Modifier.width(controlsWidth).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
-                            this@Column.controls()
-                        }
-                    }
-                }
+                wideRow(Modifier.fillMaxSize())
             } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    pane(Modifier.weight(1f))
-                    controls()
-                }
+                Column(modifier = Modifier.fillMaxSize(), content = stacked)
             }
-            Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), content = handle)
+            // Wide, the strip belongs to the artwork's half: centred on the whole screen, the
+            // "Playing from" line landed on the title in the controls column.
+            Column(
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .then(if (isWide) Modifier.padding(end = controlsWidth + 34.dp) else Modifier),
+                content = handle,
+            )
         }
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             handle()
             if (isWide) {
-                // Right-align artwork beside controls, which are capped at 417dp.
-                Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(end = 21.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(13.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        pane(widePane)
-                    }
-                    Column(
-                        modifier = Modifier.width(controlsWidth).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        com.ozyern.exhale.ui.utils.ProvideFittedDensity(this@BoxWithConstraints.maxHeight - 48.dp, WideControlsDesignHeight) {
-                            this@Column.controls()
-                        }
-                    }
-                }
+                wideRow(Modifier.weight(1f).fillMaxWidth())
             } else {
-                pane(Modifier.weight(1f))
-                controls()
+                stacked()
             }
         }
     }
-}
-
+    }
 }
 
 /** Tracks horizontal cover swipes and animates the next or previous card into place. */
@@ -3110,7 +3125,7 @@ private fun rememberSwipeCardModifier(
                             val blocked = (rawX > 0f && !canSkipPrevious) || (rawX < 0f && !canSkipNext)
                             val shown = if (blocked) rawX * 0.3f else rubberBand(rawX, travelPx)
                             coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                                offsetXAnimatable.animateTo(shown, SwipeFollowSpring)
+                                offsetXAnimatable.snapTo(shown)
                             }
                         },
                         onDragEnd = {
@@ -3169,11 +3184,14 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.carouselCard(xPx: Fl
     scaleY = scale
 }
 
+/** The cover at rest: a breath smaller than it plays. */
+internal const val PausedCoverScale = 0.94f
+/** How far one step of a held skip moves through the song. */
+private const val HOLD_SEEK_STEP_MS = 5_000L
 private const val GLYPH_PAUSE_SETTLE_MS = 120L
 private val CarouselDip = 28.dp
 private const val CarouselTiltDegrees = 7f
 private const val SwipeFlingDpPerSecond = 450f
-private val SwipeFollowSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 1800f)
 // Finish the landing when the card looks home instead of creeping through its last pixels.
 private val SwipeLandSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 240f, visibilityThreshold = 0.5f)
 private val SwipeHomeSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 380f)
@@ -3252,132 +3270,6 @@ private const val FlamingoTimeAlpha = 0.3f
  */
 private const val AdditiveChromeContentAlpha = 1f
 
-/** Shows a translucent disc while pressed, then fades it after release. */
-@Composable
-private fun Modifier.transportPressDisc(
-    interactionSource: MutableInteractionSource,
-    color: androidx.compose.ui.graphics.Color,
-): Modifier {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val disc by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-            // Apply press feedback immediately, then ease it away after release.
-        animationSpec = if (pressed) tween(60) else spring(dampingRatio = 1f, stiffness = 260f),
-        label = "transportDisc",
-    )
-    return drawBehind {
-        if (disc > 0f) {
-            drawCircle(
-                color = color,
-                radius = size.minDimension / 2f * (0.85f + 0.15f * disc),
-                alpha = disc,
-            )
-        }
-    }
-}
-
-/**
- * Play/pause glyph under the finger: shrinks toward 0.2x over ~200ms while held; on release
- * the swapped glyph springs back up (AnimatedPlayerGlyph's enter). Same capture as above.
- */
-@Composable
-private fun Modifier.playGlyphPress(interactionSource: MutableInteractionSource): Modifier {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.2f else 1f,
-        animationSpec = if (pressed) {
-            tween(220, easing = FastOutSlowInEasing)
-        } else {
-            // A touch more give on the rebound: playful, still settles inside ~350ms.
-            spring(dampingRatio = 0.6f, stiffness = 420f)
-        },
-        label = "playGlyphPress",
-    )
-    return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
-}
-
-/**
- * Skip glyph: dips slightly under the finger, and on release nudges in the skip direction
- * and back -- the reference's arrows step forward rather than scale.
- */
-@Composable
-private fun Modifier.skipGlyphPress(interactionSource: MutableInteractionSource, direction: Float): Modifier {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 900f),
-        label = "skipGlyphScale",
-    )
-    val nudge = remember { androidx.compose.animation.core.Animatable(0f) }
-    var wasPressed by remember { mutableStateOf(false) }
-    LaunchedEffect(pressed) {
-        if (wasPressed && !pressed) {
-            nudge.animateTo(0f, keyframes {
-                durationMillis = 340
-                0f at 0
-                1f at 130 using SeamlessEasing
-                0f at 340 using SeamlessEasing
-            })
-        }
-        wasPressed = pressed
-    }
-    val nudgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
-    return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-        translationX = nudge.value * nudgePx * direction
-    }
-}
-
-/**
- * The reference design's favourite pop, keyframed off a 60fps.design reference
- * (60fps, glyph bbox per frame, outline star = 25px):
- *  - 0..100ms: glyph crossfades outline -> filled, nearly invisible at ~60ms, 0.88x -> 1.08x
- *  - 100..283ms: swells to 1.56x, ease-out (27,31,32,34,35,36,36,38,38,39px)
- *  - 283..517ms: holds
- *  - 517..700ms: settles back to 1x
- * The same timeline plays on unliking (user ask), onto the outline glyph. The first
- * composition, and a song change, stay still.
- */
-@Composable
-private fun Modifier.likePop(isLiked: Boolean, songId: String?): Modifier {
-    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
-    val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
-    // Re-keyed per song: skipping to a song with a different liked state is not a tap.
-    var previous by remember(songId) { mutableStateOf(isLiked) }
-    LaunchedEffect(isLiked, songId) {
-        val changed = previous != isLiked
-        previous = isLiked
-        if (!changed) return@LaunchedEffect
-        launch {
-            scale.animateTo(1f, keyframes {
-                durationMillis = 700
-                0.88f at 0
-                1.08f at 100 using LinearEasing
-                1.56f at 283 using CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
-                1.56f at 517 using LinearEasing
-                1f at 700 using FastOutSlowInEasing
-            })
-        }
-        launch {
-            alpha.animateTo(1f, keyframes {
-                durationMillis = 110
-                1f at 0
-                0.08f at 60 using LinearEasing
-                1f at 110 using LinearEasing
-            })
-        }
-    }
-    return graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-        this.alpha = alpha.value
-    }
-}
-
 /**
  * The like glyph across a track change: crossfades (eased, no visible edges) only when the
  * SONG changes. Keyed on the song id, so tapping like on the same song recomposes in place
@@ -3405,45 +3297,6 @@ private fun LikeGlyphSwap(
 // Slowed a little and eased at both ends so the tuck never reads as a snap.
 internal fun <T> ControlsHideSpec(): FiniteAnimationSpec<T> = tween(300, easing = SeamlessEasing)
 internal fun <T> ControlsShowSpec(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 200f)
-
-/** Fades between track titles and scrolls text that does not fit on one line. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun FadeSwapText(
-    text: String,
-    style: androidx.compose.ui.text.TextStyle,
-    color: androidx.compose.ui.graphics.Color,
-    fontWeight: FontWeight,
-    modifier: Modifier = Modifier,
-    // False while the sheet is collapsed: the player stays composed (alpha 0) under the
-    // mini, and an unbounded marquee there kept a frame request alive forever -- the whole
-    // app redrew every vsync on every screen, paused or not (traced: ~90fps idle).
-    scroll: Boolean = true,
-) {
-    androidx.compose.animation.AnimatedContent(
-        targetState = text,
-        transitionSpec = {
-            // Old line out, a short blank beat, new line in -- eased so neither edge shows.
-            fadeIn(tween(380, delayMillis = 120, easing = SeamlessEasing)) togetherWith
-                fadeOut(tween(180, easing = SeamlessEasing))
-        },
-        contentAlignment = Alignment.CenterStart,
-        label = "fadeSwapText",
-        modifier = modifier,
-    ) { value ->
-        Text(
-            value,
-            style = style,
-            color = color,
-            fontWeight = fontWeight,
-            maxLines = 1,
-            modifier = Modifier.basicMarquee(
-                iterations = if (scroll) TitlePasses else 0,
-                initialDelayMillis = 1200,
-            ),
-        )
-    }
-}
 
 /** The hero's foot dissolve, alpha at each stop; [heroMorphDissolve] eases it in and out. */
 private val HeroMorphDissolveStops = com.ozyern.exhale.ui.component.heroFadeOutStops(start = 0.58f)

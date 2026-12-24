@@ -114,7 +114,7 @@ class ExoDownloadService : DownloadService(
             val waiting = downloadManager.currentDownloads.size
             val full = notMet and Requirements.DEVICE_STORAGE_NOT_LOW != 0 && waiting > 0
             val notification = if (!full) null else androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.error)
+                .setSmallIcon(R.drawable.exhale_notification)
                 .setContentTitle(context.getString(R.string.downloads_storage_full))
                 .setContentText(context.resources.getQuantityString(R.plurals.downloads_storage_waiting, waiting, waiting))
                 .setContentIntent(

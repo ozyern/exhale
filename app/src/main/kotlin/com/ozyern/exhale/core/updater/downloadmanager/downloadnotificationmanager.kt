@@ -65,7 +65,7 @@ object DownloadNotificationManager {
 
     fun showDownloadFailed(version: String, errorMessage: String) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.update_failed))
             .setContentText(appContext.getString(R.string.failed_to_download_version, version))
             .setStyle(
@@ -89,7 +89,7 @@ object DownloadNotificationManager {
         val progressStyle = createProgressStyle(0)
 
         val builder = Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground) // Your app icon
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
             .setOngoing(true)
@@ -109,7 +109,7 @@ object DownloadNotificationManager {
         val progressStyle = createProgressStyle(progress)
 
         val builder = Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground) // Your app icon
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_progress, version, progress))
             .setOngoing(progress < 100)
@@ -149,7 +149,7 @@ object DownloadNotificationManager {
         val progressStyle = createProgressStyle(100)
 
         val builder = Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.updated) // Checkmark icon when complete
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.update_ready))
             .setContentText(appContext.getString(R.string.tap_to_install_version, version))
             .setAutoCancel(true)
@@ -205,7 +205,7 @@ object DownloadNotificationManager {
 
     private fun showDownloadStartingLegacy(version: String, fileSize: String) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
             .setProgress(100, 0, false)
@@ -220,7 +220,7 @@ object DownloadNotificationManager {
 
     private fun updateDownloadProgressLegacy(progress: Int, version: String) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher) // Your app icon
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.downloading_update))
             .setContentText(appContext.getString(R.string.version_progress, version, progress))
             .setProgress(100, progress, false)
@@ -255,7 +255,7 @@ object DownloadNotificationManager {
         )
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.updated) // Checkmark icon when complete
+            .setSmallIcon(R.drawable.exhale_notification)
             .setContentTitle(appContext.getString(R.string.update_ready))
             .setContentText(appContext.getString(R.string.tap_to_install_version, version))
             .setProgress(0, 0, false)

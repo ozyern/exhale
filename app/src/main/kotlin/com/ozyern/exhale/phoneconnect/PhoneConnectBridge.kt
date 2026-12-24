@@ -14,6 +14,14 @@ import com.ozyern.exhale.extensions.metadata
 import com.ozyern.exhale.extensions.toMediaItem
 import com.ozyern.exhale.playback.MusicService
 import com.ozyern.exhale.playback.queues.ListQueue
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import androidx.core.content.ContextCompat
+import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,10 +76,36 @@ class PhoneConnectBridge(
                 pc?.takeIf { status is com.ozyern.exhale.connect.ConnectStatus.Connected }
             }.collect(::updateMirror)
         }
+        ContextCompat.registerReceiver(service, volumeChanges, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED)
         PhoneConnect.attach(this)
     }
 
+    /** The phone's media volume turned, by its keys or the PC: the PC's slider follows. */
+    private val volumeChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", AudioManager.STREAM_MUSIC)
+            if (stream == AudioManager.STREAM_MUSIC && !PcMirror.active) PhoneConnect.playerChanged()
+        }
+    }
+
+    private val audio: AudioManager get() = service.getSystemService(AudioManager::class.java)
+
+    /** 0 to 100, as heard: the DAC's own under direct USB output, otherwise the phone's media volume. */
+    private fun loudness(): Int {
+        val level = DacVolume.level.value ?: (audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+        return (level * 100).roundToInt().coerceIn(0, 100)
+    }
+
+    private fun setLoudness(percent: Int) {
+        val level = (percent / 100f).coerceIn(0f, 1f)
+        // The player itself plays in full, or it would hold down whatever the phone's volume is set to.
+        if (service.playerVolume.value < 1f) service.playerVolume.value = 1f
+        if (DacVolume.level.value != null) return DacVolume.set(level)
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0) }
+    }
+
     fun stop() {
+        runCatching { service.unregisterReceiver(volumeChanges) }
         follow?.cancel()
         lyrics?.cancel()
         mirror?.cancel()
@@ -111,7 +145,7 @@ class PhoneConnectBridge(
             track = player.currentMediaItem?.metadata?.toTrack(),
             playing = player.isPlaying,
             positionMs = player.currentPosition.coerceAtLeast(0),
-            volume = (service.playerVolume.value * 100).toInt().coerceIn(0, 100),
+            volume = loudness(),
             queue = queue,
             index = 0,
             sentAtMs = System.currentTimeMillis(),
@@ -127,11 +161,7 @@ class PhoneConnectBridge(
             ConnectAction.NEXT -> player.seekToNext()
             ConnectAction.PREVIOUS -> player.seekToPrevious()
             ConnectAction.SEEK -> command.value?.let { player.seekTo(it.coerceAtLeast(0)) }
-            ConnectAction.VOLUME -> command.value?.let { percent ->
-                val volume = (percent / 100f).coerceIn(0f, 1f)
-                service.playerVolume.value = volume
-                player.volume = volume
-            }
+            ConnectAction.VOLUME -> command.value?.let { setLoudness(it.toInt()) }
             // Counted from the playing song, as the queue in [nowPlaying] is.
             ConnectAction.SKIP_TO -> command.value?.let { offset ->
                 val index = player.currentMediaItemIndex + offset.toInt()

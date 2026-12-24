@@ -11,4 +11,6 @@
     <exclude
         domain="database"
         path="exoplayer_internal.db" />
+    <exclude domain="sharedpref" path="sound_chem.xml" />
+    <exclude domain="file" path="sound-chem" />
 </full-backup-content>

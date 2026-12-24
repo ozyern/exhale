@@ -33,7 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ozyern.exhale.playback.audio.bitperfect.DacVolume
+import com.ozyern.exhale.phoneconnect.OutputVolume
 import com.ozyern.exhale.ui.utils.ExhaleMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,7 +44,7 @@ private class VolumePress(val direction: Int, val atLimit: Boolean)
 private val presses = MutableSharedFlow<VolumePress>(extraBufferCapacity = 8)
 
 /**
- * Turns a volume key into a step of the DAC's own volume while direct USB output is open: Android's
+ * Turns a volume key into a step of the PC's or the DAC's own volume while the sound is there: Android's
  * music volume no longer reaches it. Returns whether the key was taken.
  */
 fun handleDacVolumeKey(event: KeyEvent): Boolean {
@@ -53,21 +53,21 @@ fun handleDacVolumeKey(event: KeyEvent): Boolean {
         KeyEvent.KEYCODE_VOLUME_DOWN -> -1
         else -> return false
     }
-    if (DacVolume.level.value == null) return false
+    if (OutputVolume.level.value == null) return false
     if (event.action == KeyEvent.ACTION_DOWN) {
-        presses.tryEmit(VolumePress(direction, atLimit = !DacVolume.step(direction)))
+        presses.tryEmit(VolumePress(direction, atLimit = !OutputVolume.step(direction)))
     }
     return true
 }
 
 /**
- * The DAC's volume beside the volume keys: a slim glass capsule that springs out on a key press,
+ * The volume of the PC or DAC in use, beside the volume keys: a slim glass capsule that springs out on a key press,
  * stretches past either end, and widens into a slider under a finger. [suppressed] while the full
  * player, with a volume bar of its own, is open.
  */
 @Composable
 fun DacVolumeHud(suppressed: Boolean) {
-    val level by DacVolume.level.collectAsStateWithLifecycle()
+    val level by OutputVolume.level.collectAsStateWithLifecycle()
     val current = level ?: return
     val scope = rememberCoroutineScope()
     var press by remember { mutableStateOf(0) }
@@ -124,13 +124,13 @@ fun DacVolumeHud(suppressed: Boolean) {
                         Unit
                     }
                     detectVerticalDragGestures(
-                        onDragStart = { wanted = DacVolume.level.value ?: 0f; dragging = true },
+                        onDragStart = { wanted = OutputVolume.level.value ?: 0f; dragging = true },
                         onDragEnd = release,
                         onDragCancel = release,
                     ) { change, amount ->
                         change.consume()
                         wanted -= amount / size.height
-                        DacVolume.set(wanted.coerceIn(0f, 1f))
+                        OutputVolume.set(wanted.coerceIn(0f, 1f))
                         val over = maxOf(wanted - 1f, -wanted, 0f)
                         stretchFromTop = wanted < 0f
                         scope.launch { stretch.snapTo(1f + minOf(0.12f, over * 0.35f)) }

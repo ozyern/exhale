@@ -56,9 +56,9 @@ import androidx.compose.ui.util.fastMaxOfOrNull
 import zone.ien.hig.theme.CupertinoTheme
 
 /**
- * Scaffold implements the basic cupertino and material design visual layout structure.
+ * Scaffold implements the basic the design system and material design visual layout structure.
  *
- * This component provides API to put together several cupertino components to construct your
+ * This component provides API to put together several the design system components to construct your
  * screen, by ensuring proper layout strategy for them and collecting necessary data so these
  * components will work together correctly.
  *
@@ -75,9 +75,9 @@ import zone.ien.hig.theme.CupertinoTheme
  * params. Scaffold will take the insets into account from the top/bottom only if the [topBar]/
  * [bottomBar] are not present, as the scaffold expect [topBar]/[bottomBar] to handle insets
  * instead
- * @param appBarsBlurAlpha app bars opacity level. Default lvl is similar to iOS one and
+ * @param appBarsBlurAlpha app bars opacity level. Default lvl is similar to the design system one and
  * supports [Accessibility.isReduceTransparencyEnabled]
- * @param appBarsBlurAlpha app bars blur radius. Default radius is similar to iOS one and
+ * @param appBarsBlurAlpha app bars blur radius. Default radius is similar to the design system one and
  * supports [Accessibility.isReduceTransparencyEnabled]
  * @param content content of the screen. The lambda receives a [PaddingValues] that should be
  * applied to the content root via [Modifier.padding] and [Modifier.consumeWindowInsets] to

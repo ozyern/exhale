@@ -36,6 +36,7 @@ import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
+import com.ozyern.exhale.ui.lyricsflow.immersive.StageStyle
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.constants.LyricsAnimationStyle
@@ -132,6 +133,69 @@ fun LyricsSettingsScreen(navController: NavController) {
                 ),
             ))
         }
+        var stageBeams by rememberPreference(com.ozyern.exhale.constants.ImmersiveBeamsKey, defaultValue = true)
+        var stageEmerald by rememberPreference(com.ozyern.exhale.constants.ImmersiveEmeraldKey, defaultValue = true)
+        var stageClock by rememberPreference(com.ozyern.exhale.constants.ImmersiveClockKey, defaultValue = true)
+        var stageIcons by rememberPreference(com.ozyern.exhale.constants.ImmersiveWordIconsKey, defaultValue = true)
+        var stageCalm by rememberPreference(com.ozyern.exhale.constants.ImmersiveCalmKey, defaultValue = false)
+        var stageStyleId by rememberPreference(com.ozyern.exhale.constants.ImmersiveStyleKey, defaultValue = StageStyle.Tunnel.id)
+        val stageStyle = StageStyle.of(stageStyleId)
+        val inTunnel = stageStyle == StageStyle.Tunnel
+        var showStageStyles by rememberSaveable { mutableStateOf(false) }
+        if (showStageStyles) {
+            EnumDialog(
+                onDismiss = { showStageStyles = false },
+                onSelect = { stageStyleId = it.id; showStageStyles = false },
+                title = stringResource(R.string.immersive_style),
+                current = stageStyle,
+                values = StageStyle.entries,
+                valueText = { stringResource(it.label) },
+            )
+        }
+        val signature = com.ozyern.exhale.ui.theme.LocalSignature.current
+        IosSettingsGroup(title = stringResource(R.string.immersive_lyrics), items = listOfNotNull(
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_palette),
+                title = { Text(stringResource(R.string.immersive_style)) },
+                description = { Text(stringResource(stageStyle.label)) },
+                onClick = { showStageStyles = true },
+            ),
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_ring),
+                title = { Text(stringResource(R.string.immersive_beams)) },
+                description = { Text(stringResource(R.string.immersive_beams_desc)) },
+                trailingContent = { Switch(checked = stageBeams, onCheckedChange = { stageBeams = it }) },
+                onClick = { stageBeams = !stageBeams },
+            ).takeIf { inTunnel },
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_gem),
+                title = { Text(stringResource(signature?.beamsName ?: R.string.immersive_emerald)) },
+                description = { Text(stringResource(signature?.beamsDetail ?: R.string.immersive_emerald_desc)) },
+                trailingContent = { Switch(checked = stageEmerald, onCheckedChange = { stageEmerald = it }) },
+                onClick = { stageEmerald = !stageEmerald },
+            ).takeIf { inTunnel && signature != null && stageBeams },
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_timer),
+                title = { Text(stringResource(R.string.immersive_clock)) },
+                description = { Text(stringResource(R.string.immersive_clock_desc)) },
+                trailingContent = { Switch(checked = stageClock, onCheckedChange = { stageClock = it }) },
+                onClick = { stageClock = !stageClock },
+            ).takeIf { stageStyle.keepsClock },
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_heart),
+                title = { Text(stringResource(R.string.immersive_icons)) },
+                description = { Text(stringResource(R.string.immersive_icons_desc)) },
+                trailingContent = { Switch(checked = stageIcons, onCheckedChange = { stageIcons = it }) },
+                onClick = { stageIcons = !stageIcons },
+            ).takeIf { inTunnel },
+            IosSettingsItem(
+                icon = settingsGlyph(R.drawable.glyph_motion),
+                title = { Text(stringResource(R.string.immersive_calm)) },
+                description = { Text(stringResource(R.string.immersive_calm_desc)) },
+                trailingContent = { Switch(checked = stageCalm, onCheckedChange = { stageCalm = it }) },
+                onClick = { stageCalm = !stageCalm },
+            ),
+        ))
         val (onMediaCard, setOnMediaCard) = rememberPreference(com.ozyern.exhale.constants.LyricsOnMediaCardKey, defaultValue = true)
         val (liveSpace, setLiveSpace) = rememberPreference(com.ozyern.exhale.constants.EnableLockScreenLyricsKey, defaultValue = true)
         val (overlay, setOverlay) = rememberPreference(com.ozyern.exhale.constants.LockScreenLyricsOverlayKey, defaultValue = true)
@@ -146,7 +210,7 @@ fun LyricsSettingsScreen(navController: NavController) {
             ),
             IosSettingsItem(
                 icon = settingsGlyph(R.drawable.glyph_live),
-                title = { Text("Live Space lyrics (ColorOS / OxygenOS)") },
+                title = { Text("Live Space lyrics on the lock screen") },
                 description = { Text("Publishes the whole song's timed lyrics for the lock-screen lyric page and the Live Alert capsule") },
                 trailingContent = { Switch(checked = liveSpace, onCheckedChange = setLiveSpace) },
                 onClick = { setLiveSpace(!liveSpace) },

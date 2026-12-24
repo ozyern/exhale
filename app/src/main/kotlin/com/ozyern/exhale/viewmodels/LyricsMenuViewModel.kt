@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.viewmodels
 
+import com.ozyern.exhale.lyrics.LyricsPicks
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
@@ -28,6 +29,7 @@ class LyricsMenuViewModel(
     private val lyricsHelper: LyricsHelper,
     val database: MusicDatabase,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val picks: LyricsPicks,
 ) : ViewModel() {
     private var job: Job? = null
     val results = MutableStateFlow(emptyList<LyricsResult>())
@@ -83,12 +85,19 @@ class LyricsMenuViewModel(
         job = null
     }
 
+    /** Stores lyrics the listener chose or wrote, and keeps the automatic lookup off them. */
+    fun choose(songId: String, lyrics: String, provider: String) {
+        picks.pin(songId, provider)
+        database.query { upsert(LyricsEntity(songId, lyrics, provider)) }
+    }
+
     fun refetchLyrics(
         mediaMetadata: MediaMetadata,
         lyricsEntity: LyricsEntity?,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             // Refetch means ask again, not the cache; each better answer replaces the last as it arrives.
+            picks.release(mediaMetadata.id)
             database.query { lyricsEntity?.let(::delete) }
             fun store(found: com.ozyern.exhale.lyrics.LyricsWithProvider) = database.query {
                 upsert(LyricsEntity(mediaMetadata.id, found.lyrics, found.provider))

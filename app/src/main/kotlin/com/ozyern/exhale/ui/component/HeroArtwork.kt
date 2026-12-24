@@ -120,7 +120,7 @@ sealed class HeroSource {
     data object Default : HeroSource()
 }
 
-/** Blur radius for [HeroBackground]'s Apple-Music-style blurred artwork. */
+/** Blur radius for [HeroBackground]'s blurred artwork. */
 internal val HeroBlurRadius = 48.dp
 
 /** Blends the bottom of the artwork into the page using Haze or a color gradient fallback. */

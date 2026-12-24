@@ -202,7 +202,7 @@ fun AutoPlaylistScreen(
         }
     }
 
-    // Local music: storage permission + device scan, so the Apple-styled local view
+    // Local music: storage permission + device scan, so the styled local view
     // can populate/refresh the library itself (no separate plain screen needed).
     val isLocal = viewModel.playlist == "local"
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()

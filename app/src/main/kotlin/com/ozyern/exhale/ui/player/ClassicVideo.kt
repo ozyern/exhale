@@ -42,12 +42,12 @@ internal fun rememberClassicVideo(
     val presentation = LocalFullscreenVideo.current
     var previewWatch by remember(id) { mutableStateOf(false) }
     val standalone = isPreviewOnly || presentation == null
-    val watch = if (standalone) previewWatch else id != null && presentation?.selectedVideoId == id
+    val watch = if (standalone) previewWatch else id != null && presentation.selectedVideoId == id
     val select: (Boolean) -> Unit = { selected ->
         if (standalone) {
             previewWatch = selected
         } else {
-            presentation?.selectVideo(id, selected)
+            presentation.selectVideo(id, selected)
             id?.let { connection.service.setVideoPlaybackMode(it, selected) }
         }
     }

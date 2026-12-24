@@ -252,7 +252,7 @@ fun PlayerGlyph(
 }
 
 /**
- * [PlayerGlyph] variant rendering an SF Symbol ([ImageVector]) as the stock glyph instead of a
+ * [PlayerGlyph] variant rendering a Symbol ([ImageVector]) as the stock glyph instead of a
  * [androidx.annotation.DrawableRes]. Custom-image overrides for [slot] still win; only the default
  * glyph source differs.
  */
@@ -284,7 +284,7 @@ fun PlayerGlyph(
 }
 
 /**
- * [PlayerGlyph] drawing the stock glyph as a bold hierarchical SF Symbol with the shared chrome.
+ * [PlayerGlyph] drawing the stock glyph as a bold hierarchical symbol with the shared chrome.
  * A user's custom image for [slot] still wins.
  */
 @Composable
@@ -352,7 +352,7 @@ fun AnimatedPlayerGlyph(
     AnimatedContent(
         targetState = isPlaying,
         transitionSpec = {
-            // Reference (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
+            // Reference (the reference capture): the outgoing glyph is
             // already shrunk under the finger and just goes; the incoming one springs up from
             // ~0.2x with a slight settle while the press disc fades behind it.
             (scaleIn(spring(dampingRatio = 0.75f, stiffness = 500f), initialScale = 0.2f) + fadeIn(tween(120)))
@@ -396,7 +396,7 @@ fun AnimatedPlayerGlyph(
     AnimatedContent(
         targetState = isPlaying,
         transitionSpec = {
-            // Reference (designRefrence/GVRecorder_1788117512105~3.mp4): the outgoing glyph is
+            // Reference (the reference capture): the outgoing glyph is
             // already shrunk under the finger and just goes; the incoming one springs up from
             // ~0.2x with a slight settle while the press disc fades behind it.
             (scaleIn(spring(dampingRatio = 0.75f, stiffness = 500f), initialScale = 0.2f) + fadeIn(tween(120)))

@@ -44,8 +44,6 @@ import zone.ien.hig.CupertinoLiquidSliderDefaults
 import zone.ien.hig.CupertinoSwitch
 import zone.ien.hig.CupertinoSwitchDefaults
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.theme.Doomsday
-import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 /*
  * The container half of the compat layer: surfaces, alerts, fields and the two
@@ -53,7 +51,7 @@ import com.ozyern.exhale.ui.theme.LocalDoomsday
  */
 
 /**
- * M3's Surface without the elevation tint ladder — iOS surfaces are flat fills, so
+ * M3's Surface without the elevation tint ladder — the design system surfaces are flat fills, so
  * `tonalElevation` and `shadowElevation` are accepted and ignored rather than turning
  * the card progressively purple.
  */
@@ -75,7 +73,7 @@ fun Surface(
         color = if (color.isSpecified) color else colors.secondarySystemGroupedBackground,
         contentColor = if (contentColor.isSpecified) contentColor else colors.label,
     ) {
-        // Cupertino provides its own content colour through the local we bridged to ours,
+        // The design system provides its own content colour through the local we bridged to ours,
         // but the border is a Material affordance it has no parameter for.
         Box(if (border != null) Modifier.border(border, shape) else Modifier) { content() }
     }
@@ -105,7 +103,7 @@ fun Surface(
     content = content,
 )
 
-/** An iOS grouped card: flat fill, continuous corners, no elevation. */
+/** A grouped card: flat fill, continuous corners, no elevation. */
 @Composable
 fun IosCard(
     modifier: Modifier = Modifier,
@@ -130,7 +128,7 @@ data class IosAlertAction(
 )
 
 /**
- * The iOS 26 alert: a thick rounded card with the message centred, and its actions as
+ * The alert: a thick rounded card with the message centred, and its actions as
  * a split footer.
  */
 @Composable
@@ -176,9 +174,9 @@ fun IosAlertDialog(
 }
 
 /**
- * M3's Switch call shape, drawn as cupertino's iOS switch.
+ * M3's Switch call shape, drawn as the design system's design system switch.
  *
- * [colors] is accepted and ignored: the iOS switch is systemGreen on and systemGray5 off,
+ * [colors] is accepted and ignored: the switch is systemGreen on and systemGray5 off,
  * and a recoloured track stops reading as one. Dropping the parameter would break every
  * settings row that passes M3's.
  */
@@ -192,13 +190,13 @@ fun Switch(
     colors: androidx.compose.material3.SwitchColors? = null,
 ) {
     val palette = IosTheme.colors
-    val rest = if (LocalDoomsday.current) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
+    val rest = if (com.ozyern.exhale.ui.theme.LocalSignature.current != null) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
     CupertinoSwitch(
         checked = checked,
         onCheckedChange = { onCheckedChange?.invoke(it) },
         modifier = modifier,
         colors = CupertinoSwitchDefaults.colors(
-            thumbColor = if (LocalDoomsday.current) Doomsday.Text else Color.White,
+            thumbColor = com.ozyern.exhale.ui.theme.LocalSignature.current?.text ?: Color.White,
             checkedTrackColor = palette.systemGreen,
             uncheckedTrackColor = rest,
             // Without a callback the switch only reads out its row's state, so it keeps its full colour.
@@ -208,7 +206,7 @@ fun Switch(
     )
 }
 
-/** M3's Slider call shape, drawn as cupertino's iOS slider. Steps mean the same thing. */
+/** M3's Slider call shape, drawn as the design system's design system slider. Steps mean the same thing. */
 @Composable
 fun Slider(
     value: Float,
@@ -227,14 +225,14 @@ fun Slider(
     valueRange = valueRange,
     steps = steps,
     colors = CupertinoLiquidSliderDefaults.colors(
-        inactiveTrackColor = if (LocalDoomsday.current) Doomsday.Track else IosTheme.colors.separator,
+        inactiveTrackColor = com.ozyern.exhale.ui.theme.LocalSignature.current?.track ?: IosTheme.colors.separator,
     ),
     backdrop = zone.ien.hig.utils.rememberDefaultBackdrop(),
     onValueChangeFinished = onValueChangeFinished ?: {},
 )
 
 /**
- * The iOS grouped text field: a filled rounded rect, no floating label and no
+ * The grouped text field: a filled rounded rect, no floating label and no
  * underline.
  */
 @Composable
@@ -260,7 +258,7 @@ fun IosTextField(
     )
 }
 
-/** The iOS search field: the same fill, with a leading magnifier well. */
+/** The search field: the same fill, with a leading magnifier well. */
 @Composable
 fun IosSearchField(
     value: String,

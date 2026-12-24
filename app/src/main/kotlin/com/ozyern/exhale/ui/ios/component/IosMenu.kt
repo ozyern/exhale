@@ -29,7 +29,7 @@ import com.ozyern.exhale.ui.ios.foundation.iosMenuSurface
 @Immutable
 data class IosMenuItem(
     val title: String,
-    /** The second, dimmer line iOS 26 menus can carry under the title. */
+    /** The second, dimmer line the design system menus can carry under the title. */
     val description: String? = null,
     val icon: (@Composable (Color) -> Unit)? = null,
     val role: IosButtonRole? = null,
@@ -49,7 +49,7 @@ data class IosMenuSection(
 )
 
 /**
- * An iOS-style context menu with optional quick actions.
+ * A context menu with optional quick actions.
  *
  * The rows are the same ones every More menu draws, so a press-and-hold menu and a
  * three-dot menu read as one component.
@@ -82,7 +82,7 @@ fun IosMenu(
 }
 
 /**
- * Anchors a menu to [content], opening it below on tap — SwiftUI's Menu.
+ * Anchors a menu to [content], opening it below on tap — the design system's Menu.
  */
 @Composable
 fun IosMenuAnchor(
@@ -101,7 +101,7 @@ fun IosMenuAnchor(
     }
 }
 
-/** The checkmark iOS draws next to a selected menu row. */
+/** The checkmark the design system draws next to a selected menu row. */
 @Composable
 fun IosCheckmark(modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     val stroke = if (color == Color.Unspecified) IosTheme.tint else color

@@ -20,7 +20,7 @@ import kotlin.concurrent.Volatile
 /**
  * Syllable-timed lyrics from LyricsPlus, the open backend behind the YouLy+
  * extension. It aggregates Apple Music, QQ Music and Musixmatch, and its v2
- * response is the finest-grained of the providers here — Apple's own syllable
+ * response is the finest-grained of the providers here — the design system's own syllable
  * splits, not just word boundaries.
  *
  * The catch is hosting: it runs on volunteer mirrors, and at any given moment

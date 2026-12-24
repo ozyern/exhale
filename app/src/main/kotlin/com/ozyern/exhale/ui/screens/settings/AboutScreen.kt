@@ -47,7 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.ozyern.exhale.BuildConfig
 import com.ozyern.exhale.R
-import com.ozyern.exhale.utils.rememberAppIcon
+import com.ozyern.exhale.ui.component.FruitcakeCard
+import com.ozyern.exhale.utils.AppIcon
+import com.ozyern.exhale.utils.rememberArtworkIcon
 import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.core.updater.UpdateUiState
 import com.ozyern.exhale.ui.component.ExhaleGlowWordmark
@@ -231,7 +233,7 @@ fun AboutScreen(
     }
 }
 
-// Exhale's About rows, lettered as the OPPO Sans build lettered them.
+// Exhale's About rows, lettered as the display face build lettered them.
 @Composable
 private fun AboutRowTitle(text: String) =
     Text(text, fontFamily = OppoSans, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -367,40 +369,46 @@ private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
     ) {
         val art = rememberLayerBackdrop()
         Box(Modifier.matchParentSize().layerBackdrop(art)) {
-            Image(
-                painter = painterResource(rememberAppIcon().aboutCardRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        val p = reveal.value
-                        val zoom = 1.14f - 0.14f * p
-                        scaleX = zoom
-                        scaleY = zoom
-                        alpha = 0.25f + 0.75f * p
-                        compositingStrategy = CompositingStrategy.Offscreen
+            val lit = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val p = reveal.value
+                    val zoom = 1.14f - 0.14f * p
+                    scaleX = zoom
+                    scaleY = zoom
+                    alpha = 0.25f + 0.75f * p
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    val p = reveal.value
+                    if (p < 1f) {
+                        val lead = (p * 1.4f).coerceIn(0.002f, 1f)
+                        val tail = (p * 1.4f - 0.4f).coerceIn(0f, lead - 0.001f)
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                0f to Color.Black,
+                                tail to Color.Black,
+                                lead to Color.Transparent,
+                                1f to Color.Transparent,
+                                start = Offset(0f, size.height),
+                                end = Offset(size.width, 0f),
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
                     }
-                    .drawWithContent {
-                        drawContent()
-                        val p = reveal.value
-                        if (p < 1f) {
-                            val lead = (p * 1.4f).coerceIn(0.002f, 1f)
-                            val tail = (p * 1.4f - 0.4f).coerceIn(0f, lead - 0.001f)
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    0f to Color.Black,
-                                    tail to Color.Black,
-                                    lead to Color.Transparent,
-                                    1f to Color.Transparent,
-                                    start = Offset(0f, size.height),
-                                    end = Offset(size.width, 0f),
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    },
-            )
+                }
+            val icon = rememberArtworkIcon()
+            if (icon == AppIcon.FRUITCAKE) {
+                FruitcakeCard(lit)
+            } else {
+                Image(
+                    painter = painterResource(icon.aboutCardRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = lit,
+                )
+            }
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)),

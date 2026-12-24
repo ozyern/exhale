@@ -20,13 +20,13 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.ios.foundation.IosTypography
 
 /**
- * The app's theme accessor, carrying Material's *role names* over the iOS palette.
+ * The app's theme accessor, carrying Material's *role names* over the palette.
  *
  * Screens were written against `MaterialTheme.colorScheme.onSurfaceVariant` and
  * `MaterialTheme.typography.bodyMedium` in ~1900 places. Re-deciding each of those by
  * hand is a different (and much riskier) change than moving them off Material, so this
  * keeps the role vocabulary and swaps what the roles resolve to: every colour below is
- * an iOS system colour, every text style an iOS one, every shape a continuous corner.
+ * an system colour, every text style one of its own, every shape a continuous corner.
  *
  * New code should read [IosTheme] directly — `label`, `secondaryLabel`,
  * `secondarySystemGroupedBackground` say what they are. This exists so the existing
@@ -50,9 +50,9 @@ object AppTheme {
 }
 
 /**
- * Material's motion scheme, answered with iOS springs.
+ * Material's motion scheme, answered with the design system springs.
  *
- * iOS has one motion idea — a critically damped spring — and varies only its stiffness,
+ * The design system has one motion idea — a critically damped spring — and varies only its stiffness,
  * so the "effects" (small, non-moving changes) and "spatial" (things that travel) specs
  * differ by speed rather than by curve.
  */
@@ -66,10 +66,10 @@ object AppMotion {
 }
 
 /**
- * Material's colour roles resolved to iOS system colours.
+ * Material's colour roles resolved to system colours.
  *
  * The surface ladder is the part that matters: Material tints each level a little more
- * purple as it "rises", and iOS does not stack elevation at all — it has exactly three
+ * purple as it "rises", and the design system does not stack elevation at all — it has exactly three
  * flat greys. So every container level collapses onto one of those three, and
  * [surfaceColorAtElevation] ignores its argument rather than pretending depth exists.
  */
@@ -120,12 +120,12 @@ data class AppColorRoles(private val c: IosColors, private val tint: Color) {
     val outlineVariant: Color get() = c.opaqueSeparator
     val scrim: Color get() = Color.Black.copy(alpha = 0.32f)
 
-    /** iOS has no elevation tint ladder, so the elevation is discarded. */
+    /** The design system has no elevation tint ladder, so the elevation is discarded. */
     @Suppress("UNUSED_PARAMETER")
     fun surfaceColorAtElevation(elevation: Dp): Color = c.secondarySystemGroupedBackground
 }
 
-/** Material's type roles resolved to the iOS text styles. */
+/** Material's type roles resolved to the text styles. */
 @Immutable
 data class AppTextRoles(private val t: IosTypography) {
     val displayLarge: TextStyle get() = t.largeTitle

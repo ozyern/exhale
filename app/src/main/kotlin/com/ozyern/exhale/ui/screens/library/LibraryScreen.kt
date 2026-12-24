@@ -51,6 +51,7 @@ fun LibraryScreen(navController: NavController) {
                         AppleLibraryDestination.Top -> navController.navigate("top_playlist/50")
                         AppleLibraryDestination.Uploaded -> navController.navigate("auto_playlist/uploaded")
                         AppleLibraryDestination.History -> navController.navigate("history")
+                        AppleLibraryDestination.Moments -> navController.navigate(com.ozyern.exhale.ui.screens.moments.LyricMomentsRoute)
                         AppleLibraryDestination.Flac -> navController.navigate(com.ozyern.exhale.ui.screens.flac.FlacRoute)
                     }
                 },

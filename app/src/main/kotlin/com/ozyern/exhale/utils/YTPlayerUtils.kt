@@ -220,7 +220,7 @@ object YTPlayerUtils {
                             prefix[2] == 0xdf.toByte() && prefix[3] == 0xa3.toByte()
                         val contentRange = result.header("Content-Range")
                         if (result.code == 206 && contentRange?.startsWith("bytes 0-") == true && (mp4 || webm)) {
-                            contentRange.substringAfterLast('/')?.toLongOrNull()
+                            contentRange.substringAfterLast('/').toLongOrNull()
                         } else null
                     }?.takeIf { it > 0L } ?: continue
                     Timber.tag("VideoStream").d("Playable video: %s, %sp", client.clientName, format.height)
@@ -753,6 +753,10 @@ object YTPlayerUtils {
         }
 
         val titleMatches = candidateTitle.contains(wantedTitle) || wantedTitle.contains(candidateTitle)
+        // "In the End (Instrumental)" contains "in the end", and runs within seconds of it: the words that
+        // make a title another recording have to be the same on both sides.
+        val sameVersion = com.ozyern.exhale.utils.tidal.TidalMatch.versionWords(candidateTitle) ==
+            com.ozyern.exhale.utils.tidal.TidalMatch.versionWords(wantedTitle)
         val artistMatches = wantedArtists.isEmpty() || wantedArtists.any { wantedArtist ->
             candidateArtists.any { candidateArtist ->
                 candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist)
@@ -767,7 +771,7 @@ object YTPlayerUtils {
             candidateTitle == wantedTitle
         }
 
-        return titleMatches && artistMatches && durationMatches
+        return titleMatches && sameVersion && artistMatches && durationMatches
     }
 
     private suspend fun findBestSaavnMatch(
@@ -793,7 +797,9 @@ object YTPlayerUtils {
         if (query.isBlank()) return null
 
         Timber.tag(TAG).d("Saavn: searching with query: \"$query\"")
+        // The exact title first: of two that both pass, the plain one is the song asked for.
         val songs = SaavnService.searchSongs(query)
+            .sortedByDescending { it.title.lowercase(java.util.Locale.US) == wantedTitle }
         return songs.firstOrNull { candidate ->
             val isMatch = isMatchingSaavnCandidate(
                 candidate = candidate,
