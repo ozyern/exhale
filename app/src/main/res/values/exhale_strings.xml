@@ -1792,6 +1792,7 @@
     <string name="about_tile_connect_pc">PC connected</string>
     <string name="about_tile_connect_watch">Watch connected</string>
     <string name="about_tile_connect_hint">Pair a PC or watch</string>
+    <string name="about_tile_commit">Commit %1$s</string>
     <string name="about_tile_architecture">Build</string>
     <string name="about_debug_logs">Debug logs</string>
     <string name="update_menu_auto">Check automatically</string>

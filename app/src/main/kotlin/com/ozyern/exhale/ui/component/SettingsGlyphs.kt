@@ -44,6 +44,13 @@ fun settingsGlyph(@DrawableRes id: Int): Painter {
     }
 }
 
+/** The same drawing in one colour, its quiet shape at half strength over [quietOver]. */
+@Composable
+internal fun rememberDuotone(@DrawableRes id: Int, color: Color, quietOver: Color = IosTheme.colors.secondarySystemGroupedBackground): Painter {
+    val drawing = painterResource(id)
+    return remember(drawing, color, quietOver) { FilteredPainter(drawing, duotone(color, lerp(quietOver, color, 0.55f))) }
+}
+
 private enum class Hue(val color: Color) {
     Blue(Color(0xFF0080FF)),
     Amber(Color(0xFFFFB200)),

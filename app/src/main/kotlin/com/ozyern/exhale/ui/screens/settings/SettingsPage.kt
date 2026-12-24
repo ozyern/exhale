@@ -84,6 +84,7 @@ fun SettingsPage(
     maxContentWidth: Dp = SettingsContentMaxWidth,
     actions: @Composable () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
+    largeTitle: @Composable () -> Unit = settingsLargeTitle(title, horizontalPadding),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(
@@ -98,7 +99,7 @@ fun SettingsPage(
         horizontalPadding = settingsGutter(horizontalPadding, maxContentWidth),
         actions = actions,
         scrollState = scrollState,
-        largeTitle = settingsLargeTitle(title, horizontalPadding),
+        largeTitle = largeTitle,
         content = {
             content()
             Spacer(Modifier.height(32.dp))
