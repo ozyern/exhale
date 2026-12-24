@@ -48,7 +48,7 @@ fun DynamicSearchPlaceholder(
     }
 
     val database = LocalDatabase.current.get()
-    val defaultPrompt = stringResource(R.string.search_yt_music)
+    val defaultPrompt = stringResource(R.string.search)
     val promptWhatsOnMind = stringResource(R.string.search_prompt_whats_on_mind)
     val promptTodaysPick = stringResource(R.string.search_prompt_todays_pick)
     val promptTrending = stringResource(R.string.search_prompt_trending)

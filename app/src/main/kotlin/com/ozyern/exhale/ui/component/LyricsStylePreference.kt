@@ -7,26 +7,12 @@ package com.ozyern.exhale.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import com.ozyern.exhale.constants.DefaultEspressoLyricsStyle
 import com.ozyern.exhale.constants.DefaultLyricsAnimationStyle
-import com.ozyern.exhale.constants.EspressoLyricsStyleKey
 import com.ozyern.exhale.constants.LyricsAnimationStyle
 import com.ozyern.exhale.constants.LyricsAnimationStyleKey
-import com.ozyern.exhale.constants.PlayerArtworkStyle
-import com.ozyern.exhale.constants.PlayerArtworkStyleKey
-import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.utils.rememberEnumPreference
-import com.ozyern.exhale.utils.rememberPreference
 
-/** The lyrics style of the player in use. */
+/** The lyrics style, the same one in every player. */
 @Composable
-fun rememberLyricsStyle(): MutableState<LyricsAnimationStyle> {
-    val studio by rememberPreference(UseStudioPlayerKey, true)
-    val artwork by rememberEnumPreference(PlayerArtworkStyleKey, PlayerArtworkStyle.CARD)
-    val espresso = !studio && artwork == PlayerArtworkStyle.VINYL
-    return rememberEnumPreference(
-        if (espresso) EspressoLyricsStyleKey else LyricsAnimationStyleKey,
-        if (espresso) DefaultEspressoLyricsStyle else DefaultLyricsAnimationStyle,
-    )
-}
+fun rememberLyricsStyle(): MutableState<LyricsAnimationStyle> =
+    rememberEnumPreference(LyricsAnimationStyleKey, DefaultLyricsAnimationStyle)

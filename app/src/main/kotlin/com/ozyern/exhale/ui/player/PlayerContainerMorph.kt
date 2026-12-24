@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -127,7 +126,7 @@ fun PlayerContainerMorphOverlay(
             .drawWithCache {
                 val clipPath = Path()
                 val shadowLayer = obtainGraphicsLayer()
-                val playerFade = Paint()
+                val flight = RiseLayer(obtainGraphicsLayer())
                 // Both pill-side rects frozen for the flight, like the artwork's ends: the
                 // pill's own stretch and the bar's inline/expanded resize move the live rect
                 // mid-gesture, which walked the card's source edge away from the flying cover.
@@ -172,7 +171,7 @@ fun PlayerContainerMorphOverlay(
                             miniLayer = miniLayer,
                             fullBackgroundLayer = fullBackgroundLayer,
                             fullContentLayer = fullContentLayer,
-                            fade = playerFade,
+                            flight = flight,
                         )
                         return@onDrawBehind
                     }
@@ -321,7 +320,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     miniLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     fullBackgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     fullContentLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
-    fade: Paint,
+    flight: RiseLayer,
 ) {
     drawDockedMini(mini.translate(0f, -PlayerMorph.pullLift), miniLayer)
     drawRect(Color.Black, alpha = DOCK_SCRIM * fraction)
@@ -331,13 +330,38 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     fullBackgroundLayer.renderEffect = null
     fullContentLayer.alpha = 1f
     fullContentLayer.renderEffect = null
-    translate(top = riseSheetTop(size.height, fraction)) {
-        val canvas = drawContext.canvas
-        fade.alpha = alpha
-        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), fade)
-        drawLayer(fullBackgroundLayer)
-        drawLayer(fullContentLayer)
-        canvas.restore()
+    flight.hold(this, fullBackgroundLayer, fullContentLayer)
+    flight.layer.alpha = alpha
+    flight.layer.translationY = riseSheetTop(size.height, fraction)
+    drawLayer(flight.layer)
+}
+
+/**
+ * The rising player as one picture. Recorded once a flight and only moved and faded after that, so a
+ * frame costs what changed on the page rather than the whole page drawn again.
+ */
+private class RiseLayer(val layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+    private var ground: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    private var content: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    private var size = androidx.compose.ui.unit.IntSize.Zero
+
+    fun hold(
+        scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+        ground: androidx.compose.ui.graphics.layer.GraphicsLayer,
+        content: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    ) {
+        val now = androidx.compose.ui.unit.IntSize(scope.size.width.roundToInt(), scope.size.height.roundToInt())
+        if (this.ground === ground && this.content === content && size == now) return
+        this.ground = ground
+        this.content = content
+        size = now
+        layer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
+        with(scope) {
+            layer.record(now) {
+                drawLayer(ground)
+                drawLayer(content)
+            }
+        }
     }
 }
 

@@ -55,11 +55,12 @@ class YouTubeQueue(
                 endpoint = nextResult.endpoint
                 continuation = nextResult.continuation
                 retryCount = 0
-                return@withContext Queue.Status(
+                val status = Queue.Status(
                     title = nextResult.title,
                     items = nextResult.items.map { it.toMediaItem() },
                     mediaItemIndex = nextResult.currentIndex ?: 0,
                 )
+                return@withContext studioMix(status) ?: status
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -73,6 +74,21 @@ class YouTubeQueue(
             }
         }
         throw lastException ?: Exception("Failed to get initial status")
+    }
+
+    /** The same mix built from the seed's studio recording, when the seed is a music video. */
+    private suspend fun studioMix(videoMix: Queue.Status): Queue.Status? {
+        if (source != PlaybackSource.RADIO) return null
+        val seed = videoMix.items.getOrNull(videoMix.mediaItemIndex) ?: return null
+        if (endpoint.playlistId?.let { it != "RDAMVM${seed.mediaId}" } == true) return null
+        val studioId = seed.metadata?.let { StudioAudio.of(it) } ?: return null
+        val mix = YouTube.next(WatchEndpoint(videoId = studioId, playlistId = "RDAMVM$studioId")).getOrNull()
+            ?.takeIf { it.items.size > 1 } ?: return null
+        endpoint = mix.endpoint
+        continuation = mix.continuation
+        // The song that was picked keeps playing; only what follows it changes.
+        val following = mix.items.filter { it.id != studioId && it.id != seed.mediaId }.map { it.toMediaItem() }
+        return Queue.Status(title = mix.title ?: videoMix.title, items = listOf(seed) + following, mediaItemIndex = 0)
     }
 
     override fun hasNextPage(): Boolean = continuation != null

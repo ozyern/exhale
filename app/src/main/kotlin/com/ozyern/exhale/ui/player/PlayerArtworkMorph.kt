@@ -72,6 +72,8 @@ internal data class MorphArtTarget(
     val fadeOnly: Boolean = false,
     /** How much of this cover the page itself is showing; the flight brings the rest in as it leaves. */
     val shown: () -> Float = FullyShown,
+    /** The target is a record's label: the whole record flies ([RecordMorphOverlay]). */
+    val record: RecordMorph? = null,
 )
 
 private val FullyShown: () -> Float = { 1f }
@@ -222,6 +224,11 @@ fun PlayerArtworkMorphOverlay(
     // coil3.size.Dimension throws on any px <= 0 (measured crash, the vendor system).
     if (mini.rect.width <= 0f || mini.rect.height <= 0f || full.rect.width <= 0f || full.rect.height <= 0f) return
 
+    if (full.record != null) {
+        RecordMorphOverlay(mini = mini, target = full.rect, record = full.record, flying = flying, progress = progress)
+        return
+    }
+
     if (!full.travels && thumbnailUrl != null) {
         FancyArtworkFadeOverlay(
             thumbnailUrl = thumbnailUrl,
@@ -269,23 +276,13 @@ fun PlayerArtworkMorphOverlay(
                 // ride and still never pass the mini cover, so the artwork follows the finger
                 // most of the way and lands on the cover with its speed run down to nothing.
                 val grow = fraction
-                val aim = if (rise) {
-                    target.translate(0f, (1f - fraction) * (dock.top - target.top).coerceAtLeast(0f))
-                } else {
-                    target
-                }
                 alpha = if (full.fadeEndpoints && !rise) {
                     flyingArtworkEndpointAlpha(fraction)
                 } else {
                     lerp(artworkEndpointEase((1f - fraction) / HIDDEN_COVER_ARRIVAL), 1f, full.shown())
                 }
                 val window = if (rise) {
-                    Rect(
-                        lerp(dock.left, aim.left, grow),
-                        lerp(dock.top, aim.top, grow),
-                        lerp(dock.right, aim.right, grow),
-                        lerp(dock.bottom, aim.bottom, grow),
-                    )
+                    riseWindow(dock, target, grow)
                 } else {
                     sharedArtworkWindow(mini.rect, target, fraction)
                 }

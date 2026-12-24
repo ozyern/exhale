@@ -48,7 +48,10 @@ class ArtworkSourceRegistry<T> {
         val preferred = preferredOwner?.let(sources::get)?.takeIf { it.id == id }
         // Opening, only the tile that was tapped: any other tile with the same artwork (a song row
         // from the same album) is somewhere else on the screen, and the page grew out of that.
-        selected = touched ?: preferred ?: if (returning) sources.values.lastOrNull { it.id == id } else null
+        val opened = selected?.takeIf { returning && it.id == id }
+        val found = touched ?: preferred ?: if (returning) sources.values.lastOrNull { it.id == id } else null
+        // The tapped tile can be gone by the way back; its stand-in may not have a picture yet.
+        selected = if (found != null && found.image == null && opened != null) found.copy(image = opened.image) else found
         touchedOwner = null
         return selected
     }

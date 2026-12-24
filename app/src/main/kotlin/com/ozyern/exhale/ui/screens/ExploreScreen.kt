@@ -224,6 +224,14 @@ fun ExploreScreen(
             bottom = bottom + 16.dp,
         ),
     ) {
+        if (explorePage == null && chartsPage == null && hero.isEmpty()) {
+            item(key = "offline", contentType = "offline") {
+                OfflineNotice {
+                    exploreViewModel.refresh()
+                    chartsViewModel.loadCharts()
+                }
+            }
+        }
         if (hero.isNotEmpty()) {
             item(key = "hero", contentType = "hero") {
                 LazyRow(

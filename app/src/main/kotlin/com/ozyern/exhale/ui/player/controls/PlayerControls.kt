@@ -36,6 +36,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,6 +138,8 @@ internal fun PlayerScrubber(
     showTotalDuration: Boolean = false,
     /** The artwork's accent for the played part's gradient; null keeps the plain fill. */
     accent: BarGradient? = null,
+    /** How much of the song has arrived, 0..1. */
+    buffered: () -> Float = { 0f },
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -158,6 +161,7 @@ internal fun PlayerScrubber(
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
+            buffered = buffered,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -203,6 +207,8 @@ internal fun PlayerScrubber(
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    // The badge is taller than the times; held to their height it lost its descenders.
+                    .wrapContentHeight(unbounded = true)
                     .graphicsLayer { alpha = 1f - mixPulse.cover },
             ) {
                 centerLabel()
@@ -435,7 +441,9 @@ internal fun PlayerActionRow(
         // hold still as they swap. A lone output glyph is spaced as though the
         // two-up capsule held it — closer in, without crowding — and they part
         // again as the queue opens to make room.
-        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(4)) / 4).coerceAtLeast(0.dp)
+        // Narrower segments on a narrow phone, so the capsule never runs under the glyphs beside it.
+        val segment = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - PILL_CLEARANCE * 2 - 3.dp) / 4).coerceIn(PILL_SEGMENT_MIN, PILL_SEGMENT_WIDTH)
+        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(4, segment)) / 4).coerceAtLeast(0.dp)
         val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2)) / 4).coerceAtLeast(0.dp)
         val closeIn = compactInset - edgeInset
         // Held as State and read only in the glyphs' placement, so the slide
@@ -482,6 +490,7 @@ internal fun PlayerActionRow(
                     // read as one control growing a segment.
                     Pill {
                         PillSegment(
+                            width = segment,
                             kind = ToggleGlyphKind.Shuffle,
                             contentDescription = stringResource(
                                 if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
@@ -493,6 +502,7 @@ internal fun PlayerActionRow(
                         )
                         PillDivider()
                         PillSegment(
+                            width = segment,
                             kind = ToggleGlyphKind.Repeat,
                             state = repeatMode,
                             label = if (repeatMode == RepeatModes.ONE) "1" else null,
@@ -515,6 +525,7 @@ internal fun PlayerActionRow(
                         )
                         PillDivider()
                         PillSegment(
+                            width = segment,
                             kind = ToggleGlyphKind.Autoplay,
                             contentDescription = stringResource(
                                 if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
@@ -527,6 +538,7 @@ internal fun PlayerActionRow(
                         // Exhale: 8D, beside the other ways the queue plays.
                         PillDivider()
                         PillSegment(
+                            width = segment,
                             icon = ImageVector.vectorResource(com.ozyern.exhale.R.drawable.ic_queue_8d),
                             contentDescription = stringResource(if (eightDEnabled) Res.string.eight_d_on else Res.string.eight_d_off),
                             onClick = onToggleEightD,
@@ -778,6 +790,10 @@ private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 // The count reserve is kept on both halves, so entering a party never makes
 // the capsule lopsided or shifts the queue control beside it.
 private val PILL_SEGMENT_WIDTH = 64.dp
+private val PILL_SEGMENT_MIN = 40.dp
+
+/** Clear air between the open queue's capsule and the glyphs either side. */
+private val PILL_CLEARANCE = 6.dp
 
 
 
@@ -787,8 +803,8 @@ private val PILL_SEGMENT_WIDTH = 64.dp
 private val PILL_ICON_SIZE = 24.dp
 
 /** How wide a capsule of [segments] comes out, dividers included. */
-private fun pillWidth(segments: Int): Dp =
-    PILL_SEGMENT_WIDTH * segments + 1.dp * (segments - 1)
+private fun pillWidth(segments: Int, segment: Dp = PILL_SEGMENT_WIDTH): Dp =
+    segment * segments + 1.dp * (segments - 1)
 
 /**
  * A row of controls joined into one capsule.

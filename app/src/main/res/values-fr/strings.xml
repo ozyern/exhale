@@ -46,7 +46,7 @@
     <string name="apple_local_access_body">Autorisez l\'accès aux chansons stockées sur votre téléphone pour les écouter ici aux côtés de votre bibliothèque. Elles ne quittent jamais votre appareil.</string>
     <string name="apple_local_allow">Autoriser l\'accès</string>
     <string name="apple_local_empty">Aucune chanson n\'a été trouvée sur ce téléphone.</string>
-    <string name="apple_search_catalog">YouTube Music</string>
+    <string name="apple_search_catalog">Online</string>
     <string name="apple_search_library">Votre bibliothèque</string>
     <string name="apple_sort_title">Titre</string>
     <string name="apple_sort_recently_updated">Récemment mis à jour</string>
@@ -91,7 +91,6 @@
 
     <!-- Search -->
     <string name="search">Rechercher</string>
-    <string name="search_yt_music">Rechercher sur YouTube Music…</string>
     <string name="search_library">Rechercher dans la bibliothèque…</string>
     <string name="filter_library">Bibliothèque</string>
     <string name="filter_liked">Likés</string>

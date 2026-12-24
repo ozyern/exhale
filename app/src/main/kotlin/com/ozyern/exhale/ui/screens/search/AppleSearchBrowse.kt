@@ -87,6 +87,10 @@ class AppleSearchViewModel : ViewModel() {
 
     // IO, not Main: Ktor decodes the response on the calling dispatcher.
     init {
+        load()
+    }
+
+    fun load() {
         viewModelScope.launch(Dispatchers.IO) {
             YouTube.moodAndGenres().onSuccess { sections ->
                 _categories.value = sections.flatMap { it.items }.distinctBy { it.endpoint.browseId + it.endpoint.params }
@@ -150,6 +154,11 @@ fun AppleSearchBrowse(
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 header()
+            }
+            if (categories == null) {
+                item(key = "offline", span = { GridItemSpan(maxLineSpan) }, contentType = "offline") {
+                    com.ozyern.exhale.ui.screens.OfflineNotice(onReload = viewModel::load)
+                }
             }
             items(categories.orEmpty(), key = { it.key }, contentType = { "tile" }) { item ->
                 LaunchedEffect(item.key) { viewModel.loadArt(item) }

@@ -206,6 +206,7 @@ fun RadioScreen(
                         Spacer(Modifier.height(14.dp))
                         Text(
                             text = stringResource(R.string.radio_empty_history),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = AppTheme.typography.bodyLarge,
                             color = IosTheme.colors.secondaryLabel,
                         )

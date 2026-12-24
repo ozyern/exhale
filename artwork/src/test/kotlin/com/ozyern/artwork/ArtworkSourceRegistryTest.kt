@@ -13,6 +13,7 @@ class ArtworkSourceRegistryTest {
         registry.updateImage(owner, "cover", image)
         registry.setTitle(owner, "Album")
         registry.register(owner, "album", "cover")
+        registry.touch(owner)
         assertSame(image, registry.select("album")?.image)
         assertEquals("Album", registry.selected?.title)
     }
@@ -55,6 +56,7 @@ class ArtworkSourceRegistryTest {
         registry.register(second, "album", "other-cover")
         registry.unregister(first)
         assertSame(image, registry.select("album", returning = true)?.image)
+        registry.touch(second)
         assertSame(second, registry.select("album")?.owner)
     }
 
@@ -76,6 +78,8 @@ class ArtworkSourceRegistryTest {
         registry.register(first, "first", null)
         registry.register(second, "second", null)
         registry.touch(first)
+        assertNull(registry.select("second"))
+        registry.touch(second)
         assertSame(second, registry.select("second")?.owner)
         registry.unregister(second)
         assertNull(registry.select("missing"))

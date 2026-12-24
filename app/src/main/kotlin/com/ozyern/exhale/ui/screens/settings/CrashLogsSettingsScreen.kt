@@ -40,7 +40,7 @@ fun CrashLogsSettingsScreen(navController: NavController) {
     val reportFile = File(context.filesDir, CrashHandler.CRASH_REPORT_FILE)
     val report = produceState<String?>(initialValue = null, reportFile.absolutePath) {
         value = withContext(Dispatchers.IO) {
-            runCatching { reportFile.takeIf(File::exists)?.readText() }.getOrNull()
+            runCatching { reportFile.takeIf(File::exists)?.readText() }.getOrNull().orEmpty()
         }
     }.value
 

@@ -148,7 +148,7 @@ fun ExhaleSoundOutputPopup(
                 NowPlayingHeader(title, artist, artworkUrl)
                 Column(
                     Modifier
-                        .heightIn(min = 200.dp, max = 330.dp)
+                        .heightIn(max = 330.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) { Outputs(dismiss, onMore) }

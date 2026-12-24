@@ -123,7 +123,7 @@ internal fun LiveArtworkBackdrop(artUrl: String?, palette: EspressoPalette, hero
             com.ozyern.exhale.ui.component.FluidArtworkBackground(
                 url = artUrl,
                 brightness = 0.7f,
-                paused = !playing || folded,
+                paused = !playing || folded || PlayerMorph.active,
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -100,6 +100,8 @@ fun ThinSlider(
      * unplayed bar so the mix is visible before it arrives.
      */
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
+    /** How much of the song has arrived, 0..1; drawn a shade above the unplayed track. */
+    buffered: () -> Float = NothingBuffered,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
     activeColor: Color = Color.White.copy(alpha = 0.92f),
@@ -199,6 +201,7 @@ fun ThinSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
+        val bufferedShown = animateFloatAsState(buffered(), tween(BUFFERED_MS), label = "buffered")
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -245,6 +248,14 @@ fun ThinSlider(
                         cornerRadius = radius,
                     )
                 }
+            }
+            val ready = size.width * bufferedShown.value.coerceIn(0f, 1f)
+            if (ready > size.height) {
+                drawRoundRect(
+                    color = inactiveColor.copy(alpha = inactiveColor.alpha * BUFFERED_SHARE),
+                    size = Size(ready, size.height),
+                    cornerRadius = radius,
+                )
             }
             // While a blend runs the whole bar is the fill, outgoing song and
             // incoming alike, and it is the fill's opacity that carries the mix:
@@ -368,6 +379,12 @@ private val GLOW_REACH = 26.dp
 
 /** How lit the played part's halo is at rest; it comes up to full under the finger. */
 private const val PLAYED_GLOW_REST = 0.55f
+
+private val NothingBuffered: () -> Float = { 0f }
+
+/** What has arrived, over the unplayed track's own strength. */
+private const val BUFFERED_SHARE = 0.55f
+private const val BUFFERED_MS = 420
 
 /** The halo's layers: how far past the bar each reaches, in bar heights, and its share of the light. */
 private val PlayedGlowLayers = listOf(0.9f to 0.07f, 0.4f to 0.11f)

@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,6 +63,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.R
@@ -73,6 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
+import androidx.compose.ui.util.lerp
 
 /** The metal and trim a turntable wears. */
 @Immutable
@@ -130,6 +134,13 @@ internal fun VinylStage(
     glow: () -> Color = { finish.accent },
     /** Its own motor, for a preview that must not turn the player's record. */
     ownPlatter: Boolean = false,
+    /** The player's own turntable: the dock's cover flies to its label, and it stands aside meanwhile. */
+    dockPage: PlayerPage? = null,
+    /** Room kept clear either side of the turntable. */
+    gutter: Dp = 0.dp,
+    /** 0 on the turntable, 1 shrunk into [headerPlace], in this stage's own pixels. Read while drawing. */
+    inHeader: () -> Float = { 0f },
+    headerPlace: Rect = Rect.Zero,
     onSwipe: ((forward: Boolean) -> Unit)? = null,
 ) {
     val angle = rememberPlatterAngle(playing, visible, ownPlatter)
@@ -149,41 +160,35 @@ internal fun VinylStage(
         spring(dampingRatio = 0.68f, stiffness = 46f, visibilityThreshold = 0.0005f),
         label = "tonearm",
     )
+    val record = if (dockPage != null) remember(angle, lowered) { RecordMorph(angle, lowered) } else null
+    if (record != null) SideEffect {
+        record.artwork = artwork
+        record.pressing = pressing
+        record.finish = finish
+        record.progress = progress
+        record.glow = glow
+        record.docked = inHeader
+    }
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val swipe by rememberUpdatedState(onSwipe)
     var forward by remember { mutableStateOf(true) }
 
-    BoxWithConstraints(modifier) {
-        val radius = min((maxWidth / 2).value / STAGE_HALF_WIDTH, (maxHeight / 2).value / STAGE_HALF_HEIGHT).coerceAtLeast(1f).dp
+    BoxWithConstraints(
+        if (record == null) modifier else modifier.graphicsLayer { alpha = if (PlayerMorph.active && PlayerMorph.rise) 0f else 1f },
+    ) {
+        val radius = min(((maxWidth - gutter * 2) / 2).value / STAGE_HALF_WIDTH, (maxHeight / 2).value / STAGE_HALF_HEIGHT).coerceAtLeast(1f).dp
         val shift = radius * RECORD_SHIFT
+        // What belongs to the turntable rather than the record stays behind as the record leaves it.
+        val table = Modifier.graphicsLayer {
+            alpha = (1f - inHeader() / 0.45f).coerceIn(0f, 1f)
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
         Spacer(
-            Modifier.fillMaxSize().drawWithCache {
-                val r = radius.toPx()
-                val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
+            Modifier.fillMaxSize().then(table).drawWithCache {
                 // Read here, so the colour fading from one song to the next only redraws.
-                val light = glow()
-                val halo = Brush.radialGradient(
-                    0f to light.copy(alpha = 0.64f * light.alpha),
-                    0.62f to light.copy(alpha = 0.38f * light.alpha),
-                    1f to Color.Transparent,
-                    center = centre,
-                    radius = r * 1.34f,
-                )
-                fun shadow(reach: Float, strength: Float) = Brush.radialGradient(
-                    0f to Color.Black.copy(alpha = strength),
-                    1f / reach to Color.Black.copy(alpha = strength * 0.86f),
-                    1f to Color.Transparent,
-                    center = Offset(centre.x, centre.y + r * 0.05f),
-                    radius = r * reach,
-                )
-                val near = shadow(1.07f, 0.62f)
-                val far = shadow(1.22f, 0.40f)
-                onDrawBehind {
-                    drawCircle(halo, r * 1.34f, centre)
-                    drawCircle(far, r * 1.22f, Offset(centre.x, centre.y + r * 0.05f))
-                    drawCircle(near, r * 1.07f, Offset(centre.x, centre.y + r * 0.05f))
-                }
+                val ground = RecordGround(Offset(size.width / 2f + shift.toPx(), size.height / 2f), radius.toPx(), glow())
+                onDrawBehind { with(ground) { draw() } }
             },
         )
         AnimatedContent(
@@ -202,6 +207,17 @@ internal fun VinylStage(
                 .align(Alignment.Center)
                 .offset(x = shift)
                 .size(radius * 2)
+                .graphicsLayer {
+                    val away = inHeader()
+                    if (away <= 0f) return@graphicsLayer
+                    val stage = Offset(constraints.maxWidth / 2f + shift.toPx(), constraints.maxHeight / 2f)
+                    val scale = lerp(1f, headerPlace.width / size.width, away)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = (headerPlace.center.x - stage.x) * away
+                    translationY = (headerPlace.center.y - stage.y) * away
+                }
+                .then(if (record != null && dockPage != null) Modifier.recordMorphTarget(record, dockPage) else Modifier)
                 .graphicsLayer { translationX = pull.value }
                 .then(
                     if (onSwipe == null) Modifier else Modifier.pointerInput(Unit) {
@@ -252,18 +268,39 @@ internal fun VinylStage(
             }
         }
         Spacer(
-            Modifier.fillMaxSize().drawWithCache {
-                val r = radius.toPx()
+            Modifier.fillMaxSize().then(table).drawWithCache {
                 val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
-                val arm = Tonearm(r, finish)
-                val pivot = Offset(centre.x + ArmGeometry.PIVOT_X * r, centre.y + ArmGeometry.PIVOT_Y * r)
-                onDrawBehind {
-                    val down = lowered.value
-                    val at = ArmGeometry.playing(progress())
-                    with(arm) { draw(pivot, ArmGeometry.REST_DEGREES + (at - ArmGeometry.REST_DEGREES) * down, 1f - down) }
-                }
+                val arm = Tonearm(radius.toPx(), finish)
+                onDrawBehind { with(arm) { drawAt(centre, lowered.value, progress()) } }
             },
         )
+    }
+}
+
+/** The light behind the record and the shadow under it. */
+internal class RecordGround(private val centre: Offset, private val r: Float, light: Color) {
+    private val halo = Brush.radialGradient(
+        0f to light.copy(alpha = 0.64f * light.alpha),
+        0.62f to light.copy(alpha = 0.38f * light.alpha),
+        1f to Color.Transparent,
+        center = centre,
+        radius = r * 1.34f,
+    )
+    private val near = shadow(1.07f, 0.62f)
+    private val far = shadow(1.22f, 0.40f)
+
+    private fun shadow(reach: Float, strength: Float) = Brush.radialGradient(
+        0f to Color.Black.copy(alpha = strength),
+        1f / reach to Color.Black.copy(alpha = strength * 0.86f),
+        1f to Color.Transparent,
+        center = Offset(centre.x, centre.y + r * 0.05f),
+        radius = r * reach,
+    )
+
+    fun DrawScope.draw() {
+        drawCircle(halo, r * 1.34f, centre)
+        drawCircle(far, r * 1.22f, Offset(centre.x, centre.y + r * 0.05f))
+        drawCircle(near, r * 1.07f, Offset(centre.x, centre.y + r * 0.05f))
     }
 }
 
@@ -338,7 +375,7 @@ internal fun DrawScope.drawVinylLabel(finish: VinylFinish, label: Float = VINYL_
 
 /** The light on the grooves: two opposing fans from a lamp that does not move with the record. */
 @Composable
-private fun VinylSheen(finish: VinylFinish) {
+internal fun VinylSheen(finish: VinylFinish) {
     val lit = remember(finish) { lerp(Color.White, finish.light, 0.45f) }
     val shader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { GrooveLight() }.getOrNull() else null
@@ -414,7 +451,7 @@ half4 main(float2 p) {
 """
 
 /** The arm, built once for a record's size and turned about its pivot. */
-private class Tonearm(private val r: Float, private val finish: VinylFinish) {
+internal class Tonearm(private val r: Float, private val finish: VinylFinish) {
     private val length = ArmGeometry.LENGTH * r
     private val tube = Path().apply {
         val wide = r * 0.026f
@@ -442,6 +479,13 @@ private class Tonearm(private val r: Float, private val finish: VinylFinish) {
         startX = -r * 0.07f,
         endX = r * 0.07f,
     )
+
+    /** The arm over a record at [centre]: parked at 0 [down], in the groove at 1. */
+    fun DrawScope.drawAt(centre: Offset, down: Float, progress: Float) {
+        val pivot = Offset(centre.x + ArmGeometry.PIVOT_X * r, centre.y + ArmGeometry.PIVOT_Y * r)
+        val at = ArmGeometry.playing(progress)
+        draw(pivot, ArmGeometry.REST_DEGREES + (at - ArmGeometry.REST_DEGREES) * down, 1f - down)
+    }
 
     /** [lift] 0 with the stylus down, 1 raised: the shadow falls further from a raised arm. */
     fun DrawScope.draw(pivot: Offset, degrees: Float, lift: Float) {

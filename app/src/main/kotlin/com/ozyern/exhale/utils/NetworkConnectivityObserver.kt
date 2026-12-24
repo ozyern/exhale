@@ -9,7 +9,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -32,13 +31,10 @@ class NetworkConnectivityObserver(context: Context) {
     }
 
     init {
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-            .build()
-        
         try {
-            connectivityManager.registerNetworkCallback(request, networkCallback)
+            // The default network only: mobile data going away under Wi-Fi is not going offline, and
+            // moving from one to the other reports the new one without a gap.
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
         } catch (_: Exception) {
             // The direct status check below still seeds the flow if registration fails.
         }

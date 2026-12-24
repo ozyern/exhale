@@ -292,7 +292,7 @@ fun NowPlayingBackground(
             com.ozyern.exhale.ui.component.FluidArtworkBackground(
                 url = artworkUrl,
                 brightness = 0.7f,
-                paused = !playing || folded,
+                paused = !playing || folded || PlayerMorph.active,
                 modifier = Modifier.fillMaxSize(),
             )
         }

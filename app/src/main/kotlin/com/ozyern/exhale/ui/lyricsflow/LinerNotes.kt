@@ -15,8 +15,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,11 +34,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -48,16 +43,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -71,34 +60,21 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
-import com.ozyern.exhale.models.MediaMetadata
-import com.ozyern.exhale.ui.player.MiniVinyl
 import com.ozyern.exhale.ui.player.controls.rememberPlayerHaptics
-import com.ozyern.exhale.ui.player.rememberCatalogueLine
 import kotlinx.coroutines.delay
-import java.util.Random
-import kotlin.math.roundToInt
 
 /** The inks and papers of a record sleeve's notes. */
 internal object LinerInk {
     val Cream = Color(0xFFF6ECD9)
     val Faded = Color(0x52F6ECD9)
     val Gold = Color(0xFFD9B26A)
-    val Brass = Color(0xFFB08A4A)
     val Tungsten = Color(0xFFFFC98A)
-    val Walnut = Color(0xFF160F0B)
-    val WalnutDeep = Color(0xFF0C0806)
 }
-
-/** Whether the page around the lyrics already names the song, so the notes need no heading. */
-internal val LocalLinerHeading = staticCompositionLocalOf { false }
 
 /**
  * Vintage Vinyl: the lyrics as the notes inside a record sleeve. Cream serif on walnut, the line
@@ -127,7 +103,6 @@ internal fun LinerNotesLyrics(
     LaunchedEffect(offsetMs) { PlayerSettings.lyricsOffsetMs.value = -offsetMs.toInt() }
 
     Column(modifier) {
-        if (LocalLinerHeading.current) LinerHeading(song, isPlaying)
         if (shown.isEmpty()) {
             LyricsLoadingOrNone(looking = currentLyrics == null, modifier = Modifier.fillMaxSize())
             return@Column
@@ -143,55 +118,6 @@ internal fun LinerNotesLyrics(
         )
     }
 }
-
-/** The small record still turning, the song's name, and what pressing this is. */
-@Composable
-private fun LinerHeading(song: MediaMetadata, isPlaying: Boolean) {
-    val catalogue = rememberCatalogueLine()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MiniVinyl(song, isPlaying, Modifier.size(48.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                BasicText(
-                    song.title,
-                    style = LinerType.copy(color = LinerInk.Cream, fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                BasicText(
-                    song.artists.joinToString { it.name },
-                    style = LinerType.copy(color = LinerInk.Cream.copy(alpha = 0.66f), fontSize = 15.sp, fontStyle = FontStyle.Italic),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        CatalogueStrip(catalogue)
-        Spacer(Modifier.height(8.dp))
-        Spacer(
-            Modifier.fillMaxWidth().height(1.dp).drawBehind {
-                drawRect(
-                    Brush.horizontalGradient(
-                        0f to LinerInk.Brass.copy(alpha = 0.8f),
-                        0.7f to LinerInk.Brass.copy(alpha = 0.35f),
-                        1f to Color.Transparent,
-                    ),
-                )
-            },
-        )
-    }
-}
-
-@Composable
-internal fun CatalogueStrip(text: String, modifier: Modifier = Modifier) = BasicText(
-    text,
-    style = LinerType.copy(color = LinerInk.Gold.copy(alpha = 0.85f), fontSize = 10.5.sp, letterSpacing = 0.14.em, fontWeight = FontWeight.Medium),
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = modifier,
-)
 
 private val LinerType = TextStyle(fontFamily = FontFamily.Serif)
 
@@ -443,51 +369,6 @@ internal fun withItalicAsides(text: String): AnnotatedString = buildAnnotatedStr
             }
         }
     }
-}
-
-/** Walnut under a low lamp, tinted by the cover, with the grain of old paper; plain black for OLED screens. */
-@Composable
-internal fun LinerPaper(tint: Color, pureBlack: Boolean, modifier: Modifier = Modifier) {
-    val grain = remember { paperGrain }
-    Spacer(
-        modifier.fillMaxSize().drawWithCache {
-            val centre = Offset(size.width * 0.5f, size.height * 0.36f)
-            val lamp = Brush.radialGradient(
-                listOf(lerp(LinerInk.Walnut, tint, 0.16f), LinerInk.Walnut, LinerInk.WalnutDeep),
-                center = centre,
-                radius = size.maxDimension * 0.78f,
-            )
-            val corners = Brush.radialGradient(
-                0.55f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.42f),
-                center = center,
-                radius = size.maxDimension * 0.68f,
-            )
-            val paper = ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated))
-            onDrawBehind {
-                if (pureBlack) {
-                    drawRect(Color.Black)
-                } else {
-                    drawRect(lamp)
-                    drawRect(paper, alpha = 0.03f)
-                    drawRect(corners)
-                }
-            }
-        },
-    )
-}
-
-private val androidx.compose.ui.draw.CacheDrawScope.center get() = Offset(size.width / 2f, size.height / 2f)
-
-/** One tile of noise, made once and repeated. */
-private val paperGrain: ImageBitmap by lazy {
-    val side = 160
-    val random = Random(33)
-    val pixels = IntArray(side * side) {
-        val v = (128 + random.nextGaussian() * 58).roundToInt().coerceIn(0, 255)
-        android.graphics.Color.rgb(v, (v * 0.96f).toInt(), (v * 0.88f).toInt())
-    }
-    android.graphics.Bitmap.createBitmap(pixels, side, side, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** Heavy enough to feel like a sheet of card, and it never overshoots. */

@@ -128,8 +128,8 @@ data class PlayerLookSpec(
     val thumbnailShadow: Boolean,
     val showUpNext: Boolean,
     val showVolumeBar: Boolean = true,
-    /** The Espresso player with its sleeve notes open. */
-    val linerNotes: Boolean = false,
+    /** The Espresso player with its lyrics open. */
+    val lyricsOpen: Boolean = false,
     val glow: UnderArtGlow = UnderArtGlow.SOFT,
     val pureBlack: Boolean = false,
 )
@@ -735,51 +735,33 @@ private fun CoverLight(url: String?, glow: UnderArtGlow, seam: Float) {
 @Composable
 internal fun rememberPreviewPalette(url: String?): List<Color> = rememberArtworkColors(url, glow = true).value
 
-/** The sleeve notes drawn small, over lines of the page's own. */
+/** The vinyl player's lyrics drawn small: its record in the header, the line being sung lit. */
 @Composable
-private fun LinerNotesPreview(track: PreviewTrack?, tint: Color, pureBlack: Boolean, positionMs: () -> Long, isPlaying: Boolean) {
-    val clock = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+private fun PreviewLyricLines(isPlaying: Boolean, modifier: Modifier) {
+    val at = remember { androidx.compose.runtime.mutableIntStateOf(1) }
     androidx.compose.runtime.LaunchedEffect(isPlaying) {
-        while (isPlaying) androidx.compose.runtime.withFrameMillis { clock.longValue = it % PreviewNotesMs }
-        clock.longValue = PreviewNotesMs / 3
+        while (isPlaying) {
+            kotlinx.coroutines.delay(PREVIEW_LINE_MS)
+            at.intValue = (at.intValue + 1) % PreviewLines.size
+        }
     }
-    Box(Modifier.fillMaxSize()) {
-        com.ozyern.exhale.ui.lyricsflow.LinerPaper(tint, pureBlack)
-        Column(Modifier.fillMaxSize()) {
-            StatusBar(Color.White)
-            Spacer(Modifier.height(18.dp))
-            com.ozyern.exhale.ui.lyricsflow.CatalogueStrip(
-                listOfNotNull("33⅓ RPM", "STEREO", track?.title?.uppercase()).joinToString(" · "),
-                Modifier.padding(horizontal = 34.dp),
+    Column(modifier.padding(horizontal = 30.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        PreviewLines.forEachIndexed { index, line ->
+            val lit = androidx.compose.animation.core.animateFloatAsState(if (index == at.intValue) 1f else 0.34f, androidx.compose.animation.core.tween(420), label = "previewLine")
+            Text(
+                line,
+                color = Color.White,
+                fontSize = 27.sp,
+                lineHeight = 33.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.graphicsLayer { alpha = lit.value },
             )
-            com.ozyern.exhale.ui.lyricsflow.LinerPage(
-                lines = PreviewNotes,
-                clock = clock,
-                textSize = 26f,
-                onSeek = null,
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 26.dp),
-            )
-            StudioSeekBar(track, positionMs, Color.White)
-            Spacer(Modifier.height(6.dp))
-            Times(track, positionMs, Color.White)
-            Spacer(Modifier.height(20.dp))
-            Controls(isPlaying, Color.White, v2 = true)
-            Spacer(Modifier.height(40.dp))
-            BottomRow(Color.White)
-            Spacer(Modifier.height(34.dp))
         }
     }
 }
 
-private val PreviewNotes = com.ozyern.exhale.ui.lyricsflow.toFlowLines(
-    """
-    [00:00.10]Needle down, the room goes gold
-    [00:02.80]Every scratch a story told (every scratch)
-    [00:05.60]Turn it over, side by side
-    [00:08.20]Let the last song hold the night
-    """.trimIndent(),
-)
-private const val PreviewNotesMs = 11_000L
+private val PreviewLines = listOf("Needle down, the room goes gold", "Every scratch a story told", "Turn it over, side by side", "Let the last song hold the night")
+private const val PREVIEW_LINE_MS = 2_600L
 
 /** The vinyl player drawn small: the same turntable, over the cover's own colours. */
 @Composable
@@ -789,10 +771,6 @@ private fun VinylPreview(spec: PlayerLookSpec, track: PreviewTrack?, positionMs:
     val ground = colors.firstOrNull() ?: Color(0xFF2A2420)
     val duration = (track?.durationMs ?: 0L).coerceAtLeast(1L)
     val position by androidx.compose.runtime.rememberUpdatedState(positionMs)
-    if (spec.linerNotes) {
-        LinerNotesPreview(track, colors.firstOrNull() ?: finish.accent, spec.pureBlack, positionMs, isPlaying)
-        return
-    }
     Box(
         Modifier.fillMaxSize().background(Color.Black).then(
             if (spec.pureBlack) Modifier else Modifier.background(
@@ -809,18 +787,33 @@ private fun VinylPreview(spec: PlayerLookSpec, track: PreviewTrack?, positionMs:
         Column(Modifier.fillMaxSize()) {
             StatusBar(Color.White)
             Spacer(Modifier.height(18.dp))
-            VinylStage(
-                artwork = track?.artworkUrl?.resize(600, 600),
-                trackKey = track?.id,
-                progress = { (position().toFloat() / duration).coerceIn(0f, 1f) },
-                playing = isPlaying,
-                visible = isPlaying,
-                finish = finish,
-                glow = { (colors.firstOrNull() ?: finish.accent).copy(alpha = vinylGlow(spec.glow)) },
-                ownPlatter = true,
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp),
-            )
-            TitleRow(track, Color.White, v2 = true)
+            val turntable: @Composable (Modifier) -> Unit = {
+                VinylStage(
+                    artwork = track?.artworkUrl?.resize(600, 600),
+                    trackKey = track?.id,
+                    progress = { (position().toFloat() / duration).coerceIn(0f, 1f) },
+                    playing = isPlaying,
+                    visible = isPlaying,
+                    finish = finish,
+                    glow = { (colors.firstOrNull() ?: finish.accent).copy(alpha = vinylGlow(spec.glow)) },
+                    ownPlatter = true,
+                    modifier = it,
+                )
+            }
+            if (spec.lyricsOpen) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    turntable(Modifier.size(68.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(track?.title.orEmpty(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track?.artist.orEmpty(), color = Color.White.copy(alpha = 0.62f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                PreviewLyricLines(isPlaying, Modifier.fillMaxWidth().weight(1f).padding(top = 34.dp))
+            } else {
+                turntable(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp))
+                TitleRow(track, Color.White, v2 = true)
+            }
             Spacer(Modifier.height(20.dp))
             StudioSeekBar(track, positionMs, Color.White)
             Spacer(Modifier.height(6.dp))

@@ -100,6 +100,7 @@ object LocalAudioScanner {
             val existingIds = database.localSongIds().toHashSet()
 
             collections.forEach { collection ->
+                removeDeletedSongs(context, database, collection, existingIds)
                 context.contentResolver.query(
                     collection,
                     projection,
@@ -154,6 +155,7 @@ object LocalAudioScanner {
 
                         if (songId in existingIds) {
                             backfillExistingSongDates(database, songId, dateAdded, dateModified)
+                            runCatching { database.updateLocalSongArtwork(songId, albumArtUri) }
                             skippedExisting++
                             continue
                         }
@@ -187,6 +189,28 @@ object LocalAudioScanner {
                 skippedExisting = skippedExisting,
             )
         }
+
+    /**
+     * Drops songs whose file has gone from [collection]. A storage that lists nothing at all is left
+     * alone: that is one still mounting or being indexed, not one whose every song was deleted.
+     */
+    private suspend fun removeDeletedSongs(
+        context: Context,
+        database: MusicDatabase,
+        collection: Uri,
+        existingIds: MutableSet<String>,
+    ) {
+        val present = context.contentResolver.query(
+            collection, arrayOf(MediaStore.Audio.Media._ID), null, null, null,
+        )?.use { cursor ->
+            buildSet<String> { while (cursor.moveToNext()) add(ContentUris.withAppendedId(collection, cursor.getLong(0)).toString()) }
+        } ?: return
+        deletedSongs(existingIds, "$collection/", present).forEach { removeExcludedSong(database, it, existingIds) }
+    }
+
+    /** The known songs under [prefix] that are no longer [present]. */
+    internal fun deletedSongs(known: Set<String>, prefix: String, present: Set<String>): List<String> =
+        if (present.isEmpty()) emptyList() else known.filter { it.startsWith(prefix) && it !in present }
 
     private suspend fun removeExcludedSong(
         database: MusicDatabase,

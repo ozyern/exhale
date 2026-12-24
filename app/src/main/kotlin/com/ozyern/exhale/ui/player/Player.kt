@@ -737,6 +737,7 @@ fun BottomSheetPlayer(
         isPlaying = isPlaying && !classicPages.showing,
         sheetCollapsed = state.isCollapsed,
         isPreviewOnly = isPreviewOnly,
+        pictureOnly = espressoPlayer,
     )
     val classicVideoStream = classicVideo.stream.takeIf { classicVideo.watch }
     val videoSwitchEnabled by rememberPreference(com.ozyern.exhale.constants.ShowVideoSwitchKey, true)
@@ -1566,8 +1567,7 @@ fun BottomSheetPlayer(
     ) {
         val espressoMetadata = mediaMetadata
         if (espressoPlayer && !isPreviewOnly && espressoMetadata != null) {
-            // Exhale master's Espresso player. It opens with the rise too: the dock's cover flies
-            // up into its full-bleed cover as the player comes up (see PlayerMorph.rise).
+            // It opens with the rise too: the dock's cover flies up into the record's label.
             androidx.compose.runtime.DisposableEffect(Unit) {
                 PlayerMorph.rise = true
                 onDispose { PlayerMorph.rise = false }
@@ -1580,15 +1580,10 @@ fun BottomSheetPlayer(
                 isPlaying = isPlaying,
                 canSkipPrevious = canSkipPrevious,
                 canSkipNext = canSkipNext,
-                currentFormat = currentFormat,
-                positionProvider = { playerConnection.player.currentPosition },
-                durationProvider = { playerConnection.player.duration.coerceAtLeast(0L) },
-                sliderPositionProvider = { sliderPosition },
-                onSliderValueChange = { if (!isListenTogetherGuest) sliderPosition = it },
-                onSliderValueChangeFinished = {
-                    sliderPosition?.let { playerConnection.player.seekTo(it) }
-                    sliderPosition = null
-                },
+                mayControl = !isListenTogetherGuest,
+                video = classicVideo,
+                volume = systemVolumeHolder,
+                sleepTimer = sleepTimer,
                 modifier = Modifier.fillMaxSize(),
             )
             return@BottomSheet

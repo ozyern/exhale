@@ -164,6 +164,7 @@ fun AppleLibraryScreen(
     val firstItemGap = if (tabletLayout) 8.dp else {
         maxOf(pageInsets.calculateTopPadding(), 115.dp) - pageInsets.calculateTopPadding()
     }
+    val tileColumns = libraryTileColumns()
     val libraryListState = androidx.compose.foundation.lazy.rememberLazyListState()
     com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { libraryListState.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize().background(colors.systemBackground)) {
@@ -202,7 +203,7 @@ fun AppleLibraryScreen(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
                 )
             }
-            items(recent.chunked(2), key = { "recent_" + it.first().id }, contentType = { "recent_row" }) { pair ->
+            items(recent.chunked(tileColumns), key = { "recent_" + it.first().id }, contentType = { "recent_row" }) { pair ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
@@ -212,7 +213,7 @@ fun AppleLibraryScreen(
                             RecentTile(item)
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(tileColumns - pair.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         } else {
@@ -223,6 +224,16 @@ fun AppleLibraryScreen(
     }
     }
 }
+
+/** Two covers a row on a phone; as many as keep about that size on anything wider. */
+@Composable
+internal fun libraryTileColumns(): Int {
+    val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    return if (width < 600) 2 else ((width - SIDE_ROOM_DP) / TILE_DP).coerceAtLeast(3)
+}
+
+private const val SIDE_ROOM_DP = 120
+private const val TILE_DP = 170
 
 private class CategoryRowSpec(val destination: AppleLibraryDestination, val label: Int, val icon: SfSymbol)
 

@@ -162,15 +162,19 @@ internal fun AppleSubpage(
             .fillMaxSize()
             .background(colors.systemBackground),
     ) {
-        SignatureGround(colors.systemBackground)
-        LazyColumn(
-            state = state,
-            modifier = Modifier
+        // The ground goes inside the captured layer, which is opaque and would hide it from behind.
+        Box(
+            Modifier
                 .fillMaxSize()
                 .graphicsLayer()
                 .layerBackdrop(pageBackdrop)
                 .graphicsLayer()
                 .hazeSource(haze),
+        ) {
+        SignatureGround(colors.systemBackground)
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize(),
             // The side inset is padding, not a narrower list, so rows scroll under the side bar.
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = sideInset,
@@ -189,6 +193,7 @@ internal fun AppleSubpage(
             }
             content()
         }
+        }
 
         // Only as deep as the toolbar row (+8dp of fade): the large title sits right
         // under it and must be sharp until it actually scrolls up.
@@ -197,6 +202,7 @@ internal fun AppleSubpage(
             pageColor = colors.systemBackground,
             modifier = Modifier.align(Alignment.TopCenter),
             heightOverride = statusTop + com.ozyern.exhale.ui.component.TopBarContentHeight + 8.dp,
+            backdrop = pageBackdrop,
         )
 
         androidx.compose.runtime.CompositionLocalProvider(
@@ -364,6 +370,7 @@ private fun ArtRow(
 
 @Composable
 fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewModel: LibraryPlaylistsViewModel = koinViewModel()) {
+    val tileColumns = libraryTileColumns()
     val allPlaylists by viewModel.allPlaylists.collectAsStateWithLifecycle()
     val localOnly = com.ozyern.exhale.LocalLocalOnlyMode.current
     val playlists = allPlaylists
@@ -426,7 +433,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                 }
             }
         } else {
-            playlistGridItems(playlists) { item ->
+            playlistGridItems(playlists, tileColumns) { item ->
                 LibraryItemMenu(
                     item = item,
                     onOpen = { navController.navigate(localPlaylistRoute(item.id, item.artworkUrls.firstOrNull())) },
@@ -441,27 +448,27 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     if (newPlaylist) CreatePlaylistDialog(onDismiss = { newPlaylist = false })
 }
 
-/** Places library items in two-column rows. */
-private fun LazyListScope.gridItems(list: List<LocalItem>, tile: @Composable (LocalItem) -> Unit) {
-    items(list.chunked(2), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
+/** Places library items in rows of [columns]. */
+private fun LazyListScope.gridItems(list: List<LocalItem>, columns: Int, tile: @Composable (LocalItem) -> Unit) {
+    items(list.chunked(columns), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
         ) {
             pair.forEach { Box(Modifier.weight(1f)) { tile(it) } }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
-private fun LazyListScope.playlistGridItems(list: List<PlaylistSummary>, tile: @Composable (PlaylistSummary) -> Unit) {
-    items(list.chunked(2), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
+private fun LazyListScope.playlistGridItems(list: List<PlaylistSummary>, columns: Int, tile: @Composable (PlaylistSummary) -> Unit) {
+    items(list.chunked(columns), key = { "grid_" + it.first().id }, contentType = { "grid_row" }) { pair ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
         ) {
             pair.forEach { Box(Modifier.weight(1f)) { tile(it) } }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -518,6 +525,7 @@ fun AppleArtistsPage(navController: NavController, onBack: () -> Unit, viewModel
 
 @Composable
 fun AppleAlbumsPage(navController: NavController, onBack: () -> Unit, viewModel: AppleLibraryViewModel = koinViewModel()) {
+    val tileColumns = libraryTileColumns()
     val albums by viewModel.localAlbums.collectAsStateWithLifecycle()
     val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
     val permission = com.ozyern.exhale.ui.component.rememberLocalAudioPermission { }
@@ -549,7 +557,7 @@ fun AppleAlbumsPage(navController: NavController, onBack: () -> Unit, viewModel:
             }
             return@AppleSubpage
         }
-        gridItems(albums) { item ->
+        gridItems(albums, tileColumns) { item ->
             LibraryItemMenu(item, onOpen = { navController.navigate(albumRoute(item.id, item.thumbnailUrl)) }) {
                 RecentTile(item)
             }

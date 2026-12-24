@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -275,7 +276,7 @@ internal fun PlayerDesignScreen(onClose: () -> Unit, onMoreOptions: () -> Unit) 
         showVolumeBar = draft.volumeBar,
         glow = draft.glow,
         pureBlack = pureBlack,
-        linerNotes = showNotes,
+        lyricsOpen = showNotes,
     )
 
     fun apply() {
@@ -539,15 +540,15 @@ private fun TopBar(design: PlayerDesign, active: Boolean, onClose: () -> Unit, o
                 (fadeIn(tween(200)) + scaleIn(tween(220), 0.94f)) togetherWith fadeOut(tween(110))
             },
             label = "designTitle",
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 92.dp),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 98.dp),
         ) { d ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(d.title, style = IosTheme.typography.headline, color = Ink, maxLines = 1)
                 Text(
                     d.subtitle,
-                    style = IosTheme.typography.caption,
+                    style = IosTheme.typography.caption.copy(lineBreak = LineBreak.Heading),
                     color = DimInk,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )

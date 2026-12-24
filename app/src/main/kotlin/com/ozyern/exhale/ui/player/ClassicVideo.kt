@@ -35,6 +35,8 @@ internal fun rememberClassicVideo(
     isPlaying: Boolean,
     sheetCollapsed: Boolean,
     isPreviewOnly: Boolean,
+    /** Only the picture changes; the song keeps playing from its own stream. */
+    pictureOnly: Boolean = false,
 ): ClassicVideo {
     val id = metadata?.id
     val lookup by connection.videoStreamLookup.collectAsStateWithLifecycle()
@@ -48,7 +50,7 @@ internal fun rememberClassicVideo(
             previewWatch = selected
         } else {
             presentation.selectVideo(id, selected)
-            id?.let { connection.service.setVideoPlaybackMode(it, selected) }
+            if (!pictureOnly) id?.let { connection.service.setVideoPlaybackMode(it, selected) }
         }
     }
     LaunchedEffect(id, presentation?.selectedVideoId) {

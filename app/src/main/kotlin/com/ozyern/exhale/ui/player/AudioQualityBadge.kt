@@ -154,8 +154,8 @@ fun AudioQualityBadge(
 }
 
 /**
- * The tier's name; with [shimmering], a highlight band sweeps across it every three seconds
- *. The words are laid out once and the
+ * The tier's name; with [shimmering], a highlight band sweeps across it every three seconds.
+ * The words are laid out once and the
  * band is painted over them in the draw phase with SrcIn, so a frame of the sweep is a redraw of
  * this line only, never a recomposition.
  */

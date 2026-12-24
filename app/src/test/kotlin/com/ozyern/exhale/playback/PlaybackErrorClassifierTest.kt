@@ -44,4 +44,21 @@ class PlaybackErrorClassifierTest {
         val reload = errorOf(PlaybackException.ERROR_CODE_REMOTE_ERROR, message = "The page needs to be reloaded")
         assertEquals(PlaybackErrorType.PageReload, PlaybackErrorClassifier.classify(reload, isNetworkConnected = true))
     }
+
+    @Test
+    fun `a network failure while finding the address is a network error`() {
+        val found = errorOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, java.net.UnknownHostException("host"))
+        val wrapped = errorOf(
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            cause = java.io.IOException("Could not resolve playback source", found),
+        )
+        assertEquals(PlaybackErrorType.Network, PlaybackErrorClassifier.classify(wrapped, isNetworkConnected = true))
+    }
+
+    @Test
+    fun `an unavailable song is not a network error`() {
+        val refused = errorOf(PlaybackException.ERROR_CODE_REMOTE_ERROR, IllegalStateException("unplayable"))
+        val wrapped = errorOf(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, java.io.IOException("Could not resolve playback source", refused))
+        assertEquals(PlaybackErrorType.Other, PlaybackErrorClassifier.classify(wrapped, isNetworkConnected = true))
+    }
 }

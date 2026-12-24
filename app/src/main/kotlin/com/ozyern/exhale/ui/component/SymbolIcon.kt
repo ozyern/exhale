@@ -145,7 +145,7 @@ fun SymbolIcon(
     // Chrome is the design system's vibrant fill: neutral glyphs are drawn light grey and colour-dodged onto the
     // glass, so the backdrop's hue comes through. Dark glass only (dodge washes light glass out);
     // hearts and explicitly coloured glyphs (selected red, destructive) keep their own colour.
-    val chromeStrength = if (chrome > 0f) chrome else if (symbol.name == "chevron.left") MenuIconChrome else 0f
+    val chromeStrength = if (chrome > 0f) chrome else if (symbol.name == "chevron.left" && !tint.isSpecified) MenuIconChrome else 0f
     // Light chrome (menus): keep the plain tint and add only a faint additive lift.
     val light = chromeStrength > 0f && chromeStrength <= LightChromeMax
     val vibrant = chromeStrength > LightChromeMax && IosTheme.colors.isDark && !symbol.name.startsWith("heart") &&

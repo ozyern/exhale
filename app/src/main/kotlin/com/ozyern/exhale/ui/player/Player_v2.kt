@@ -2874,7 +2874,7 @@ private fun V2SeekSection(
 
 /** Shown at the top of the player while this device is in a listening party; tapping opens it. */
 @Composable
-private fun PartyChip(code: String, members: Int, color: Color, onClick: () -> Unit) {
+internal fun PartyChip(code: String, members: Int, color: Color, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -2895,7 +2895,7 @@ private fun PartyChip(code: String, members: Int, color: Color, onClick: () -> U
  * Nothing when the queue has no source worth naming (an untitled list).
  */
 @Composable
-private fun PlayingFromLabel(playerConnection: PlayerConnection, color: Color, modifier: Modifier = Modifier) {
+internal fun PlayingFromLabel(playerConnection: PlayerConnection, color: Color, modifier: Modifier = Modifier) {
     val source by playerConnection.queueSource.collectAsStateWithLifecycle()
     val title by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val text = when (source) {
@@ -2932,7 +2932,7 @@ private fun PlayingFromLabel(playerConnection: PlayerConnection, color: Color, m
  * muted fill so it reads as a tag on the title rather than a second word.
  */
 @Composable
-private fun ExplicitBadge(fontSize: androidx.compose.ui.unit.TextUnit, color: Color) {
+internal fun ExplicitBadge(fontSize: androidx.compose.ui.unit.TextUnit, color: Color) {
     val side = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize * EXPLICIT_CAP_HEIGHT).toDp() }
     val description = stringResource(R.string.explicit)
     Box(
@@ -3268,7 +3268,7 @@ private val SwipeHomeSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 380
  * Separate horizontal and vertical detectors keep skip swipes from opening the queue.
  */
 @Composable
-private fun rememberDragToQueueModifier(
+internal fun rememberDragToQueueModifier(
     enabled: Boolean,
     state: BottomSheetState,
     onOpenQueue: () -> Unit,
@@ -3423,7 +3423,7 @@ private fun Modifier.skipGlyphPress(interactionSource: MutableInteractionSource,
  * and the star's own animation plays.
  */
 @Composable
-private fun LikeGlyphSwap(
+internal fun LikeGlyphSwap(
     like: Pair<String, Boolean>?,
     content: @Composable (isLiked: Boolean, songId: String?) -> Unit,
 ) {

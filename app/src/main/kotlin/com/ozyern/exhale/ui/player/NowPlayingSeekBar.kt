@@ -32,11 +32,13 @@ internal fun NowPlayingSeekBar(
     onScrubFinished: () -> Unit,
     onOpenQualitySettings: () -> Unit,
 ) {
+    val arrived = rememberBufferedFraction(playerConnection)
     PlayerScrubber(
         shown = fraction,
         durationMs = durationMs,
         showTotalDuration = showTotalDuration,
         accent = accent,
+        buffered = { arrived.floatValue },
         loading = false,
         mixing = false,
         transitionWindow = null,
@@ -51,3 +53,20 @@ internal fun NowPlayingSeekBar(
         )
     }
 }
+
+/** How much of the song has arrived, looked at now and then while the player is open. */
+@Composable
+private fun rememberBufferedFraction(connection: PlayerConnection): androidx.compose.runtime.MutableFloatState {
+    val arrived = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val open = com.ozyern.exhale.ui.component.LocalBottomSheet.current?.isCollapsed != true
+    androidx.compose.runtime.LaunchedEffect(connection, open) {
+        while (open) {
+            val length = connection.player.duration
+            arrived.floatValue = if (length > 0) (connection.player.bufferedPosition.toFloat() / length).coerceIn(0f, 1f) else 0f
+            kotlinx.coroutines.delay(BUFFERED_LOOK_MS)
+        }
+    }
+    return arrived
+}
+
+private const val BUFFERED_LOOK_MS = 600L

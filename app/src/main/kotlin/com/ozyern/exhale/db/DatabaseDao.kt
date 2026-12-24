@@ -1367,6 +1367,15 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE isLocal = 1")
     suspend fun localSongIds(): List<String>
 
+    /** Follows a file whose album changed; a cover the user picked is left alone. */
+    @Query("""
+        UPDATE song
+        SET thumbnailUrl = :artwork
+        WHERE id = :songId AND isLocal = 1 AND thumbnailUrl IS NOT :artwork
+            AND (thumbnailUrl IS NULL OR thumbnailUrl LIKE 'content://media/external/audio/albumart/%')
+    """)
+    suspend fun updateLocalSongArtwork(songId: String, artwork: String?): Int
+
     @Query("""
         UPDATE song
         SET inLibrary = :dateAdded,

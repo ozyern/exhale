@@ -111,7 +111,6 @@ object PresetKeys {
         StudioLyricsBlurKey,
         LyricsStandardBlurKey,
         LyricsAnimationStyleKey,
-        EspressoLyricsStyleKey,
         LyricsTextSizeKey,
         LyricsLineSpacingKey,
         OneTapFullscreenLyricsKey,

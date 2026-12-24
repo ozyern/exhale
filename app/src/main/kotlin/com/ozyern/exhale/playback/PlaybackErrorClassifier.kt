@@ -63,13 +63,21 @@ object PlaybackErrorClassifier {
         return isNetworkFailure(error)
     }
 
+    /** Looks down the whole chain: a failure while finding a song's address arrives wrapped twice. */
     private fun isNetworkFailure(error: PlaybackException): Boolean =
-        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
-                error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE ||
-                error.cause is java.net.ConnectException ||
-                error.cause is java.net.UnknownHostException ||
-                (error.cause as? PlaybackException)?.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE ||
+            generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSES).any {
+                it is java.net.ConnectException ||
+                    it is java.net.UnknownHostException ||
+                    it is java.net.SocketTimeoutException ||
+                    (it as? PlaybackException)?.errorCode in NETWORK_CODES
+            }
+
+    private const val MAX_CAUSES = 8
+    private val NETWORK_CODES = setOf(
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+    )
 
     fun isAudioRendererError(error: PlaybackException): Boolean =
         error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ||

@@ -620,6 +620,7 @@ class MusicService :
     private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
     private val MAX_RETRY_PER_SONG = 3
     private val RETRY_DELAY_MS = 1000L
+    private val HUNG_STREAM_MS = 15_000L
 
     // Limits stall recovery to tracks resolved through a lossless provider.
     private val losslessStreamMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -2081,16 +2082,54 @@ class MusicService :
             notificationUpdater.updateWidgetUI(false)
         }
 
-        fun performAggressiveCacheClear(mediaId: String) {
-            Timber.tag(TAG).d("Performing aggressive cache clear for $mediaId")
-
-            // Clear every source variant; lossless streams use a suffixed cache key.
-            val sourceKeys = (playerCache.keys + songUrlCache.keys).filter {
+        /** Every key a song's streams are kept under; each source has a suffix of its own. */
+        private fun sourceKeys(mediaId: String): Set<String> =
+            (playerCache.keys + songUrlCache.keys).filter {
                 it == mediaId ||
                     it == "$mediaId#aac" ||
                     it == "$mediaId#flac" ||
                     it.startsWith("$mediaId#source-")
             }.toSet() + mediaId
+
+        private var hungJob: Job? = null
+
+        /** Watches a wait for audio. A stream can hang without ever failing, which left a song at 0:00. */
+        fun watchBuffering(waiting: Boolean) {
+            hungJob?.cancel()
+            if (!waiting || roomPlaybackBridge.jamActive.value) return
+            hungJob = scope.launch {
+                var arrived = player.totalBufferedDuration
+                while (isActive) {
+                    delay(HUNG_STREAM_MS)
+                    if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return@launch
+                    val now = player.totalBufferedDuration
+                    if (now > arrived || !isNetworkConnected.value) {
+                        arrived = now
+                        continue
+                    }
+                    val mediaId = player.currentMediaItem?.mediaId ?: return@launch
+                    if (hasExceededRetryLimit(mediaId)) return@launch
+                    Timber.tag(TAG).w("Nothing has arrived for $mediaId in ${HUNG_STREAM_MS}ms, opening it again")
+                    incrementRetryCount(mediaId)
+                    sourceKeys(mediaId).forEach(songUrlCache::remove)
+                    val index = player.currentMediaItemIndex
+                    val position = player.currentPosition
+                    ResolvingMediaSource.reresolveOnNextReplace(mediaId)
+                    try {
+                        player.currentMediaItem?.let { player.replaceMediaItem(index, it.buildUpon().build()) }
+                    } finally {
+                        ResolvingMediaSource.clearReresolve(mediaId)
+                    }
+                    player.seekTo(index, position)
+                    player.prepare()
+                }
+            }
+        }
+
+        fun performAggressiveCacheClear(mediaId: String) {
+            Timber.tag(TAG).d("Performing aggressive cache clear for $mediaId")
+
+            val sourceKeys = sourceKeys(mediaId)
             sourceKeys.forEach(songUrlCache::remove)
 
             for (key in sourceKeys) {
@@ -2279,10 +2318,8 @@ class MusicService :
                 return
             }
 
-            incrementRetryCount(mediaId)
-
-            songUrlCache.remove(mediaId)
-            Timber.tag(TAG).d("Cleared cached URL for $mediaId")
+            sourceKeys(mediaId).forEach(songUrlCache::remove)
+            Timber.tag(TAG).d("Cleared cached URLs for $mediaId")
 
             try {
                 YTPlayerUtils.forceRefreshForVideo(mediaId)
@@ -3239,6 +3276,7 @@ class MusicService :
                 Player.EVENT_PLAY_WHEN_READY_CHANGED
             )
         ) {
+            errorRecovery.watchBuffering(player.playbackState == Player.STATE_BUFFERING && player.playWhenReady)
             val isBufferingOrReady =
                 player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY
             if (isBufferingOrReady && player.playWhenReady && hasAudioFocus) {
@@ -3535,8 +3573,10 @@ class MusicService :
         if (handleClassifiedError(errorType, error, mediaId)) return
 
         // For IO_UNSPECIFIED and IO_BAD_HTTP_STATUS, try recovery first
+        // A lookup that failed gets the same few tries: one bad answer is not the end of the song.
         if (error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
-            error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+            error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+            error.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR) {
             Timber.tag(TAG).d("IO error detected (${error.errorCode}), attempting recovery")
             errorRecovery.handleGenericIOError(mediaId)
             return

@@ -345,7 +345,7 @@ private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: 
                 maxLines = 1,
             )
             Text(
-                if (signedIn) "YouTube Music, sync and more" else "YouTube Music, Spotify and more",
+                if (signedIn) "Your account, sync and more" else "Your library, playlists and sync",
                 style = IosTheme.typography.footnote,
                 color = IosTheme.colors.secondaryLabel,
                 maxLines = 1,

@@ -419,7 +419,7 @@ fun DynamicSearchPlaceholder(searchSource: SearchSource, style: TextStyle) {
     Text(
         text = stringResource(
             when (searchSource) {
-                SearchSource.ONLINE -> R.string.search_yt_music
+                SearchSource.ONLINE -> R.string.search
                 SearchSource.LOCAL -> R.string.search_library
             }
         ),
