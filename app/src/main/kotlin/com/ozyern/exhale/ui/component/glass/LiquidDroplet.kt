@@ -203,12 +203,12 @@ half4 main(float2 coord) {
     float2 p = coord - float2(inset);
     float sd = field(p);
     float cover = clamp(0.5 - sd, 0.0, 1.0);
-    float cast = 0.0;
+    float fallen = 0.0;
     if (cover < 1.0 && shadow.y > 0.0) {
         float fall = max(field(p - float2(0.0, shadow.x * 0.35)) / shadow.x, 0.0);
-        cast = shadow.y * exp(-fall * fall * 2.5);
+        fallen = shadow.y * exp(-fall * fall * 2.5);
     }
-    if (cover <= 0.0) return half4(0.0, 0.0, 0.0, half(cast));
+    if (cover <= 0.0) return half4(0.0, 0.0, 0.0, half(fallen));
     float2 e = float2(1.0, 0.0);
     float2 slope = float2(field(p + e.xy) - field(p - e.xy), field(p + e.yx) - field(p - e.yx));
     float2 normal = slope / max(length(slope), 0.0001);
@@ -238,6 +238,6 @@ half4 main(float2 coord) {
     c *= half(1.0 - body.x * exp(-depth / (rim.x * 8.0)) * (1.0 - lit));
     c = min(c + half3(half(rim.y * glint)), half3(1.0));
 
-    return half4(c * half(cover), half(cover + (1.0 - cover) * cast));
+    return half4(c * half(cover), half(cover + (1.0 - cover) * fallen));
 }
 """
