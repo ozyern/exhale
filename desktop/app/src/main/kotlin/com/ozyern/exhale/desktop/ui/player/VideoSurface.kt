@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -124,7 +125,11 @@ fun VideoSurface(
             if (handed != 0L) reportGone(handed)
         }
     }
-    SwingPanel(background = Color.Black, factory = { canvas }, modifier = modifier)
+    DisposableEffect(canvas) {
+        com.ozyern.exhale.desktop.HiddenPaint.surfaces++
+        onDispose { com.ozyern.exhale.desktop.HiddenPaint.surfaces-- }
+    }
+    SwingPanel(factory = { canvas }, modifier = modifier.background(Color.Black))
 }
 
 @Suppress("FunctionName")

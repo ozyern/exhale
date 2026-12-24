@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -104,7 +105,6 @@ import com.ozyern.exhale.desktop.data.ReleaseInfo
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.data.UpdateChecker
 import com.ozyern.exhale.desktop.data.UpdateDownload
-import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.feedIntro
 import kotlinx.coroutines.Job
@@ -135,85 +135,44 @@ private const val PreviewTaps = 5
 private fun percent(download: UpdateDownload.Downloading): Int =
     if (download.total > 0) (download.bytes * 100 / download.total).toInt().coerceIn(0, 100) else 0
 
-/** System Settings' palette, light and dark: grouped boxes, hairlines, system blue. */
-private data class MacPalette(
-    val group: Color,
-    val groupBorder: Color,
-    val separator: Color,
-    val label: Color,
-    val secondary: Color,
-    val tertiary: Color,
+/** This page's colours, from the theme's. */
+private data class UpdatePalette(
     val accent: Color,
-    val onAccent: Color = Color.White,
-    val buttonFill: Color,
-    val buttonBorder: Color,
+    val onAccent: Color,
     val green: Color,
-    val red: Color,
     val sheet: Color,
-    val scrim: Color,
-    val track: Color,
-    val switchOff: Color,
-    val hover: Color,
+    val label: Color = SettingsStyle.Label,
+    val secondary: Color = SettingsStyle.SecondaryLabel,
+    val tertiary: Color = Color(0x66EBEBF5),
+    val separator: Color = SettingsStyle.Separator,
+    val buttonFill: Color = Color.White.copy(alpha = 0.11f),
+    val red: Color = Color(0xFFFF453A),
+    val scrim: Color = Color.Black.copy(alpha = 0.46f),
+    val track: Color = Color.White.copy(alpha = 0.10f),
+    val hover: Color = Color.White.copy(alpha = 0.04f),
 )
 
-private val DarkMac = MacPalette(
-    group = Color.White.copy(alpha = 0.055f),
-    groupBorder = Color.White.copy(alpha = 0.07f),
-    separator = Color.White.copy(alpha = 0.08f),
-    label = Color(0xFFF5F5F7),
-    secondary = Color(0xFF98989D),
-    tertiary = Color(0xFF6E6E73),
-    accent = Color(0xFF0A84FF),
-    buttonFill = Color.White.copy(alpha = 0.14f),
-    buttonBorder = Color.White.copy(alpha = 0.05f),
-    green = Color(0xFF30D158),
-    red = Color(0xFFFF453A),
-    sheet = Color(0xFF28282B),
-    scrim = Color.Black.copy(alpha = 0.38f),
-    track = Color.White.copy(alpha = 0.12f),
-    switchOff = Color.White.copy(alpha = 0.16f),
-    hover = Color.White.copy(alpha = 0.04f),
-)
-
-private val LightMac = MacPalette(
-    group = Color.White.copy(alpha = 0.78f),
-    groupBorder = Color.Black.copy(alpha = 0.06f),
-    separator = Color.Black.copy(alpha = 0.08f),
-    label = Color(0xFF1D1D1F),
-    secondary = Color(0xFF6E6E73),
-    tertiary = Color(0xFF8E8E93),
-    accent = Color(0xFF007AFF),
-    buttonFill = Color.White,
-    buttonBorder = Color.Black.copy(alpha = 0.12f),
-    green = Color(0xFF28CD41),
-    red = Color(0xFFFF3B30),
-    sheet = Color(0xFFF6F6F8),
-    scrim = Color.Black.copy(alpha = 0.18f),
-    track = Color.Black.copy(alpha = 0.08f),
-    switchOff = Color.Black.copy(alpha = 0.09f),
-    hover = Color.Black.copy(alpha = 0.03f),
-)
-
-private val LocalMac = compositionLocalOf { DarkMac }
+private val LocalPalette = compositionLocalOf { UpdatePalette(Color.White, Color.Black, Color.White, Color.Black) }
 
 @Composable
-private fun macText(size: Float, weight: FontWeight = FontWeight.Normal): TextStyle =
+private fun updateText(size: Float, weight: FontWeight = FontWeight.Normal): TextStyle =
     MaterialTheme.typography.bodyMedium.copy(fontSize = size.sp, fontWeight = weight, lineHeight = (size * 1.38f).sp, letterSpacing = 0.sp)
 
 /**
- * Software Update, the way macOS lays it out in System Settings: the app, its version and one clear
- * status in a grouped box; the automatic check as a row with a switch; release history as a list, and
- * each version's notes in a sheet. Behind it, the same checker: newer Windows releases on GitHub,
- * downloaded, checked against their published SHA-256, and handed to the installer.
+ * Software Update: the release on its picture, one clear status and what to do about it, the automatic
+ * check, and the releases before it with their notes. Behind it is the one checker: newer Windows
+ * releases on GitHub, downloaded, checked against their published SHA-256, and handed to the installer.
  */
 @Composable
 internal fun UpdatesPage(progress: () -> Float) {
     val scope = rememberCoroutineScope()
     val settings = LocalSettings.current
-    val mac = when {
-        settings.doomsday -> DarkMac.copy(group = Doomsday.Gunmetal.copy(alpha = 0.80f), accent = Doomsday.Emerald, onAccent = Doomsday.OnEmerald, green = Doomsday.Emerald, sheet = Doomsday.Gunmetal)
-        MaterialTheme.colorScheme.background.luminance() < 0.5f -> DarkMac
-        else -> LightMac
+    val scheme = MaterialTheme.colorScheme
+    val theme = settings.signature
+    val look = if (theme != null) {
+        UpdatePalette(theme.accent, theme.onAccent, theme.accent, if (settings.pureBlack) SettingsStyle.CardOnBlack else theme.control)
+    } else {
+        UpdatePalette(scheme.primary, scheme.onPrimary, Color(0xFF30D158), if (settings.pureBlack) SettingsStyle.CardOnBlack else Color(0xFF232326))
     }
     val available by UpdateChecker.available.collectAsState()
     val lastChecked by UpdateChecker.lastChecked.collectAsState()
@@ -269,7 +228,7 @@ internal fun UpdatesPage(progress: () -> Float) {
     }
     val installed = releases?.firstOrNull { it.tag.trimStart('v', 'V') == AppInfo.VERSION }
 
-    CompositionLocalProvider(LocalMac provides mac) {
+    CompositionLocalProvider(LocalPalette provides look) {
         Column(Modifier.widthIn(max = 780.dp).fillMaxWidth().padding(top = 6.dp)) {
             val progressNow = shownDownload.takeIf { update != null }
             ReleaseHero(
@@ -296,7 +255,7 @@ internal fun UpdatesPage(progress: () -> Float) {
             )
             Spacer(Modifier.height(16.dp))
 
-            MacGroup(Modifier.feedIntro(0.6f, progress)) {
+            UpdateGroup(Modifier.feedIntro(0.6f, progress)) {
                 StatusBlock(
                     status = status,
                     update = update,
@@ -313,30 +272,30 @@ internal fun UpdatesPage(progress: () -> Float) {
             Footnote("Exhale checks github.com/ozyern/exhale for Windows releases. Updates install to your user folder, so no administrator password is needed, and your library and settings stay as they are.")
 
             Spacer(Modifier.height(22.dp))
-            MacGroup(Modifier.feedIntro(1.2f, progress)) {
-                MacRow(
+            UpdateGroup(Modifier.feedIntro(1.2f, progress)) {
+                UpdateRow(
                     title = "Check for updates automatically",
                     subtitle = "Look for a new version each time Exhale opens.",
-                    trailing = { MacSwitch(settings.checkUpdates) { value -> AppSettings.update { it.copy(checkUpdates = value) } } },
+                    trailing = { GlassSwitch(settings.checkUpdates, { value -> AppSettings.update { it.copy(checkUpdates = value) } }, look.accent) },
                 )
-                MacSeparator()
-                MacRow(title = "Update channel", trailing = { Text("Stable", style = macText(13.5f), color = mac.secondary) })
-                MacSeparator()
-                MacRow(
+                UpdateSeparator()
+                UpdateRow(title = "Update channel", trailing = { Text("Stable", style = updateText(13.5f), color = look.secondary) })
+                UpdateSeparator()
+                UpdateRow(
                     title = "Last checked",
                     subtitle = relativeCheck(lastChecked),
-                    trailing = { MacButton(if (checking) "Checking…" else "Check Now", enabled = !checking, onClick = ::check) },
+                    trailing = { UpdateButton(if (checking) "Checking…" else "Check now", enabled = !checking, onClick = ::check) },
                 )
             }
 
             Spacer(Modifier.height(26.dp))
-            MacSectionLabel("Release History", Modifier.feedIntro(1.8f, progress))
-            MacGroup(Modifier.feedIntro(1.8f, progress)) {
+            UpdateSectionLabel("Earlier releases", Modifier.feedIntro(1.8f, progress))
+            UpdateGroup(Modifier.feedIntro(1.8f, progress)) {
                 HistoryRows(releases, onOpen = { notesFor = it })
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.padding(start = 4.dp).feedIntro(2.2f, progress)) {
-                MacLink("All releases on GitHub…") { SystemShell.open(AppInfo.RELEASES_URL) }
+                UpdateLink("All releases on GitHub…") { SystemShell.open(AppInfo.RELEASES_URL) }
             }
         }
 
@@ -381,7 +340,7 @@ private fun StatusBlock(
     onCancel: () -> Unit,
     onNotes: (ReleaseInfo) -> Unit,
 ) {
-    val mac = LocalMac.current
+    val look = LocalPalette.current
     val state = when {
         update == null -> UpdateDownload.Idle
         download is UpdateDownload.Downloading && download.release.tag == update.tag -> download
@@ -399,59 +358,59 @@ private fun StatusBlock(
             targetState = status,
             transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) },
             modifier = Modifier.weight(1f),
-            label = "mac_update_status",
+            label = "update_update_status",
         ) { shown ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when (shown) {
                     UpdateStatus.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        MacSpinner(15.dp, mac.secondary)
+                        UpdateSpinner(15.dp, look.secondary)
                         Spacer(Modifier.width(10.dp))
-                        Text("Checking for updates…", style = macText(14f), color = mac.label)
+                        Text("Checking for updates…", style = updateText(14f), color = look.label)
                     }
                     UpdateStatus.UpToDate -> {
-                        Text("Exhale is up to date", style = macText(15f, FontWeight.SemiBold), color = mac.label)
-                        Text("Exhale ${AppInfo.VERSION} (${AppInfo.commit})", style = macText(12.5f), color = mac.secondary)
-                        installed?.let { MacLink("More Info…") { onNotes(it) } }
+                        Text("Exhale is up to date", style = updateText(15f, FontWeight.SemiBold), color = look.label)
+                        Text("Exhale ${AppInfo.VERSION} (${AppInfo.commit})", style = updateText(12.5f), color = look.secondary)
+                        installed?.let { UpdateLink("What's new") { onNotes(it) } }
                     }
                     UpdateStatus.Failed -> {
-                        Text("Unable to check for updates", style = macText(15f, FontWeight.SemiBold), color = mac.label)
-                        Text(failure.orEmpty(), style = macText(12.5f), color = mac.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Unable to check for updates", style = updateText(15f, FontWeight.SemiBold), color = look.label)
+                        Text(failure.orEmpty(), style = updateText(12.5f), color = look.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     UpdateStatus.Available -> update?.let { release ->
-                        Text("Exhale ${release.version()}", style = macText(15f, FontWeight.SemiBold), color = mac.label)
+                        Text("Exhale ${release.version()}", style = updateText(15f, FontWeight.SemiBold), color = look.label)
                         Text(
                             listOfNotNull(release.installer?.let { AppStorage.format(it.size) }, releaseDate(release.publishedAt)).joinToString(" — "),
-                            style = macText(12.5f),
-                            color = mac.secondary,
+                            style = updateText(12.5f),
+                            color = look.secondary,
                         )
-                        MacLink("More Info…") { onNotes(release) }
+                        UpdateLink("What's new") { onNotes(release) }
                     }
                 }
             }
         }
         Spacer(Modifier.width(12.dp))
         when {
-            status == UpdateStatus.Failed -> MacButton("Try Again", onClick = onCheck)
+            status == UpdateStatus.Failed -> UpdateButton("Try again", onClick = onCheck)
             status == UpdateStatus.Available && update != null -> when (state) {
-                UpdateDownload.Idle -> MacButton("Update Now", primary = true) { onDownload(update) }
-                is UpdateDownload.Failed -> MacButton("Try Again", primary = true) { onDownload(update) }
-                is UpdateDownload.Ready -> MacButton("Restart Now", primary = true) { failedToStart = !onInstall(state.file) }
+                UpdateDownload.Idle -> UpdateButton("Update now", primary = true) { onDownload(update) }
+                is UpdateDownload.Failed -> UpdateButton("Try again", primary = true) { onDownload(update) }
+                is UpdateDownload.Ready -> UpdateButton("Restart now", primary = true) { failedToStart = !onInstall(state.file) }
                 else -> Unit
             }
             else -> Unit
         }
     }
 
-    // Download progress sits under the status, the way a macOS update reports it.
+    // Download progress sits under the status, with what is left of it.
     if (status == UpdateStatus.Available) {
         when (state) {
             is UpdateDownload.Downloading -> {
-                MacSeparator(inset = 0.dp)
+                UpdateSeparator(inset = 0.dp)
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
                     val fraction = if (state.total > 0) (state.bytes.toFloat() / state.total).coerceIn(0f, 1f) else 0f
-                    Text("Downloading Exhale ${state.release.version()}…", style = macText(13.5f), color = mac.label)
+                    Text("Downloading Exhale ${state.release.version()}…", style = updateText(13.5f), color = look.label)
                     Spacer(Modifier.height(9.dp))
-                    MacProgressBar(fraction)
+                    UpdateProgressBar(fraction)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val remaining = if (state.bytesPerSecond > 0 && state.total > 0) (state.total - state.bytes) / state.bytesPerSecond else null
@@ -463,43 +422,43 @@ private fun StatusBlock(
                                     append(if (it < 60) "About $it seconds remaining" else "About ${(it + 30) / 60} minutes remaining")
                                 }
                             },
-                            style = macText(12.5f),
-                            color = mac.secondary,
+                            style = updateText(12.5f),
+                            color = look.secondary,
                             modifier = Modifier.weight(1f),
                         )
-                        MacButton("Cancel", onClick = onCancel)
+                        UpdateButton("Cancel", onClick = onCancel)
                     }
                 }
             }
             is UpdateDownload.Verifying -> {
-                MacSeparator(inset = 0.dp)
+                UpdateSeparator(inset = 0.dp)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MacSpinner(14.dp, mac.secondary)
+                    UpdateSpinner(14.dp, look.secondary)
                     Spacer(Modifier.width(10.dp))
-                    Text("Verifying the download against its published checksum…", style = macText(13.5f), color = mac.label)
+                    Text("Verifying the download against its published checksum…", style = updateText(13.5f), color = look.label)
                 }
             }
             is UpdateDownload.Ready -> {
-                MacSeparator(inset = 0.dp)
+                UpdateSeparator(inset = 0.dp)
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(NavIcons.Check, contentDescription = null, tint = mac.green, modifier = Modifier.size(16.dp))
+                        Icon(NavIcons.Check, contentDescription = null, tint = look.green, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (state.verified) "Downloaded and verified. Exhale will close while the installer runs." else "Downloaded. Exhale will close while the installer runs.",
-                            style = macText(13.5f),
-                            color = mac.label,
+                            style = updateText(13.5f),
+                            color = look.label,
                         )
                     }
                     if (failedToStart) {
                         Spacer(Modifier.height(6.dp))
-                        Text("Windows wouldn't start the installer. Try again, or run it from GitHub.", style = macText(12.5f), color = mac.red)
+                        Text("Windows wouldn't start the installer. Try again, or run it from GitHub.", style = updateText(12.5f), color = look.red)
                     }
                 }
             }
             is UpdateDownload.Failed -> {
-                MacSeparator(inset = 0.dp)
-                Text(state.message, style = macText(13f), color = mac.red, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp))
+                UpdateSeparator(inset = 0.dp)
+                Text(state.message, style = updateText(13f), color = look.red, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp))
             }
             UpdateDownload.Idle -> Unit
         }
@@ -508,32 +467,32 @@ private fun StatusBlock(
 
 @Composable
 private fun HistoryRows(releases: List<ReleaseInfo>?, onOpen: (ReleaseInfo) -> Unit) {
-    val mac = LocalMac.current
+    val look = LocalPalette.current
     when {
-        releases == null -> MacRow(title = "Loading release history…", trailing = { MacSpinner(14.dp, mac.secondary) })
-        releases.isEmpty() -> MacRow(title = "No Windows releases have been published yet.")
+        releases == null -> UpdateRow(title = "Loading release history…", trailing = { UpdateSpinner(14.dp, look.secondary) })
+        releases.isEmpty() -> UpdateRow(title = "No Windows releases have been published yet.")
         else -> releases.take(8).forEachIndexed { index, release ->
-            if (index > 0) MacSeparator()
+            if (index > 0) UpdateSeparator()
             val current = release.version() == AppInfo.VERSION
-            MacRow(
+            UpdateRow(
                 title = "Exhale ${release.version()}",
                 subtitle = releaseDate(release.publishedAt),
                 onClick = { onOpen(release) },
                 trailing = {
                     if (current) {
-                        Icon(NavIcons.Check, contentDescription = null, tint = mac.green, modifier = Modifier.size(15.dp))
+                        Icon(NavIcons.Check, contentDescription = null, tint = look.green, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Installed", style = macText(12.5f), color = mac.secondary)
+                        Text("Installed", style = updateText(12.5f), color = look.secondary)
                         Spacer(Modifier.width(10.dp))
                     }
-                    Icon(NavIcons.ChevronRight, contentDescription = null, tint = mac.tertiary, modifier = Modifier.size(16.dp))
+                    Icon(NavIcons.ChevronRight, contentDescription = null, tint = look.tertiary, modifier = Modifier.size(16.dp))
                 },
             )
         }
     }
 }
 
-/** The app icon as macOS draws one: a rounded square with a soft drop shadow. */
+/** The app icon on its tile. */
 @Composable
 private fun AppIconTile(size: Dp) {
     val shape = RoundedCornerShape(size * 0.23f)
@@ -543,28 +502,24 @@ private fun AppIconTile(size: Dp) {
 }
 
 @Composable
-private fun MacGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val mac = LocalMac.current
-    val shape = RoundedCornerShape(12.dp)
+private fun UpdateGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
             .animateContentSize(spring(dampingRatio = 1f, stiffness = 500f))
-            .clip(shape)
-            .background(mac.group)
-            .border(0.5.dp, mac.groupBorder, shape),
+            .settingsGroup(),
         content = content,
     )
 }
 
 @Composable
-private fun MacRow(
+private fun UpdateRow(
     title: String,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    val mac = LocalMac.current
+    val look = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -573,20 +528,20 @@ private fun MacRow(
             .then(
                 if (onClick != null) {
                     Modifier
-                        .background(if (hovered) mac.hover else Color.Transparent)
+                        .background(if (hovered) look.hover else Color.Transparent)
                         .hoverable(interaction)
                         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 } else {
                     Modifier
                 },
             )
-            .heightIn(min = 46.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = SettingsStyle.RowHeight)
+            .padding(horizontal = SettingsStyle.RowPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = macText(13.5f), color = mac.label)
-            subtitle?.let { Text(it, style = macText(12f), color = mac.secondary) }
+            Text(title, style = updateText(15f), color = look.label)
+            subtitle?.let { Text(it, style = updateText(12.5f), color = look.secondary) }
         }
         Spacer(Modifier.width(12.dp))
         trailing()
@@ -594,29 +549,29 @@ private fun MacRow(
 }
 
 @Composable
-private fun MacSeparator(inset: Dp = 16.dp) {
-    Box(Modifier.padding(start = inset).fillMaxWidth().height(0.5.dp).background(LocalMac.current.separator))
+private fun UpdateSeparator(inset: Dp = SettingsStyle.RowPadding) {
+    Box(Modifier.padding(horizontal = inset).fillMaxWidth().height(1.dp).background(LocalPalette.current.separator))
 }
 
 @Composable
-private fun MacSectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = macText(13f, FontWeight.SemiBold), color = LocalMac.current.label, modifier = modifier.padding(start = 4.dp, bottom = 8.dp))
+private fun UpdateSectionLabel(text: String, modifier: Modifier = Modifier) {
+    SectionLabel(text, modifier)
 }
 
 @Composable
 private fun Footnote(text: String) {
-    Text(text, style = macText(12f), color = LocalMac.current.tertiary, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
+    Text(text, style = updateText(12f), color = LocalPalette.current.tertiary, modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp))
 }
 
 @Composable
-private fun MacLink(text: String, onClick: () -> Unit) {
-    val mac = LocalMac.current
+private fun UpdateLink(text: String, onClick: () -> Unit) {
+    val look = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Text(
         text,
-        style = macText(12.5f).copy(textDecoration = if (hovered) TextDecoration.Underline else TextDecoration.None),
-        color = mac.accent,
+        style = updateText(12.5f).copy(textDecoration = if (hovered) TextDecoration.Underline else TextDecoration.None),
+        color = look.accent,
         modifier = Modifier
             .padding(top = 2.dp)
             .hoverable(interaction)
@@ -624,73 +579,43 @@ private fun MacLink(text: String, onClick: () -> Unit) {
     )
 }
 
-/** A push button: system blue for the default action, a quiet grey plate otherwise. */
+/** A pill: the accent for the thing to do, a quiet plate otherwise. */
 @Composable
-private fun MacButton(text: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val mac = LocalMac.current
+private fun UpdateButton(text: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val look = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(6.dp)
-    val base = if (primary) mac.accent else mac.buttonFill
-    val fill by animateColorAsState(if (pressed) lerpColor(base, Color.Black, 0.14f) else base, tween(90), label = "mac_button")
     Box(
         Modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .shadow(if (primary) 1.5.dp else 0.6.dp, shape)
-            .clip(shape)
-            .background(if (primary) Brush.verticalGradient(listOf(lerpColor(fill, Color.White, 0.1f), fill)) else Brush.verticalGradient(listOf(fill, fill)))
-            .border(0.5.dp, if (primary) Color.Transparent else mac.buttonBorder, shape)
+            .elasticPress(interaction)
+            .clip(CircleShape)
+            .background(if (primary) look.accent else look.buttonFill)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .heightIn(min = 26.dp)
-            .padding(horizontal = 14.dp, vertical = 5.dp),
+            .heightIn(min = 34.dp)
+            .padding(horizontal = 18.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = macText(13f, FontWeight.Medium), color = if (primary) mac.onAccent else mac.label, maxLines = 1)
-    }
-}
-
-/** The small toggle from System Settings: blue when on, the knob sliding over with a little give. */
-@Composable
-private fun MacSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    val mac = LocalMac.current
-    val t by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.78f, stiffness = 650f), label = "mac_switch")
-    val track by animateColorAsState(if (checked) mac.accent else mac.switchOff, tween(160), label = "mac_switch_track")
-    Box(
-        Modifier
-            .width(38.dp)
-            .height(22.dp)
-            .clip(CircleShape)
-            .background(track)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onChange(!checked) }
-            .padding(2.dp),
-    ) {
-        Box(
-            Modifier
-                .size(18.dp)
-                .graphicsLayer { translationX = 16.dp.toPx() * t }
-                .shadow(1.5.dp, CircleShape)
-                .background(Color.White, CircleShape),
-        )
+        Text(text, style = updateText(13f, FontWeight.Medium), color = if (primary) look.onAccent else look.label, maxLines = 1)
     }
 }
 
 @Composable
-private fun MacProgressBar(fraction: Float) {
-    val mac = LocalMac.current
-    val shown by animateFloatAsState(fraction, spring(dampingRatio = 1f, stiffness = 200f), label = "mac_progress")
-    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(mac.track)) {
-        Box(Modifier.fillMaxWidth(shown).height(5.dp).clip(CircleShape).background(mac.accent))
+private fun UpdateProgressBar(fraction: Float) {
+    val look = LocalPalette.current
+    val shown by animateFloatAsState(fraction, spring(dampingRatio = 1f, stiffness = 200f), label = "update_progress")
+    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(look.track)) {
+        Box(Modifier.fillMaxWidth(shown).height(5.dp).clip(CircleShape).background(look.accent))
     }
 }
 
 /** The twelve-spoke activity indicator. The spokes step rather than spin, as the real one does. */
 @Composable
-private fun MacSpinner(size: Dp, color: Color) {
-    val step = rememberInfiniteTransition(label = "mac_spinner").animateFloat(
+private fun UpdateSpinner(size: Dp, color: Color) {
+    val step = rememberInfiniteTransition(label = "update_spinner").animateFloat(
         initialValue = 0f,
         targetValue = 12f,
         animationSpec = infiniteRepeatable(tween(1_000, easing = LinearEasing)),
-        label = "mac_spinner_step",
+        label = "update_spinner_step",
     )
     Canvas(Modifier.size(size)) {
         val lead = step.value.toInt() % 12
@@ -719,7 +644,7 @@ private object WholeWindow : PopupPositionProvider {
 /** A version's notes in a sheet over the window, with Done as the default button. Esc or a click outside closes it. */
 @Composable
 private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boolean, onDismiss: () -> Unit) {
-    val mac = LocalMac.current
+    val look = LocalPalette.current
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f)) }
     val shape = RoundedCornerShape(14.dp)
@@ -741,7 +666,7 @@ private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boo
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }
-                .background(mac.scrim)
+                .background(look.scrim)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
@@ -759,8 +684,8 @@ private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boo
                     }
                     .shadow(30.dp, shape)
                     .clip(shape)
-                    .background(mac.sheet)
-                    .border(0.5.dp, mac.groupBorder, shape)
+                    .background(look.sheet)
+                    .border(0.5.dp, look.separator, shape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -772,17 +697,17 @@ private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boo
                                 isUpdate -> "What's New in Exhale ${release.version()}"
                                 else -> "Exhale ${release.version()}"
                             },
-                            style = macText(16f, FontWeight.SemiBold),
-                            color = mac.label,
+                            style = updateText(16f, FontWeight.SemiBold),
+                            color = look.label,
                         )
                         Text(
                             listOfNotNull(releaseDate(release.publishedAt), if (isInstalled) "Installed on this PC" else null).joinToString(" — "),
-                            style = macText(12.5f),
-                            color = mac.secondary,
+                            style = updateText(12.5f),
+                            color = look.secondary,
                         )
                     }
                 }
-                MacSeparator(inset = 0.dp)
+                UpdateSeparator(inset = 0.dp)
                 Column(
                     Modifier
                         .weight(1f, fill = false)
@@ -790,20 +715,20 @@ private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boo
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                 ) {
                     if (release.notes.isBlank()) {
-                        Text("No release notes were published with this version.", style = macText(13.5f), color = mac.secondary)
+                        Text("No release notes were published with this version.", style = updateText(13.5f), color = look.secondary)
                     } else {
                         MarkdownText(release.notes)
                     }
                 }
-                MacSeparator(inset = 0.dp)
+                UpdateSeparator(inset = 0.dp)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MacButton("View on GitHub") { SystemShell.open(release.url) }
+                    UpdateButton("View on GitHub") { SystemShell.open(release.url) }
                     Spacer(Modifier.width(8.dp))
-                    MacButton("Done", primary = true, onClick = onDismiss)
+                    UpdateButton("Done", primary = true, onClick = onDismiss)
                 }
             }
         }
@@ -813,24 +738,24 @@ private fun NotesSheet(release: ReleaseInfo, isUpdate: Boolean, isInstalled: Boo
 /** The release notes' Markdown: headings, bullet lists, bold, code and links. */
 @Composable
 private fun MarkdownText(markdown: String) {
-    val mac = LocalMac.current
+    val look = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         markdown.lines().forEach { raw ->
             val line = raw.trimEnd()
             val trimmed = line.trimStart()
             when {
                 trimmed.isEmpty() -> Spacer(Modifier.height(4.dp))
-                trimmed.startsWith("### ") -> Text(inline(trimmed.removePrefix("### "), mac.accent), style = macText(14f, FontWeight.SemiBold), color = mac.label, modifier = Modifier.padding(top = 8.dp))
-                trimmed.startsWith("## ") -> Text(inline(trimmed.removePrefix("## "), mac.accent), style = macText(15f, FontWeight.Bold), color = mac.label, modifier = Modifier.padding(top = 10.dp))
-                trimmed.startsWith("# ") -> Text(inline(trimmed.removePrefix("# "), mac.accent), style = macText(17f, FontWeight.Bold), color = mac.label, modifier = Modifier.padding(top = 10.dp))
+                trimmed.startsWith("### ") -> Text(inline(trimmed.removePrefix("### "), look.accent), style = updateText(14f, FontWeight.SemiBold), color = look.label, modifier = Modifier.padding(top = 8.dp))
+                trimmed.startsWith("## ") -> Text(inline(trimmed.removePrefix("## "), look.accent), style = updateText(15f, FontWeight.Bold), color = look.label, modifier = Modifier.padding(top = 10.dp))
+                trimmed.startsWith("# ") -> Text(inline(trimmed.removePrefix("# "), look.accent), style = updateText(17f, FontWeight.Bold), color = look.label, modifier = Modifier.padding(top = 10.dp))
                 trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                     val indent = (line.length - trimmed.length) / 2
                     Row(Modifier.padding(start = (indent * 18).dp)) {
-                        Text("•", style = macText(13.5f, FontWeight.Bold), color = mac.secondary, modifier = Modifier.width(16.dp))
-                        Text(inline(trimmed.drop(2), mac.accent), style = macText(13.5f), color = mac.label)
+                        Text("•", style = updateText(13.5f, FontWeight.Bold), color = look.secondary, modifier = Modifier.width(16.dp))
+                        Text(inline(trimmed.drop(2), look.accent), style = updateText(13.5f), color = look.label)
                     }
                 }
-                else -> Text(inline(trimmed, mac.accent), style = macText(13.5f), color = mac.label)
+                else -> Text(inline(trimmed, look.accent), style = updateText(13.5f), color = look.label)
             }
         }
     }

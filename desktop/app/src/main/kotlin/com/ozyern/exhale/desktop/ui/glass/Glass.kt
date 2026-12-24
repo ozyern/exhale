@@ -13,31 +13,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
 import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
+import com.ozyern.exhale.designsystem.glass.GlassIntensity
 import com.ozyern.exhale.desktop.data.AppSettings
 
 /**
@@ -76,70 +77,73 @@ fun Modifier.liquidGlass(
 ): Modifier {
     // Appearance → Liquid glass off: a frosted plate with enough body to read over anything.
     if (glassOff()) return glassPlate(shape, base = Color(0xE6141014))
-    return drawBackdrop(
+    // The shadow sits inside the layer block's own layer, so it moves and scales along with the pane.
+    return (if (layerBlock != null) graphicsLayer(layerBlock) else this).paneShadow(shape, radius = 14.dp, alpha = 0.34f).glassPane(
         backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            val curve = GlassDial.curve
-            vibrancy()
-            val frost = blurRadius.toPx() * 0.25f * curve.blurScale
-            if (frost > 0.5f) blur(frost.coerceAtMost(maxOf(ExhaleGlassTokens.MaxBlurDp.dp.toPx(), blurRadius.toPx() * 0.25f)))
-            settle(tintAlpha * ShadeShare * curve.tintScale)
-            lens(14f.dp.toPx(), 28f.dp.toPx() * curve.refractionScale, true)
-        },
-        highlight = null,
-        shadow = { Shadow(radius = 14f.dp, color = Color.Black.copy(alpha = 0.34f)) },
+        shape = shape,
         layerBlock = layerBlock,
+        look = { liquidLook(tintAlpha, blurRadius) },
     ).specularRim(shape)
 }
 
-/** Half the old black tint: [settle] already pulls glare in, so the pane stays clear over dark pages. */
-private const val ShadeShare = 0.5f
-
 /**
- * A flat frosted pane, as macOS draws a sidebar: what's behind is saturated and blurred, then tinted
- * — no lens at the rim, no highlight, no shadow, because the pane is part of the window, not on it.
+ * [liquidGlass] at an [intensity] of its own, for choosing between them in setup: live even where the app's
+ * own glass is still off.
  */
-fun Modifier.frostedPane(backdrop: Backdrop, tintAlpha: Float = 0.5f, blurRadius: Dp = 64.dp): Modifier {
-    if (glassOff()) return background(Color(0xF0141014))
-    val tint = Color.Black.copy(alpha = tintAlpha)
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { FlatShape },
-        effects = {
-            vibrancy()
-            blur(blurRadius.toPx() * 0.25f)
-        },
-        highlight = null,
-        shadow = null,
-        onDrawSurface = { drawRect(tint) },
+internal fun Modifier.sampleGlass(shape: Shape, backdrop: Backdrop, intensity: () -> Float, tintAlpha: Float = 0.32f, blurRadius: Dp = 48.dp): Modifier =
+    paneShadow(shape, radius = 14.dp, alpha = 0.34f)
+        .glassPane(backdrop = backdrop, shape = shape, look = { liquidLook(tintAlpha, blurRadius, ExhaleGlassTokens.intensity(intensity())) })
+        .specularRim(shape, curve = { ExhaleGlassTokens.intensity(intensity()) })
+
+private fun androidx.compose.ui.unit.Density.liquidLook(tintAlpha: Float, blurRadius: Dp, curve: GlassIntensity = GlassDial.curve): PaneLook {
+    val frost = blurRadius.toPx() * 0.25f
+    return PaneLook(
+        blur = (frost * curve.blurScale).coerceAtMost(maxOf(ExhaleGlassTokens.MaxBlurDp.dp.toPx(), frost)).let { if (it > 0.5f) it else 0f },
+        vibrant = true,
+        shade = tintAlpha * ShadeShare * curve.tintScale,
+        bend = 14.dp.toPx(),
+        reach = 28.dp.toPx() * curve.refractionScale,
+        deep = true,
     )
 }
 
+/** What's drawn by [liquidGlass] for a whole row of panes of the same [shape] at once, behind them. */
+internal fun Modifier.liquidGlassParts(parts: GlassParts, shape: Shape, backdrop: Backdrop, tintAlpha: Float, blurRadius: Dp): Modifier =
+    if (glassOff()) this else glassPane(backdrop, shape, parts = parts, look = { liquidLook(tintAlpha, blurRadius) })
+
+/** One pane of such a row: its shadow and its rim, over glass the row has drawn. */
+internal fun Modifier.liquidGlassPart(part: GlassParts.Part, shape: Shape): Modifier =
+    if (glassOff()) glassPlate(shape, base = Color(0xE6141014))
+    else paneShadow(shape, radius = 14.dp, alpha = 0.34f).onGloballyPositioned { part.at = it }.specularRim(shape)
+
+/** Half the old black tint: the glass already pulls glare in, so the pane stays clear over dark pages. */
+private const val ShadeShare = 0.5f
+
 private val FlatShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
 
-/** The sidebar pane's corners: the Music app's floating sidebar, rounded inside the window's own. */
+/** The sidebar pane's corners, rounded inside the window's own. */
 val SidebarShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
 
 /**
- * The Music app's sidebar: a pane of glass floating inside the window, inset from its edges, with
+ * The sidebar: a pane of glass floating inside the window, inset from its edges, with
  * rounded corners, a hairline rim and a soft shadow lifting it off the page. What's behind is
  * saturated and heavily blurred under a neutral graphite, so the frost reads clean rather than tinted.
  */
 fun Modifier.sidebarGlass(backdrop: Backdrop): Modifier {
     if (glassOff()) return background(Color(0xF5222224), SidebarShape).specularRim(SidebarShape, 0.3f)
-    return drawBackdrop(
+    return paneShadow(SidebarShape, radius = 18.dp, alpha = 0.30f).glassPane(
         backdrop = backdrop,
-        shape = { SidebarShape },
-        effects = {
+        shape = SidebarShape,
+        look = {
             val curve = GlassDial.curve
-            vibrancy()
-            blur((40f.dp.toPx() * curve.blurScale).coerceIn(10.dp.toPx(), 60.dp.toPx()))
-            settle(0.20f * curve.tintScale)
-            lens(10f.dp.toPx(), 18f.dp.toPx() * curve.refractionScale)
+            PaneLook(
+                blur = (40.dp.toPx() * curve.blurScale).coerceIn(10.dp.toPx(), 60.dp.toPx()),
+                vibrant = true,
+                shade = 0.20f * curve.tintScale,
+                bend = 10.dp.toPx(),
+                reach = 18.dp.toPx() * curve.refractionScale,
+            )
         },
-        highlight = null,
-        shadow = { Shadow(radius = 18.dp, color = Color.Black.copy(alpha = 0.30f)) },
     ).specularRim(SidebarShape, 0.42f)
 }
 
@@ -148,41 +152,26 @@ fun Modifier.sidebarGlass(backdrop: Backdrop): Modifier {
  * [backdrop] and drawn back here blurred. Feathered at the top by [featherHeight], so the blur
  * comes on gradually instead of starting at a hard line.
  */
-fun Modifier.progressiveBlur(backdrop: Backdrop, featherHeight: Dp, blurRadius: Dp = 10.dp): Modifier = if (glassOff()) this else
-    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val feather = featherHeight.toPx().coerceAtMost(size.height)
-            drawRect(
-                Brush.verticalGradient(0f to Color.Transparent, (feather / size.height) to Color.Black, 1f to Color.Black),
-                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-            )
-        }
-        .drawBackdrop(
-            backdrop = backdrop,
-            shape = { FlatShape },
-            effects = { blur(blurRadius.toPx()) },
-            highlight = null,
-            shadow = null,
-        )
+fun Modifier.progressiveBlur(backdrop: Backdrop, featherHeight: Dp, blurRadius: Dp = 10.dp): Modifier = if (glassOff()) this else composed {
+    var height by remember { mutableIntStateOf(1) }
+    onSizeChanged { height = it.height.coerceAtLeast(1) }.glassPane(
+        backdrop = backdrop,
+        shape = FlatShape,
+        look = { PaneLook(blur = blurRadius.toPx(), fade = PaneFade(0f, featherHeight.toPx() / height, 1f, 1f)) },
+    )
+}
 
-/** The same blur hung from the top edge, where a page's rows leave the window: strongest there, gone by its foot. */
-fun Modifier.topEdgeBlur(backdrop: Backdrop, blurRadius: Dp = 9.dp): Modifier = if (glassOff()) this else
-    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.85f), 1f to Color.Transparent),
-                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-            )
-        }
-        .drawBackdrop(
-            backdrop = backdrop,
-            shape = { FlatShape },
-            effects = { blur(blurRadius.toPx()) },
-            highlight = null,
-            shadow = null,
-        )
+/**
+ * The same blur hung from the top edge, where a page's rows leave the window: strongest there, gone by its foot.
+ * Where the rows are cut off [edge] of the way down it, it comes in over that much, without a line of its own.
+ */
+fun Modifier.topEdgeBlur(backdrop: Backdrop, blurRadius: Dp = 9.dp, edge: Float = 0f): Modifier = if (glassOff()) this else glassPane(
+    backdrop = backdrop,
+    shape = FlatShape,
+    look = { PaneLook(blur = blurRadius.toPx(), fade = if (edge > 0f) PaneFade(0f, edge, 1f, 0f) else TopEdge) },
+)
+
+private val TopEdge = PaneFade(1f, 0.45f, 0.85f, 0f)
 
 /**
  * Fades what's drawn out toward the bottom: fully there down to [fadeEnd] minus [fadeLength], gone
@@ -220,6 +209,38 @@ fun Modifier.glassPlate(shape: Shape, base: Color = Color.Unspecified): Modifier
 }
 
 /**
+ * Whether the glass here travels with a page. A pane that moves has to frost what is behind it again on every
+ * frame of a scroll, so on a page it is [stillGlass], and only what stays put over the page is the real thing.
+ */
+val LocalGlassTravels = staticCompositionLocalOf { false }
+
+/** Around something fixed over a page, such as its toolbar: its glass is live. */
+@Composable
+fun FixedGlass(content: @Composable () -> Unit) = CompositionLocalProvider(LocalGlassTravels provides false, content = content)
+
+/**
+ * Glass for what scrolls: the same body, film and rim as [liquidGlass] with nothing recorded or blurred
+ * behind it. The Clear ↔ Tinted slider still moves it.
+ */
+fun Modifier.stillGlass(shape: Shape, tintAlpha: Float = 0.22f, rim: Float = 0.5f): Modifier = clip(shape)
+    .drawWithCache {
+        val sheen = Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.13f),
+            0.45f to Color.White.copy(alpha = 0.045f),
+            1f to Color.White.copy(alpha = 0.07f),
+            start = androidx.compose.ui.geometry.Offset.Zero,
+            end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+        )
+        onDrawBehind {
+            val film = glassFilm
+            drawRect(Color.Black.copy(alpha = (tintAlpha * GlassDial.curve.tintScale).coerceIn(0f, 0.7f)))
+            if (film != null) drawRect(film.copy(alpha = (film.alpha * 2.2f).coerceAtMost(0.4f)))
+            drawRect(sheen)
+        }
+    }
+    .specularRim(shape, rim)
+
+/**
  * Paints [background] into a layer and draws [content] over it as a sibling, publishing that layer
  * as [LocalPageBackdrop] — so glass inside the page refracts the page's own ground.
  */
@@ -232,7 +253,7 @@ fun PageBackdropHost(
 ) {
     Box(modifier) {
         Box(Modifier.matchParentSize().recordBackdrop(backdrop), content = background)
-        CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalGlassTravels provides true) {
             Box(Modifier.fillMaxSize(), content = content)
         }
     }

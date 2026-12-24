@@ -23,30 +23,32 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asComposeShader
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.data.LocalSettings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import org.jetbrains.skia.RuntimeEffect
-import org.jetbrains.skia.RuntimeShaderBuilder
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.RuntimeEffect
+import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface
 
 /**
  * The Doomsday ground: a candlelit hall hung with gold and a cloaked figure before it, haze turning over
@@ -90,17 +92,51 @@ fun DoomsdayBackdrop(pureBlack: Boolean, modifier: Modifier = Modifier, paused: 
         },
     ) {
         if (still) return@Box
-        val smoke = remember { RuntimeEffect.makeForShader(Smoke) }
-        Canvas(Modifier.fillMaxSize().stretchedFrom(SmokeScale)) {
-            val shader = RuntimeShaderBuilder(smoke).apply {
-                uniform("size", size.width, size.height)
-                uniform("time", time.floatValue)
-                uniform("headOnly", if (pureBlack) 1f else 0f)
-            }.makeShader()
-            drawRect(ShaderBrush(shader.asComposeShader()))
+        // Worked out a few times a second as small pictures, and faded from one to the next: as a shader it ran
+        // again for the page, and for every pane of glass that looks through to it, on every frame.
+        var ahead by remember { mutableStateOf(emptyList<Haze>()) }
+        var room by remember { mutableStateOf(IntSize.Zero) }
+        LaunchedEffect(pureBlack) {
+            var drawnFor = IntSize.Zero
+            snapshotFlow { room to time.floatValue }.conflate().collect { (room, now) ->
+                if (room.width == 0 || room.height == 0) return@collect
+                val held = ahead
+                val next = if (room != drawnFor || held.isEmpty() || now < held.first().at || now > held.last().at) {
+                    withContext(Dispatchers.Default) { List(3) { haze(room, now + it * HazeStep, pureBlack) } }
+                } else if (held.last().at - now < HazeStep) {
+                    held.dropWhile { it.at + HazeStep <= now } + withContext(Dispatchers.Default) { haze(room, held.last().at + HazeStep, pureBlack) }
+                } else {
+                    return@collect
+                }
+                drawnFor = room
+                ahead = next
+                // Whatever is already drawn holds on to its own copy.
+                held.forEach { if (it !in next) it.picture.close() }
+            }
         }
-        Canvas(Modifier.fillMaxSize().stretchedFrom(EmberScale)) {
+        val paint = remember { Paint() }
+        Canvas(Modifier.fillMaxSize().onSizeChanged { room = it }) {
             val t = time.floatValue
+            val from = ahead.lastOrNull { it.at <= t } ?: ahead.firstOrNull() ?: return@Canvas
+            val to = ahead.firstOrNull { it.at > t } ?: from
+            val mix = if (to === from) 0f else ((t - from.at) / (to.at - from.at)).coerceIn(0f, 1f)
+            drawIntoCanvas { canvas ->
+                fun draw(haze: Haze, share: Float) {
+                    if (share <= 0f) return
+                    paint.setAlphaf(share)
+                    val picture = haze.picture
+                    canvas.skiaCanvas.drawImageRect(
+                        picture,
+                        Rect.makeWH(picture.width.toFloat(), picture.height.toFloat()),
+                        Rect.makeWH(size.width, size.height),
+                        SamplingMode.LINEAR,
+                        paint,
+                        false,
+                    )
+                }
+                draw(from, 1f - mix)
+                draw(to, mix)
+            }
             embers.forEach { ember ->
                 val climb = (ember.start + t * ember.speed) % 1f
                 val y = 1.04f - climb * ember.reach
@@ -109,7 +145,7 @@ fun DoomsdayBackdrop(pureBlack: Boolean, modifier: Modifier = Modifier, paused: 
                 val flicker = 0.75f + 0.25f * sin(t * ember.sway * 2.3f + ember.phase)
                 val glow = ember.alpha * sin(climb * PI.toFloat()) * flicker
                 val center = Offset(x * size.width, y * size.height)
-                val radius = ember.size * density / EmberScale
+                val radius = ember.size * density
                 drawCircle(ember.color.copy(alpha = glow * 0.18f), radius * 2.6f, center)
                 drawCircle(ember.color.copy(alpha = glow), radius, center)
             }
@@ -117,19 +153,29 @@ fun DoomsdayBackdrop(pureBlack: Boolean, modifier: Modifier = Modifier, paused: 
     }
 }
 
-/** Measures at 1/[factor] of the size and stretches the result: haze and dust hold no detail to lose. */
-private fun Modifier.stretchedFrom(factor: Int): Modifier = layout { measurable, constraints ->
-    val w = constraints.maxWidth
-    val h = constraints.maxHeight
-    val small = measurable.measure(Constraints.fixed((w / factor).coerceAtLeast(1), (h / factor).coerceAtLeast(1)))
-    layout(w, h) {
-        small.placeWithLayer(0, 0) {
-            transformOrigin = TransformOrigin(0f, 0f)
-            scaleX = w.toFloat() / small.width
-            scaleY = h.toFloat() / small.height
-        }
-    }
-}.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+/** The haze at one moment of the drift. */
+private class Haze(val picture: Image, val at: Float)
+
+private val smoke by lazy { RuntimeEffect.makeForShader(Smoke) }
+
+/** Drawn at 1/[SmokeScale] of [room] and stretched over it: haze holds no detail to lose. */
+private fun haze(room: IntSize, at: Float, headOnly: Boolean): Haze {
+    val width = (room.width / SmokeScale).coerceAtLeast(1)
+    val height = (room.height / SmokeScale).coerceAtLeast(1)
+    val surface = Surface.makeRasterN32Premul(width, height)
+    val shader = RuntimeShaderBuilder(smoke).apply {
+        uniform("size", width.toFloat(), height.toFloat())
+        uniform("time", at)
+        uniform("headOnly", if (headOnly) 1f else 0f)
+    }.makeShader()
+    val paint = Paint().apply { this.shader = shader }
+    surface.canvas.drawPaint(paint)
+    val picture = surface.makeImageSnapshot()
+    paint.close()
+    shader.close()
+    surface.close()
+    return Haze(picture, at)
+}
 
 private object HallPicture {
     @Volatile var loaded: ImageBitmap? = null
@@ -146,7 +192,7 @@ private object HallPicture {
 private val DriftTime = mutableFloatStateOf(0f)
 
 @Composable
-private fun driftClock(running: Boolean): FloatState {
+internal fun driftClock(running: Boolean): FloatState {
     val focused by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused)
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
@@ -185,8 +231,10 @@ private class Ember(random: Random) {
 }
 
 private const val Embers = 26
-private const val SmokeScale = 8
-private const val EmberScale = 2
+private const val SmokeScale = 12
+
+/** Seconds of drift between one picture of the haze and the next. */
+private const val HazeStep = 0.16f
 private const val DriftSeconds = 20f
 private const val EaseSeconds = 1.4f
 

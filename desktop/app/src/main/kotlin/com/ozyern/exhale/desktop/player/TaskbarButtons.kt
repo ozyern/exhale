@@ -138,7 +138,7 @@ object TaskbarButtons {
         return taskbar.takeIf { call(it, SLOT_INIT) >= 0 }
     }
 
-    private fun call(target: Pointer, slot: Int, vararg args: Any?): Int =
+    internal fun call(target: Pointer, slot: Int, vararg args: Any?): Int =
         Function.getFunction(target.getPointer(0).getPointer(slot.toLong() * Native.POINTER_SIZE)).invokeInt(arrayOf<Any?>(target, *args))
 
     private fun iconOf(image: BufferedImage): Pointer {
@@ -160,7 +160,7 @@ object TaskbarButtons {
         }
     }
 
-    private fun guid(text: String): Memory {
+    internal fun guid(text: String): Memory {
         val hex = text.replace("-", "")
         return Memory(16).apply {
             setInt(0, hex.substring(0, 8).toLong(16).toInt())
@@ -198,8 +198,9 @@ object TaskbarButtons {
     }
 
     @Suppress("FunctionName")
-    private interface Ole32 : Library {
+    internal interface Ole32 : Library {
         fun CoInitializeEx(reserved: Pointer?, model: Int): Int
+        fun CoUninitialize()
         fun CoCreateInstance(clsid: Pointer, outer: Pointer?, context: Int, iid: Pointer, out: PointerByReference): Int
 
         companion object {

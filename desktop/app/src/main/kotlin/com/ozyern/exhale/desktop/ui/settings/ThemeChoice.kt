@@ -49,23 +49,41 @@ import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.ui.AppleColors
-import com.ozyern.exhale.desktop.ui.Doomsday
 import com.ozyern.exhale.desktop.ui.DoomsdayBackdrop
+import com.ozyern.exhale.desktop.ui.FruitcakeBackdrop
 import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.data.ThemeDefault
+import com.ozyern.exhale.desktop.ui.DoomsdaySignature
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 
-/** Exhale's own look beside Doomsday, each a small live picture of the app wearing it. */
+/**
+ * The signature themes side by side, then Exhale's own look, each a small live picture of the app
+ * wearing it. [theme] is the theme id in use; [onChoose] gets the id picked.
+ */
 @Composable
-internal fun ThemeChoice(doomsday: Boolean, onChoose: (doomsday: Boolean) -> Unit, modifier: Modifier = Modifier, height: Dp = 188.dp) {
+internal fun ThemeChoice(theme: String, onChoose: (String) -> Unit, modifier: Modifier = Modifier, height: Dp = 188.dp) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ThemePreview("Default", "Colour from what's playing", !doomsday, AppleColors.Accent, "theme_icon_dark", { onChoose(false) }, Modifier.weight(1f).height(height)) { DefaultGround() }
-        ThemePreview("Doomsday", "Candlelit hall, emerald and steel", doomsday, Doomsday.Emerald, "welcome_icon_doomsday", { onChoose(true) }, Modifier.weight(1f).height(height)) {
+        val doomsday = DoomsdaySignature
+        ThemePreview(doomsday.name, doomsday.tagline, theme == doomsday.id, doomsday.accent, doomsday.onAccent, { onChoose(doomsday.id) }, Modifier.weight(1f).height(height), { PictureEmblem("welcome_icon_doomsday") }) {
             DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.25f)
         }
+        val fruitcake = FruitcakeSignature
+        ThemePreview(fruitcake.name, fruitcake.tagline, theme == fruitcake.id, fruitcake.accent, fruitcake.onAccent, { onChoose(fruitcake.id) }, Modifier.weight(1f).height(height), { PictureEmblem("welcome_icon_fruitcake") }) {
+            FruitcakeBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.8f)
+        }
+        ThemePreview("Default", "Colour from what's playing", theme == ThemeDefault, AppleColors.Accent, Color.White, { onChoose(ThemeDefault) }, Modifier.weight(1f).height(height), { PictureEmblem("theme_icon_dark") }) { DefaultGround() }
     }
 }
+
+@Composable
+private fun PictureEmblem(name: String) = Image(
+    Artwork.of(name),
+    contentDescription = null,
+    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(15.dp)).specularRim(RoundedCornerShape(15.dp)),
+)
 
 /** A page of the app in miniature, its name on a glass plate that bends the ground it floats on. */
 @Composable
@@ -74,9 +92,10 @@ private fun ThemePreview(
     detail: String,
     chosen: Boolean,
     accent: Color,
-    emblem: String,
+    onAccent: Color,
     onChoose: () -> Unit,
     modifier: Modifier,
+    emblem: @Composable () -> Unit,
     ground: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
@@ -106,11 +125,7 @@ private fun ThemePreview(
                 Spacer(Modifier.height(6.dp))
                 Bar(0.22f, 5, 0.35f)
             }
-            Image(
-                Artwork.of(emblem),
-                contentDescription = null,
-                modifier = Modifier.align(Alignment.Center).padding(bottom = 34.dp).size(56.dp).clip(RoundedCornerShape(15.dp)).specularRim(RoundedCornerShape(15.dp)),
-            )
+            Box(Modifier.align(Alignment.Center).padding(bottom = 34.dp)) { emblem() }
         }
         Column(
             Modifier
@@ -137,7 +152,7 @@ private fun ThemePreview(
                 .drawBehind { drawRect(accent) },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(NavIcons.Check, contentDescription = null, tint = if (accent == Doomsday.Emerald) Doomsday.OnEmerald else Color.White, modifier = Modifier.size(14.dp))
+            Icon(NavIcons.Check, contentDescription = null, tint = onAccent, modifier = Modifier.size(14.dp))
         }
     }
 }

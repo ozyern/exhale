@@ -278,21 +278,21 @@ object YouTube {
                 .orEmpty()
         val topItems = mutableListOf<YTItem>()
         val summaries = mutableListOf<SearchSummary>()
+        var card: YTItem? = null
+        var cardItems = emptyList<YTItem>()
 
         contents.forEach { content ->
             content.musicCardShelfRenderer?.let { renderer ->
-                topItems +=
-                    listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(renderer))
-                        .plus(
-                            renderer.contents
-                                ?.mapNotNull { it.musicResponsiveListItemRenderer }
-                                ?.mapNotNull {
-                                    SearchSummaryPage.fromMusicResponsiveListItemRenderer(
-                                        it
-                                    )
-                                }
-                                .orEmpty()
-                        )
+                val lead = SearchSummaryPage.fromMusicCardShelfRenderer(renderer)
+                val under = renderer.contents
+                    ?.mapNotNull { it.musicResponsiveListItemRenderer }
+                    ?.mapNotNull(SearchSummaryPage::fromMusicResponsiveListItemRenderer)
+                    .orEmpty()
+                if (card == null && lead != null) {
+                    card = lead
+                    cardItems = under
+                }
+                topItems += listOfNotNull(lead) + under
                 return@forEach
             }
 
@@ -319,7 +319,9 @@ object YouTube {
                         .takeIf { it.isNotEmpty() }
                         ?.let { add(SearchSummary(title = "Top results", items = it)) }
                     addAll(summaries)
-                }
+                },
+            card = card,
+            cardItems = cardItems,
         )
     }
 

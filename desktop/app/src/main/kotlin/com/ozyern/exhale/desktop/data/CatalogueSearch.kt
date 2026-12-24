@@ -24,9 +24,13 @@ import com.ozyern.exhale.search.SearchCandidate
 import com.ozyern.exhale.search.SearchKind
 import com.ozyern.exhale.search.SearchRanking
 import com.ozyern.exhale.search.SearchText
-import java.util.Collections
+import com.ozyern.exhale.innertube.pages.AlbumPage
+import com.ozyern.exhale.innertube.pages.ArtistPage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -57,19 +61,28 @@ data class CatalogueResults(
 object CatalogueSearch {
     class Unavailable : Exception("Search didn't answer. Check your connection and try again.")
 
-    private val summaries = recent<SearchSummaryPage>()
-    private val songLists = recent<List<YTItem>>()
-    private val saavnLists = recent<List<JioSaavn.Song>>()
+    private val summaries = RecentAnswers<SearchSummaryPage>()
+    private val songLists = RecentAnswers<List<YTItem>>()
+    private val saavnLists = RecentAnswers<List<JioSaavn.Song>>()
+    private val albumPages = RecentAnswers<AlbumPage>(24)
+    private val artistPages = RecentAnswers<ArtistPage>(24)
 
-    /** The page, then once more if JioSaavn knew songs the first answer lacked. Those go at the end. */
+    /** Finished pages and filtered lists, for every place that searches. */
+    val pages = RecentAnswers<CatalogueResults>()
+    val filtered = RecentAnswers<List<YTItem>>()
+
+    /** The page, and again as what fills it out arrives: the album's own songs, the artist's records, what only JioSaavn has. */
     fun search(query: String): Flow<CatalogueResults> = channelFlow {
         val started = System.nanoTime()
-        val summary = async { withTimeoutOrNull(CatalogueTimeoutMs) { summaries.get(query) { YouTube.searchSummary(query).getOrNull() } } }
+        val summary = async { withTimeoutOrNull(CatalogueTimeoutMs) { summaries.getOrAsk(keyFor(query)) { YouTube.searchSummary(query).getOrNull() } } }
         val songs = async { withTimeoutOrNull(CatalogueTimeoutMs) { songs(query) } }
         val library = async { withTimeoutOrNull(LibraryTimeoutMs) { library(query) }.orEmpty() }
         val saavn = async { withTimeoutOrNull(SaavnTimeoutMs) { saavn(query) }.orEmpty() }
 
         val page = summary.await()
+        val card = page?.card?.let { allowed(listOf(it)).firstOrNull() }
+        // The card is nearly always the answer, so its pages are asked for before the rest is in.
+        val ahead = card?.let { Surroundings(it) }
         val songList = songs.await()
         val mine = library.await()
         if (page == null && songList == null && mine.isEmpty()) throw Unavailable()
@@ -77,20 +90,71 @@ object CatalogueSearch {
         val catalogue = candidates(query, page, songList.orEmpty())
         // Judged by the best song or artist: an album says nothing of how well known it is.
         val lead = SearchRanking.rank(query, catalogue).firstOrNull { it.candidate.kind.countsPlays }?.candidate
-        val doubtful = (lead?.plays ?: 0) < WellPlayed
+        val doubtful = (lead?.plays ?: 0) < WellPlayed && card !is AlbumItem && card !is ArtistItem
         val early = withTimeoutOrNull(if (doubtful) SaavnDoubtMs else SaavnGraceMs) { saavn.await() }
         val known = (if (doubtful) catalogue + overlooked(query, early.orEmpty()) else catalogue)
             .merged()
             .markReleased(query, early.orEmpty())
-        val results = assemble(query, known, mine)
+        val ranked = SearchRanking.relevant(SearchRanking.rank(query, known)).map { it.candidate.payload }.distinctBy { it.id }
+        val top = SearchPolicy.top(query, card, ranked)
+        val around = if (top == null || top.id == card?.id) ahead else Surroundings(top)
+        fun page(complete: Boolean) = SearchPolicy.arrange(
+            SearchEvidence(
+                query = query,
+                card = card,
+                cardItems = allowed(page?.cardItems.orEmpty()),
+                listed = allowed(page?.summaries.orEmpty().flatMap { it.items } + songList.orEmpty()).distinctBy { it.id },
+                ranked = ranked,
+                album = around?.album?.takeIf { complete || it.isCompleted }?.getCompletedOrNull()?.let { it.copy(songs = allowed(it.songs)) },
+                artist = around?.artist?.takeIf { complete || it.isCompleted }?.getCompletedOrNull(),
+            ),
+            mine,
+        ).withoutFilesTwice(query)
+
+        val inTime = around == null || withTimeoutOrNull(SurroundingsGraceMs) { around.await() } != null
+        var results = page(complete = inTime)
         println("Exhale search: answered in ${(System.nanoTime() - started) / 1_000_000} ms")
         send(results)
+        if (!inTime) {
+            withTimeoutOrNull(SurroundingsTimeoutMs) { around.await() }
+            results = page(complete = false)
+            send(results)
+        }
 
+        // An album or an artist was meant: more songs that happen to share the name help nobody.
+        if (results.top is AlbumItem || results.top is ArtistItem) return@channelFlow
         val found = onlyOnSaavn(query, early ?: saavn.await(), catalogue)
         if (found.isNotEmpty()) {
             send(results.copy(top = results.top ?: found.first(), songs = (results.songs + found).distinctBy { it.id }))
         }
     }.flowOn(Dispatchers.IO)
+
+    /** The pages of the answer's own album and artist, asked for side by side. */
+    private class Surroundings(val album: Deferred<AlbumPage?>?, val artist: Deferred<ArtistPage?>?) {
+        suspend fun await() {
+            album?.await()
+            artist?.await()
+        }
+    }
+
+    private fun CoroutineScope.Surroundings(top: YTItem) = Surroundings(
+        album = (top as? AlbumItem)?.let { async { albumPages.getOrAsk(it.browseId) { YouTube.album(it.browseId).getOrNull() } } },
+        artist = SearchPolicy.artistOf(top)?.let { (id, _) -> async { artistPages.getOrAsk(id) { YouTube.artist(id).getOrNull() } } },
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> Deferred<T>.getCompletedOrNull(): T? = if (isCompleted && !isCancelled) getCompleted() else null
+
+    /** The file on this PC stands for the song; the stream of it would be a second row. */
+    private fun CatalogueResults.withoutFilesTwice(query: String): CatalogueResults {
+        val files = library.filter { OpenFlacSongs.isFlacId(it.id) }.mapIndexed { i, song -> song.candidate(query, i) }
+        if (files.isEmpty()) return this
+        return copy(songs = songs.filterNot { song -> files.any { SearchRanking.sameRecording(song.candidate(query, 0), it) } })
+    }
+
+    /** What an answer depends on besides the words: which country's catalogue, and what is allowed in it. */
+    fun keyFor(query: String): String =
+        "${query.trim().lowercase()}|${YouTube.locale.gl}|${YouTube.locale.hl}|${DesktopPrefs.hideExplicit}|${DesktopPrefs.hideVideos}"
 
     /** One kind of result in YouTube's own order, with repeats of a recording folded together. */
     fun fold(query: String, items: List<YTItem>): List<YTItem> =
@@ -110,11 +174,11 @@ object CatalogueSearch {
     }
 
     private suspend fun songs(query: String): List<YTItem>? =
-        songLists.get(query) { YouTube.search(query, YouTube.SearchFilter.FILTER_SONG, anonymous = true).getOrNull()?.items }
+        songLists.getOrAsk(keyFor(query)) { YouTube.search(query, YouTube.SearchFilter.FILTER_SONG, anonymous = true).getOrNull()?.items }
 
     private suspend fun saavn(query: String): List<JioSaavn.Song>? {
         if (!AppSettings.current.saavnStreaming) return null
-        return saavnLists.get(query) {
+        return saavnLists.getOrAsk(keyFor(query)) {
             try {
                 JioSaavn.searchSongs(query).ifEmpty { null }
             } catch (e: CancellationException) {
@@ -128,7 +192,7 @@ object CatalogueSearch {
 
     private fun candidates(query: String, page: SearchSummaryPage?, songs: List<YTItem>): List<SearchCandidate<YTItem>> {
         val sections = page?.summaries.orEmpty()
-        val topCard = sections.firstOrNull()?.items?.firstOrNull()?.id
+        val topCard = page?.card?.id
         val listed = allowed(sections.flatMap { it.items })
             // The page arrives sorted into songs, videos, albums, artists: a place only counts within its kind.
             .groupBy { it::class }.values
@@ -168,23 +232,6 @@ object CatalogueSearch {
         }
     }
 
-    private fun assemble(query: String, candidates: List<SearchCandidate<YTItem>>, library: List<SongItem>): CatalogueResults {
-        val ranked = SearchRanking.relevant(SearchRanking.rank(query, candidates)).map { it.candidate }.distinctBy { it.payload.id }
-        val top = ranked.firstOrNull()
-        // The file on this PC stands for the song; the stream of it would be a second row.
-        val files = library.filter { OpenFlacSongs.isFlacId(it.id) }.mapIndexed { i, song -> song.candidate(query, i) }
-        val rest = ranked.drop(1).filterNot { own -> files.any { SearchRanking.sameRecording(own, it) } }
-        fun of(kind: SearchKind, limit: Int) = rest.asSequence().filter { it.kind == kind }.take(limit).map { it.payload }.toList()
-        return CatalogueResults(
-            top = top?.payload,
-            library = library.filter { it.id != top?.payload?.id },
-            songs = of(SearchKind.SONG, SongRows).filterIsInstance<SongItem>(),
-            artists = of(SearchKind.ARTIST, OtherRows),
-            albums = of(SearchKind.ALBUM, OtherRows),
-            playlists = of(SearchKind.PLAYLIST, OtherRows),
-            videos = of(SearchKind.VIDEO, OtherRows).filterIsInstance<SongItem>(),
-        )
-    }
 
     /** Songs only JioSaavn returned. Here they play from JioSaavn itself, so they need no counterpart. */
     private fun onlyOnSaavn(query: String, saavn: List<JioSaavn.Song>, catalogue: List<SearchCandidate<YTItem>>): List<SongItem> =
@@ -249,17 +296,6 @@ object CatalogueSearch {
         official = true,
     )
 
-    /** The last answers, so going back over a query as it is typed asks nothing twice. */
-    private fun <V : Any> recent(): MutableMap<String, V> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, V>(64, 0.75f, true) {
-            override fun removeEldestEntry(eldest: Map.Entry<String, V>) = size > 48
-        },
-    )
-
-    private inline fun <V : Any> MutableMap<String, V>.get(query: String, ask: () -> V?): V? {
-        val key = query.trim().lowercase()
-        return this[key] ?: ask()?.also { this[key] = it }
-    }
 
     private const val CatalogueTimeoutMs = 10_000L
     private const val LibraryTimeoutMs = 1_200L
@@ -269,8 +305,10 @@ object CatalogueSearch {
     /** The wait when the catalogue alone has no answer anyone would expect. */
     private const val SaavnDoubtMs = 2_000L
     private const val OverlookedTimeoutMs = 4_000L
-    private const val SongRows = 16
-    private const val OtherRows = 8
+
+    /** How long the first page is held for the album's and the artist's own pages. */
+    private const val SurroundingsGraceMs = 700L
+    private const val SurroundingsTimeoutMs = 6_000L
     private const val LibraryRows = 4
     private const val SaavnExtras = 3
     private const val CleanEditRanks = 6

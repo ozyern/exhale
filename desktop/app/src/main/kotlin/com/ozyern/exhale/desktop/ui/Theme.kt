@@ -38,7 +38,9 @@ import com.ozyern.exhale.desktop.data.AccentPalette
 import com.ozyern.exhale.desktop.data.AccentPalettes
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.ui.glass.RimMetal
 import com.ozyern.exhale.desktop.ui.glass.glassFilm
+import com.ozyern.exhale.desktop.ui.glass.glassRim
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Same key colour as the Android app's DefaultThemeColor. */
@@ -110,30 +112,30 @@ fun exhaleColorScheme(palette: AccentPalette, pureBlack: Boolean): ColorScheme {
     return if (pureBlack) scheme.copy(background = Color.Black, surface = Color.Black) else scheme
 }
 
-/** Doomsday's own colours: emerald on gunmetal and near-black green, whatever the accent is set to. */
-private fun doomsdayScheme(pureBlack: Boolean): ColorScheme {
-    val base = exhaleColorScheme(AccentPalettes.byId("emerald_green"), pureBlack)
-    val ground = if (pureBlack) Color.Black else Doomsday.Canvas
-    return base.copy(
-        primary = Doomsday.Emerald,
-        onPrimary = Doomsday.OnEmerald,
-        primaryContainer = Doomsday.Forest,
-        onPrimaryContainer = Doomsday.Text,
-        secondary = Doomsday.Steel,
-        tertiary = Doomsday.EmeraldDeep,
+/** A signature theme's own colours, whatever the accent is set to. */
+private fun signatureScheme(theme: Signature, pureBlack: Boolean): ColorScheme {
+    val scheme = exhaleColorScheme(AccentPalettes.byId(theme.basePalette), pureBlack)
+    val ground = if (pureBlack) Color.Black else theme.canvas
+    return scheme.copy(
+        primary = theme.accent,
+        onPrimary = theme.onAccent,
+        primaryContainer = theme.container,
+        onPrimaryContainer = theme.text,
+        secondary = theme.metal,
+        tertiary = theme.accentDeep,
         background = ground,
-        onBackground = Doomsday.Text,
+        onBackground = theme.text,
         surface = ground,
-        onSurface = Doomsday.Text,
-        surfaceVariant = Doomsday.GunmetalLight,
-        onSurfaceVariant = Doomsday.TextSecondary,
+        onSurface = theme.text,
+        surfaceVariant = theme.controlLight,
+        onSurfaceVariant = theme.textSecondary,
         surfaceContainerLowest = ground,
-        surfaceContainerLow = Doomsday.Surface,
-        surfaceContainer = Doomsday.Surface,
-        surfaceContainerHigh = Doomsday.SurfaceRaised,
-        surfaceContainerHighest = Doomsday.GunmetalLight,
-        outline = Doomsday.Track,
-        outlineVariant = Doomsday.Track.copy(alpha = 0.6f),
+        surfaceContainerLow = theme.surface,
+        surfaceContainer = theme.surface,
+        surfaceContainerHigh = theme.surfaceRaised,
+        surfaceContainerHighest = theme.controlLight,
+        outline = theme.track,
+        outlineVariant = theme.track.copy(alpha = 0.6f),
     )
 }
 
@@ -163,10 +165,14 @@ private fun animate(target: ColorScheme): ColorScheme {
 }
 
 /**
- * Inter, in four real weights: the open face drawn after Apple's SF, which the Music app is set in
- * (SF itself is only licensed for Apple's platforms). Real weights, so a regular label is regular —
- * the Linotte file this replaced came in Bold only, and every line of the app was set bold with it.
+ * Inter, in four real weights: real ones, so a regular label is regular — the Linotte file this
+ * replaced came in Bold only, and every line of the app was set bold with it.
  */
+/** Reads the app's typeface ahead of the first text, off the UI thread. */
+internal fun warmFonts() {
+    Inter
+}
+
 private val Inter: FontFamily by lazy {
     fun face(file: String, weight: FontWeight): FontFace {
         val bytes = object {}.javaClass.getResourceAsStream("/font/$file.ttf")!!.use { it.readAllBytes() }
@@ -181,7 +187,7 @@ private val Inter: FontFamily by lazy {
 }
 
 /**
- * The Android app's type scale: Material roles, but with the iOS large-title convention on the
+ * The Android app's type scale: Material roles, but with large titles on the
  * display/headline/title band — bold, tracked tighter as the size grows.
  */
 private fun exhaleTypography(font: FontFamily): Typography {
@@ -226,9 +232,9 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         AccentPalettes.byId(settings.accent)
     }
     val target = remember(palette, settings.pureBlack, settings.theme) {
-        if (settings.doomsday) return@remember doomsdayScheme(settings.pureBlack)
+        settings.signature?.let { return@remember signatureScheme(it, settings.pureBlack) }
         val scheme = exhaleColorScheme(palette, settings.pureBlack)
-        // Left on the default accent, the app wears the Music app's own: macOS 27's system blue for what's
+        // Left on the default accent, the app wears its own system blue for what's
         // playing, links and active controls. A chosen accent, or colour from artwork, still wins.
         if (palette.id == "default" && !(settings.dynamicTheme && artworkSeed != null)) {
             scheme.copy(primary = AppleColors.Accent, onPrimary = Color.White)
@@ -237,7 +243,11 @@ fun ExhaleTheme(settings: Settings, artworkSeed: Color?, content: @Composable ()
         }
     }
     val scheme = animate(target)
-    SideEffect { glassFilm = if (settings.doomsday) Doomsday.Gunmetal.copy(alpha = 0.08f) else null }
+    SideEffect {
+        glassFilm = settings.signature?.film
+        // On pure black the edges are what is left to see of a pane; over a painted ground they only need to catch the light.
+        glassRim = settings.signature?.takeIf { it.warmGlass }?.let { if (settings.pureBlack) RimMetal(it.rimLit, it.blackReturn) else RimMetal(Color(0xFFFFE0C4), it.blackReturn, 0.62f) }
+    }
     val typography = remember { exhaleTypography(Inter) }
     val density = LocalDensity.current
 

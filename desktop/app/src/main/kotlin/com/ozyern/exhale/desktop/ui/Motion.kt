@@ -57,6 +57,21 @@ object UiMotion {
     fun poke(millis: Long = 500) {
         busyUntil = System.nanoTime() + millis * 1_000_000L
     }
+
+    @Volatile private var touchedAt = System.nanoTime()
+
+    /** The pointer moved, a key went down or the window changed size. */
+    fun touched() {
+        touchedAt = System.nanoTime()
+    }
+
+    /**
+     * Waits for a moment nobody would notice a long frame in: nothing moving, and no hand on the mouse or
+     * the keyboard for [millis].
+     */
+    suspend fun awaitIdle(millis: Long = 4_000) {
+        while (busy || System.nanoTime() - touchedAt < millis * 1_000_000L) kotlinx.coroutines.delay(400)
+    }
 }
 
 /** The Android app's MotionTokens: tap physics and emphasized springs. */
@@ -93,11 +108,11 @@ fun Modifier.feedIntro(order: Float, progress: () -> Float): Modifier = graphics
     transformOrigin = TransformOrigin(0.5f, 0f)
 }
 
-/** A touch past the target and back: the curve ColorOS 17's cards arrive on. */
+/** A touch past the target and back: the curve cards arrive on. */
 private val CascadeOvershoot = CubicBezierEasing(0.34f, 1.32f, 0.64f, 1f)
 
 /**
- * ColorOS 17's notification stack, for lists: each row rises out of a little depth, overshoots its
+ * A notification stack's arrival, for lists: each row rises out of a little depth, overshoots its
  * place by a hair and settles, a beat after the one above. Rows past the first screenful don't wait.
  * Draw phase only.
  */
@@ -125,7 +140,7 @@ fun rememberCascade(key: Any?, ready: Boolean): () -> Float = SettledCascade
 
 private val SettledCascade: () -> Float = { 1f }
 
-/** ColorOS 17's press: the surface gives at once, with nothing to wobble about… */
+/** The press: the surface gives at once, with nothing to wobble about… */
 private val PressIn = spring<Float>(dampingRatio = 1f, stiffness = 1_400f)
 
 /** …and on release springs back a touch past its rest before settling, the rebound its taps are known for. */

@@ -32,6 +32,8 @@ data class DropletGeometry(
     val neck: Float,
     /** How much of a lens it is yet, 0..1: frost, refraction and rim all grow with it. */
     val presence: Float = 1f,
+    /** The frost's share of it. Skia compiles a shader for each width of blur, so one that moves is better held still. */
+    val frost: Float = presence,
 ) {}
 
 /** How the liquid bends, frosts and catches light. Lengths in dp. */
@@ -80,7 +82,7 @@ fun Modifier.liquidDroplet(
         @Suppress("NAME_SHADOWING") val optics = optics()
         colorControls(saturation = optics.saturation)
         val presence = (g?.presence ?: 1f).coerceIn(0f, 1f)
-        val frost = optics.blurDp.dp.toPx() * presence
+        val frost = optics.blurDp.dp.toPx() * (g?.frost ?: 1f).coerceIn(0f, 1f)
         if (frost > 0.5f) blur(frost)
         val inset = padding
         runtimeShaderEffect("LiquidDroplet", LiquidDropletShader, "content") {

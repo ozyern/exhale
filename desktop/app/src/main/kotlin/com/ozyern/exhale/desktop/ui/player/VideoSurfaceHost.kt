@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,7 @@ private val DockArtCorner = 5.dp
  * the player is open around it.
  */
 @Composable
-fun VideoSurfaceHost(player: DesktopPlayer, dockArt: () -> Rect?, morph: () -> Float, onOpen: () -> Unit) {
+fun VideoSurfaceHost(player: DesktopPlayer, dockArt: () -> Rect?, morph: () -> Float, onOpen: () -> Unit, onClose: () -> Unit) {
     val open by VideoSlot.rect
     val lastOpen by VideoSlot.lastOpen
     val state by player.state.collectAsState()
@@ -83,19 +84,40 @@ fun VideoSurfaceHost(player: DesktopPlayer, dockArt: () -> Rect?, morph: () -> F
                     height = with(density) { (place?.height ?: 1).toDp() },
                 ),
         ) {
-            VideoSurface(
+            // Gone once the small window has the picture, and back before that window goes.
+            if (!VideoPip.holding || !VideoPip.open) VideoSurface(
                 Modifier.fillMaxSize(),
-                onBounds = { surfaceBounds.value = it },
+                onBounds = {
+                    surfaceBounds.value = it
+                    VideoPlace.onScreen = it
+                },
                 onGone = { player.detachVideoSurface(it) },
                 // Square in the player, the artwork's corners in the dock, and between the two as it goes.
                 cornerPx = if (docked) (dockCorner * (1f - toward)).roundToInt() else 0,
                 onClick = if (docked) onOpen else null,
-                onSurface = { player.attachVideoSurface(it) },
+                onSurface = {
+                    if (!VideoPip.open) {
+                        player.attachVideoSurface(it)
+                        VideoPip.holding = false
+                    }
+                },
             )
         }
 
-        if (open != null) {
-            VideoControlsOverlay(surfaceBounds, state, player)
+        if (open != null && !VideoPip.open) {
+            VideoControlsOverlay(surfaceBounds, state, player, onClose)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            VideoPip.open = false
+            VideoPip.holding = false
+        }
+    }
+    if (VideoPip.open || VideoPip.holding) {
+        VideoPipWindow(player) {
+            VideoPip.open = false
+            onOpen()
         }
     }
 }

@@ -7,6 +7,7 @@ package com.ozyern.exhale.desktop
 
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.data.StreamSource
+import com.ozyern.exhale.desktop.ui.setup.GlassChoice
 import com.ozyern.exhale.desktop.ui.setup.PlaybackQuality
 import com.ozyern.exhale.desktop.ui.setup.SetupChoices
 import org.junit.Assert.assertEquals
@@ -50,5 +51,18 @@ class SetupChoicesTest {
     @Test
     fun unknownOrderIsRepaired() {
         assertEquals("SAAVN,LOSSLESS,YOUTUBE", StreamSource.normalize("SAAVN,bogus,SAAVN"))
+    }
+
+    @Test
+    fun glassPickedByHandWinsOverLiteGraphics() {
+        val c = SetupChoices.from(Settings())
+        assertEquals(GlassChoice.Liquid, c.glass(detectedLite = false))
+        assertEquals("Auto graphics draws still panels on this PC", GlassChoice.Solid, c.glass(detectedLite = true))
+        assertEquals("Left alone, graphics stays on Auto", "AUTO", c.applyTo(Settings()).graphics)
+        val tinted = c.withGlass(GlassChoice.Tinted, detectedLite = true)
+        assertEquals(GlassChoice.Tinted, tinted.glass(detectedLite = true))
+        assertEquals("FULL", tinted.applyTo(Settings()).graphics)
+        assertEquals(1f, tinted.applyTo(Settings()).glassIntensity)
+        assertFalse(c.withGlass(GlassChoice.Solid, detectedLite = false).applyTo(Settings()).liquidGlass)
     }
 }

@@ -5,6 +5,11 @@
 
 package com.ozyern.exhale.desktop.ui.glass
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.isSimple
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.getValue
@@ -32,8 +37,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.effects.runtimeShaderEffect
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
 import com.ozyern.exhale.designsystem.glass.GlassIntensity
@@ -59,26 +62,53 @@ object GlassDial {
 /** A theme's film over the glass, e.g. Doomsday's gunmetal; null for plain crystal. */
 var glassFilm: Color? by mutableStateOf(null)
 
+/** The light a theme catches in the edge of its glass, the colour that answers it at the far corner, and how strongly. */
+class RimMetal(val lit: Color, val answer: Color, val strength: Float = 1f)
+
+/** Null for plain white light. */
+var glassRim: RimMetal? by mutableStateOf(null)
+
 /**
  * White light caught in the bevel of a pane: it pools in the top-left corner, is answered at the bottom
  * right, and is all but gone along the sides between them.
  */
-fun Modifier.specularRim(shape: Shape, strength: Float = 0.5f, width: Dp = 0.8.dp): Modifier = drawWithCache {
-    val edge = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+fun Modifier.specularRim(shape: Shape, strength: Float = 0.5f, width: Dp = 0.8.dp, curve: () -> GlassIntensity = { GlassDial.curve }): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val metal = glassRim
+    val lit = metal?.lit ?: Color.White
+    val answer = metal?.answer ?: Color.White
+    val shine = metal?.strength ?: 1f
     val light = Brush.linearGradient(
-        0f to Color.White,
-        0.3f to Color.White.copy(alpha = 0.16f),
-        0.7f to Color.White.copy(alpha = 0.10f),
-        1f to Color.White.copy(alpha = 0.7f),
+        0f to lit,
+        0.3f to lit.copy(alpha = 0.16f),
+        0.7f to answer.copy(alpha = 0.10f),
+        1f to answer.copy(alpha = if (metal != null) 0.9f else 0.7f),
         start = Offset.Zero,
         end = Offset(size.width, size.height),
     )
+    val round = (outline as? Outline.Rounded)?.roundRect?.takeIf { it.isSimple }
+    if (round != null) {
+        // The same line as below, along a path that is already inside the edge: nothing to cut to shape,
+        // which on a page of cards was a fifth of every frame.
+        fun DrawScope.line(thick: Float, alpha: Float) {
+            if (round.width <= thick || round.height <= thick) return
+            val corner = (round.topLeftCornerRadius.x - thick / 2f).coerceAtLeast(0f)
+            drawRoundRect(light, Offset(thick / 2f, thick / 2f), Size(size.width - thick, size.height - thick), CornerRadius(corner), alpha, Stroke(thick))
+        }
+        return@drawWithCache onDrawWithContent {
+            drawContent()
+            val shown = (strength * shine * curve().rimScale).coerceIn(0f, 1f)
+            line(width.toPx(), shown * 0.55f)
+            line(width.toPx() * 1.8f, shown * 0.18f)
+        }
+    }
+    val edge = Path().apply { addOutline(outline) }
     onDrawWithContent {
         drawContent()
-        val lit = (strength * GlassDial.curve.rimScale).coerceIn(0f, 1f)
+        val shown = (strength * shine * curve().rimScale).coerceIn(0f, 1f)
         clipPath(edge) {
-            drawPath(edge, light, alpha = lit * 0.55f, style = Stroke(width.toPx() * 2f))
-            drawPath(edge, light, alpha = lit * 0.18f, style = Stroke(width.toPx() * 3.6f))
+            drawPath(edge, light, alpha = shown * 0.55f, style = Stroke(width.toPx() * 2f))
+            drawPath(edge, light, alpha = shown * 0.18f, style = Stroke(width.toPx() * 3.6f))
         }
     }
 }
@@ -123,28 +153,3 @@ fun Modifier.pointerGlow(shape: Shape, radius: Dp = 120.dp, strength: Float = 0.
             drawContent()
         }
 }
-
-/**
- * Keeps white labels readable on clear glass: an even [shade], and glare behind the pane pulled in while
- * darker colour is left alone, so covers still glow through.
- */
-internal fun BackdropEffectScope.settle(shade: Float) {
-    val film = glassFilm
-    runtimeShaderEffect("GlassSettle", SettleShader, "content") {
-        setFloatUniform("shade", shade.coerceIn(0f, ExhaleGlassTokens.MaxTintAlpha))
-        setFloatUniform("film", film?.red ?: 0f, film?.green ?: 0f, film?.blue ?: 0f, film?.alpha ?: 0f)
-    }
-}
-
-private const val SettleShader = """
-uniform shader content;
-uniform float shade;
-uniform float4 film;
-half4 main(float2 at) {
-    half4 c = content.eval(at);
-    float l = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
-    float pull = 0.5 * smoothstep(0.45, 0.95, l);
-    half3 lit = c.rgb * half(1.0 - clamp(shade + pull, 0.0, 0.92));
-    return half4(mix(lit, half3(film.rgb) * c.a, half(film.a)), c.a);
-}
-"""

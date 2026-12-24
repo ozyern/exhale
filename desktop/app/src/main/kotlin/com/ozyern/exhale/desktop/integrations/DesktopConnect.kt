@@ -235,15 +235,14 @@ object DesktopConnect {
         val (peerId, remote) = _phone.value ?: return false
         // Showing the phone's song already: it simply plays on here, from the phone's place.
         if (player.remoteDevice.value != null) {
-            player.endMirror()
             lastPhone = null
             host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
-            player.togglePlayPause()
+            player.carryOnHere()
             return true
         }
         val songs = remote.queue.ifEmpty { listOfNotNull(remote.track) }.map { it.toSongItem() }
         if (songs.isEmpty()) return false
-        player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0)
+        player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0, carryOn = true)
         host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
         return true
     }
@@ -276,7 +275,7 @@ object DesktopConnect {
                 // The music is coming here: no longer the phone's song on show, or it would go back.
                 player.endMirror()
                 lastPhone = null
-                player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0)
+                player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0, carryOn = true)
                 if (!message.play) scope?.launch { delay(1_500); if (player.state.value.isPlaying) player.togglePlayPause() }
             }
             // On this PC's clock: the phone's may be seconds off, which showed as a jumpy position.
@@ -284,10 +283,27 @@ object DesktopConnect {
                 val received = message.receivedNow()
                 _phone.value = peerId to received
                 updateMirror(player, peerId, received)
+                getReady(player, received)
             }
             is ConnectMessage.Library -> applyLibrary(message)
             is ConnectMessage.Lyrics -> _phoneLyrics.value = message
             else -> Unit
+        }
+    }
+
+    private var preparing: kotlinx.coroutines.Job? = null
+    private var prepared: String? = null
+
+    /** What the phone is listening to, and what comes next there, made ready here: it may be asked for on this PC. */
+    private fun getReady(player: DesktopPlayer, phone: ConnectMessage.NowPlaying) {
+        val track = phone.track ?: return
+        if (!phone.playing || track.id == prepared) return
+        prepared = track.id
+        preparing?.cancel()
+        preparing = scope?.launch(Dispatchers.Main) {
+            // Not for songs skipped past.
+            delay(1_000)
+            listOfNotNull(track, phone.queue.getOrNull(phone.index + 1)).distinctBy { it.id }.forEach { player.prepare(it.toSongItem()) }
         }
     }
 
@@ -330,6 +346,7 @@ object DesktopConnect {
             positionSeconds = phone.positionAt(now) / 1000.0,
             playing = phone.playing,
             jumped = jumped,
+            volume = phone.volume,
         )
         lastPhone = phone
     }
@@ -337,18 +354,14 @@ object DesktopConnect {
     /** Brings this PC's likes and history in line with what the phone sent. */
     private fun applyLibrary(message: ConnectMessage.Library) {
         val sync = library ?: return
+        // Sound Chem counts from everything the phone told: what it already has, from here or from Google
+        // Drive, it knows by itself.
+        SoundChemCloud.receive(message.plays)
         val merge = sync.merge(message)
         if (merge.isEmpty) return
         merge.like.forEach { track -> if (!DesktopPrefs.isFavorite(track.id)) DesktopPrefs.toggleFavorite(track.toSongItem()) }
         merge.unlike.forEach { id -> DesktopPrefs.favorites.value.firstOrNull { it.id == id }?.let(DesktopPrefs::toggleFavorite) }
         if (merge.plays.isNotEmpty()) {
-            // The phone's plays count toward this PC's listening time, for as long as it heard them
-            // (an older phone build sends no time: the song's length stands in).
-            ListeningLog.recordFromPeer(
-                merge.plays.map { play ->
-                    ListeningLog.Event(play.atMs, play.listenedMs.takeIf { it > 0 } ?: play.track.durationMs, play.track.toSongItem())
-                },
-            )
             // History in play order across both devices; what was here before pairing follows it.
             // This PC's own record of a song where it has one (it carries artist and album ids).
             val own = DesktopPrefs.history.value.associateBy { it.id }

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.player.LosslessKind
 import com.ozyern.exhale.desktop.player.LosslessLibrary
@@ -73,10 +74,10 @@ internal fun LosslessSourcesCard() {
     val lastMatch by LosslessLibrary.lastMatch.collectAsState()
     var adding by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxWidth().glassPlate(RoundedCornerShape(20.dp)).padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(SettingsStyle.RowPadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Lossless sources", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Lossless sources", fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label)
                 Text(
                     "FLAC and hi-res from music you own or a server you run. What a source doesn't have keeps playing from YouTube.",
                     style = MaterialTheme.typography.bodySmall,
@@ -146,15 +147,15 @@ private fun SourceRow(
     onRemove: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val icon = when (source.kind) {
-        LosslessKind.FOLDER -> NavIcons.Folder
-        LosslessKind.SUBSONIC, LosslessKind.PLEX, LosslessKind.JELLYFIN -> NavIcons.Storage
-        LosslessKind.ADDON -> NavIcons.Link
-        LosslessKind.ARCHIVE -> NavIcons.Backup
-        LosslessKind.WIKIMEDIA -> NavIcons.Language
-        LosslessKind.JAMENDO -> NavIcons.Radio
-        LosslessKind.DLNA -> NavIcons.Chip
-        LosslessKind.MONOCHROME, LosslessKind.TIDAL, LosslessKind.QOBUZ, LosslessKind.RADIOPARADISE -> NavIcons.HighQuality
+    val glyph = when (source.kind) {
+        LosslessKind.FOLDER -> "folder"
+        LosslessKind.SUBSONIC, LosslessKind.PLEX, LosslessKind.JELLYFIN -> "server"
+        LosslessKind.ADDON -> "modules"
+        LosslessKind.ARCHIVE -> "cloud"
+        LosslessKind.WIKIMEDIA -> "language"
+        LosslessKind.JAMENDO -> "radio"
+        LosslessKind.DLNA -> "cast"
+        LosslessKind.MONOCHROME, LosslessKind.TIDAL, LosslessKind.QOBUZ, LosslessKind.RADIOPARADISE -> "gem"
     }
     Row(
         Modifier
@@ -164,10 +165,10 @@ private fun SourceRow(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        SettingsGlyph(glyph, 24.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(source.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(source.name, fontSize = 15.sp, lineHeight = 20.sp, color = SettingsStyle.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${source.kindLabel} · ${source.location}",
                 style = MaterialTheme.typography.bodySmall,
@@ -180,7 +181,7 @@ private fun SourceRow(
         Spacer(Modifier.width(10.dp))
         TextButton(onClick = onTest) { Text("Test") }
         TextButton(onClick = onRemove) { Text("Remove", color = scheme.error) }
-        com.ozyern.exhale.desktop.ui.glass.LiquidToggle(checked = source.enabled, onCheckedChange = onToggle, modifier = Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f })
+        GlassSwitch(checked = source.enabled, accent = MaterialTheme.colorScheme.primary, onCheckedChange = onToggle)
     }
 }
 

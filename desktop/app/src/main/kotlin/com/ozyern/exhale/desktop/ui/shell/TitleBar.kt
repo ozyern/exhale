@@ -6,6 +6,8 @@
 package com.ozyern.exhale.desktop.ui.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -79,6 +81,9 @@ object ChromeNav {
 
     /** A light page under the caption (first-run setup in light mode): dark glyphs, no shade. */
     var lightCaption by mutableStateOf(false)
+
+    /** Nothing but the immersive stage on screen: the caption fades until the pointer comes up to it. */
+    var quiet by mutableStateOf(false)
 }
 
 /**
@@ -151,10 +156,16 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
         windowState.isMinimized = true
     }
 
+    val near = remember { MutableInteractionSource() }
+    val beside by near.collectIsHoveredAsState()
+    val presence by animateFloatAsState(if (ChromeNav.quiet && !beside) 0f else 1f, tween(280), label = "caption_presence")
+
     Box(
         Modifier
             .fillMaxWidth()
             .height(TitleBarHeight)
+            .hoverable(near)
+            .graphicsLayer { alpha = presence }
             // The shade that keeps the caption glyphs legible stops at the sidebar, whose glass needs none.
             .drawBehind {
                 if (ChromeNav.lightCaption) return@drawBehind
@@ -188,7 +199,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 }
             }
 
-            // The Music app's sidebar button: at the sidebar's top right while it's out, at the window's
+            // The sidebar button: at the sidebar's top right while it's out, at the window's
             // left edge once it's hidden.
             val toggle = ChromeNav.sidebarToggle
             if (toggle != null) {
@@ -199,7 +210,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 Box(Modifier.width((end - lead - 38.dp).coerceAtLeast(0.dp) + 6.dp))
             }
             if (back != null) {
-                // The Music app's back: a round plate of glass, not a caption block.
+                // Back: a round plate of glass, not a caption block.
                 CaptionButton(nativeBar, onClick = back, width = 40.dp, glyphColor = glyph, glyphSize = 12.dp, plate = true) { color -> drawBack(color) }
             }
             DragRegion(Modifier.weight(1f).fillMaxHeight())
@@ -256,7 +267,7 @@ private fun CaptionButton(
                     Modifier
                 },
             )
-            // A button inside the sidebar is a rounded plate, like the Music app's, not a caption block.
+            // A button inside the sidebar is a rounded plate, not a caption block.
             .then(if (rounded) Modifier.padding(vertical = 5.dp).clip(RoundedCornerShape(8.dp)) else Modifier)
             .then(
                 if (plate) {

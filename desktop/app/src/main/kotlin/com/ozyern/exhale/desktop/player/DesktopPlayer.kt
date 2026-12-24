@@ -10,6 +10,9 @@ import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.ListeningLog
 import com.ozyern.exhale.desktop.data.Settings
 import com.ozyern.exhale.desktop.data.StreamSource
+import com.ozyern.exhale.desktop.player.mix.MixRide
+import com.ozyern.exhale.desktop.player.mix.SongAnalyses
+import com.ozyern.exhale.desktop.player.mix.Tone
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
@@ -18,10 +21,17 @@ import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.models.WatchEndpoint
 import com.ozyern.exhale.innertube.models.YTItem
 import com.ozyern.exhale.openflac.OpenFlac
+import com.ozyern.exhale.playback.CrossfadeEnvelope
+import com.ozyern.exhale.playback.smart.CrossfadeMode
+import com.ozyern.exhale.playback.smart.TransitionPlan
+import com.ozyern.exhale.playback.smart.TransitionStyle
+import com.ozyern.exhale.playback.smart.TransitionTrackInfo
+import com.ozyern.exhale.playback.smart.planTransition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -30,7 +40,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,6 +51,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.cbrt
 
 enum class RepeatMode { OFF, ALL, ONE }
 
@@ -103,7 +116,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     /** The song mpv actually has loaded — differs from the queue's current song after a restore. */
     @Volatile private var loadedSongId: String? = null
     @Volatile private var pendingSeek: Double? = null
-    @Volatile private var normalizationDb = 0.0
     @Volatile private var fade = 1.0
     private var lastPersistAt = 0L
     private var unshuffled: List<SongItem>? = null
@@ -116,17 +128,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     private var sleepJob: Job? = null
     @Volatile private var sleepFade = 1f
 
-    private var appliedFilters: String? = null
-    /** The track mpv has open, once it's loaded: what [AudioEffects.filterChain] must leave alone. */
-    @Volatile private var sourceAudio: SourceAudio? = null
-    private var appliedPassthrough: Boolean? = null
-    private var appliedSpeed: Float? = null
-    private var appliedPitchCorrection: Boolean? = null
-    private var appliedProxy: String? = null
-    private var appliedGain: Double? = null
-    private var appliedChannels: String? = null
-    private var appliedExclusive: Boolean? = null
-    private var appliedResampler: String? = null
     private var probeJob: Job? = null
 
     /** The song whose lossless copy has had its one retry; the next failure plays YouTube's stream. */
@@ -139,7 +140,18 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     @Volatile private var playingFromLibrary = false
 
     /** What [load] last handed mpv, until mpv has said what it really is; see verifyQuality. */
-    @Volatile private var loadedStream: ResolvedStream? = null
+    private var loadedStream: ResolvedStream?
+        get() = deck.stream
+        set(value) { deck.stream = value }
+
+    /** The track mpv has open, once it's loaded: what [AudioEffects.filterChain] must leave alone. */
+    private var sourceAudio: SourceAudio?
+        get() = deck.source
+        set(value) { deck.source = value }
+
+    private var normalizationDb: Double
+        get() = deck.normalizationDb
+        set(value) { deck.normalizationDb = value }
 
     /** The stream playing is lossless at all: a FLAC-page song, a library copy, or YouTube's own FLAC. */
     @Volatile private var playingLossless = false
@@ -169,7 +181,85 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     @Volatile private var listenedMs = 0L
     @Volatile private var lastListenTick = 0L
 
-    private val mpvListener = object : Mpv.Listener {
+    /**
+     * One libmpv and what has been set on it. There is one, except in a mix: the next song is held ready
+     * on a second, and takes over as [deck] the moment the two start to overlap. Only [deck] speaks for
+     * the player; what the others report is kept to themselves.
+     */
+    private inner class Deck(windowId: Long? = null) {
+        @Volatile var stream: ResolvedStream? = null
+        @Volatile var source: SourceAudio? = null
+        @Volatile var normalizationDb = 0.0
+        @Volatile var durationSeconds = 0.0
+        @Volatile var opened = false
+        @Volatile var failed = false
+
+        /** Its share of the sound in a mix, as a gain. */
+        @Volatile var level = 1.0
+
+        /** How far its tempo is pulled to the other song's. */
+        @Volatile var rate = 1.0
+        @Volatile var tone = Tone.Open
+
+        var appliedFilters: String? = null
+        var appliedPassthrough: Boolean? = null
+        var appliedSpeed: Double? = null
+        var appliedPitchCorrection: Boolean? = null
+        var appliedProxy: String? = null
+        var appliedGain: Double? = null
+        var appliedChannels: String? = null
+        var appliedExclusive: Boolean? = null
+        var appliedResampler: String? = null
+
+        /** Where this deck's limiter stands now; null while its chain has none. */
+        var guardLimit: Double? = null
+
+        val mpv: Mpv = Mpv(
+            object : Mpv.Listener {
+                private val current: Mpv.Listener? get() = mpvListener.takeIf { deck === this@Deck }
+
+                override fun onFileLoaded() {
+                    opened = true
+                    current?.onFileLoaded()
+                }
+
+                override fun onEndOfFile() {
+                    current?.onEndOfFile()
+                }
+
+                override fun onError(message: String) {
+                    failed = true
+                    current?.onError(message)
+                }
+
+                override fun onPositionChanged(seconds: Double) {
+                    current?.onPositionChanged(seconds)
+                }
+
+                override fun onDurationChanged(seconds: Double) {
+                    durationSeconds = seconds
+                    current?.onDurationChanged(seconds)
+                }
+
+                override fun onPauseChanged(paused: Boolean) {
+                    current?.onPauseChanged(paused)
+                }
+
+                override fun onBufferingChanged(buffering: Boolean) {
+                    current?.onBufferingChanged(buffering)
+                }
+
+                override fun onOutputsChanged() {
+                    current?.onOutputsChanged()
+                }
+            },
+            windowId,
+        )
+    }
+
+    private val mpvListener: Mpv.Listener = object : Mpv.Listener {
+        override fun onOutputsChanged() = followOutputs()
+
         // load() always unpauses, and mpv only reports pause when it *changes* — so a song that
         // starts while already unpaused never sends one.
         override fun onFileLoaded() {
@@ -214,6 +304,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         }
 
         override fun onPositionChanged(seconds: Double) {
+            // The last word of the song before, arriving after the next one was asked for.
+            if (_state.value.isLoading) return
             if (failuresInARow != 0 && seconds > 1.0) scope.launch { failuresInARow = 0 }
             // Only called while playing, a few times a second; a gap longer than a second is a stall
             // or a resume, not listening.
@@ -240,11 +332,16 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             lastListenTick = 0L
             _state.update { it.copy(isPlaying = !paused && it.current != null) }
             WindowsMediaSession.setPlaying(!paused)
+            leaving?.mpv?.setPaused(paused)
         }
     }
 
     // Rebuilt when the song switches between sound and picture: mpv's window is fixed once it starts.
-    @Volatile private var mpv: Mpv = Mpv(mpvListener)
+    @Volatile private var deck: Deck = Deck()
+    private val mpv: Mpv get() = deck.mpv
+
+    /** The song on its way out of a mix, still sounding under the one that has taken over. */
+    @Volatile private var leaving: Deck? = null
 
     private val _videoMode = MutableStateFlow(false)
 
@@ -302,10 +399,21 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** Settings that act on the audio engine itself. */
     private fun applyEngineSettings(settings: Settings) {
+        listOfNotNull(deck, cued?.deck, leaving).forEach { it.fit(settings) }
+        // The keyboard's own media keys. Only worth claiming while Windows isn't already sending them
+        // to Exhale as session buttons.
+        MediaKeys.apply(this, settings.mediaKeys && !WindowsMediaSession.active)
+    }
+
+    private fun Deck.fit(settings: Settings) {
         val opened = AudioOutputStatus.state.value?.channels
-        val sourceChannels = sourceAudio?.channels
+        val sourceChannels = source?.channels
+        // The mix's own filters sit at the end of the chain and let everything through until one runs.
+        val mixing = if (mixMode(settings) == "AUTOMIX") MixFilters else ""
         val chain = AudioEffects.filterChain(settings, opened, sourceChannels = sourceChannels)
-        if (chain != appliedFilters) {
+        // Last of all, the limiter; exclusive output, the untouched path, has none.
+        val guard = if (settings.exclusiveAudio) "" else PeakGuard.limiter()
+        if (chain + mixing + guard != appliedFilters) {
             // A libmpv without the upmix filter refuses the whole chain; keep the rest of it. And one
             // without 8D's graph either, so the equalizer at least survives — as the linear-phase FIR if
             // this build has it, as the classic band filters if not.
@@ -316,8 +424,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 AudioEffects.filterChain(settings, opened, linearPhase = false, sourceChannels = sourceChannels),
                 AudioEffects.filterChain(settings.copy(spatialAudio = "OFF", eightD = false), linearPhase = false),
             )
-            fallbacks.firstOrNull { mpv.setProperty("af", it) }
-            appliedFilters = chain
+            // An older libmpv's limiter may not know every option; the plainer one still holds the ceiling.
+            val guards = listOf(guard, guard.replace(":asc=1:asc_level=0.5:level=0:latency=1", ":level=0"), "").distinct()
+            val applied = fallbacks.flatMap { effects -> guards.asSequence().map { effects to it } }.firstOrNull { (effects, limiter) ->
+                mpv.setProperty("af", listOf(effects, mixing, limiter).filter(String::isNotEmpty).joinToString(","))
+            }
+            guardLimit = if (applied?.second.isNullOrEmpty()) null else PeakGuard.limit()
+            appliedFilters = chain + mixing + guard
         }
         // Dolby passthrough: Dolby Digital, Dolby Digital Plus (and the Atmos it carries) and TrueHD go
         // to the receiver or soundbar bit for bit, which decodes them — Atmos' objects and all — rather
@@ -340,16 +453,16 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             appliedResampler = resampler
             if (!firstTime) {
                 mpv.reloadAudioOutput()
-                probeOutput()
+                if (this === deck) probeOutput()
             }
         }
         // A Sound preset plays the song like a record at another speed, the pitch going with it; the
         // plain speed setting keeps the pitch where it was.
-        val speed = AudioEffects.effectiveSpeed(settings)
+        val speed = AudioEffects.effectiveSpeed(settings) * rate
         val pitchCorrection = AudioEffects.pitchCorrection(settings)
         if (speed != appliedSpeed || pitchCorrection != appliedPitchCorrection) {
             mpv.setProperty("audio-pitch-correction", if (pitchCorrection) "yes" else "no")
-            mpv.setProperty("speed", String.format(Locale.US, "%.2f", speed))
+            mpv.setProperty("speed", String.format(Locale.US, "%.4f", speed))
             appliedSpeed = speed
             appliedPitchCorrection = pitchCorrection
         }
@@ -362,10 +475,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             mpv.setProperty("http-proxy", proxy)
             appliedProxy = proxy
         }
-        // The keyboard's own media keys. Only worth claiming while Windows isn't already sending them
-        // to Exhale as session buttons.
-        MediaKeys.apply(this, settings.mediaKeys && !WindowsMediaSession.active)
-        applyVolume()
+        applyVolume(this)
     }
 
     /**
@@ -373,12 +483,35 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
      * loudness target. Like Android's normalizeFactor, it only ever turns a loud track down.
      */
     private fun applyVolume() {
-        val gain = if (AppSettings.current.normalization) normalizationDb else 0.0
-        if (gain != appliedGain) {
-            mpv.setProperty("volume-gain", String.format(Locale.US, "%.2f", gain))
-            appliedGain = gain
+        leaving?.let(::applyVolume)
+        applyVolume(deck)
+    }
+
+    private fun applyVolume(to: Deck) {
+        // Exclusive output takes the samples as decoded: no level change but the user's own volume.
+        val settings = AppSettings.current
+        val gain = if (settings.normalization && !settings.exclusiveAudio) to.normalizationDb else 0.0
+        if (gain != to.appliedGain) {
+            to.mpv.setProperty("volume-gain", String.format(Locale.US, "%.2f", gain))
+            to.appliedGain = gain
         }
-        mpv.setVolume(_state.value.volume * fade * sleepFade)
+        // mpv's volume is a cube; a deck's level is a plain gain, so it goes in as its cube root.
+        to.mpv.setVolume(_state.value.volume * fade * sleepFade * cbrt(to.level))
+        to.guard(overlap)
+    }
+
+    /**
+     * The summed level of the decks sounding together, 1 with one deck. Each is mixed by Windows on its
+     * own stream, so each limiter lowers its ceiling by this much and the sum still can't pass it.
+     */
+    @Volatile private var overlap = 1.0
+
+    private fun Deck.guard(overlap: Double) {
+        val current = guardLimit ?: return
+        val wanted = PeakGuard.limit(overlap)
+        if (wanted == current) return
+        mpv.turnFilter("guard", "limit", PeakGuard.format(wanted), "alimiter")
+        guardLimit = wanted
     }
 
     /**
@@ -475,7 +608,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** "Fade between songs": ease out over the last seconds of a track and back in at the start of the next. */
     private fun updateFade(position: Double) {
-        val seconds = AppSettings.current.crossfadeSeconds
+        // Only where two songs can't sound at once; everywhere else they overlap, see the mixer below.
+        val seconds = plainFadeSeconds(AppSettings.current)
         val duration = _state.value.durationSeconds
         val target = if (seconds <= 0 || duration <= 0) {
             1.0
@@ -600,18 +734,20 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     val remoteDevice: StateFlow<String?> = _remoteDevice.asStateFlow()
 
     /** Shows [queue] from [index] as the other device plays it, at [positionSeconds]. */
-    fun mirror(source: Remote, queue: List<SongItem>, index: Int, positionSeconds: Double, playing: Boolean, jumped: Boolean) {
+    fun mirror(source: Remote, queue: List<SongItem>, index: Int, positionSeconds: Double, playing: Boolean, jumped: Boolean, volume: Int) {
         val song = queue.getOrNull(index) ?: return
         if (remote == null) {
             loadJob?.cancel()
             skipJob?.cancel()
             stallJob?.cancel()
+            cutMix()
             mpv.stop()
             flushListen()
             listenSong = null
             loadedSongId = null
             pendingSeek = null
             unshuffled = null
+            ownVolume = _state.value.volume
         }
         remote = source
         _remoteDevice.value = source.device
@@ -634,6 +770,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 immersive = null,
                 passthrough = false,
                 error = null,
+                // What was asked for here stands until the other device has had time to answer it.
+                volume = if (volumeSending?.isActive == true) it.volume else volume.coerceIn(0, 100),
                 seekGeneration = if (jumped) it.seekGeneration + 1 else it.seekGeneration,
             )
         }
@@ -661,7 +799,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         _remoteDevice.value = null
         remoteClock?.cancel()
         remoteClock = null
-        _state.update { it.copy(isPlaying = false) }
+        volumeSending?.cancel()
+        _state.update { it.copy(isPlaying = false, volume = ownVolume) }
         return true
     }
 
@@ -672,7 +811,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         return true
     }
 
-    fun play(queue: List<SongItem>, index: Int, startAtSeconds: Double? = null) {
+    fun play(queue: List<SongItem>, index: Int, startAtSeconds: Double? = null, carryOn: Boolean = false) {
+        carryingOn = if (carryOn) queue.getOrNull(index)?.id else null
         val song = queue.getOrNull(index) ?: return
         // The other device is the one playing: what is chosen here plays there, as on a cast
         // device, and shows here once it reports back. "Play here" is how the music moves over.
@@ -712,6 +852,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         loadJob?.cancel()
         skipJob?.cancel()
         stallJob?.cancel()
+        cutMix()
         loadStartedAt = System.nanoTime()
         startedInMs = null
         rebuffers = 0
@@ -725,7 +866,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         pendingSeek = null
         // Until the next track says what it is, nothing about this one's channels applies.
         sourceAudio = null
-        fade = if (AppSettings.current.crossfadeSeconds > 0) 0.0 else 1.0
+        fade = if (plainFadeSeconds(AppSettings.current) > 0) 0.0 else 1.0
         _state.update {
             it.copy(
                 index = index,
@@ -819,12 +960,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             val resolved = when {
                 direct != null -> Result.success(direct)
                 fromSaavn -> SaavnStreams.streamFor(song.id)
+                carryingOn == song.id -> SongSources.choose(song, carryOn = true)
                 else -> SongSources.choose(song)
             }
             resolved
                 .onSuccess { stream ->
                     ensureActive()
-                    normalizationDb = stream.loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
+                    normalizationDb = stream.levelDb
                     // The badge waits for mpv to say what it opened; see verifyQuality.
                     loadedStream = stream
                     _state.update { it.copy(streamInfo = if (stream.lossless) null else stream.describe(), sourceLabel = stream.sourceLabel) }
@@ -844,10 +986,23 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     if (!stream.lossless && pendingFlac != null) {
                         scope.launch {
                             val flac = runCatching { pendingFlac.await() }.getOrNull()
+                            // Not while the song is mixing into or out of another: the swap would be heard.
+                            while (leaving != null || cued != null) delay(500)
+                            if (flac != null && flac.lossless && loadedSongId == song.id && canReadAhead(flac)) {
+                                val reader = readAhead(flac, song.id)
+                                if (reader == null) {
+                                    if (loadedSongId == song.id) StreamLog.add("Exhale: the lossless copy from ${flac.sourceLabel} comes in too slowly, staying put")
+                                } else {
+                                    while (leaving != null || cued != null) delay(500)
+                                    moveOnto(reader, flac, song.id)
+                                }
+                                return@launch
+                            }
+                            while (leaving != null || cued != null) delay(500)
                             if (flac != null && flac.lossless && loadedSongId == song.id) {
                                 StreamLog.add("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
                                 val curPos = _position.value
-                                normalizationDb = flac.loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
+                                normalizationDb = flac.levelDb
                                 loadedStream = flac
                                 _state.update {
                                     it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel)
@@ -928,20 +1083,11 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         mpvWindowId = windowId
         val resumeAt = _position.value
         val index = _state.value.index
+        cutMix()
         runCatching { mpv.close() }
-        mpv = Mpv(mpvListener, windowId)
-        // The new mpv knows none of the settings the old one had.
-        appliedFilters = null
-        appliedPassthrough = null
-        appliedSpeed = null
-        appliedPitchCorrection = null
-        appliedProxy = null
-        appliedGain = null
-        appliedChannels = null
-        appliedExclusive = null
-        appliedResampler = null
+        deck = Deck(windowId)
         applyEngineSettings(AppSettings.current)
-        audioDevice?.let { mpv.setProperty("audio-device", it) }
+        outputNow?.let { mpv.setProperty("audio-device", it) }
         if (index in _state.value.queue.indices) load(index, startAt = resumeAt)
     }
 
@@ -961,6 +1107,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     }
 
     /** Every output mpv can play to, Windows' default first. */
+    /** The outputs as last listed, for a menu to open on at once while [audioOutputs] asks again. */
+    @Volatile var knownOutputs: List<AudioOutput> = emptyList()
+        private set
+
     fun audioOutputs(): List<AudioOutput> = runCatching {
         val list = org.json.JSONArray(mpv.getProperty("audio-device-list") ?: "[]")
         (0 until list.length()).mapNotNull { i ->
@@ -970,9 +1120,25 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             if (name != "auto" && !name.startsWith("wasapi/")) return@mapNotNull null
             AudioOutput(name, if (name == "auto") "Windows default" else entry.optString("description").ifBlank { name })
         }
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList()).also { knownOutputs = it }
 
     fun currentAudioOutput(): String = audioDevice ?: "auto"
+
+    /** The chosen output has been unplugged: Windows' default stands in until it comes back. */
+    @Volatile private var standingIn = false
+
+    private val outputNow: String? get() = audioDevice.takeUnless { standingIn }
+
+    private fun followOutputs() {
+        val chosen = audioDevice ?: return
+        scope.launch(Dispatchers.IO) {
+            val present = audioOutputs().any { it.name == chosen }
+            if (present == !standingIn) return@launch
+            standingIn = !present
+            val name = if (present) chosen else "auto"
+            listOfNotNull(deck, cued?.deck, leaving).forEach { it.mpv.setProperty("audio-device", name) }
+        }
+    }
 
     private val _chosenOutputName = MutableStateFlow<String?>(null)
 
@@ -984,16 +1150,24 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun setAudioOutput(name: String) {
         audioDevice = name.takeUnless { it == "auto" }
+        standingIn = false
         if (AppSettings.current.audioOutput != name) AppSettings.update { it.copy(audioOutput = name) }
         _chosenOutputName.value = audioDevice?.let { device ->
             audioOutputs().firstOrNull { it.name == device }?.description ?: device
         }
-        mpv.setProperty("audio-device", name)
+        listOfNotNull(deck, cued?.deck, leaving).forEach { it.mpv.setProperty("audio-device", name) }
     }
 
     /** Works out the next song's URL while this one plays, so pressing skip starts it at once. */
     private fun prefetchNext(index: Int) {
-        val next = _state.value.queue.getOrNull(index + 1) ?: return
+        _state.value.queue.getOrNull(index + 1)?.let(::prepare)
+    }
+
+    /** The song another device handed over: it is already being listened to, so it starts on the first source to answer. */
+    private var carryingOn: String? = null
+
+    /** Has [next] ready to start: its stream worked out, its lossless copy found and its opening read ahead. */
+    fun prepare(next: SongItem) {
         if (OpenFlacSongs.isFlacId(next.id) || SaavnStreams.isSaavnId(next.id)) return
         scope.launch { runCatching { StreamResolver.warm(next.id) } }
         if (AppSettings.current.saavnStreaming) scope.launch { runCatching { SaavnStreams.match(next) } }
@@ -1061,6 +1235,15 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         }
     }
 
+    /** The song shown for another device plays on here, from where it has got to there. */
+    fun carryOnHere() {
+        val at = _position.value
+        endMirror()
+        val state = _state.value
+        carryingOn = state.current?.id ?: return
+        load(state.index, startAt = at)
+    }
+
     fun togglePlayPause() {
         if (forward(ConnectAction.TOGGLE)) return
         val current = _state.value
@@ -1092,6 +1275,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         _position.value = seconds
         _state.update { it.copy(seekGeneration = it.seekGeneration + 1) }
         if (loadedSongId != current.current?.id) return
+        cutMix()
         mpv.seekTo(seconds + videoOffsetSec)
     }
 
@@ -1157,6 +1341,443 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         if (_state.value.repeat == RepeatMode.ONE) load(_state.value.index) else next()
     }
 
+    // Mixing one song into the next: AutoMix and Crossfade.
+
+    /** What is wanted between songs, or OFF where the output can only carry one at a time. */
+    private fun mixMode(settings: Settings): String =
+        if (settings.exclusiveAudio || settings.dolbyPassthrough) "OFF" else settings.songMix
+
+    /** Seconds of the plain fade out and in, for an output that can't overlap two songs. */
+    private fun plainFadeSeconds(settings: Settings): Int =
+        if (settings.songMix == "CROSSFADE" && mixMode(settings) == "OFF") settings.crossfadeSeconds else 0
+
+    /** The next song, open on a deck of its own and holding at the place it will come in. */
+    private inner class Cued(val from: String, val song: SongItem, val plan: TransitionPlan, val deck: Deck) {
+        @Volatile var stream: ResolvedStream? = null
+        var job: Job? = null
+    }
+
+    /** A mix being heard: the song coming in, and how long the two overlap. */
+    data class Mixing(val songId: String, val millis: Int)
+
+    @Volatile private var cued: Cued? = null
+    private var mixRun: Any? = null
+
+    private val _mixing = MutableStateFlow<Mixing?>(null)
+    val mixing: StateFlow<Mixing?> = _mixing.asStateFlow()
+
+    private val _mixWindow = MutableStateFlow<ClosedFloatingPointRange<Float>?>(null)
+
+    /** Where in the song playing the next one is due to come in and take over, as shares of its length. */
+    val mixWindow: StateFlow<ClosedFloatingPointRange<Float>?> = _mixWindow.asStateFlow()
+
+    private val mixLoop: Job = scope.launch {
+        AppSettings.state.map(::mixMode).distinctUntilChanged().collectLatest { mode ->
+            if (mode == "OFF") return@collectLatest
+            try {
+                while (true) {
+                    state.first { it.isPlaying }
+                    mixStep(mode)
+                    delay(if (cued == null) 250 else 60)
+                }
+            } finally {
+                cutMix()
+            }
+        }
+    }
+
+    private fun nextIndex(state: PlayerState): Int? = when {
+        state.index + 1 < state.queue.size -> state.index + 1
+        state.repeat == RepeatMode.ALL && state.queue.size > 1 -> 0
+        else -> null
+    }
+
+    private suspend fun mixStep(mode: String) {
+        val now = _state.value
+        val song = now.current
+        val next = nextIndex(now)?.let(now.queue::get)
+        val duration = now.durationSeconds
+        if (song == null || next == null || duration <= 0 || now.isLoading || loadedSongId != song.id || remote != null ||
+            _videoMode.value || now.repeat == RepeatMode.ONE || _sleepAtEndOfSong.value || now.passthrough
+        ) {
+            uncue()
+            _mixWindow.value = null
+            return
+        }
+        if (mode == "AUTOMIX") {
+            SongAnalyses.request(song)
+            SongAnalyses.request(next)
+        }
+        if (cued?.let { it.from != song.id || it.song.id != next.id || it.deck.failed } == true) uncue()
+        val at = _position.value
+        val ready = cued
+        val plan = ready?.plan ?: planMix(mode, song, next, at, duration, now.shuffle)
+        if (plan.blocked || plan.transitionEnd <= plan.transitionStart) {
+            _mixWindow.value = null
+            return
+        }
+        _mixWindow.value = (plan.transitionStart / duration).toFloat().coerceIn(0f, 1f)..(plan.transitionEnd / duration).toFloat().coerceIn(0f, 1f)
+        val left = plan.transitionStart - at
+        when {
+            ready == null -> if (left < CueLeadSeconds && duration - at > ShortestMixSeconds) cue(song, next, plan)
+            left < 0.5 -> mix(ready)
+        }
+    }
+
+    private fun planMix(mode: String, song: SongItem, next: SongItem, at: Double, duration: Double, shuffled: Boolean): TransitionPlan {
+        if (mode == "CROSSFADE") {
+            val seconds = CrossfadeEnvelope.durationMs(AppSettings.current.crossfadeSeconds * 1000L, (duration * 1000).toLong()) / 1000.0
+            return TransitionPlan(markerVisible = true, transitionStart = duration - seconds, transitionEnd = duration, fadeSeconds = seconds)
+        }
+        fun SongItem.info(ms: Long) = TransitionTrackInfo(id, ms, title, artists.joinToString { it.name }, album?.name.orEmpty(), album?.id.orEmpty())
+        val sameAlbum = song.album?.id != null && song.album?.id == next.album?.id
+        val plan = planTransition(
+            analysis = SongAnalyses.of(song.id),
+            nextAnalysis = SongAnalyses.of(next.id),
+            currentTrack = song.info((duration * 1000).toLong()),
+            nextTrack = next.info((next.duration ?: 0) * 1000L),
+            currentTime = at,
+            duration = duration,
+            fadeSeconds = FallbackMixSeconds,
+            mode = CrossfadeMode.SMART,
+            albumSequential = sameAlbum && !shuffled,
+        )
+        // Songs that run into one another on their album: the next starts as the last one's final moment plays out.
+        return if (plan.transitionStyle == TransitionStyle.GAPLESS) plan.copy(transitionStart = duration - GaplessLeadSeconds, transitionEnd = duration) else plan
+    }
+
+    /** Opens [next] on a second deck, silent and still at the place the mix brings it in. */
+    private suspend fun cue(song: SongItem, next: SongItem, plan: TransitionPlan) {
+        val made = withContext(Dispatchers.IO) { Deck() }
+        if (_state.value.current?.id != song.id || cued != null) {
+            withContext(Dispatchers.IO) { made.mpv.close() }
+            return
+        }
+        val held = Cued(song.id, next, plan, made)
+        cued = held
+        made.level = 0.0
+        made.rate = plan.incomingPlaybackRate.takeIf { it in 0.8..1.25 } ?: 1.0
+        made.fit(AppSettings.current)
+        outputNow?.let { made.mpv.setProperty("audio-device", it) }
+        made.turn(MixRide.incoming(plan, 0.0))
+        held.job = scope.launch {
+            val stream = OpenFlacSongs.streamFor(next.id)
+                ?: if (SaavnStreams.isSaavnId(next.id)) SaavnStreams.streamFor(next.id).getOrNull() else SongSources.choose(next).getOrNull()
+            if (stream == null) {
+                made.failed = true
+                return@launch
+            }
+            made.stream = stream
+            made.normalizationDb = stream.levelDb
+            held.stream = stream
+            made.mpv.load(SongSources.address(stream), stream.headers, plan.incomingCueTime.takeIf { it > 0.05 }, lossless = stream.lossless, cued = true)
+        }
+    }
+
+    /** Two decks can't hold a device between them, and a file on this PC opens at once: those simply reopen in place. */
+    private fun canReadAhead(flac: ResolvedStream): Boolean =
+        LosslessRangeProxy.wants(flac.url) && !StreamResolver.isYouTubeMedia(flac.url) && !AppSettings.current.exclusiveAudio
+
+    /**
+     * Opens [flac] on a deck nobody hears and reads it past where [songId] has got to, while the song plays on
+     * from what it has: the player can then move onto the copy without a silence. Null when it can't be read that fast.
+     */
+    private suspend fun readAhead(flac: ResolvedStream, songId: String): Deck? = withContext(Dispatchers.IO) {
+        val reader = Deck()
+        reader.level = 0.0
+        reader.stream = flac
+        reader.normalizationDb = flac.levelDb
+        var ready = false
+        try {
+            outputNow?.let { reader.mpv.setProperty("audio-device", it) }
+            reader.fit(AppSettings.current)
+            reader.mpv.load(SongSources.address(flac), flac.headers, (_position.value + 1.0).coerceAtLeast(0.1), lossless = true, cued = true)
+            val until = System.nanoTime() + ReadAheadSeconds * 1_000_000_000L
+            while (!ready && System.nanoTime() < until && loadedSongId == songId && !reader.failed) {
+                delay(200)
+                val held = reader.mpv.bufferedTo() ?: continue
+                ready = reader.opened && (held > _position.value + HeldAheadSeconds || reader.mpv.getProperty("demuxer-cache-idle") == "yes")
+            }
+        } finally {
+            if (!ready) withContext(NonCancellable) { reader.mpv.close() }
+        }
+        reader.takeIf { ready }
+    }
+
+    /** The song goes on from [reader], at the very place it has got to; the two cross over too quickly to notice. */
+    private suspend fun moveOnto(reader: Deck, flac: ResolvedStream, songId: String) {
+        val from = deck
+        val inPlace = withContext(Dispatchers.IO) {
+            repeat(3) {
+                val target = (from.mpv.position() ?: return@withContext false) + if (_state.value.isPlaying) MoveLeadSeconds else 0.0
+                reader.mpv.seekTo(target)
+                val giveUp = System.nanoTime() + 2_000_000_000L
+                while (System.nanoTime() < giveUp && (reader.mpv.getProperty("seeking") == "yes" || abs((reader.mpv.position() ?: -9.0) - target) > 0.1)) delay(10)
+                while (_state.value.isPlaying && (from.mpv.position() ?: target) < target - 0.004 && System.nanoTime() < giveUp) delay(4)
+                if (abs((from.mpv.position() ?: -9.0) - target) < 0.12) return@withContext true
+            }
+            false
+        }
+        if (!inPlace || deck !== from || loadedSongId != songId || leaving != null || cued != null) {
+            closing { reader.mpv.close() }
+            return
+        }
+        StreamLog.add("Exhale: moving onto the lossless copy from ${flac.sourceLabel}")
+        if (_state.value.isPlaying) reader.mpv.setPaused(false)
+        deck = reader
+        playingSaavn = false
+        playingFromLibrary = flac.sourceLabel != null
+        playingLossless = true
+        playingOriginalUrl = flac.url
+        LosslessLibrary.announce(songId.takeIf { playingFromLibrary })
+        _state.update {
+            it.copy(
+                streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel,
+                durationSeconds = reader.durationSeconds.takeIf { d -> d > 0 } ?: it.durationSeconds,
+            )
+        }
+        closing {
+            for (step in 1..12) {
+                reader.level = step / 12.0
+                from.level = 1.0 - reader.level
+                applyVolume(reader)
+                applyVolume(from)
+                delay(12)
+            }
+            from.mpv.close()
+        }
+        probeSource()
+        probeOutput()
+    }
+
+    private fun uncue() {
+        val held = cued ?: return
+        cued = null
+        held.job?.cancel()
+        closing { held.deck.mpv.close() }
+    }
+
+    /** Off the thread that draws: mpv takes a moment to wind down. */
+    private fun closing(work: suspend () -> Unit) {
+        scope.launch(Dispatchers.IO) { runCatching { work() } }
+    }
+
+    private fun Deck.turn(to: Tone) {
+        if (to == tone) return
+        fun set(filter: String, hz: Double, working: Boolean) {
+            mpv.turnFilter("mix", "frequency", String.format(Locale.US, "%.1f", hz), filter)
+            mpv.turnFilter("mix", "mix", if (working) "1" else "0", filter)
+        }
+        if (to.lowPass != tone.lowPass) set("lowpass", to.lowPass, to.lowPass < Tone.OpenHz * 0.98)
+        if (to.highPass != tone.highPass) set("highpass", to.highPass, to.highPass > Tone.OffHz * 1.05)
+        tone = to
+    }
+
+    /** Waits for the moment, starts the cued song under the one playing, hands the player over to it, and rides the two across. */
+    private suspend fun mix(held: Cued) {
+        val run = Any()
+        mixRun = run
+        fun current() = mixRun === run
+        val plan = held.plan
+        val from = deck
+        val speed = AudioEffects.effectiveSpeed(AppSettings.current).toDouble()
+
+        // The moment itself, read off mpv's own clock rather than the five-times-a-second one.
+        var at: Double
+        while (true) {
+            val (position, filled) = withContext(Dispatchers.IO) { from.mpv.position() to held.deck.isFilled() }
+            at = position ?: return
+            if (!current() || cued !== held || deck !== from || held.deck.failed || !_state.value.isPlaying) return
+            val left = (plan.transitionStart - at) / speed
+            if (left <= 0.012 && filled) break
+            if (left > 1.0) return
+            delay((left * 1000).toLong().coerceIn(6, 40))
+        }
+        val stream = held.stream ?: return
+        val gapless = plan.transitionStyle == TransitionStyle.GAPLESS
+        val length = held.deck.durationSeconds
+        val late = at - plan.transitionStart > 0.35
+        // Late to its place, the beats no longer line up: what is left of the song is an ordinary fade.
+        val shape = if (late && !gapless) TransitionPlan(vocalOverlap = plan.vocalOverlap) else plan
+        var seconds = (if (late) maxOf(plan.transitionEnd, at + ShortestMixSeconds) - at else plan.fadeSeconds) / speed
+        if (length > 0) seconds = minOf(seconds, (length - plan.incomingCueTime) / 3.0)
+        seconds = seconds.coerceAtLeast(0.1)
+
+        val to = held.deck
+        if (gapless) to.level = 1.0
+        // A gapless join meets a song that has already ended; anything else overlaps two at full scale.
+        overlap = if (gapless) 1.0 else PeakGuard.FadeOverlap
+        withContext(Dispatchers.IO) {
+            applyVolume(from)
+            applyVolume(to)
+            to.mpv.setPaused(false)
+        }
+        if (!current() || cued !== held || deck !== from) return
+        takeOver(held, stream, from)
+        _mixWindow.value = null
+        if (!gapless) _mixing.value = Mixing(held.song.id, (seconds * 1000).toInt())
+        StreamLog.add("Exhale mix: into ${held.song.title}, ${shape.transitionStyle} over %.1f s at ×%.3f, ${plan.reason}".format(seconds, to.rate))
+
+        val startRate = to.rate
+        if (shape.transitionStyle == TransitionStyle.DJ_BLEND) scope.launch { lineUp(held, from, to, startRate, seconds) }
+        var elapsed = 0.0
+        var last = System.nanoTime()
+        var retuned = 0.0
+        val span = if (gapless) GaplessLeadSeconds + 0.6 else seconds
+        while (elapsed < span) {
+            delay(MixStepMs)
+            if (!current() || deck !== to) return
+            val now = System.nanoTime()
+            if (_state.value.isPlaying && !_state.value.isBuffering) elapsed += (now - last) / 1e9
+            last = now
+            if (gapless) continue
+            val progress = (elapsed / seconds).coerceIn(0.0, 1.0)
+            val room = CrossfadeEnvelope.headroom(progress.toFloat())
+            to.level = (CrossfadeEnvelope.incomingGain(progress.toFloat()) * room).toDouble()
+            from.level = (CrossfadeEnvelope.outgoingGain(progress.toFloat()) * room).toDouble()
+            // Filters act on sound still waiting in mpv's buffer, so they run ahead by its length.
+            val heard = (progress + FilterLeadSeconds / seconds).coerceAtMost(1.0)
+            val retune = progress > TempoBackFrom && startRate != 1.0 && elapsed - retuned > 0.1
+            if (retune) {
+                retuned = elapsed
+                to.rate = startRate + (1.0 - startRate) * ((progress - TempoBackFrom) / (1.0 - TempoBackFrom))
+            }
+            withContext(Dispatchers.IO) {
+                from.turn(MixRide.outgoing(shape, heard))
+                to.turn(MixRide.incoming(shape, heard))
+                if (retune) to.fit(AppSettings.current)
+                applyVolume(from)
+                applyVolume(to)
+            }
+        }
+        if (current()) settle(0)
+    }
+
+    /** Opening the speakers takes a moment that isn't the same twice: brings the new song's beat back onto the old one's. */
+    private suspend fun lineUp(held: Cued, from: Deck, to: Deck, rate: Double, seconds: Double) {
+        repeat(2) {
+            delay(600)
+            if (deck !== to || leaving !== from || !_state.value.isPlaying) return
+            val (old, new) = withContext(Dispatchers.IO) { from.mpv.position() to to.mpv.position() }
+            if (old == null || new == null) return
+            val off = held.plan.incomingCueTime + (old - held.plan.transitionStart) * rate - new
+            if (abs(off) < 0.012 || abs(off) > 0.5) return
+            // Three hundredths faster or slower for as long as it takes; kept clear of the tempo's own return.
+            val nudge = if (off > 0) 0.03 else -0.03
+            val took = abs(off) / 0.03
+            if (took > seconds * 0.5) return
+            to.rate = rate + nudge
+            to.fit(AppSettings.current)
+            delay((took * 1000).toLong())
+            if (deck !== to || leaving !== from) return
+            to.rate = rate
+            to.fit(AppSettings.current)
+        }
+    }
+
+    /** Enough of the song in hand to start at once. */
+    private fun Deck.isFilled(): Boolean {
+        if (!opened) return false
+        if (mpv.getProperty("demuxer-cache-idle") == "yes") return true
+        return (mpv.getProperty("demuxer-cache-duration")?.toDoubleOrNull() ?: 0.0) >= CuedCushionSeconds
+    }
+
+    /** The cued song becomes the one playing, everywhere at once; the other carries on underneath as [leaving]. */
+    private fun takeOver(held: Cued, stream: ResolvedStream, from: Deck) {
+        val song = held.song
+        val index = nextIndex(_state.value) ?: return
+        flushListen()
+        stallJob?.cancel()
+        skipJob?.cancel()
+        loadJob?.cancel()
+        cued = null
+        leaving = from
+        deck = held.deck
+        lastStartedSongId?.takeIf { it != song.id }?.let(LosslessLibrary::forgive)
+        lastStartedSongId = song.id
+        retriedSongId = null
+        losslessRetriedSongId = null
+        loadedSongId = song.id
+        listenSong = song
+        rebuffers = 0
+        loadStartedAt = System.nanoTime()
+        startedInMs = 0
+        playingSaavn = SaavnStreams.isSaavnStream(stream)
+        playingFromLibrary = stream.sourceLabel != null && !playingSaavn
+        playingLossless = stream.lossless
+        playingOriginalUrl = stream.url
+        LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
+        _state.update {
+            it.copy(
+                index = index,
+                isLoading = false,
+                isBuffering = false,
+                isPlaying = true,
+                durationSeconds = held.deck.durationSeconds.takeIf { d -> d > 0 } ?: song.duration?.toDouble() ?: 0.0,
+                seekGeneration = it.seekGeneration + 1,
+                streamInfo = if (stream.lossless) null else stream.describe(),
+                isLossless = false,
+                isHiRes = false,
+                bitDepth = null,
+                sampleRate = null,
+                sourceLabel = stream.sourceLabel,
+                codec = null,
+                immersive = null,
+                passthrough = false,
+                error = null,
+            )
+        }
+        _position.value = held.plan.incomingCueTime
+        _buffered.value = 0.0
+        WindowsMediaSession.nowPlaying(song.title, song.artists.joinToString { it.name })
+        WindowsMediaSession.setPlaying(true)
+        DesktopPrefs.recordPlayed(song)
+        persistQueue()
+        prefetchNext(index)
+        scope.launch {
+            probeSource()
+            probeOutput()
+        }
+    }
+
+    /** Ends a mix: the song that took over stands alone, and the other goes, over [fadeMs] if it can still be heard. */
+    private fun settle(fadeMs: Int) {
+        mixRun = null
+        _mixing.value = null
+        val gone = leaving ?: return
+        leaving = null
+        deck.level = 1.0
+        deck.rate = 1.0
+        deck.fit(AppSettings.current)
+        deck.turn(Tone.Open)
+        // The deck going out still sounds while it fades: the ceiling stays down until it is shut.
+        overlap = 1.0 + gone.level
+        applyVolume(deck)
+        closing {
+            val from = gone.level
+            val steps = fadeMs / 15
+            for (step in 1..steps) {
+                gone.level = from * (1.0 - step / steps.toDouble())
+                applyVolume(gone)
+                delay(15)
+            }
+            gone.mpv.close()
+            if (leaving == null) {
+                overlap = 1.0
+                applyVolume(deck)
+            }
+        }
+    }
+
+    /** Something else was asked for: whatever is mixing, or waiting to, is let go of. */
+    private fun cutMix() {
+        uncue()
+        settle(CutMs)
+        _mixWindow.value = null
+    }
+
+    private val ResolvedStream.levelDb: Double get() = loudnessDb?.let { (-it).coerceIn(-20.0, 0.0) } ?: 0.0
+
     /** Menu → Start radio: the song keeps playing and everything after it becomes its radio. */
     fun startRadio(song: SongItem) {
         queueJob?.cancel()
@@ -1220,6 +1841,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         val queue = current.queue.toMutableList().apply { removeAt(index) }
         when {
             queue.isEmpty() -> {
+                cutMix()
                 mpv.stop()
                 loadedSongId = null
                 _state.update { it.copy(queue = emptyList(), index = -1, isPlaying = false, isLoading = false) }
@@ -1333,7 +1955,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                         applyVolume()
                         delay(100)
                     }
-                    if (_state.value.isPlaying) mpv.togglePause()
+                    if (_state.value.isPlaying) mpv.setPaused(true)
                     _sleepAt.value = null
                     // The level comes back once it has stopped, ready for the morning.
                     delay(400)
@@ -1391,11 +2013,32 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     fun setVolume(percent: Int) {
         val clamped = percent.coerceIn(0, 100)
         _state.update { it.copy(volume = clamped) }
+        if (remote != null) return sendVolume()
         applyVolume()
         volumeSaveJob?.cancel()
         volumeSaveJob = scope.launch {
             delay(500)
             if (AppSettings.current.rememberVolume) DesktopPrefs.volume = clamped
+        }
+    }
+
+    /** This PC's own volume, put by while the slider is the other device's. */
+    private var ownVolume = 100
+    private var volumeSending: Job? = null
+    private var volumeAskedAt = 0L
+
+    /** A drag asks far more often than is worth sending; the last of it always goes. */
+    private fun sendVolume() {
+        volumeAskedAt = System.nanoTime()
+        if (volumeSending?.isActive == true) return
+        volumeSending = scope.launch {
+            var sent = -1
+            while (remote != null && System.nanoTime() - volumeAskedAt < 900_000_000L) {
+                val wanted = _state.value.volume
+                if (wanted != sent) forward(ConnectAction.VOLUME, wanted.toLong())
+                sent = wanted
+                delay(60)
+            }
         }
     }
 
@@ -1445,10 +2088,33 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         persistQueue()
         loadJob?.cancel()
         MediaKeys.stop()
+        mixLoop.cancel()
+        listOfNotNull(cued?.deck, leaving).forEach { runCatching { it.mpv.close() } }
+        cued = null
+        leaving = null
         mpv.close()
     }
 
     private companion object {
+        /** Open on the way in: `mix=0` passes the sound through them untouched. */
+        const val MixFilters = "@mix:lavfi=[highpass=f=20:mix=0,lowpass=f=20000:mix=0]"
+
+        /** How long before it is due the next song is opened: room to find its best copy and fill a buffer. */
+        const val CueLeadSeconds = 25.0
+        const val CuedCushionSeconds = 2.0
+
+        /** How long a lossless copy is given to get ahead of the song it is to take over, and how far ahead that is. */
+        const val ReadAheadSeconds = 60L
+        const val HeldAheadSeconds = 8.0
+        const val MoveLeadSeconds = 0.4
+        const val ShortestMixSeconds = 1.5
+        const val FallbackMixSeconds = 6.0
+        const val GaplessLeadSeconds = 0.06
+        const val MixStepMs = 30L
+        const val FilterLeadSeconds = 0.35
+        const val TempoBackFrom = 0.8
+        const val CutMs = 120
+
         /** How long a song waits for a lossless copy to be found before starting on YouTube's stream. */
         const val StallMs = 20_000L
         const val LosslessStallMs = 25_000L

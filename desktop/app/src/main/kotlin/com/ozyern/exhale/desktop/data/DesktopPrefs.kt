@@ -82,8 +82,30 @@ object DesktopPrefs {
 
     private fun put(key: String, value: String?) = putAll(mapOf(key to value))
 
-    @Synchronized
+    /** One thread, so saves land in order; most of them start on the UI thread, which never waits for the disk. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { job ->
+        Thread(job, "exhale-settings").apply { isDaemon = true }
+    }
+    private val unsaved = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    init {
+        // Whatever was changed on the way out is still written.
+        Runtime.getRuntime().addShutdownHook(Thread { flush() })
+    }
+
     private fun save() {
+        if (!unsaved.compareAndSet(false, true)) return
+        // A drag or a burst of changes becomes one write of where it ended.
+        writer.execute {
+            runCatching { Thread.sleep(60) }
+            flush()
+        }
+    }
+
+    /** Writes what hasn't been written yet, before returning. */
+    @Synchronized
+    fun flush() {
+        if (!unsaved.getAndSet(false)) return
         runCatching {
             file.parentFile.mkdirs()
             // Written beside it and swapped in whole: rewriting the file in place left it empty or half
@@ -168,7 +190,7 @@ object DesktopPrefs {
         _history.value = emptyList()
     }
 
-    // Favourites — the Music app's Favorite Songs, and what Library's Songs, Albums, Artists and
+    // Favourites — Favorite Songs, and what Library's Songs, Albums, Artists and
     // Recently Added are made of when no account is signed in. Newest first.
 
     private val _favorites = MutableStateFlow(decodeSongs(records("favorites")))
@@ -182,7 +204,7 @@ object DesktopPrefs {
         _favorites.value = updated
     }
 
-    // Pins — the Music app's Pins: songs, albums, playlists and artists kept at the top of the sidebar.
+    // Pins: songs, albums, playlists and artists kept at the top of the sidebar.
 
     private val _pins = MutableStateFlow(readPins())
     val pins: StateFlow<List<Pin>> = _pins.asStateFlow()
@@ -352,6 +374,7 @@ object DesktopPrefs {
             s.duration?.toString().orEmpty(),
             s.album?.name.orEmpty(),
             s.album?.id.orEmpty(),
+            if (s.explicit) "E" else "",
         )
     }
 
@@ -368,6 +391,7 @@ object DesktopPrefs {
             album = f.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { name ->
                 f.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { Album(name, it) }
             },
+            explicit = f.getOrNull(7) == "E",
         )
     }
 

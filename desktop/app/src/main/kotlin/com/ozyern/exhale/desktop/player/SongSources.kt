@@ -21,6 +21,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 object SongSources {
     private const val LosslessLookupMs = 8_000L
 
+    /** How long a song already being listened to on another device waits to hear of a lossless copy on this PC. */
+    private const val CarryOnMs = 400L
+
     /** A source this slow gives way to whichever of the others has already answered. */
     private const val SaavnPatienceMs = 4_000L
 
@@ -36,9 +39,12 @@ object SongSources {
      * Each source in the listener's order (Settings, or first-run setup), all asked at once, so a later
      * choice is ready the moment an earlier one comes up empty or takes too long. A lossless copy that
      * arrives after that isn't wasted: the player moves onto it.
+     *
+     * With [carryOn], the song is being listened to already and must not go quiet: a lossless copy on some
+     * server, which can take many seconds to reach the middle of a song, is left for the player to move onto.
      */
-    suspend fun choose(song: SongItem): Result<ResolvedStream> {
-        val only = _picked.value[song.id] ?: return Downloads.streamFor(song.id)?.let { Result.success(it) } ?: inOrder(song)
+    suspend fun choose(song: SongItem, carryOn: Boolean = false): Result<ResolvedStream> {
+        val only = _picked.value[song.id] ?: return Downloads.streamFor(song.id)?.let { Result.success(it) } ?: inOrder(song, carryOn)
         val chosen = when (only) {
             StreamSource.LOSSLESS -> LosslessLibrary.lookup(song)?.let { withTimeoutOrNull(LosslessLookupMs * 2) { it.await() } }
             StreamSource.SAAVN -> runCatching { SaavnStreams.match(song) }.getOrNull()
@@ -47,7 +53,7 @@ object SongSources {
         if (chosen != null) return Result.success(chosen)
         StreamLog.add("Exhale: ${song.id} isn't on ${only.label}, playing it from the usual sources")
         pick(song.id, null)
-        return inOrder(song)
+        return inOrder(song, carryOn)
     }
 
     /**
@@ -62,7 +68,7 @@ object SongSources {
             OpenFlac.fastUrl(stream.url)
         }
 
-    private suspend fun inOrder(song: SongItem): Result<ResolvedStream> = coroutineScope {
+    private suspend fun inOrder(song: SongItem, carryOn: Boolean): Result<ResolvedStream> = coroutineScope {
         val settings = AppSettings.current
         val lookup = if (settings.preferLossless) LosslessLibrary.lookup(song) else null
         val saavn = if (settings.saavnStreaming) async { runCatching { SaavnStreams.match(song) }.getOrNull() } else null
@@ -78,7 +84,7 @@ object SongSources {
         for (source in StreamSource.order(settings.sourceOrder)) {
             val chosen = when (source) {
                 StreamSource.LOSSLESS -> lookup?.let {
-                    withTimeoutOrNull(LosslessLookupMs) { it.await() ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
+                    withTimeoutOrNull(if (carryOn) CarryOnMs else LosslessLookupMs) { it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) } ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
                 }
                 StreamSource.SAAVN -> saavn?.orElseAnyReady(youtube.takeIf { youtubeAllowed })
                 StreamSource.YOUTUBE -> if (youtubeAllowed) youtube.await().getOrNull() else null

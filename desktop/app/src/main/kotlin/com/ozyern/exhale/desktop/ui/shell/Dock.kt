@@ -5,29 +5,10 @@
 
 package com.ozyern.exhale.desktop.ui.shell
 
-import com.ozyern.exhale.desktop.ui.pressScale
-
-import com.ozyern.exhale.desktop.ui.rememberPosition
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.TooltipArea
-import androidx.compose.foundation.TooltipPlacement
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import com.ozyern.exhale.desktop.ui.formatTime
-import com.ozyern.exhale.desktop.ui.rememberArtworkColors
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -52,6 +33,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.TooltipArea
+import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -96,9 +79,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -111,13 +96,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import com.ozyern.exhale.desktop.ui.typingField
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -129,10 +116,17 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -144,20 +138,29 @@ import com.kyant.backdrop.shadow.InnerShadow
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.ui.AppShortcuts
+import com.ozyern.exhale.desktop.ui.CoverInk
+import com.ozyern.exhale.desktop.ui.DockIcons
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.Motion
-import com.ozyern.exhale.desktop.ui.DockIcons
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.PressableIcon
 import com.ozyern.exhale.desktop.ui.TransportIcons
+import com.ozyern.exhale.desktop.ui.formatTime
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.player.MeltingCover
+import com.ozyern.exhale.desktop.ui.player.MixGlow
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
+import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.rememberArtworkColors
+import com.ozyern.exhale.desktop.ui.rememberCoverInk
+import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
+import com.ozyern.exhale.desktop.ui.typingField
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** A dock tab: its glyph at rest, and the heavier one it takes on under the lens. */
 data class DockTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon)
@@ -514,9 +517,7 @@ private fun NowPlayingIsland(
                     .background(Color.White.copy(alpha = 0.06f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(targetState = song.thumbnail, animationSpec = tween(380), label = "island_art") { url ->
-                    AsyncImage(url.resizedThumbnail(1200), contentDescription = "Open player", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+                MeltingCover(song.thumbnail.resizedThumbnail(1200), song.id, Modifier.fillMaxSize(), "Open player")
                 if (state.isLoading) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                         LoadingRing(Modifier.size(20.dp), color = Color.White, stroke = 2.dp)
@@ -551,6 +552,8 @@ private fun NowPlayingIsland(
                     duration = duration,
                     onSeek = { if (duration > 0) player.seekTo(it * duration) },
                     modifier = Modifier.fillMaxWidth().collapseHeight { openness },
+                    ink = dockInk(song.thumbnail),
+                    over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -586,6 +589,9 @@ internal fun DockProgress(
     onSeek: (Float) -> Unit,
     modifier: Modifier,
     fillColor: Color? = null,
+    /** The cover's colours; with them [fillColor] isn't used. */
+    ink: CoverInk? = null,
+    over: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -632,7 +638,7 @@ internal fun DockProgress(
             val end = (size.width * f).coerceIn(h / 2f, size.width)
             if (f > 0f) {
                 drawLine(
-                    brush = Brush.horizontalGradient(listOf(fill.copy(alpha = 0.6f), fill), startX = 0f, endX = end),
+                    brush = ink?.brush(size.width) ?: Brush.horizontalGradient(listOf(fill.copy(alpha = 0.6f), fill), startX = 0f, endX = end),
                     start = Offset(h / 2f, y),
                     end = Offset((end - h / 2f).coerceAtLeast(h / 2f), y),
                     strokeWidth = h,
@@ -641,6 +647,7 @@ internal fun DockProgress(
             }
             if (knob > 0.01f) drawCircle(Color.White, radius = 5.dp.toPx() * knob, center = Offset(end, y))
         }
+        if (over != null) Box(Modifier.fillMaxWidth().height(thickness).clip(CircleShape)) { over() }
         val scrubbing = scrub
         val x = if (scrubbing != null) scrubbing * widthPx else pointerX
         if (engaged && x >= 0f && duration > 0) {
@@ -661,6 +668,11 @@ internal fun DockProgress(
         }
     }
 }
+
+/** A song's colours for a line drawn on the dock, which is dark or light with the theme. */
+@Composable
+internal fun dockInk(thumbnail: String?): CoverInk? =
+    rememberCoverInk(thumbnail, MaterialTheme.colorScheme.primary, onDark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
 
 /** Centres a small popup above its anchor, [x] pixels in from the anchor's left edge. */
 private class AboveAt(private val x: Float) : PopupPositionProvider {
@@ -800,7 +812,7 @@ internal fun DockIconButton(icon: ImageVector, description: String, enabled: Boo
 }
 
 @Composable
-private fun DockTooltip(text: String) {
+internal fun DockTooltip(text: String) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         text,
@@ -1144,7 +1156,7 @@ fun MiniPlayerContent(state: PlayerState, player: DesktopPlayer, compact: Boolea
     val fraction: () -> Float = { if (duration > 0) (position.value / duration).toFloat().coerceIn(0f, 1f) else 0f }
 
     Box(Modifier.fillMaxSize()) {
-        MiniProgress(fraction, compact)
+        MiniProgress(fraction, compact, dockInk(song.thumbnail))
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             MiniArtwork(song.thumbnail, state.isLoading || state.isBuffering, if (compact) 38.dp else 48.dp, playing = state.isPlaying)
             Spacer(Modifier.width(12.dp))
@@ -1174,7 +1186,7 @@ fun MiniPlayerContent(state: PlayerState, player: DesktopPlayer, compact: Boolea
 }
 
 @Composable
-private fun BoxScope.MiniProgress(progressFraction: () -> Float, compact: Boolean) {
+private fun BoxScope.MiniProgress(progressFraction: () -> Float, compact: Boolean, ink: CoverInk?) {
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val progress = MaterialTheme.colorScheme.primary
     Canvas(
@@ -1189,7 +1201,7 @@ private fun BoxScope.MiniProgress(progressFraction: () -> Float, compact: Boolea
         drawLine(track, Offset(0f, y), Offset(size.width, y), strokeWidth = size.height, cap = StrokeCap.Round)
         if (fraction > 0f) {
             drawLine(
-                brush = Brush.horizontalGradient(listOf(progress.copy(alpha = 0.45f), progress), startX = 0f, endX = (size.width * fraction).coerceAtLeast(1f)),
+                brush = ink?.brush(size.width) ?: Brush.horizontalGradient(listOf(progress.copy(alpha = 0.45f), progress), startX = 0f, endX = (size.width * fraction).coerceAtLeast(1f)),
                 start = Offset(0f, y),
                 end = Offset(size.width * fraction, y),
                 strokeWidth = size.height,

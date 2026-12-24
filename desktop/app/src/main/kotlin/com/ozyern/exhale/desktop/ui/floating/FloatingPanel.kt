@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.desktop.ui.floating
 
+import com.ozyern.exhale.desktop.ui.signature
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,7 +36,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.LocalSettings
-import com.ozyern.exhale.desktop.ui.DoomsdayBackdrop
 import com.ozyern.exhale.desktop.ui.FluidArtwork
 import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
 import com.ozyern.exhale.desktop.ui.glass.pointerGlow
@@ -55,8 +55,9 @@ internal fun FloatingPanel(cover: String?, shape: Shape, modifier: Modifier = Mo
     val ground = rememberLayerBackdrop()
     Box(modifier.clip(shape).specularRim(shape, strength = 0.7f).pointerGlow(shape)) {
         Box(Modifier.matchParentSize().recordBackdrop(ground).background(Color(0xFF101012))) {
-            if (settings.doomsday) {
-                DoomsdayBackdrop(settings.pureBlack, Modifier.matchParentSize())
+            val signature = settings.signature
+            if (signature != null) {
+                signature.ground(settings.pureBlack, Modifier.matchParentSize(), false, 1f)
             } else {
                 FluidArtwork(cover?.resizedThumbnail(120), Modifier.matchParentSize(), brightness = 0.62f)
             }

@@ -569,7 +569,7 @@ object StreamResolver {
                     val label = picture.qualityLabel ?: "${picture.height}p"
                     val found = ResolvedVideo(
                         videoUrl = playable(videoUrl, headers, client, reissue(videoId, picture.itag, client)),
-                        audioUrl = audioUrl?.let {
+                        audioUrl = audioUrl.let {
                             // Only this client's own track can be asked for again by itag; a borrowed one
                             // came from somewhere else and is short enough not to need it.
                             playable(it, headers, client, if (own != null) reissue(videoId, ownItag, client) else null)

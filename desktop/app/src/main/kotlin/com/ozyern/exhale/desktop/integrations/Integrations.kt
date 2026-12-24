@@ -259,7 +259,7 @@ object DiscordPresence {
         val paused = !playback.isPlaying && !playback.isLoading
         val show = settings.discordEnabled && song != null && (!paused || settings.discordShowPaused)
 
-        if (!show || song == null) {
+        if (!show) {
             if (shownSong != null) {
                 if (ipc.isConnected) ipc.set(null)
                 // Only worth clearing if there is still a connection to clear it over; reconnecting to

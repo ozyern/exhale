@@ -124,7 +124,7 @@ fun AudioOutputMenu(
 }
 
 /** Windows names an endpoint "Headphones (WH-1000XM5)" or "Speakers (Realtek Audio)". */
-private fun outputIcon(name: String): ImageVector {
+internal fun outputIcon(name: String): ImageVector {
     val n = name.lowercase()
     return when {
         listOf("headphone", "headset", "earphone", "earbud", "buds", "airpods", "hands-free").any { it in n } -> NavIcons.Headphones

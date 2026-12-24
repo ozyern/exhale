@@ -7,35 +7,7 @@
 
 package com.ozyern.exhale.desktop.ui.search
 
-import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.rememberCoroutineScope
-import com.ozyern.exhale.desktop.player.SaavnStreams
-import com.ozyern.exhale.desktop.player.JioSaavn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.foundation.Canvas
-import com.ozyern.exhale.desktop.ui.itemMenu
-import com.ozyern.exhale.desktop.ui.pressScale
-
-import com.ozyern.exhale.desktop.ui.library.isAudioTrack
-import com.ozyern.exhale.desktop.ui.OptionsIcons
-import com.ozyern.exhale.desktop.ui.OptionsMenu
-import com.ozyern.exhale.desktop.ui.OptionsMenuRow
-import com.ozyern.exhale.desktop.ui.SongActionsMenu
-import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.ExperimentalComposeUiApi
-import com.ozyern.exhale.innertube.pages.MoodAndGenres
-import com.ozyern.exhale.desktop.ui.LocalNavigator
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,40 +15,42 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -87,79 +61,112 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.desktop.data.DesktopPrefs
-import com.ozyern.exhale.desktop.data.LyricSearch
-import com.ozyern.exhale.desktop.data.MusicLinks
-import com.ozyern.exhale.desktop.player.DesktopPlayer
-import com.ozyern.exhale.desktop.ui.typingField
-import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.player.TrackMatch
-import com.ozyern.exhale.desktop.ui.EqualizerBars
-import com.ozyern.exhale.desktop.ui.ItemCard
-import com.ozyern.exhale.desktop.ui.NavIcons
-import com.ozyern.exhale.desktop.ui.SongRow
-import com.ozyern.exhale.desktop.ui.TransportIcons
-import com.ozyern.exhale.desktop.ui.feedIntro
-import com.ozyern.exhale.desktop.ui.formatTime
-import com.ozyern.exhale.desktop.ui.playNow
-import com.ozyern.exhale.desktop.ui.rememberItemOpener
-import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
-import com.ozyern.exhale.desktop.ui.glass.glassPlate
-import com.ozyern.exhale.desktop.ui.glass.GlassChip
-import com.ozyern.exhale.desktop.ui.glass.liquidGlass
-import com.ozyern.exhale.desktop.ui.glass.pointerGlow
-import com.ozyern.exhale.desktop.ui.glass.specularRim
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.CatalogueResults
 import com.ozyern.exhale.desktop.data.CatalogueSearch
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import kotlinx.coroutines.flow.catch
+import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.data.LyricSearch
+import com.ozyern.exhale.desktop.data.MusicLinks
+import com.ozyern.exhale.desktop.data.SearchSuggestion
+import com.ozyern.exhale.desktop.player.DesktopPlayer
+import com.ozyern.exhale.desktop.player.JioSaavn
+import com.ozyern.exhale.desktop.player.PlayerState
+import com.ozyern.exhale.desktop.player.SaavnStreams
+import com.ozyern.exhale.desktop.player.TrackMatch
+import com.ozyern.exhale.desktop.ui.CardShelf
+import com.ozyern.exhale.desktop.ui.ItemCard
+import com.ozyern.exhale.desktop.ui.LocalNavigator
+import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.ui.OptionsIcons
+import com.ozyern.exhale.desktop.ui.OptionsMenu
+import com.ozyern.exhale.desktop.ui.OptionsMenuRow
+import com.ozyern.exhale.desktop.ui.PlayDisc
+import com.ozyern.exhale.desktop.ui.SongRow
+import com.ozyern.exhale.desktop.ui.feedIntro
+import com.ozyern.exhale.desktop.ui.glass.FixedGlass
+import com.ozyern.exhale.desktop.ui.glass.GlassChip
+import com.ozyern.exhale.desktop.ui.glass.GlassChipRow
+import com.ozyern.exhale.desktop.ui.glass.LocalPageBackdrop
+import com.ozyern.exhale.desktop.ui.glass.glassPlate
+import com.ozyern.exhale.desktop.ui.glass.liquidGlass
+import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
+import com.ozyern.exhale.desktop.ui.glass.specularRim
+import com.ozyern.exhale.desktop.ui.glass.topEdgeBlur
 import com.ozyern.exhale.desktop.ui.home.ChromeInsets
-import com.ozyern.exhale.desktop.ui.home.LargeTitle
-import com.ozyern.exhale.desktop.ui.rememberArtworkColors
+import com.ozyern.exhale.desktop.ui.playNow
+import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.rememberItemOpener
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
+import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import com.ozyern.exhale.desktop.ui.subtitle
+import com.ozyern.exhale.desktop.ui.typingField
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
-import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.models.YTItem
 import com.ozyern.exhale.innertube.models.filterExplicit
-import com.ozyern.exhale.innertube.models.isMusicVideo
 import com.ozyern.exhale.innertube.models.filterVideo
+import com.ozyern.exhale.innertube.pages.MoodAndGenres
+import com.ozyern.exhale.search.SearchText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -195,9 +202,9 @@ enum class SearchTab(val label: String, val filter: YouTube.SearchFilter?) {
     Videos("Videos", YouTube.SearchFilter.FILTER_VIDEO),
 }
 
-/** Where a search looks, as the Music app's scope buttons beside its field: the catalogue or your own library. */
+/** Where a search looks: a catalogue or your own library. */
 enum class SearchScope(val label: String, val placeholder: String) {
-    // The Music app's field says what it can find, not where it looks; the scope buttons say that.
+    // The field says what it can find; the buttons beside it say where it looks.
     Catalog("YouTube Music", "Artists, Songs, Lyrics, and More"),
     Saavn("JioSaavn", "Songs, Albums and Artists on JioSaavn"),
     Library("Library", "Search Your Library"),
@@ -210,7 +217,7 @@ class SearchModel(private val scope: CoroutineScope) {
 
     /** The catalogue, or your library (favourites and what you've played), searched as you type. */
     var where by mutableStateOf(SearchScope.Catalog)
-    var suggestions by mutableStateOf<List<String>>(emptyList())
+    var suggestions by mutableStateOf<List<SearchSuggestion>>(emptyList())
         private set
     /** The query the results belong to; results are stale once the text moves on from it. */
     var searchedQuery by mutableStateOf<String?>(null)
@@ -228,16 +235,14 @@ class SearchModel(private val scope: CoroutineScope) {
 
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
-    private val pages = HashMap<String, CatalogueResults>()
-    private val filtered = HashMap<String, List<YTItem>>()
+    private var aheadJob: Job? = null
+    private val pages = CatalogueSearch.pages
+    private val filtered = CatalogueSearch.filtered
 
     /** Results stay up while the field changes, until the next ones replace them. */
     val showingResults: Boolean
         get() = searchedQuery != null && query.isNotBlank()
 
-    /** Still typing past what the results show: suggestions ride above them. */
-    val typingAhead: Boolean
-        get() = query.isNotBlank() && searchedQuery != query.trim()
 
     fun updateQuery(value: String) {
         query = value
@@ -252,7 +257,7 @@ class SearchModel(private val scope: CoroutineScope) {
             // One pause in the typing asks for both: the words it may become, and what it already finds.
             delay(TypingPauseMs)
             launch {
-                withContext(Dispatchers.IO) { YouTube.searchSuggestions(q) }.onSuccess { suggestions = it.queries.take(12) }
+                withContext(Dispatchers.IO) { YouTube.searchSuggestions(q) }.onSuccess { suggestions = SearchSuggestion.from(q, it) }
             }
             if (q.length >= 2 && searchedQuery != q) {
                 searchedQuery = q
@@ -292,24 +297,32 @@ class SearchModel(private val scope: CoroutineScope) {
 
     private fun run(q: String) {
         searchJob?.cancel()
+        aheadJob?.cancel()
         error = null
         val filter = tab.filter
-        val key = "$q|${tab.name}"
-        if (key in pages || key in filtered) {
-            pages[key]?.let { results = it }
-            filtered[key]?.let { items = it }
-            searching = false
-            return
+        val key = keyFor(q, tab)
+        if (filter == null) {
+            pages[key]?.let {
+                results = it
+                searching = false
+                fetchAhead(q)
+                return
+            }
+        } else {
+            filtered[key]?.let {
+                items = it
+                searching = false
+                return
+            }
+            // The last tab's list has nothing to do with this one.
+            items = emptyList()
         }
         searching = true
         searchJob = scope.launch {
             when {
                 filter != null ->
-                    withContext(Dispatchers.IO) { YouTube.search(q, filter) }
-                        .onSuccess { result ->
-                            val allowed = result.items.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
-                            items = CatalogueSearch.fold(q, allowed).also { filtered[key] = it }
-                        }
+                    list(q, filter)
+                        .onSuccess { items = it; filtered[key] = it }
                         .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
                 MusicLinks.isLink(q) -> {
                     // A Spotify, Apple Music, Deezer, Tidal, SoundCloud or YouTube link: the same song
@@ -345,6 +358,27 @@ class SearchModel(private val scope: CoroutineScope) {
                 }
             }
             searching = false
+            if (filter == null && error == null) fetchAhead(q)
+        }
+    }
+
+    private fun keyFor(q: String, tab: SearchTab) = "${CatalogueSearch.keyFor(q)}|${tab.name}"
+
+    private suspend fun list(q: String, filter: YouTube.SearchFilter): Result<List<YTItem>> = withContext(Dispatchers.IO) {
+        YouTube.search(q, filter).map { result ->
+            CatalogueSearch.fold(q, result.items.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos))
+        }
+    }
+
+    /** The other tabs, one after another once the page has been looked at for a moment, so opening one is instant. */
+    private fun fetchAhead(q: String) {
+        aheadJob = scope.launch {
+            delay(FetchAheadMs)
+            for (next in SearchTab.entries) {
+                val filter = next.filter ?: continue
+                val key = keyFor(q, next)
+                if (filtered[key] == null) list(q, filter).onSuccess { filtered[key] = it }
+            }
         }
     }
 
@@ -374,6 +408,7 @@ class SearchModel(private val scope: CoroutineScope) {
     fun clear() {
         suggestJob?.cancel()
         searchJob?.cancel()
+        aheadJob?.cancel()
         query = ""
         suggestions = emptyList()
         searchedQuery = null
@@ -385,6 +420,7 @@ class SearchModel(private val scope: CoroutineScope) {
 }
 
 private const val TypingPauseMs = 240L
+private const val FetchAheadMs = 900L
 
 private enum class SearchMode { Recent, Suggest, Results, Library, Saavn }
 
@@ -398,84 +434,152 @@ fun SearchScreen(model: SearchModel, player: DesktopPlayer, state: PlayerState, 
     val history by DesktopPrefs.searchHistory.collectAsState()
     val focus = remember { FocusRequester() }
     var fieldFocused by remember { mutableStateOf(false) }
-    // The field takes the keyboard on arrival, so you can type straight away; recent searches drop
-    // only once you click into it, rather than covering the categories every time Search opens.
-    var clickedIn by remember { mutableStateOf(false) }
+    // The field takes the keyboard on arrival, so you can type straight away.
     LaunchedEffect(showField) { if (showField) runCatching { focus.requestFocus() } }
     val start = insets.start + 20.dp
     val library = model.where == SearchScope.Library
     val saavn = model.where == SearchScope.Saavn
 
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(start = start, end = 28.dp, top = 6.dp)) {
-        // The Music app's toolbar: the field in the middle of the page, its scope buttons beside it.
-        if (showField) {
-            Box(
-                Modifier.onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { clickedIn = true },
-            ) {
-                SearchToolbar(model, focus, onFocus = { fieldFocused = it; if (!it) clickedIn = false })
-                // Clicking into the empty field pours your recent searches out of it.
-                Box(Modifier.align(Alignment.Center).size(FieldWidth, ToolbarHeight)) {
-                    OptionsMenu(
-                        expanded = fieldFocused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
-                        onDismiss = { clickedIn = false },
-                        width = FieldWidth,
-                        below = true,
-                    ) { RecentSearches(history, onPick = { clickedIn = false; model.search(it) }) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
+    val mode = when {
+        library -> SearchMode.Library
+        saavn -> SearchMode.Saavn
+        model.showingResults -> SearchMode.Results
+        model.query.isNotBlank() -> SearchMode.Suggest
+        else -> SearchMode.Recent
+    }
+    // What scrolls, for the toolbar over it to blur.
+    val rows = rememberLayerBackdrop()
+    val density = LocalDensity.current
+    var toolbar by remember { mutableStateOf(ToolbarHeight + ChipsHeight + 28.dp) }
 
-        val mode = when {
-            library -> SearchMode.Library
-            saavn -> SearchMode.Saavn
-            model.showingResults -> SearchMode.Results
-            model.query.isNotBlank() -> SearchMode.Suggest
-            else -> SearchMode.Recent
-        }
-        if (mode == SearchMode.Results) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SearchTab.entries.forEach { tab -> GlassChip(tab.label, selected = tab == model.tab) { model.selectTab(tab) } }
-                GlassChip("Library", selected = false) { model.selectWhere(SearchScope.Library) }
-            }
-            if (model.typingAhead && model.suggestions.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                SuggestionPills(model.suggestions.take(6)) { model.search(it) }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-
-        AnimatedContent(
-            targetState = if (mode == SearchMode.Results) "results:${model.tab.name}" else mode.name,
-            transitionSpec = { (fadeIn(tween(200)) + slideInVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 40 }) togetherWith fadeOut(tween(110)) },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            label = "search_mode",
-        ) { target ->
-            val bottom = PaddingValues(bottom = insets.bottom + 16.dp)
-            when {
-                target == SearchMode.Library.name -> LibraryResults(model.query, player, state, bottom)
-                target == SearchMode.Saavn.name -> SaavnResults(model.query, player, state, bottom)
-                target == SearchMode.Recent.name -> BrowseCategories(bottom)
-                target == SearchMode.Suggest.name -> Suggestions(model.suggestions, model.query, bottom, onPick = { model.search(it) })
-                // Live results keep the last ones up while the next arrive; a spinner only when there are none.
-                model.searching && (if (model.tab == SearchTab.All) model.results == null else model.items.isEmpty()) -> Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }
-                model.error != null -> Hint(model.error!!)
-                model.tab == SearchTab.All -> AllResults(model.results, model.searchedQuery.orEmpty(), player, state, bottom, onScope = model::selectTab)
-                else -> FilteredResults(model.tab, model.items, model.searchedQuery.orEmpty(), player, state, bottom)
+    // How far what is on the page has gone under the toolbar.
+    val scrolled = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(mode, model.tab, model.searchedQuery) { scrolled.value = 0f }
+    val watch = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                scrolled.value = if (available.y > 0f) 0f else (scrolled.value - consumed.y).coerceAtLeast(0f)
+                return Offset.Zero
             }
         }
     }
 
+    Box(Modifier.fillMaxSize().nestedScroll(watch)) {
+        val padding = PaddingValues(start = start, end = 36.dp, top = toolbar + 6.dp, bottom = insets.bottom + 16.dp)
+        AnimatedContent(
+            targetState = if (mode == SearchMode.Results) "results:${model.tab.name}" else mode.name,
+            transitionSpec = { (fadeIn(tween(200)) + slideInVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 40 }) togetherWith fadeOut(tween(110)) },
+            modifier = Modifier.fillMaxSize().recordBackdrop(rows),
+            label = "search_mode",
+        ) { target ->
+            when {
+                target == SearchMode.Library.name -> LibraryResults(model.query, player, state, padding)
+                target == SearchMode.Saavn.name -> SaavnResults(model.query, player, state, padding)
+                target == SearchMode.Recent.name -> BrowseCategories(padding)
+                target == SearchMode.Suggest.name -> Suggestions(model.suggestions, model.query, padding, onPick = { model.search(it.query) })
+                // Live results keep the last ones up while the next arrive; a spinner only when there are none.
+                model.searching && (if (model.tab == SearchTab.All) model.results == null else model.items.isEmpty()) ->
+                    Box(Modifier.fillMaxSize().padding(padding).padding(top = 40.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }
+                model.error != null -> Hint(model.error!!, Modifier.padding(padding))
+                model.tab == SearchTab.All -> AllResults(model.results, model.searchedQuery.orEmpty(), player, state, padding, onScope = model::selectTab)
+                else -> FilteredResults(model.tab, model.items, model.searchedQuery.orEmpty(), player, state, padding)
+            }
+        }
+
+        FixedGlass {
+        Box(Modifier.fillMaxWidth().onSizeChanged { toolbar = with(density) { it.height.toDp() } }) {
+        ToolbarGround(rows, { (scrolled.value / with(density) { 28.dp.toPx() }).coerceIn(0f, 1f) }, Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth().padding(start = start, end = 36.dp, top = 6.dp, bottom = 12.dp)) {
+        if (showField) {
+            SearchHead(model, history, focus, onFocus = { fieldFocused = it })
+        }
+        if (mode == SearchMode.Results) {
+            Spacer(Modifier.height(12.dp))
+            GlassChipRow {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchTab.entries.forEach { tab -> GlassChip(tab.label, selected = tab == model.tab) { model.selectTab(tab) } }
+                    GlassChip("Library", selected = false) { model.selectWhere(SearchScope.Library) }
+                }
+            }
+            // Gone once a search is chosen; while typing they say what the words may become.
+            if (fieldFocused && model.suggestions.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                SuggestionPills(model.suggestions) { model.search(it.query) }
+            }
+        }
+        }
+        }
+        }
+    }
+}
+
+/**
+ * The toolbar, and your recent searches poured out of its field while it is empty: only once you click into it,
+ * rather than covering the categories every time Search opens.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun SearchHead(model: SearchModel, history: List<String>, focus: FocusRequester, onFocus: (Boolean) -> Unit, onPick: (String) -> Unit = model::search) {
+    var focused by remember { mutableStateOf(false) }
+    var clickedIn by remember { mutableStateOf(false) }
+    Box(Modifier.onPointerEvent(PointerEventType.Press) { clickedIn = true }) {
+        SearchToolbar(
+            model,
+            focus,
+            onFocus = {
+                focused = it
+                if (!it) clickedIn = false
+                onFocus(it)
+            },
+        )
+        Box(Modifier.align(Alignment.CenterStart).size(FieldWidth, ToolbarHeight)) {
+            OptionsMenu(
+                expanded = focused && clickedIn && model.query.isEmpty() && history.isNotEmpty(),
+                onDismiss = { clickedIn = false },
+                width = FieldWidth,
+                below = true,
+            ) {
+                RecentSearches(
+                    history,
+                    onPick = {
+                        clickedIn = false
+                        onPick(it)
+                    },
+                )
+            }
+        }
     }
 }
 
 private val ToolbarHeight = 36.dp
-private val FieldWidth = 340.dp
+private val ChipsHeight = 32.dp
+private val FieldWidth = 420.dp
+
+/** Under the toolbar: results that pass beneath are blurred and sink into the page's own ground, up to the top of the window. */
+@Composable
+private fun ToolbarGround(rows: LayerBackdrop, shown: () -> Float, modifier: Modifier) {
+    val ground = MaterialTheme.colorScheme.background
+    val caption = LocalTitleBarHeight.current
+    val visible by remember { derivedStateOf { shown() > 0f } }
+    if (!visible) return
+    Box(modifier.graphicsLayer { alpha = shown() }) {
+        Box(Modifier.matchParentSize().topEdgeBlur(rows, blurRadius = 14.dp))
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                val above = caption.toPx()
+                drawRect(
+                    Brush.verticalGradient(0f to ground.copy(alpha = 0.90f), 0.75f to ground.copy(alpha = 0.66f), 1f to Color.Transparent, startY = -above, endY = size.height),
+                    Offset(0f, -above),
+                    Size(size.width, size.height + above),
+                )
+            },
+        )
+    }
+}
 
 /**
- * The toolbar over Search: the field centred on the page, a capsule of glass with the scope as its
- * placeholder, ringed in red while you type; and to its right the scope buttons that pick where it looks.
+ * The toolbar over Search: the field over the first column, a capsule of glass with the scope as its
+ * placeholder, ringed in red while you type; and at the far edge the buttons that pick where it looks.
  */
 @Composable
 private fun SearchToolbar(model: SearchModel, focus: FocusRequester, onFocus: (Boolean) -> Unit) {
@@ -488,7 +592,7 @@ private fun SearchToolbar(model: SearchModel, focus: FocusRequester, onFocus: (B
             onClear = model::clear,
             focus = focus,
             onFocus = onFocus,
-            modifier = Modifier.align(Alignment.Center).width(FieldWidth),
+            modifier = Modifier.align(Alignment.CenterStart).width(FieldWidth),
         )
         ScopeButtons(model.where, onSelect = model::selectWhere, modifier = Modifier.align(Alignment.CenterEnd))
     }
@@ -500,11 +604,13 @@ private fun ScopeButtons(selected: SearchScope, onSelect: (SearchScope) -> Unit,
     val ink = Color.White
     Row(
         modifier
+            .height(ToolbarHeight - 2.dp)
             .clip(CircleShape)
             .background(ink.copy(alpha = 0.06f))
             .border(0.75.dp, ink.copy(alpha = 0.08f), CircleShape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         SearchScope.entries.forEach { scope ->
             val on = scope == selected
@@ -527,6 +633,12 @@ private fun ScopeButtons(selected: SearchScope, onSelect: (SearchScope) -> Unit,
     }
 }
 
+/**
+ * Leaves the keyboard with the field when this is pressed. A row that took it closed the panel it is on, which
+ * was gone before the button came up again.
+ */
+internal fun Modifier.keepsTyping(): Modifier = focusProperties { canFocus = false }
+
 /** Recent searches, newest first, each with its own way out, and Clear at the foot. */
 @Composable
 private fun RecentSearches(history: List<String>, onPick: (String) -> Unit) {
@@ -546,6 +658,7 @@ private fun RecentSearches(history: List<String>, onPick: (String) -> Unit) {
             modifier = Modifier
                 .padding(top = 2.dp)
                 .clip(RoundedCornerShape(8.dp))
+                .keepsTyping()
                 .clickable { DesktopPrefs.clearSearchHistory() }
                 .padding(horizontal = 10.dp, vertical = 7.dp),
         )
@@ -562,11 +675,11 @@ private fun LibraryResults(query: String, player: DesktopPlayer, state: PlayerSt
     val history by DesktopPrefs.history.collectAsState()
     val q = query.trim()
     val found by produceState<List<SongItem>?>(null, q, favorites, history) {
-        value = if (q.isEmpty()) (favorites + history).distinctBy { it.id } else withContext(Dispatchers.IO) { CatalogueSearch.library(q, limit = 200) }
+        value = withContext(Dispatchers.Default) { if (q.isEmpty()) (favorites + history).distinctBy { it.id } else CatalogueSearch.library(q, limit = 200) }
     }
     val songs = found ?: return
     if (songs.isEmpty()) {
-        Hint(if (q.isEmpty()) "Songs you favourite or play show up here." else "Nothing in your library matches “$q”.")
+        Hint(if (q.isEmpty()) "Songs you favourite or play show up here." else "Nothing in your library matches “$q”.", Modifier.padding(padding))
         return
     }
     LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
@@ -603,11 +716,11 @@ private fun SaavnResults(query: String, player: DesktopPlayer, state: PlayerStat
     }
     val found = results
     when {
-        q.length < 2 -> { Hint("Search JioSaavn's catalogue. Its songs stream at up to 320 kbps AAC."); return }
-        found == null && loading -> { Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }; return }
-        found == null -> { Hint(failed ?: "Nothing on JioSaavn matches “$q”."); return }
+        q.length < 2 -> { Hint("Search JioSaavn's catalogue. Its songs stream at up to 320 kbps AAC.", Modifier.padding(padding)); return }
+        found == null && loading -> { Box(Modifier.fillMaxSize().padding(padding).padding(top = 40.dp), contentAlignment = Alignment.TopCenter) { CircularProgressIndicator() }; return }
+        found == null -> { Hint(failed ?: "Nothing on JioSaavn matches “$q”.", Modifier.padding(padding)); return }
     }
-    val songs = remember(found) { found!!.songs.filter { !(DesktopPrefs.hideExplicit && it.explicit) }.map(SaavnStreams::songFor).let { CatalogueSearch.fold(q, it).filterIsInstance<SongItem>() } }
+    val songs = remember(found) { found.songs.filter { !(DesktopPrefs.hideExplicit && it.explicit) }.map(SaavnStreams::songFor).let { CatalogueSearch.fold(q, it).filterIsInstance<SongItem>() } }
     fun withSongs(load: suspend () -> List<JioSaavn.Song>, use: (List<SongItem>) -> Unit) {
         scope.launch {
             runCatching { load() }
@@ -615,70 +728,93 @@ private fun SaavnResults(query: String, player: DesktopPlayer, state: PlayerStat
                 .onFailure { println("Exhale saavn: couldn't open that (${it.message})") }
         }
     }
+    val intro = rememberIntro(found)
+    fun act(load: suspend () -> List<JioSaavn.Song>, use: (List<SongItem>) -> Unit): () -> Unit = { withSongs(load, use) }
+    val albumSongs: (JioSaavn.Album) -> suspend () -> List<JioSaavn.Song> = { album -> { JioSaavn.album(album.id)?.songs.orEmpty() } }
+    // Typing a record's name means the record; anything else means its best song.
+    val album = found.albums.firstOrNull { SearchText.coreTitle(it.title) == SearchText.normalize(q) }
+    val best = songs.firstOrNull()
     LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
         failed?.let { item(key = "saavn-error") { Hint(it) } }
-        if (songs.isNotEmpty()) {
-            item(key = "saavn-songs-h") { ResultsHeader("Songs") }
-            itemsIndexed(songs, key = { _, song -> "saavn:${song.id}" }) { i, song ->
-                SongRow(song, isActive = song.id == state.current?.id, onClick = { player.play(songs, i) }, player = player)
+        item(key = "saavn-top") {
+            val lead: Found? = when {
+                album != null -> Found(
+                    "Album", album.title, listOfNotNull(album.artists, album.year).joinToString(" · "), album.image, round = false, playing = false,
+                    open = act(albumSongs(album)) { player.play(it, 0) }, play = act(albumSongs(album)) { player.play(it, 0) },
+                    shuffle = act(albumSongs(album)) { player.play(it.shuffled(), 0) }, queue = act(albumSongs(album)) { player.addToQueue(it) },
+                )
+                best != null -> Found(
+                    "Song", best.title, best.artists.joinToString { it.name }, best.thumbnail, round = false, playing = best.id == state.current?.id && state.isPlaying,
+                    open = { player.play(songs, 0) }, play = { if (best.id == state.current?.id) player.togglePlayPause() else player.play(songs, 0) },
+                    shuffle = { player.play(songs.shuffled(), 0) }, queue = { player.addToQueue(best) },
+                )
+                else -> null
+            }
+            val beside = if (album == null) songs.drop(1) else songs
+            BesideOrBelow(
+                Modifier.feedIntro(0f, intro),
+                lead = lead?.let { { TopResult(it) { shown, dismiss -> SaavnMenu(shown, dismiss, it) } } },
+                songs = beside,
+                onMore = null,
+                onPlayAll = { player.play(songs, 0) },
+            ) { song -> ResultRow(song, state, player) { player.play(songs, songs.indexOf(song)) } }
+        }
+        fun <T> shelf(title: String, items: List<T>, order: Float, card: @Composable (T, Dp) -> Unit) {
+            if (items.isEmpty()) return
+            item(key = "saavn:$title") {
+                CardShelf(title, items, key = { i, _ -> i }, modifier = Modifier.padding(top = 26.dp).feedIntro(order, intro), content = card)
             }
         }
-        val albums = found!!.albums
-        if (albums.isNotEmpty()) {
-            item(key = "saavn-albums-h") { ResultsHeader("Albums") }
-            items(albums, key = { "saavn-album:${it.id}" }) { album ->
-                SaavnRow(album.title, listOfNotNull(album.artists, album.year).joinToString(" · "), album.image, player) { use ->
-                    withSongs({ JioSaavn.album(album.id)?.songs.orEmpty() }, use)
-                }
-            }
+        shelf("Albums", found.albums, 1f) { it, width ->
+            SaavnCard(it.title, listOfNotNull(it.artists, it.year).joinToString(" · "), it.image, width, player) { use -> withSongs(albumSongs(it), use) }
         }
-        if (found.playlists.isNotEmpty()) {
-            item(key = "saavn-playlists-h") { ResultsHeader("Playlists") }
-            items(found.playlists, key = { "saavn-playlist:${it.id}" }) { list ->
-                SaavnRow(list.title, list.subtitle, list.image, player) { use -> withSongs({ JioSaavn.playlist(list.id)?.songs.orEmpty() }, use) }
-            }
+        shelf("Artists", found.artists, 2f) { it, width ->
+            SaavnCard(it.name, "Top songs", it.image, width, player, round = true) { use -> withSongs({ JioSaavn.artistTopSongs(it.id) }, use) }
         }
-        if (found.artists.isNotEmpty()) {
-            item(key = "saavn-artists-h") { ResultsHeader("Artists") }
-            items(found.artists, key = { "saavn-artist:${it.id}" }) { artist ->
-                SaavnRow(artist.name, "Top songs", artist.image, player, round = true) { use -> withSongs({ JioSaavn.artistTopSongs(artist.id) }, use) }
-            }
+        shelf("Playlists", found.playlists, 3f) { it, width ->
+            SaavnCard(it.title, it.subtitle, it.image, width, player) { use -> withSongs({ JioSaavn.playlist(it.id)?.songs.orEmpty() }, use) }
         }
+    }
+}
+
+@Composable
+private fun SaavnMenu(expanded: Boolean, onDismiss: () -> Unit, found: Found) {
+    OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
+        OptionsMenuRow("Play", OptionsIcons.Play) { found.play(); onDismiss() }
+        OptionsMenuRow("Shuffle", OptionsIcons.Shuffle) { found.shuffle(); onDismiss() }
+        OptionsMenuRow("Add to queue", OptionsIcons.Queue) { found.queue(); onDismiss() }
     }
 }
 
 /** An album, playlist or artist on JioSaavn. [withSongs] loads what is in it and hands the songs over. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SaavnRow(title: String, subtitle: String, image: String?, player: DesktopPlayer, round: Boolean = false, withSongs: ((List<SongItem>) -> Unit) -> Unit) {
+private fun SaavnCard(title: String, subtitle: String, image: String?, width: Dp, player: DesktopPlayer, round: Boolean = false, withSongs: ((List<SongItem>) -> Unit) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    val onClick = { withSongs { player.play(it, 0) } }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Row(
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by pressScale(pressed, hovered, pressedScale = 0.96f, hoverScale = 1.02f)
+    val shape = if (round) CircleShape else RoundedCornerShape(LocalSettings.current.artworkCorner.dp)
+    val align = if (round) TextAlign.Center else TextAlign.Start
+    Column(
         Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = if (hovered) 0.06f else 0f))
+            .width(width)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .hoverable(interaction)
             .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed) menu = true }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(interactionSource = interaction, indication = null) { withSongs { player.play(it, 0) } },
     ) {
-        AsyncImage(
-            image,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(44.dp).clip(if (round) CircleShape else RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        Box(Modifier.size(width).clip(shape).background(Color.White.copy(alpha = 0.06f)).specularRim(shape, if (hovered) 0.95f else 0.42f)) {
+            AsyncImage(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (hovered) PlayDisc(playing = false, modifier = Modifier.align(if (round) Alignment.Center else Alignment.BottomEnd).padding(10.dp))
         }
+        Spacer(Modifier.height(8.dp))
+        Text(title, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+        Text(subtitle, fontSize = 13.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         OptionsMenu(expanded = menu, onDismiss = { menu = false }) {
             fun act(use: (List<SongItem>) -> Unit): () -> Unit = {
                 withSongs(use)
@@ -693,7 +829,7 @@ private fun SaavnRow(title: String, subtitle: String, image: String?, player: De
 }
 
 /**
- * Search before anything is typed, as the Music app on the Mac lays it out: Browse Categories — every
+ * Search before anything is typed: Browse Categories — every
  * mood and genre as a wide tile of a photo washed in its colour, five across, FLAC first.
  */
 @Composable
@@ -756,7 +892,7 @@ private object CategoryArt {
 }
 
 /**
- * The Music app's duotone: the photo's light and shade remapped onto two tones of one colour, so a
+ * A duotone: the photo's light and shade remapped onto two tones of one colour, so a
  * tile reads as its colour first and its picture second. Black lands on [shade], white on [light].
  */
 private fun duotone(shade: Color, light: Color): androidx.compose.ui.graphics.ColorFilter {
@@ -791,6 +927,7 @@ private fun RecentRow(text: String, onClick: () -> Unit, onRemove: () -> Unit) {
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (hovered) 0.06f else 0f))
             .hoverable(interaction)
+            .keepsTyping()
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -799,7 +936,7 @@ private fun RecentRow(text: String, onClick: () -> Unit, onRemove: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (hovered) {
-            Box(Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clip(CircleShape).keepsTyping().clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
                 Text("✕", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -807,7 +944,7 @@ private fun RecentRow(text: String, onClick: () -> Unit, onRemove: () -> Unit) {
 }
 
 /**
- * A category as the Music app draws one: a wide tile of a photo washed in the category's colour, the
+ * A category: a wide tile of a photo washed in the category's colour, the
  * name in white at its foot over a soft shade. The pointer brightens it a touch; nothing jumps.
  */
 @Composable
@@ -817,7 +954,7 @@ private fun CategoryTile(title: String, color: Color, art: String?, onClick: () 
     val pressed by interaction.collectIsPressedAsState()
     val scale by pressScale(pressed, false, pressedScale = 0.97f)
     // YouTube's category colours are pastels, too pale for white lettering: deepen them into the
-    // rich, saturated colours the Music app's tiles have, keeping each one's hue.
+    // rich, saturated ones, keeping each one's hue.
     val rich = remember(color) { richer(color) }
     val filter = remember(rich) { duotone(lerp(rich, Color.Black, 0.58f), lerp(rich, Color.White, 0.16f)) }
     val glow by animateFloatAsState(if (hovered) 0.08f else 0f, tween(140), label = "category_hover")
@@ -859,9 +996,9 @@ private fun CategoryTile(title: String, color: Color, art: String?, onClick: () 
 
 /** What YouTube thinks you're typing, as a quiet row over the results; click one to search it. */
 @Composable
-private fun SuggestionPills(suggestions: List<String>, onPick: (String) -> Unit) {
+private fun SuggestionPills(suggestions: List<SearchSuggestion>, onPick: (SearchSuggestion) -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         suggestions.forEach { suggestion ->
             Row(
                 Modifier
@@ -873,16 +1010,23 @@ private fun SuggestionPills(suggestions: List<String>, onPick: (String) -> Unit)
             ) {
                 Icon(NavIcons.Search, null, tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(suggestion, fontSize = 13.sp, maxLines = 1)
+                Text(suggested(suggestion), fontSize = 13.sp, maxLines = 1)
             }
         }
     }
 }
 
+/** The words, and quieter after them whose they are. */
 @Composable
-private fun Suggestions(suggestions: List<String>, query: String, padding: PaddingValues, onPick: (String) -> Unit) {
+private fun suggested(suggestion: SearchSuggestion) = buildAnnotatedString {
+    append(suggestion.text)
+    suggestion.by?.let { withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" — $it") } }
+}
+
+@Composable
+private fun Suggestions(suggestions: List<SearchSuggestion>, query: String, padding: PaddingValues, onPick: (SearchSuggestion) -> Unit) {
     if (suggestions.isEmpty()) {
-        Hint("Press Enter to search for “${query.trim()}”.")
+        Hint("Press Enter to search for “${query.trim()}”.", Modifier.padding(padding))
         return
     }
     LazyVerticalGrid(
@@ -892,7 +1036,7 @@ private fun Suggestions(suggestions: List<String>, query: String, padding: Paddi
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(suggestions, key = { "suggest:$it" }) { suggestion ->
+        items(suggestions, key = { "suggest:${it.query}" }) { suggestion ->
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             Row(
@@ -907,259 +1051,17 @@ private fun Suggestions(suggestions: List<String>, query: String, padding: Paddi
             ) {
                 Icon(NavIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(12.dp))
-                Text(suggestion, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(suggested(suggestion), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
 @Composable
-private fun rememberIntro(key: Any?): () -> Float {
+internal fun rememberIntro(key: Any?): () -> Float {
     val intro = remember(key) { Animatable(0f) }
     LaunchedEffect(intro) { intro.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)) }
     return { intro.value }
-}
-
-@Composable
-private fun AllResults(page: CatalogueResults?, query: String, player: DesktopPlayer, state: PlayerState, padding: PaddingValues, onScope: (SearchTab) -> Unit) {
-    page ?: return
-    val intro = rememberIntro(query)
-    val open = rememberItemOpener(player)
-    if (page.isEmpty) {
-        Hint("Nothing found for “$query”.")
-        return
-    }
-    val shelves = listOf(
-        Triple("From the Lyrics", page.fromLyrics, null),
-        Triple("Artists", page.artists, SearchTab.Artists),
-        Triple("Albums", page.albums, SearchTab.Albums),
-        Triple("Videos", page.videos, SearchTab.Videos),
-        Triple("Playlists", page.playlists, SearchTab.Playlists),
-    ).filter { it.second.isNotEmpty() }
-
-    LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-        item(key = "top") {
-            BoxWithConstraints(Modifier.fillMaxWidth().feedIntro(0f, intro)) {
-                if (maxWidth >= 760.dp && page.songs.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        TopResult(page, player, state, open, Modifier.weight(0.9f))
-                        LeadingSongs(page, player, state, onScope, Modifier.weight(1.1f))
-                    }
-                } else {
-                    Column {
-                        TopResult(page, player, state, open)
-                        LeadingSongs(page, player, state, onScope)
-                    }
-                }
-            }
-        }
-        if (page.library.isNotEmpty()) {
-            item(key = "library-h") { ResultsHeader("In Your Library") }
-            item(key = "library") {
-                ResultGrid(page.library, rows = 2, modifier = Modifier.feedIntro(0.6f, intro)) { song, divider -> SongResult(song, player, state, divider) }
-            }
-        }
-        val more = page.songs.drop(BesideTop)
-        if (more.isNotEmpty()) {
-            item(key = "songs-h") { ResultsHeader("More Songs", onMore = { onScope(SearchTab.Songs) }) }
-            item(key = "songs") {
-                ResultGrid(more, rows = 4, modifier = Modifier.feedIntro(1f, intro)) { song, divider -> SongResult(song, player, state, divider) }
-            }
-        }
-        shelves.forEachIndexed { index, (title, items, scope) ->
-            item(key = "shelf-h:$title") { ResultsHeader(title, onMore = scope?.let { { onScope(it) } }) }
-            item(key = "shelf:$title") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.feedIntro(index + 2f, intro)) {
-                    items(items, key = { it.id }) { item ->
-                        ItemCard(item, isActive = item.id == state.current?.id, onClick = { open(item) }, artSize = 150.dp, onPlay = { player.playNow(item) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** How many songs stand beside the top result's card, filling its height. */
-private const val BesideTop = 4
-
-/** A found song plays its own radio, as everywhere else in search; "Play all" queues the results themselves. */
-@Composable
-private fun SongResult(song: SongItem, player: DesktopPlayer, state: PlayerState, divider: Boolean) =
-    ResultRow(song, active = song.id == state.current?.id, playing = state.isPlaying, player = player, divider = divider) { player.playItem(song) }
-
-@Composable
-private fun LeadingSongs(page: CatalogueResults, player: DesktopPlayer, state: PlayerState, onScope: (SearchTab) -> Unit, modifier: Modifier = Modifier) {
-    if (page.songs.isEmpty()) return
-    Column(modifier) {
-        ResultsHeader("Songs", onMore = { onScope(SearchTab.Songs) }) {
-            HeaderAction("Play all") { player.play(listOfNotNull(page.top as? SongItem) + page.songs, 0) }
-        }
-        val shown = page.songs.take(BesideTop)
-        shown.forEachIndexed { i, song -> SongResult(song, player, state, divider = i < shown.lastIndex) }
-    }
-}
-
-/** The best answer, large: lit by its own artwork, with what it is and play. */
-@Composable
-private fun TopResult(page: CatalogueResults, player: DesktopPlayer, state: PlayerState, open: (YTItem) -> Unit, modifier: Modifier = Modifier) {
-    val item = page.top ?: return
-    val active = item.id == state.current?.id
-    val shape = RoundedCornerShape(24.dp)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by pressScale(pressed, pressedScale = 0.98f)
-    val colors by rememberArtworkColors(item.thumbnail)
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(modifier) {
-        ResultsHeader("Top Result")
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(216.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(shape)
-                .background(Brush.linearGradient(listOf((colors.firstOrNull() ?: Color(0xFF2A2A2E)).copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f))))
-                .specularRim(shape, 0.5f)
-                .pointerGlow(shape, radius = 180.dp)
-                .itemMenu(item)
-                .clickable(interaction, indication = null) { if (item is SongItem) player.playNow(item) else open(item) }
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                item.thumbnail?.resizedThumbnail(480),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(160.dp)
-                    .clip(if (item is ArtistItem) CircleShape else RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.08f)),
-            )
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.title, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    listOf(typeLabel(item), item.subtitle().orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = Color.White.copy(alpha = 0.68f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val playing = active && state.isPlaying
-                    GlassChip(if (playing) "Pause" else "Play", selected = true, icon = if (playing) TransportIcons.Pause else TransportIcons.Play) {
-                        if (active) player.togglePlayPause() else player.playNow(item)
-                    }
-                    if (item is SongItem) {
-                        GlassChip("Queue", selected = false, icon = TransportIcons.Queue) { player.addToQueue(item) }
-                        Box {
-                            GlassChip(null, selected = false, icon = NavIcons.More) { menuOpen = true }
-                            SongActionsMenu(item, player, expanded = menuOpen, onDismiss = { menuOpen = false })
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Results laid out as the Music app lays its lists across a wide page: columns of rows, as many
- * columns as fit (three on a full window), [rows] deep, a hairline under every row but each column's last.
- */
-@Composable
-private fun <T : YTItem> ResultGrid(items: List<T>, rows: Int, modifier: Modifier = Modifier, row: @Composable (T, Boolean) -> Unit) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = when {
-            maxWidth >= 900.dp -> 3
-            maxWidth >= 560.dp -> 2
-            else -> 1
-        }
-        val shown = items.take(columns * rows)
-        val perColumn = (shown.size + columns - 1) / columns
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            for (column in 0 until columns) {
-                val slice = shown.drop(column * perColumn).take(perColumn)
-                Column(Modifier.weight(1f)) {
-                    slice.forEachIndexed { i, item -> row(item, i < slice.lastIndex) }
-                }
-            }
-        }
-    }
-}
-
-/**
- * One result as a compact row: the artwork (round for an artist), the name over what it is and who
- * it's by — "Album · Sabrina Carpenter" — and a ⋯ for a song. Playing, the cover shows its bars.
- */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun ResultRow(item: YTItem, active: Boolean, playing: Boolean, player: DesktopPlayer, divider: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    var menuOpen by remember { mutableStateOf(false) }
-    val ink = MaterialTheme.colorScheme.onSurface
-    val song = item as? SongItem
-    val artShape = if (item is ArtistItem) CircleShape else RoundedCornerShape(5.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(ink.copy(alpha = if (hovered) 0.05f else 0f))
-            .hoverable(interaction)
-            .itemMenu(item)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(artShape).background(ink.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                AsyncImage(item.thumbnail?.resizedThumbnail(120), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                if (active && song != null) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        if (playing) EqualizerBars(Color.White, Modifier.size(16.dp)) else Icon(TransportIcons.Play, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.title,
-                        fontSize = 13.sp,
-                        color = if (active) MaterialTheme.colorScheme.primary else ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (item.explicit) {
-                        Spacer(Modifier.width(5.dp))
-                        Icon(NavIcons.Explicit, contentDescription = "Explicit", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(12.dp))
-                    }
-                }
-                val byline = listOf(typeLabel(item), item.subtitle().orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · ")
-                Text(byline, fontSize = 12.sp, color = ink.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (song != null) {
-                Box {
-                    Box(
-                        Modifier.size(30.dp).clip(CircleShape).clickable { menuOpen = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(NavIcons.More, "More", tint = ink.copy(alpha = if (hovered || menuOpen) 0.85f else 0.45f), modifier = Modifier.size(17.dp))
-                    }
-                    SongActionsMenu(song, player, expanded = menuOpen, onDismiss = { menuOpen = false })
-                }
-            }
-        }
-        // The hairline starts where the text does, as Apple's list rows do.
-        if (divider) Box(Modifier.align(Alignment.BottomStart).padding(start = 58.dp).fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = 0.1f)))
-    }
 }
 
 @Composable
@@ -1167,7 +1069,7 @@ private fun FilteredResults(tab: SearchTab, items: List<YTItem>, query: String, 
     val intro = rememberIntro("$query|$tab")
     val open = rememberItemOpener(player)
     if (items.isEmpty()) {
-        Hint("No ${tab.label.lowercase()} found for “$query”.")
+        Hint("No ${tab.label.lowercase()} found for “$query”.", Modifier.padding(padding))
         return
     }
     if (tab == SearchTab.Songs || tab == SearchTab.Videos) {
@@ -1220,25 +1122,6 @@ private fun ResultsHeader(text: String, onMore: (() -> Unit)? = null, actions: @
     }
 }
 
-/** A quiet word beside a section heading: play the lot, or put the lot in the queue. */
-@Composable
-private fun HeaderAction(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 3.dp),
-    )
-}
-
-private fun typeLabel(item: YTItem): String = when (item) {
-    is SongItem -> if (item.isMusicVideo) "Music Video" else "Song"
-    is ArtistItem -> "Artist"
-    is AlbumItem -> "Album"
-    is PlaylistItem -> "Playlist"
-}
-
 /**
  * The field as a capsule of the same glass as the dock and the player, not a form box: a magnifier,
  * the words at body size, and a round clear button. Focus brightens the rim and lifts the capsule a
@@ -1261,7 +1144,7 @@ private fun SearchField(
     val hovered by interaction.collectIsHoveredAsState()
     val ink = Color.White
     val shape = CircleShape
-    // macOS's focus ring: the accent around the field while it has the keyboard, nothing otherwise.
+    // The focus ring: the accent around the field while it has the keyboard, nothing otherwise.
     val ring by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "search_ring")
     val rim by animateFloatAsState(if (hovered) 0.16f else 0.1f, tween(160), label = "search_rim")
     val backdrop = LocalPageBackdrop.current
@@ -1363,6 +1246,6 @@ private fun SearchField(
 }
 
 @Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp, horizontal = 4.dp))
+internal fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(vertical = 24.dp, horizontal = 4.dp))
 }

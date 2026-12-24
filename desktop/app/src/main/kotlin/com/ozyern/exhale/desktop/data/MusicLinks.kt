@@ -137,7 +137,7 @@ object MusicLinks {
             )
             .header("Accept-Language", "en")
             .build()
-        client.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null }
+        client.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else null }
     }.getOrNull()
 
     private fun unescape(text: String): String = text

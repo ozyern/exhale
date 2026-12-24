@@ -92,6 +92,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -133,56 +134,84 @@ fun rememberSmoothPositionMs(state: PlayerState, playerPosition: StateFlow<Doubl
     // Read straight from the flow inside the frame loop: the clock follows it without recomposing anything.
     val source by rememberUpdatedState(playerPosition)
     val running by rememberUpdatedState(state.isPlaying && !state.isLoading && !state.isBuffering)
+    val songId by rememberUpdatedState(state.current?.id)
+    val opening by rememberUpdatedState(state.isLoading || state.isBuffering)
     val speed by rememberUpdatedState(com.ozyern.exhale.desktop.player.AudioEffects.effectiveSpeed(LocalSettings.current).toDouble())
     val window = LocalWindowAway.current
     LaunchedEffect(Unit) {
-        var clock = position.longValue.toDouble()
-        var shown = clock
-        var lastFrame = -1L
-        var lastReported = Double.NaN
+        val clock = LyricsClock(position.longValue.toDouble())
         while (true) {
             window.awaitBack()
             // No lyrics on screen: follow the song at the position's own pace instead of every frame.
             if (!isActive) {
-                clock = source.value * 1000.0
-                shown = clock
-                position.longValue = shown.toLong()
-                lastFrame = -1L
+                position.longValue = clock.settle(source.value * 1000.0)
                 delay(200)
                 continue
             }
             withFrameNanos { now ->
-                val reported = source.value
-                val dt = if (lastFrame < 0) 0.0 else (now - lastFrame) / 1_000_000.0
-                lastFrame = now
-                val target = reported * 1000.0
-                if (running) clock += dt.coerceAtMost(250.0) * speed
-                if (reported != lastReported) {
-                    lastReported = reported
-                    val error = target - clock
-                    if (!running || abs(error) > 400) clock = target else clock += error * 0.25
-                } else if (!running) {
-                    clock = target
-                }
-                // Hold small backward corrections instead of showing them.
-                shown = if (running && clock < shown && shown - clock < 150) shown else clock
-                position.longValue = shown.toLong()
+                position.longValue = clock.frame(now / 1_000_000.0, source.value * 1000.0, running, opening, speed, songId)
             }
-            if (!running) {
-                lastFrame = -1L
-                delay(90)
-            }
+            if (!running) delay(90)
         }
     }
     return position
 }
 
+/**
+ * The arithmetic of [rememberSmoothPositionMs], in milliseconds. It runs on between the player's reports,
+ * never without them: a song that is open but not yet sounding has nothing to report, and the lyrics
+ * used to set off without it.
+ */
+internal class LyricsClock(start: Double) {
+    private var clock = start
+    private var shown = start
+    private var lastFrame = Double.NaN
+    private var lastReport = Double.NaN
+    private var reportedAt = Double.NaN
+    private var song: String? = null
+
+    /** Whether the song has been heard moving since it was opened or last ran dry. */
+    private var sounding = false
+
+    fun settle(reported: Double): Long {
+        clock = reported
+        shown = reported
+        lastFrame = Double.NaN
+        reportedAt = Double.NaN
+        return shown.toLong()
+    }
+
+    fun frame(now: Double, reported: Double, running: Boolean, opening: Boolean, speed: Double, songId: String?): Long {
+        val moved = reported != lastReport
+        if (opening || songId != song) sounding = false else if (moved && running) sounding = true
+        song = songId
+        lastReport = reported
+        if (!running) return settle(reported)
+        val dt = if (lastFrame.isNaN()) 0.0 else now - lastFrame
+        lastFrame = now
+        if (moved || reportedAt.isNaN()) reportedAt = now
+        if (sounding && now - reportedAt < LongestGapMs) clock += dt.coerceAtMost(250.0) * speed
+        if (moved) {
+            val error = reported - clock
+            if (abs(error) > 400) clock = reported else clock += error * 0.25
+        }
+        // Hold small backward corrections instead of showing them.
+        shown = if (clock < shown && shown - clock < 150) shown else clock
+        return shown.toLong()
+    }
+
+    private companion object {
+        /** The player reports some five times a second; silence much longer than that is a stall. */
+        const val LongestGapMs = 700.0
+    }
+}
+
 /** Fades a list out at its top and bottom edges instead of cutting it off. */
-internal fun Modifier.edgeFade(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+internal fun Modifier.edgeFade(gone: Float = 0f, whole: Float = 0.12f): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(0f to Color.Transparent, gone to Color.Transparent, whole to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
     }
@@ -193,7 +222,7 @@ private fun lyricStyle(
 ): TextStyle = MaterialTheme.typography.headlineMedium.copy(
     fontSize = fontSize.sp,
     fontWeight = FontWeight.Bold,
-    lineHeight = (fontSize * 1.3f).sp,
+    lineHeight = (fontSize * 1.22f).sp,
     letterSpacing = (-0.015).em,
     textDirection = TextDirection.Content,
 )
@@ -201,7 +230,8 @@ private fun lyricStyle(
 /**
  * Lyrics for the player. [offsetMs] shifts them against the audio (Settings → Lyrics → Sync offset
  * plus this song's nudges); [onNudge] shows a Sync chip under the pointer to nudge by hand.
- * [scale] and [anchor] (where the sung line sits, as a fraction of the height) are for full-screen lyrics.
+ * [scale] and [anchor] (where the top of the sung line sits, as a fraction of the height) place the type;
+ * [spread] opens the lines out further, and nothing shows above [head], where the clock is.
  */
 @Composable
 internal fun LyricsPanel(
@@ -211,6 +241,8 @@ internal fun LyricsPanel(
     modifier: Modifier = Modifier,
     scale: Float = 1f,
     anchor: Float = 0.26f,
+    spread: Dp = 0.dp,
+    head: Float = 0f,
     offsetMs: Long = 0L,
     nudged: Boolean = false,
     onNudge: ((Long) -> Unit)? = null,
@@ -242,7 +274,7 @@ internal fun LyricsPanel(
                     }
                     item { SourceLabel("${lyrics.source} · not synced") }
                 }
-                is Lyrics.Synced -> SyncedLyricsView(lyrics, adjusted, seek, anchor)
+                is Lyrics.Synced -> SyncedLyricsView(lyrics, adjusted, seek, anchor, spread, head)
             }
 
             if (onNudge != null && lyrics is Lyrics.Synced) {
@@ -318,7 +350,7 @@ private fun SourceLabel(text: String) {
  * Long instrumental breaks — before the first line or between two — show breathing dots.
  */
 @Composable
-private fun SyncedLyricsView(lyrics: Lyrics.Synced, position: State<Long>, onSeek: (Double) -> Unit, anchor: Float) {
+private fun SyncedLyricsView(lyrics: Lyrics.Synced, position: State<Long>, onSeek: (Double) -> Unit, anchor: Float, spread: Dp, head: Float) {
     val settings = LocalSettings.current
     val centered = settings.lyricsAlign == "CENTER"
     val lines: List<LyricLine> = lyrics.lines
@@ -339,7 +371,7 @@ private fun SyncedLyricsView(lyrics: Lyrics.Synced, position: State<Long>, onSee
             }
         }
     }
-    val gap = with(LocalDensity.current) { (settings.lyricsLineSpacing + 4).dp.toPx() }
+    val gap = with(LocalDensity.current) { ((settings.lyricsLineSpacing + 4).dp + spread).coerceAtLeast(0.dp).toPx() }
 
     // Each line's measured height, and the source label's in the last slot.
     val heights = remember(lines) { mutableStateListOf(*Array(lines.size + 1) { 0 }) }
@@ -368,7 +400,7 @@ private fun SyncedLyricsView(lyrics: Lyrics.Synced, position: State<Long>, onSee
         Modifier
             .fillMaxSize()
             .clipToBounds()
-            .edgeFade()
+            .edgeFade(head, if (head > 0f) maxOf(anchor, head + 0.01f) else 0.12f)
             .hoverable(interaction)
             .scrollable(scrollable, Orientation.Vertical),
     ) {
@@ -528,8 +560,9 @@ private fun LyricLineItem(
         when {
             active -> 1f
             onClick == null -> 0.9f
-            distance <= 1 -> 0.62f
-            else -> 0.4f
+            // Read ahead under the pointer; otherwise each line further down sinks back a little more.
+            sharp -> 0.75f
+            else -> (0.42f - 0.05f * distance).coerceAtLeast(0.2f)
         },
         tween(420),
         label = "lyric_alpha",
@@ -538,7 +571,7 @@ private fun LyricLineItem(
     // Blur only the lines around the sung one. Every blurred line is its own offscreen layer, and blurring
     // a whole song's worth of them was the lag in the first seconds after the player opened; lines further
     // out are faint enough that sharpness doesn't read.
-    val blurTarget = if (sharp || active || onClick == null || settings.reducedMotion || distance > 4) 0f else (distance * 1.2f).coerceAtMost(5f)
+    val blurTarget = if (sharp || active || onClick == null || settings.reducedMotion || distance > 4) 0f else (distance * 0.8f).coerceAtMost(3.2f)
     val blur by animateFloatAsState(blurTarget, tween(520), label = "lyric_blur")
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -565,7 +598,7 @@ private fun LyricLineItem(
             .clip(RoundedCornerShape(16.dp))
             .background(if (hovered && clickable) Color.White.copy(alpha = 0.07f) else Color.Transparent)
             .hoverable(interaction)
-            .then(if (clickable) Modifier.clickable(interactionSource = interaction, indication = null) { onClick?.invoke() } else Modifier)
+            .then(if (clickable) Modifier.clickable(interactionSource = interaction, indication = null) { onClick() } else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopStart,
     ) { content() }
@@ -654,7 +687,7 @@ private fun AnimatedWord(word: LyricWord, positionMs: Long, fontSize: Float, isB
     )
 
     // Unlit words on the sung line sit brighter than the rest of the page, so the line reads ahead.
-    val restingAlpha = if (isBackground) 0.4f else 0.56f
+    val restingAlpha = if (isBackground) 0.34f else 0.44f
     val style = lyricStyle(fontSize)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 

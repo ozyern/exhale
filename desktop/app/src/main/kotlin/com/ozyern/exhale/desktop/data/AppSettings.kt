@@ -23,7 +23,7 @@ data class AccentPalette(
 
 /** The Android app's palette picker, same ids, names and seeds. */
 object AccentPalettes {
-    val Sabrina = AccentPalette("sabrina", "Sabrina", Color(0xFFF08DAE), Color(0xFFE7C08A), Color(0xFFB6A4E4), Color(0xFF7A4E45))
+    val Sabrina = AccentPalette("sabrina", "Blush & Honey", Color(0xFFF08DAE), Color(0xFFE7C08A), Color(0xFFB6A4E4), Color(0xFF7A4E45))
 
     val all: List<AccentPalette> = listOf(
         Triple("default", "Default", 0xFFED5564), Triple("ocean_blue", "Ocean Blue", 0xFF4A90D9),
@@ -31,7 +31,7 @@ object AccentPalettes {
         Triple("sky_blue", "Sky Blue", 0xFF87CEEB), Triple("cobalt_blue", "Cobalt", 0xFF0047AB),
         Triple("electric_blue", "Electric", 0xFF7DF9FF), Triple("emerald_green", "Emerald", 0xFF2ECC71),
         Triple("teal_wave", "Teal Wave", 0xFF1ABC9C), Triple("forest_green", "Forest", 0xFF228B22),
-        Triple("spotify_green", "Spotify", 0xFF1DB954), Triple("mint_fresh", "Mint", 0xFF98FF98),
+        Triple("spotify_green", "Vivid Green", 0xFF1DB954), Triple("mint_fresh", "Mint", 0xFF98FF98),
         Triple("olive_garden", "Olive", 0xFF808000), Triple("sage_green", "Sage", 0xFF9CAF88),
         Triple("sunset_orange", "Sunset", 0xFFE67E22), Triple("golden_hour", "Golden", 0xFFF39C12),
         Triple("warm_amber", "Amber", 0xFFFFBF00), Triple("tangerine_blast", "Tangerine", 0xFFFF9800),
@@ -87,7 +87,7 @@ object EqualizerPresets {
 /** Every setting, immutable. Changed only through [AppSettings.update]. */
 data class Settings(
     // Appearance
-    /** [ThemeDefault] or [ThemeDoomsday]. */
+    /** [ThemeDefault], [ThemeDoomsday] or [ThemeFruitcake]. */
     val theme: String = ThemeDefault,
     val accent: String = "default",
     val dynamicTheme: Boolean = false,
@@ -100,18 +100,23 @@ data class Settings(
     /** Clear (0) to Tinted (1), for every pane of glass at once. */
     val glassIntensity: Float = 0.35f,
     val ambientGlow: Boolean = true,
+    /** ARTWORK (the cover fills the player), COLOURS (its colours, moving), BLUR, GRADIENT, GLOW or SOLID. */
     val playerBackground: String = "ARTWORK",
     val reducedMotion: Boolean = false,
     val animatedBackground: Boolean = true,
     /** AUTO (judged from the PC, see Graphics), FULL or LITE. */
     val graphics: String = "AUTO",
-    /** Apple Music's moving covers in the player, where a song has one. */
+    /** Moving covers in the player, where a song has one. */
     val motionCovers: Boolean = true,
+    /** Progress lines filled with the cover's colours instead of one. */
+    val gradientProgress: Boolean = true,
     /** Exhale's icon in the notification area, with the song and its controls. */
     val trayIcon: Boolean = true,
     /** Closing the window keeps the music playing from the notification area instead of quitting. */
     val closeToTray: Boolean = false,
     val cardTilt: Boolean = true,
+    /** How much snow falls in the Fruitcake theme: [SnowSubtle], [SnowFestive] or [SnowOff]. */
+    val holidaySnow: String = SnowSubtle,
     // Lyrics
     val lyricsStyle: String = "KARAOKE",
     val lyricsTextSize: Int = 30,
@@ -121,8 +126,22 @@ data class Settings(
     val lyricsAutoScroll: Boolean = true,
     /** Which side of the player the lyrics panel opens on: RIGHT (player left) or LEFT (player right). */
     val lyricsSide: String = "RIGHT",
-    /** How lyrics open from the dock: BESIDE the player, or FULL screen. */
+    /** How lyrics open from the dock: BESIDE the player, FULL screen, or IMMERSIVE. */
     val lyricsView: String = "BESIDE",
+    /** The immersive stage's own switches, from the bar in its corner. */
+    val stageBeams: Boolean = true,
+    /** Doomsday's green in the beams, while that theme is on. */
+    val stageEmerald: Boolean = false,
+    val stageClock: Boolean = true,
+    val stageIcons: Boolean = true,
+    val stageCalm: Boolean = false,
+    val stageFullscreen: Boolean = false,
+    /** The stage's look: TUNNEL, the words flying at you, or one of the styles in StageStyles.kt. */
+    val stageStyle: String = "TUNNEL",
+    /** That look's atmosphere, 0 to 1 each: how strong its light is, how far the light spreads, how much it moves. */
+    val stageIntensity: Float = 0.7f,
+    val stageGlow: Float = 0.6f,
+    val stageMotion: Float = 0.6f,
     /** Positive shows lyrics earlier, negative later — for lyrics that run behind or ahead of the audio. */
     val lyricsOffsetMs: Int = 0,
     val lyricsProviderOrder: List<String> = com.ozyern.exhale.desktop.lyrics.LyricsRepository.defaultOrder,
@@ -158,11 +177,25 @@ data class Settings(
     val sourceOrder: String = StreamSource.DefaultOrder,
     /** Home's sections in their order, a dash before the hidden ones. Empty is the usual order. */
     val homeLayout: String = "",
+    /** Keys given to commands in place of their own; empty leaves every one as it comes. */
+    val keyMap: String = "",
+    /** Fills the window with the picture, cutting its edges, rather than showing all of it. */
+    val videoFill: Boolean = false,
+    /** The picture's colours, spilling softly into the black around it. */
+    val videoGlow: Boolean = true,
+    /** The words being sung, over the picture. */
+    val videoCaptions: Boolean = true,
+    /** Draws on the chip in the processor rather than the graphics card, where there are both. */
+    val preferIntegrated: Boolean = true,
+    /** Lets go of what is only held for drawing while the window is minimized. */
+    val shedMemory: Boolean = true,
     /** The keyboard's play/pause, next and previous keys reach Exhale from any window. */
     val mediaKeys: Boolean = true,
     val normalization: Boolean = true,
     val skipSilence: Boolean = false,
-    val crossfadeSeconds: Int = 0,
+    /** What happens between songs: OFF, CROSSFADE for a set number of seconds, or AUTOMIX. */
+    val songMix: String = "OFF",
+    val crossfadeSeconds: Int = 5,
     val equalizerEnabled: Boolean = false,
     val equalizerPreset: String = "Flat",
     val equalizerBands: List<Int> = List(10) { 0 },
@@ -211,10 +244,16 @@ data class Settings(
 
 const val ThemeDefault = "default"
 const val ThemeDoomsday = "doomsday"
+const val ThemeFruitcake = "fruitcake"
+
+const val SnowSubtle = "SUBTLE"
+const val SnowFestive = "FESTIVE"
+const val SnowOff = "OFF"
 
 /** A seasonal theme saved by an older build becomes the theme that took its place. */
 private fun themeFrom(saved: String): String = when (saved.lowercase()) {
     ThemeDoomsday, "christmas", "xmas" -> ThemeDoomsday
+    ThemeFruitcake -> ThemeFruitcake
     else -> ThemeDefault
 }
 
@@ -235,9 +274,11 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "animated_background" to animatedBackground.toString(),
     "graphics" to graphics,
     "motion_covers" to motionCovers.toString(),
+    "gradient_progress" to gradientProgress.toString(),
     "tray_icon" to trayIcon.toString(),
     "close_to_tray" to closeToTray.toString(),
     "card_tilt" to cardTilt.toString(),
+    "holiday_snow" to holidaySnow,
     "spatial_audio" to spatialAudio,
     "exclusive_audio" to exclusiveAudio.toString(),
     "dolby_passthrough" to dolbyPassthrough.toString(),
@@ -248,6 +289,12 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "saavn_fallback_youtube" to saavnFallbackToYouTube.toString(),
     "source_order" to sourceOrder,
     "home_layout" to homeLayout,
+    "key_map" to keyMap,
+    "video_fill" to videoFill.toString(),
+    "video_glow" to videoGlow.toString(),
+    "video_captions" to videoCaptions.toString(),
+    "prefer_integrated" to preferIntegrated.toString(),
+    "shed_memory" to shedMemory.toString(),
     "media_keys" to mediaKeys.toString(),
     "lyrics_style" to lyricsStyle,
     "lyrics_text_size" to lyricsTextSize.toString(),
@@ -257,6 +304,16 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "lyrics_auto_scroll" to lyricsAutoScroll.toString(),
     "lyrics_side" to lyricsSide,
     "lyrics_view" to lyricsView,
+    "stage_beams" to stageBeams.toString(),
+    "stage_emerald" to stageEmerald.toString(),
+    "stage_clock" to stageClock.toString(),
+    "stage_icons" to stageIcons.toString(),
+    "stage_calm" to stageCalm.toString(),
+    "stage_fullscreen" to stageFullscreen.toString(),
+    "stage_style" to stageStyle,
+    "stage_intensity" to stageIntensity.toString(),
+    "stage_glow" to stageGlow.toString(),
+    "stage_motion" to stageMotion.toString(),
     "lyrics_offset_ms" to lyricsOffsetMs.toString(),
     "lyrics_provider_order" to lyricsProviderOrder.joinToString(","),
     "lyrics_disabled" to lyricsDisabled.joinToString(","),
@@ -268,6 +325,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "stream_client" to streamClient,
     "normalization" to normalization.toString(),
     "skip_silence" to skipSilence.toString(),
+    "song_mix" to songMix,
     "crossfade_seconds" to crossfadeSeconds.toString(),
     "equalizer_enabled" to equalizerEnabled.toString(),
     "equalizer_preset" to equalizerPreset,
@@ -351,9 +409,11 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         animatedBackground = b("animated_background", d.animatedBackground),
         graphics = s("graphics", d.graphics),
         motionCovers = b("motion_covers", d.motionCovers),
+        gradientProgress = b("gradient_progress", d.gradientProgress),
         trayIcon = b("tray_icon", d.trayIcon),
         closeToTray = b("close_to_tray", d.closeToTray),
         cardTilt = b("card_tilt", d.cardTilt),
+        holidaySnow = s("holiday_snow", d.holidaySnow),
         spatialAudio = s("spatial_audio", d.spatialAudio),
         exclusiveAudio = b("exclusive_audio", d.exclusiveAudio),
         dolbyPassthrough = b("dolby_passthrough", d.dolbyPassthrough),
@@ -363,6 +423,12 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         saavnMaxKbps = i("saavn_max_kbps", d.saavnMaxKbps).let { kbps -> listOf(320, 160, 96).firstOrNull { it <= kbps } ?: 96 },
         saavnFallbackToYouTube = b("saavn_fallback_youtube", d.saavnFallbackToYouTube),
         homeLayout = s("home_layout", d.homeLayout),
+        keyMap = s("key_map", d.keyMap),
+        videoFill = b("video_fill", d.videoFill),
+        videoGlow = b("video_glow", d.videoGlow),
+        videoCaptions = b("video_captions", d.videoCaptions),
+        preferIntegrated = b("prefer_integrated", d.preferIntegrated),
+        shedMemory = b("shed_memory", d.shedMemory),
         sourceOrder = StreamSource.normalize(s("source_order", d.sourceOrder)),
         mediaKeys = b("media_keys", d.mediaKeys),
         lyricsStyle = s("lyrics_style", d.lyricsStyle),
@@ -373,6 +439,16 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         lyricsAutoScroll = b("lyrics_auto_scroll", d.lyricsAutoScroll),
         lyricsSide = s("lyrics_side", d.lyricsSide),
         lyricsView = s("lyrics_view", d.lyricsView),
+        stageBeams = b("stage_beams", d.stageBeams),
+        stageEmerald = b("stage_emerald", d.stageEmerald),
+        stageClock = b("stage_clock", d.stageClock),
+        stageIcons = b("stage_icons", d.stageIcons),
+        stageCalm = b("stage_calm", d.stageCalm),
+        stageFullscreen = b("stage_fullscreen", d.stageFullscreen),
+        stageStyle = s("stage_style", d.stageStyle),
+        stageIntensity = f("stage_intensity", d.stageIntensity).coerceIn(0f, 1f),
+        stageGlow = f("stage_glow", d.stageGlow).coerceIn(0f, 1f),
+        stageMotion = f("stage_motion", d.stageMotion).coerceIn(0f, 1f),
         lyricsOffsetMs = i("lyrics_offset_ms", d.lyricsOffsetMs).coerceIn(-3_000, 3_000),
         // Saved before Windows shared the Android app's lyrics engine: old source names become its ids.
         lyricsProviderOrder = withNewSources(
@@ -389,7 +465,9 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         streamClient = s("stream_client", d.streamClient),
         normalization = b("normalization", d.normalization),
         skipSilence = b("skip_silence", d.skipSilence),
-        crossfadeSeconds = i("crossfade_seconds", d.crossfadeSeconds),
+        // Before there was a choice, the seconds alone said whether songs faded.
+        songMix = s("song_mix", if (i("crossfade_seconds", 0) > 0) "CROSSFADE" else d.songMix),
+        crossfadeSeconds = i("crossfade_seconds", d.crossfadeSeconds).takeIf { it > 0 } ?: d.crossfadeSeconds,
         equalizerEnabled = b("equalizer_enabled", d.equalizerEnabled),
         equalizerPreset = s("equalizer_preset", d.equalizerPreset),
         equalizerBands = csv("equalizer_bands")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 10 } ?: d.equalizerBands,

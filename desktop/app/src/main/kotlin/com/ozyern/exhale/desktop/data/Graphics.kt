@@ -57,38 +57,49 @@ object Graphics {
      * the rest comes from the JVM. Later launches reuse the stored verdict.
      */
     fun detectOnce() {
-        if (DesktopPrefs.raw("graphics_detected_lite") != null) return
+        // Judged for the integrated chip: verdicts from when Exhale drew on the graphics card don't hold.
+        if (DesktopPrefs.raw("graphics_detected_lite") != null && DesktopPrefs.raw("graphics_detected_for") == DrawnOn) return
         Thread({
             val gpus = runCatching { videoControllers() }.getOrDefault(emptyList())
             val cores = Runtime.getRuntime().availableProcessors()
             val lite = judge(gpus, cores, memoryGb)
             detectedGpu = gpus.joinToString(", ").ifBlank { null }
             detectedLite = lite
-            DesktopPrefs.putAll(mapOf("graphics_detected_lite" to lite.toString(), "graphics_detected_gpu" to detectedGpu))
+            DesktopPrefs.putAll(mapOf("graphics_detected_lite" to lite.toString(), "graphics_detected_gpu" to detectedGpu, "graphics_detected_for" to DrawnOn))
         }, "exhale-graphics-check").apply { isDaemon = true }.start()
     }
 
     /**
-     * Lite for a PC with little memory or few cores, or whose only graphics are an older integrated
-     * chip: Intel HD and UHD Graphics, AMD's Vega and R-series APUs, or no real driver at all. A
-     * discrete card anywhere means Full; Exhale renders on it (see Main.kt).
+     * Lite for a PC with little memory or few cores, or whose integrated chip is an older one: Intel HD
+     * and UHD Graphics, AMD's Vega and R-series APUs, or no real driver at all. Exhale draws on the
+     * integrated chip even beside a graphics card (see Main.kt), so a card only counts when it's alone.
      */
     internal fun judge(gpus: List<String>, cores: Int, memoryGb: Long?): Boolean {
         if (cores <= 4) return true
         if (memoryGb != null && memoryGb < 8) return true
         if (gpus.isEmpty()) return false
-        val discrete = gpus.any { gpu ->
-            val g = gpu.lowercase()
-            "nvidia" in g || "geforce" in g || "quadro" in g || "radeon rx" in g || "radeon pro" in g || "arc(tm) a" in g || "arc a" in g
-        }
-        if (discrete) return false
-        return gpus.all { gpu ->
+        return gpus.filterNot(::isCard).ifEmpty { return false }.all { gpu ->
             val g = gpu.lowercase()
             "basic display" in g || "basic render" in g ||
                 "hd graphics" in g || "uhd graphics" in g ||
                 "vega" in g || Regex("radeon\\(tm\\) r\\d|radeon r\\d").containsMatchIn(g)
         }
     }
+
+    /** A graphics card of its own, rather than one inside the processor. */
+    private fun isCard(gpu: String): Boolean {
+        val g = gpu.lowercase()
+        return "nvidia" in g || "geforce" in g || "quadro" in g || "radeon rx" in g || "radeon pro" in g || "arc(tm) a" in g || "arc a" in g
+    }
+
+    /** The chip beside a graphics card, for whatever has to be told by name which to use; null with only one kind. */
+    val integratedGpu: String?
+        get() {
+            val gpus = detectedGpu?.split(", ").orEmpty()
+            return if (gpus.any(::isCard)) gpus.firstOrNull { !isCard(it) && !it.contains("basic", ignoreCase = true) } else null
+        }
+
+    private const val DrawnOn = "integrated"
 
     private fun videoControllers(): List<String> {
         val process = ProcessBuilder(

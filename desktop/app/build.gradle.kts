@@ -1,5 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -25,9 +28,79 @@ kotlin {
         kotlin.srcDir("../../feature/search/domain/src/commonMain/kotlin")
         // Where a song's best part is: the Android app's own arithmetic, without its Android half.
         kotlin.srcDir("../../app/src/main/kotlin/com/ozyern/exhale/bestpart")
+        // Where and how two songs are mixed: the Android app's own AutoMix planner and fade curves.
+        kotlin.srcDir("../../feature/playback/domain/src/commonMain/kotlin/com/ozyern/exhale/playback")
+        kotlin.exclude(
+            "audio/**", "dj/**", "Playback*.kt", "AppearanceSettings.kt", "AudioStreamResolver.kt",
+            "Equalizer*.kt", "PlayerCustomization.kt", "ShuffleOrderPolicy.kt", "TrackAnalysisGenerator.kt",
+        )
         kotlin.exclude("**/BestParts.kt")
         kotlin.exclude("**/search/SearchHistory*.kt", "**/search/SearchSuggestionPolicy.kt", "**/providers/TextNormalization.kt", "**/providers/TextNormalization.jvm.kt")
     }
+}
+
+val onnxruntimeAll: Configuration = configurations.create("onnxruntimeAll") { isTransitive = false }
+
+/** Copies a jar, leaving out the native libraries of every platform but Windows. */
+abstract class SlimNatives : DefaultTask() {
+    @get:InputFiles abstract val source: ConfigurableFileCollection
+    @get:OutputFile abstract val slim: RegularFileProperty
+
+    @TaskAction
+    fun copy() {
+        ZipOutputStream(slim.get().asFile.outputStream().buffered()).use { out ->
+            ZipFile(source.singleFile).use { jar ->
+                for (entry in jar.entries()) {
+                    val name = entry.name
+                    val foreign = "/native/" in name && "/native/win-x64/" !in name
+                    if (entry.isDirectory || foreign || name.startsWith("_manifest/") || name.endsWith(".pdb") || name.endsWith(".lib")) continue
+                    out.putNextEntry(ZipEntry(name))
+                    jar.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+val slimOnnxruntime = tasks.register<SlimNatives>("slimOnnxruntime") {
+    source.from(onnxruntimeAll)
+    slim.set(layout.buildDirectory.file("onnxruntime/onnxruntime-win-x64.jar"))
+}
+
+val jbrApiSealed: Configuration = configurations.create("jbrApiSealed") { isTransitive = false }
+
+/**
+ * Copies a jar with its packages unsealed. Some JetBrains Runtime builds already define com.jetbrains
+ * themselves, and a sealed jar of the same package then stops the app before its window opens
+ * ("sealing violation: can't seal package com.jetbrains: already defined"). Unsealed, the two coexist.
+ */
+abstract class Unseal : DefaultTask() {
+    @get:InputFiles abstract val source: ConfigurableFileCollection
+    @get:OutputFile abstract val unsealed: RegularFileProperty
+
+    @TaskAction
+    fun copy() {
+        ZipOutputStream(unsealed.get().asFile.outputStream().buffered()).use { out ->
+            ZipFile(source.singleFile).use { jar ->
+                for (entry in jar.entries()) {
+                    if (entry.isDirectory) continue
+                    out.putNextEntry(ZipEntry(entry.name))
+                    val bytes = jar.getInputStream(entry).use { it.readBytes() }
+                    if (entry.name == "META-INF/MANIFEST.MF") {
+                        val lines = String(bytes, Charsets.UTF_8).lines().filterNot { it.trim().startsWith("Sealed:", ignoreCase = true) }
+                        out.write(lines.joinToString("\r\n").toByteArray(Charsets.UTF_8))
+                    } else {
+                        out.write(bytes)
+                    }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+val unsealedJbrApi = tasks.register<Unseal>("unsealedJbrApi") {
+    source.from(jbrApiSealed)
+    unsealed.set(layout.buildDirectory.file("jbr-api/jbr-api-unsealed.jar"))
 }
 
 dependencies {
@@ -71,9 +144,15 @@ dependencies {
     implementation(libs.json)
     // JetBrains Runtime API: a custom title bar that keeps Windows' own drag, snap and resize.
     // Does nothing on other JDKs, where the window falls back to undecorated.
-    implementation("org.jetbrains.runtime:jbr-api:1.9.0")
+    jbrApiSealed("org.jetbrains.runtime:jbr-api:1.9.0")
+    implementation(files(unsealedJbrApi.flatMap { it.unsealed }))
     // Chromium for the YouTube Music sign-in window. Natives (~100 MB) download on first sign-in.
     implementation("me.friwi:jcefmaven:146.0.10")
+
+    // The beat tracker AutoMix listens with. Its jar carries every platform's library, a hundred
+    // megabytes of them; only Windows' own is kept.
+    onnxruntimeAll("com.microsoft.onnxruntime:onnxruntime:1.22.0")
+    implementation(files(slimOnnxruntime.flatMap { it.slim }))
 
     testImplementation(libs.junit)
 }
@@ -121,6 +200,11 @@ val writeBuildInfo = tasks.register("writeBuildInfo") {
 }
 sourceSets.main { resources.srcDir(buildInfoDir) }
 tasks.named<ProcessResources>("processResources") {
+    // The Android app's own beat and vocal models, read from its assets rather than kept twice.
+    from("../../app/src/main/assets") {
+        include("beat_this_u8.onnx", "uvr_mdxnet_9482.onnx")
+        into("mix")
+    }
     dependsOn(writeBuildInfo)
     // The settings icons and theme pictures are the Android app's own files, so the two never drift apart.
     val android = rootProject.file("../app/src/main/res")
@@ -129,7 +213,7 @@ tasks.named<ProcessResources>("processResources") {
         into("glyphs")
     }
     from(android.resolve("drawable-nodpi")) {
-        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "theme_icon_dark.webp", "welcome_icon_doomsday.webp")
+        include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "splash_exhale.png", "theme_icon_dark.webp", "welcome_icon_doomsday.webp", "welcome_icon_fruitcake.webp", "fruitcake_mark.webp")
         into("artwork")
     }
 }
@@ -148,8 +232,11 @@ tasks.test {
     // -PexhaleAppData=<folder>.
     val testAppData = (findProperty("exhaleAppData") as String?) ?: layout.buildDirectory.dir("test-appdata/roaming").get().asFile.absolutePath
     environment("APPDATA", testAppData)
+    systemProperty("compose.application.resources.dir", rootProject.file("resources/windows").absolutePath)
     environment("LOCALAPPDATA", layout.buildDirectory.dir("test-appdata/local").get().asFile.absolutePath)
     (findProperty("exhaleMpvLog") as String?)?.let { environment("EXHALE_MPV_LOG", it) }
+    (findProperty("exhaleSeed") as String?)?.let { systemProperty("exhale.seed", it) }
+    (findProperty("exhaleRenderDir") as String?)?.let { environment("EXHALE_RENDER_DIR", it) }
     testLogging { showStandardStreams = true }
 }
 
@@ -191,14 +278,19 @@ compose.desktop {
             // Compile hot code after a third of the usual calls, so the first scroll through Home and
             // the first open of the player stop running interpreted sooner.
             "-XX:CompileThresholdScaling=0.33",
-            // No per-install app class archive (-XX:+AutoCreateSharedArchive): recording it made the first
+            // The class archives are recorded by scripts/build-installer.ps1 and shipped, and it names the
+            // app's own in Exhale.cfg. Not -XX:+AutoCreateSharedArchive: recording it on the PC made the first
             // launch after every install take ~14 s instead of ~2 s (measured), and setup replaces the app
-            // folder on each update, so that slow launch came back every time. The runtime's base archive
-            // (bin/server/classes.jsa, dumped by scripts/build-installer.ps1) is used on every launch.
+            // folder on each update, so that slow launch came back every time.
             "-Dfile.encoding=UTF-8",
             "-Dexhale.lastfm.key=${secret("LASTFM_API_KEY")}",
             "-Dexhale.lastfm.secret=${secret("LASTFM_SECRET")}",
+            // The "Desktop app" client of Exhale's Google Cloud project, for Sound Chem's copy in Google
+            // Drive; see docs/google-cloud-sync.md. Without it the sign-in is left out.
+            "-Dexhale.google.client=${secret("GOOGLE_DESKTOP_CLIENT_ID")}",
+            "-Dexhale.google.secret=${secret("GOOGLE_DESKTOP_CLIENT_SECRET")}",
             "-Dexhale.jamendo.id=${secret("JAMENDO_CLIENT_ID")}",
+            "-Dexhale.version=$appVersion",
         )
 
         nativeDistributions {

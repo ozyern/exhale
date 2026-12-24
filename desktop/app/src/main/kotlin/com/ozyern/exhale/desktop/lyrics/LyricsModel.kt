@@ -139,12 +139,22 @@ object LyricsParser {
         }
         if (tokens.isEmpty()) return@mapIndexed line
 
-        // Weighted by syllables, not letters: "through" and "a" aren't sung 7:1.
+        // Weighted by syllables first and length second: "through" and "a" aren't sung 7:1, nor 1:1.
         val weights = tokens.map { token ->
             val trimmed = token.trim()
-            if (trimmed.length == 1 && isCjk(trimmed[0])) 1.0 else syllables(trimmed).toDouble()
+            if (trimmed.length == 1 && isCjk(trimmed[0])) 1.0
+            else 0.75 * syllables(trimmed) + 0.25 * trimmed.count { it.isLetterOrDigit() } / 3.0
         }
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
+        // A breath where the line is punctuated, measured in syllables like the words are.
+        val breaths = tokens.mapIndexed { i, token ->
+            if (i == tokens.lastIndex) 0.0
+            else when (token.trim().trimEnd('"', '\'', '”', '’', ')').lastOrNull()) {
+                ',', ';', ':', '、', '，' -> 0.5
+                '.', '!', '?', '…', '—', '。', '！', '？' -> 0.9
+                else -> 0.0
+            }
+        }
+        val totalWeight = (weights.sum() + breaths.sum()).coerceAtLeast(1.0)
         // How long the line is actually sung: about 280 ms a syllable, never into the next line. The
         // old spread filled the whole gap, so before an instrumental break the last word crawled for
         // seconds and every word ran late.
@@ -157,7 +167,7 @@ object LyricsParser {
             val start = line.timeMs + offset.toLong()
             offset += duration
             val text = if (!cjk && i < tokens.lastIndex) "$token " else token
-            LyricWord(text, start, line.timeMs + offset.toLong())
+            LyricWord(text, start, line.timeMs + offset.toLong()).also { offset += lineDuration * breaths[i] / totalWeight }
         }
         line.copy(words = words)
     }

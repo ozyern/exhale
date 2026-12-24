@@ -21,7 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,7 +49,7 @@ fun GlassChip(
     icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = ChipShape
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.92f else 1f, spring(0.55f, 600f), label = "chip_press")
@@ -58,7 +62,7 @@ fun GlassChip(
                 scaleX = press
                 scaleY = press
             }
-            .pageGlass(shape)
+            .chipGlass()
             .clip(shape)
             .drawBehind { if (on > 0f) drawRect(accent.copy(alpha = on)) }
             .pointerGlow(shape, radius = 70.dp, strength = 0.16f)
@@ -73,9 +77,38 @@ fun GlassChip(
     }
 }
 
+private val ChipShape = RoundedCornerShape(12.dp)
+private val ChipBlur = 28.dp
+private const val ChipTint = 0.22f
+
+private val LocalChipRow = compositionLocalOf<GlassParts?> { null }
+
+/** Around a row of [GlassChip]s: their glass is drawn in one go, where each drawing its own added up. */
+@Composable
+fun GlassChipRow(content: @Composable () -> Unit) {
+    val backdrop = LocalPageBackdrop.current
+    if (backdrop == null || LocalGlassTravels.current) return content()
+    val parts = remember { GlassParts() }
+    Box(Modifier.liquidGlassParts(parts, ChipShape, backdrop, ChipTint, ChipBlur)) {
+        CompositionLocalProvider(LocalChipRow provides parts, content = content)
+    }
+}
+
+@Composable
+private fun Modifier.chipGlass(): Modifier {
+    val row = LocalChipRow.current ?: return pageGlass(ChipShape, ChipTint)
+    val part = remember { GlassParts.Part() }
+    DisposableEffect(row, part) {
+        row.parts += part
+        onDispose { row.parts -= part }
+    }
+    return liquidGlassPart(part, ChipShape)
+}
+
 /** Clear glass over whatever the page has behind it, for the small things that float on one. */
 @Composable
-fun Modifier.pageGlass(shape: Shape, tintAlpha: Float = 0.22f): Modifier {
+fun Modifier.pageGlass(shape: Shape, tintAlpha: Float = ChipTint): Modifier {
     val backdrop = LocalPageBackdrop.current
-    return if (backdrop != null) liquidGlass(shape, backdrop, tintAlpha = tintAlpha, blurRadius = 28.dp) else glassPlate(shape)
+    if (LocalGlassTravels.current) return stillGlass(shape, tintAlpha)
+    return if (backdrop != null) liquidGlass(shape, backdrop, tintAlpha = tintAlpha, blurRadius = ChipBlur) else glassPlate(shape)
 }

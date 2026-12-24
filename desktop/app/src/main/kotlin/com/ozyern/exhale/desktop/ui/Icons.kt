@@ -28,6 +28,12 @@ private fun holedIcon(name: String, pathData: String): ImageVector =
         .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd)
         .build()
 
+/** A glyph drawn as one round-ended line, [width] of its 24 units thick. */
+internal fun lineIcon(name: String, pathData: String, width: Float): ImageVector = dockIcon(name, 24f, Stroke(pathData, width))
+
+/** A solid glyph from its [pathData], holes and all. */
+internal fun fillIcon(name: String, pathData: String): ImageVector = holedIcon(name, pathData)
+
 /** One piece of a dock glyph: a filled shape (with an alpha, for the record stack's depth) or a line. */
 private class Stroke(val pathData: String, val width: Float = 0f, val fillAlpha: Float = 1f, val evenOdd: Boolean = false)
 
@@ -269,6 +275,26 @@ object TransportIcons {
                 "M8.6,8.2h2.1v1.9c0,1.35 -0.68,2.2 -1.9,2.6l-0.37,-0.82c0.57,-0.23 0.88,-0.67 0.9,-1.25H8.6z" +
                     "M13.2,8.2h2.1v1.9c0,1.35 -0.68,2.2 -1.9,2.6l-0.37,-0.82c0.57,-0.23 0.88,-0.67 0.9,-1.25h-0.73z",
             ),
+        )
+    }
+
+    // quote.bubble.fill: the same bubble solid, its quotation marks cut out, for the open lyrics panel.
+    val LyricsFilled by lazy {
+        holedIcon(
+            "Exhale.LyricsFilled",
+            "M7.3,3.6h9.4a4.3,4.3 0 0 1 4.3,4.3v5.4a4.3,4.3 0 0 1 -4.3,4.3h-5.8l-3.4,2.9c-0.9,0.7 -2.1,0 -1.9,-1.2l0.3,-2a4.3,4.3 0 0 1 -2.9,-4v-5.4a4.3,4.3 0 0 1 4.3,-4.3z" +
+                "M8.3,7.9h2.5v2.2c0,1.6 -0.8,2.6 -2.2,3.1l-0.45,-1c0.65,-0.27 1,-0.75 1.05,-1.4H8.3z" +
+                "M13.1,7.9h2.5v2.2c0,1.6 -0.8,2.6 -2.2,3.1l-0.45,-1c0.65,-0.27 1,-0.75 1.05,-1.4h-0.9z",
+        )
+    }
+
+    // music.mic: a microphone leaning on its stand.
+    val Artist by lazy {
+        dockIcon(
+            "Exhale.Artist", 24f,
+            Stroke("M17,3a4,4 0 1 1 0,8a4,4 0 1 1 0,-8z"),
+            Stroke("M12.1,8.3l3.6,3.6l-9.3,7.9c-0.5,0.4 -1,0.4 -1.4,0l-0.8,-0.8c-0.4,-0.4 -0.4,-0.9 0,-1.4z M12.2,10.9l-5.9,6.8l0.4,0.4l6.6,-6.1z", evenOdd = true),
+            Stroke("M12.6,15.2v5.6", 1.7f),
         )
     }
 

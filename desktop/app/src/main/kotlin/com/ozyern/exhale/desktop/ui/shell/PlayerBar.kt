@@ -6,6 +6,11 @@
 package com.ozyern.exhale.desktop.ui.shell
 
 import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.pressToOpen
+import com.ozyern.exhale.desktop.ui.BenchAction
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -67,14 +73,18 @@ import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
+import com.ozyern.exhale.desktop.ui.FrostRim
+import com.ozyern.exhale.desktop.ui.HolidaySnow
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
-import com.ozyern.exhale.desktop.ui.player.AudioFormatBadges
+import com.ozyern.exhale.desktop.ui.player.AtmosBadge
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.player.MeltingCover
+import com.ozyern.exhale.desktop.ui.player.MixGlow
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
@@ -83,7 +93,7 @@ import kotlin.math.roundToInt
 val PlayerBarHeight = 58.dp
 
 /**
- * The Music app's player bar: one glass capsule floating over the foot of the page. Transport on the
+ * The player bar: one glass capsule floating over the foot of the page. Transport on the
  * left — shuffle and repeat lit when they're on — what's playing in the middle with a hairline of
  * progress under it, and lyrics, up next, the output and the volume on the right. Clicking the song
  * opens the player; scrolling anywhere over the bar changes the volume.
@@ -103,12 +113,28 @@ fun PlayerBar(
     val song = state.current
     val hasSong = song != null
 
+    // Where the bar is, for the sparks that come off it when it is hovered or plays and pauses.
+    val place = remember { arrayOf(Rect.Zero) }
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    var wasPlaying by remember { mutableStateOf(state.isPlaying) }
+    LaunchedEffect(hovered) { if (hovered) HolidaySnow.sparkle(place[0], 12) }
+    LaunchedEffect(state.isPlaying) {
+        if (state.isPlaying != wasPlaying) HolidaySnow.sparkle(place[0], 22)
+        wasPlaying = state.isPlaying
+    }
+
+    Box(modifier.height(PlayerBarHeight)) {
     Row(
-        modifier
-            .height(PlayerBarHeight)
-            .onGloballyPositioned { onBarBounds(it.boundsInRoot()) }
+        Modifier
+            .fillMaxSize()
+            .hoverable(hover)
+            .onGloballyPositioned {
+                place[0] = it.boundsInRoot()
+                onBarBounds(place[0])
+            }
             .volumeWheel(player)
-            // Frosted as the Music app's capsule is: covers passing under it smear to their colours. At 56 dp
+            // Frosted until covers passing under it smear to their colours. At 56 dp
             // (14 of real blur) they showed through nearly sharp.
             .liquidGlass(shape, backdrop, tintAlpha = 0.34f, blurRadius = 128.dp)
             // The same hairline rim as the sidebar's glass, so the two read as one material.
@@ -150,6 +176,8 @@ fun PlayerBar(
         OutputButton(player)
         VolumeButton(state, player)
     }
+    FrostRim(Modifier.matchParentSize())
+    }
 }
 
 /** Cover, title and "artist — album", with the song's progress as a hairline along the foot. */
@@ -189,7 +217,7 @@ private fun NowPlayingSlot(
                 contentAlignment = Alignment.Center,
             ) {
                 if (song != null) {
-                    AsyncImage(song.thumbnail.resizedThumbnail(240), contentDescription = "Open player", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    MeltingCover(song.thumbnail.resizedThumbnail(240), song.id, Modifier.fillMaxSize(), "Open player")
                     if (state.isLoading || state.isBuffering) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                             LoadingRing(Modifier.size(16.dp), color = Color.White, stroke = 2.dp)
@@ -213,9 +241,9 @@ private fun NowPlayingSlot(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(current.title, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (state.isLossless || state.immersive != null) {
+                            if (state.immersive != null) {
                                 Spacer(Modifier.width(6.dp))
-                                AudioFormatBadges(state, compact = true, contentColor = MaterialTheme.colorScheme.onSurface)
+                                AtmosBadge(MaterialTheme.colorScheme.onSurface)
                             }
                         }
                         // "artists · On <phone>" while the phone's playback is the one showing: the
@@ -229,7 +257,7 @@ private fun NowPlayingSlot(
                             state.error ?: line,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
-                            // In the label's own colour, a step softer than the title, as the Music app sets it.
+                            // In the label's own colour, a step softer than the title.
                             color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -239,7 +267,8 @@ private fun NowPlayingSlot(
             }
             Box {
                 var menu by remember { mutableStateOf(false) }
-                BarButton(NavIcons.More, "More", enabled = song != null) { menu = true }
+                BenchAction("more") { menu = !menu }
+                BarButton(NavIcons.More, "More", enabled = song != null, opens = true) { menu = true }
                 if (song != null) SongActionsMenu(song, player, expanded = menu, onDismiss = { menu = false })
             }
         }
@@ -249,6 +278,8 @@ private fun NowPlayingSlot(
                 duration = duration,
                 onSeek = { if (duration > 0) player.seekTo(it * duration) },
                 fillColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                ink = dockInk(song.thumbnail),
+                over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
@@ -263,10 +294,12 @@ private fun NowPlayingSlot(
 @Composable
 private fun OutputButton(player: DesktopPlayer) {
     var open by remember { mutableStateOf(false) }
-    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
+    var outputs by remember { mutableStateOf(player.knownOutputs) }
+    BenchAction("output") { open = !open }
+    LaunchedEffect(open) { if (open) outputs = withContext(Dispatchers.IO) { player.audioOutputs() } }
     Box {
-        BarButton(TransportIcons.AirPlay, "Audio output") {
-            outputs = player.audioOutputs()
+        BarButton(TransportIcons.AirPlay, "Audio output", opens = true) {
+            outputs = player.knownOutputs
             open = true
         }
         com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
@@ -297,7 +330,7 @@ private fun VolumeButton(state: PlayerState, player: DesktopPlayer) {
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, opens: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -313,7 +346,7 @@ private fun BarButton(icon: ImageVector, description: String, enabled: Boolean =
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+            .then(if (opens) Modifier.pressToOpen(interaction, enabled, onClick) else Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(iconSize.dp))
@@ -334,7 +367,7 @@ private fun BarToggle(icon: ImageVector, description: String, active: Boolean, e
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // Off, they recede to a quiet grey, as the Music app's; on, they take the accent.
+        // Off, they recede to a quiet grey; on, they take the accent.
         val rest = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.38f else 0.2f)
         Icon(icon, description, tint = androidx.compose.ui.graphics.lerp(rest, accent, lit), modifier = Modifier.size(17.dp))
     }

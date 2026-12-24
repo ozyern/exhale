@@ -112,10 +112,10 @@ import java.awt.Cursor
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
-/** The gap between the sidebar and the window's edges: the Music app floats it as a pane inside the window. */
+/** The gap between the sidebar and the window's edges: it floats as a pane inside the window. */
 val SidebarInset = 8.dp
 
-/** The top of the pane, where macOS keeps the traffic lights and Exhale the sidebar button. */
+/** The top of the pane, where Exhale keeps the sidebar button. */
 private val SidebarHeader = 44.dp
 
 /** You, at the foot. The rows scroll on under it, into the blur. */
@@ -128,7 +128,7 @@ private val BlurFeather = 64.dp
 private val RowShape = RoundedCornerShape(7.dp)
 
 /**
- * The Music app's sidebar on macOS 27 runs its rows down to you at the foot: in a short window that is
+ * The sidebar runs its rows down to you at the foot: in a short window that is
  * its 28-point medium rows (a 16-point symbol, a 13-point label), in a tall one the rows, symbols and
  * labels all grow together so the list still reaches the bottom of the pane. These are the sizes at
  * the smallest; [SidebarMetrics] scales them for the height there is.
@@ -147,16 +147,16 @@ private class SidebarMetrics(val row: Dp) {
     val glyphBox = 20.dp * f
     val glyph = 17.dp * f
     val art = 20.dp * f
-    // Text grows more gently than the symbols, as macOS's large sidebar size does (13 → 15 pt).
+    // Text grows more gently than the symbols (13 → 15 pt).
     val label = (13f * (1f + (f - 1f) * 0.55f)).sp
 }
 
 private val LocalSidebarMetrics = androidx.compose.runtime.compositionLocalOf { SidebarMetrics(RowHeight) }
 
-/** macOS's dark sidebar text and symbols: near-white, the symbols a step quieter. */
+/** Dark sidebar text and symbols: near-white, the symbols a step quieter. */
 private val RowInk = com.ozyern.exhale.desktop.ui.AppleColors.Label
 
-/** Every place the sidebar can take you: the Music app's own rows, and FLAC under Store. */
+/** Every place the sidebar can take you, FLAC under Store among them. */
 enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
     Search("Search"),
     Home("Home"),
@@ -178,7 +178,7 @@ enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
 private const val PinsKey = "Pins"
 
 /**
- * The Music app's sidebar on macOS 27, row for row: a pane of glass floating inside the window, its
+ * The sidebar, row for row: a pane of glass floating inside the window, its
  * rows set small and regular with symbols in the accent. The row you're on sits on a soft grey fill. Search, Home, New and Radio; then Library, opening with Pins; then Store; then
  * your playlists with their covers; and you at the foot, over a blur the rows scroll on into.
  *
@@ -204,7 +204,7 @@ fun AppSidebar(
     val account by AccountSession.account.collectAsState()
     val navigator = LocalNavigator.current
     var editing by remember { mutableStateOf(false) }
-    // Your playlists, once you're signed in: what the Music app lists under Playlists.
+    // Your playlists, once you're signed in.
     val playlists by produceState(emptyList<PlaylistItem>(), account) {
         value = if (account == null || !AccountSession.isSignedIn) emptyList() else withContext(Dispatchers.IO) {
             YouTube.library("FEmusic_liked_playlists").completed().getOrNull()?.items.orEmpty()
@@ -387,7 +387,7 @@ fun AppSidebar(
                 .fillMaxWidth()
                 .height(SidebarFooter + BlurFeather)
                 .clipToBounds()
-                // Heavy enough that a row under you is a smear of its colours, as in the Music app. Over it a
+                // Heavy enough that a row under you is a smear of its colours. Over it a
                 // frosted band, lighter than the pane, so the foot reads as frost even when your playlists
                 // end above it and there is nothing passing under you to smear.
                 .progressiveBlur(rows, featherHeight = BlurFeather, blurRadius = 28.dp)
@@ -414,7 +414,7 @@ fun AppSidebar(
             }
         }
 
-        // The right edge drags the sidebar wider or narrower, as in the Music app.
+        // The right edge drags the sidebar wider or narrower.
         val density = LocalDensity.current
         val latestWidth by rememberUpdatedState(width)
         Box(
@@ -443,7 +443,7 @@ fun AppSidebar(
 
 /**
  * A heading and the rows under it. Hovering it shows a chevron at its end; clicking folds the rows
- * away and brings them back, as the Music app's headings do.
+ * away and brings them back.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -526,8 +526,8 @@ private fun SidebarRow(
     var menuOpen by remember { mutableStateOf(false) }
     val m = LocalSidebarMetrics.current
     val ink = RowInk
-    // As in the Music app on macOS 27: every symbol wears the accent (the one picked in Settings, as
-    // macOS sidebars follow the system accent), labels stay in the label colour, and the row you're on
+    // Every symbol wears the accent (the one picked in Settings, as
+    // a sidebar follows the system accent), labels stay in the label colour, and the row you're on
     // is marked by a grey plate alone.
     val accent = MaterialTheme.colorScheme.primary
     val lit = on && !editing
@@ -576,7 +576,7 @@ private fun SidebarRow(
                         if (cover != null) {
                             AsyncImage(cover.resizedThumbnail(80), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(m.art))
                         } else {
-                            // The Music app's coverless playlist: a grey tile with a note on it.
+                            // A playlist with no cover: a grey tile with a note on it.
                             Icon(SidebarIcons.Note, null, tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(12.dp))
                         }
                     }
@@ -639,7 +639,7 @@ private fun AccountRow(
         }
         SidebarMenu(menuOpen, onDismiss = { menuOpen = false }) {
             if (name == null) MenuAction("Sign In…", com.ozyern.exhale.desktop.ui.OptionsIcons.Person) { onSignIn(); menuOpen = false }
-            // Your listening, by the month: Exhale's answer to the Music app's Replay, kept with what's yours.
+            // Your listening, by the month: kept with what's yours.
             LocalNavigator.current?.let { nav -> MenuAction("Your Sound Chem", com.ozyern.exhale.desktop.ui.NavIcons.Stats) { nav.openSoundChem(); menuOpen = false } }
             MenuAction("Settings…", com.ozyern.exhale.desktop.ui.NavIcons.Settings) { onSettings(); menuOpen = false }
             MenuDivider()
@@ -663,7 +663,7 @@ private fun DoneButton(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** A macOS checkbox: a small rounded square, filled with the accent and ticked when on. */
+/** A checkbox: a small rounded square, filled with the accent and ticked when on. */
 @Composable
 private fun Checkbox(checked: Boolean) {
     val accent = MaterialTheme.colorScheme.primary
@@ -711,8 +711,7 @@ private fun lineIcon(name: String, pathData: String, dot: String? = null, stroke
 
 /**
  * One of Phosphor's glyphs (phosphoricons.com, MIT; see NOTICE): drawn on a 256-unit grid as filled
- * outlines, at the regular weight that sits closest to SF Symbols' — Apple's own symbols are licensed
- * for Apple's platforms only. [inner], if given, is drawn again scaled down by [innerScale] about the
+ * outlines, at the regular weight. [inner], if given, is drawn again scaled down by [innerScale] about the
  * centre: how star.square puts its star in the square.
  */
 private fun phosphor(name: String, pathData: String, inner: String? = null, innerScale: Float = 0.5f): ImageVector {
@@ -736,7 +735,7 @@ private object SidebarIcons {
     val Mic by lazy { phosphor("Sidebar.Mic", "M168,16A72.07,72.07,0,0,0,96,88a73.29,73.29,0,0,0,.63,9.42L27.12,192.22A15.93,15.93,0,0,0,28.71,213L43,227.29a15.93,15.93,0,0,0,20.78,1.59l94.81-69.53A73.29,73.29,0,0,0,168,160a72,72,0,1,0,0-144Zm56,72a55.72,55.72,0,0,1-11.16,33.52L134.49,43.16A56,56,0,0,1,224,88ZM54.32,216,40,201.68,102.14,117A72.37,72.37,0,0,0,139,153.86ZM112,88a55.67,55.67,0,0,1,11.16-33.51l78.34,78.34A56,56,0,0,1,112,88Zm-2.35,58.34a8,8,0,0,1,0,11.31l-8,8a8,8,0,1,1-11.31-11.31l8-8A8,8,0,0,1,109.67,146.33Z") }
     val Stack by lazy { phosphor("Sidebar.Stack", "M184,72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V88A16,16,0,0,0,184,72Zm0,128H40V88H184V200ZM232,56V176a8,8,0,0,1-16,0V56H64a8,8,0,0,1,0-16H216A16,16,0,0,1,232,56Z") }
 
-    // Solid, as the Music app's music.note is.
+    // Solid, where the rest are outlines.
     val Note by lazy { phosphor("Sidebar.Note", "M210.3,56.34l-80-24A8,8,0,0,0,120,40V148.26A48,48,0,1,0,136,184V50.75l69.7,20.91a8,8,0,1,0,4.6-15.32Z") }
     val Video by lazy { phosphor("Sidebar.Video", "M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Zm-48,48a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224Zm-3.56-110.66-48-32A8,8,0,0,0,104,88v64a8,8,0,0,0,12.44,6.66l48-32a8,8,0,0,0,0-13.32ZM120,137.05V103l25.58,17Z") }
     val Bag by lazy { phosphor("Sidebar.Bag", "M239.89,198.12l-14.26-120a16,16,0,0,0-16-14.12H176a48,48,0,0,0-96,0H46.33a16,16,0,0,0-16,14.12l-14.26,120A16,16,0,0,0,20,210.6a16.13,16.13,0,0,0,12,5.4H223.92A16.13,16.13,0,0,0,236,210.6,16,16,0,0,0,239.89,198.12ZM128,32a32,32,0,0,1,32,32H96A32,32,0,0,1,128,32ZM32,200,46.33,80H80v24a8,8,0,0,0,16,0V80h64v24a8,8,0,0,0,16,0V80h33.75l14.17,120Z") }

@@ -5,9 +5,12 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.ozyern.exhale.desktop.ui.player.CoverPlates
+import coil3.request.ImageRequest
+import coil3.PlatformContext
 import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
-import com.ozyern.exhale.desktop.ui.player.LosslessWaveformIcon
 import com.ozyern.exhale.desktop.player.LosslessLibrary
 
 import androidx.compose.animation.animateColorAsState
@@ -55,7 +58,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -291,7 +293,7 @@ fun AlbumScreen(
                     // Music app keeps them apart, as Other Versions and You Might Also Like.
                     val names = header.artists.mapTo(HashSet()) { it.name.lowercase() }
                     val (versions, alike) = page.otherVersions.partition { item ->
-                        item is AlbumItem && item.artists.orEmpty().any { it.name.lowercase() in names }
+                        item.artists.orEmpty().any { it.name.lowercase() in names }
                     }
                     versions.takeIf { it.isNotEmpty() }?.let { ShelfSection("Other Versions", it, state, player) }
                     alike.takeIf { it.isNotEmpty() }?.let { ShelfSection("You Might Also Like", it, state, player) }
@@ -563,7 +565,11 @@ private fun Cover(artwork: String?, size: Dp, sharedKey: String?, shape: Shape) 
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            AsyncImage(artwork?.resizedThumbnail(544), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // The card that was pressed has a copy of its own in memory: the cover in flight is that one until this is here.
+            val first = remember(artwork) {
+                artwork?.let { ImageRequest.Builder(PlatformContext.INSTANCE).data(it.resizedThumbnail(544)).placeholderMemoryCacheKey(CoverPlates.inMemory(it)).build() }
+            }
+            AsyncImage(first, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             // A sharper copy only where the screen has more pixels than that: at 150% a 280 dp cover is
             // 420 px, which the 544 already covers, and a 1080 here was fetched and decoded for nothing.
             val sharp = thumbnailSizeFor(size.value * LocalDensity.current.density)
@@ -646,7 +652,7 @@ private fun CircleAction(icon: ImageVector, description: String, filled: Boolean
 }
 
 /**
- * The strip above an album, as on macOS 27: Share and ⋯ as round glass buttons and the Find in
+ * The strip above an album: Share and ⋯ as round glass buttons and the Find in
  * Album field, all at the right; the back button is the title bar's.
  */
 @Composable
@@ -673,7 +679,7 @@ private fun PageToolbar(
             CollectionActionsMenu(
                 songs = songs,
                 pin = header.pin,
-                artist = header.artists.firstOrNull { it.id != null },
+                artists = header.artists,
                 link = header.link,
                 player = player,
                 expanded = menu,
@@ -685,7 +691,7 @@ private fun PageToolbar(
     }
 }
 
-/** macOS's find field: a small rounded field with a magnifier, its clear button once there's text. */
+/** The find field: a small rounded field with a magnifier, its clear button once there's text. */
 @Composable
 private fun FindField(query: String, onQuery: (String) -> Unit, placeholder: String) {
     var focused by remember { mutableStateOf(false) }
@@ -734,7 +740,7 @@ private fun FindField(query: String, onQuery: (String) -> Unit, placeholder: Str
 }
 
 /**
- * The Music app's album header on macOS 27, beside the cover: the title (with its E), the artist in
+ * The album header, beside the cover: the title (with its E), the artist in
  * the accent, and the facts in small grey; then, at the cover's foot, the note cut to a few lines with
  * MORE, and the buttons — Shuffle and Pin as round buttons either side of a bold Play capsule.
  */
@@ -779,22 +785,16 @@ private fun CollectionInfo(
                 Modifier.stage(0.16f, progress),
             )
         }
-        // Only what's true of this one: the kind when it isn't an album, the year, and Lossless when
-        // a lossless source is set up to play it from.
+        // Only what's true of this one: the kind when it isn't an album, and the year.
         val meta = buildList {
             if (header.kind != "Album" && header.kind != "Playlist") add(header.kind)
             addAll(header.facts)
-            if (LosslessLibrary.isConfigured && header.kind != "Playlist") add("Lossless")
         }
         if (meta.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.stage(0.24f, progress)) {
                 meta.forEachIndexed { i, fact ->
                     if (i > 0) Text(" · ", fontSize = 11.5.sp, color = grey)
-                    if (fact == "Lossless") {
-                        LosslessWaveformIcon(tint = grey, modifier = Modifier.size(width = 15.dp, height = 8.dp))
-                        Spacer(Modifier.width(3.dp))
-                    }
                     Text(fact, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = grey, maxLines = 1)
                 }
             }
@@ -821,7 +821,7 @@ private fun CollectionInfo(
 }
 
 /**
- * The Music app's Play on macOS 27: a wide, bold capsule — in the dark appearance a light one with dark
+ * Play: a wide, bold capsule — in the dark appearance a light one with dark
  * type, so it's the one thing on the page that reads as "start here".
  */
 @Composable

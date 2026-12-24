@@ -108,10 +108,7 @@ import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.StreamSource
 import com.ozyern.exhale.desktop.integrations.DesktopConnect
 import com.ozyern.exhale.desktop.player.DesktopPlayer
-import com.ozyern.exhale.desktop.ui.Doomsday as DoomsdayColors
-import com.ozyern.exhale.desktop.ui.DoomsdayBackdrop
-import com.ozyern.exhale.desktop.ui.glass.GlassDial
-import com.ozyern.exhale.desktop.ui.glass.LiquidSlider
+import com.ozyern.exhale.desktop.ui.Signature
 import com.ozyern.exhale.desktop.ui.settings.ThemeChoice
 import com.ozyern.exhale.desktop.ui.shell.ChromeNav
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
@@ -145,14 +142,14 @@ private val Display = FontFamily(
     SystemFont("Segoe UI", FontWeight.SemiBold),
 )
 @OptIn(ExperimentalTextApi::class)
-private val Body = FontFamily(
+internal val Body = FontFamily(
     SystemFont("Segoe UI Variable Text", FontWeight.Normal),
     SystemFont("Segoe UI Variable Text", FontWeight.SemiBold),
     SystemFont("Segoe UI", FontWeight.Normal),
 )
 
 /** Windows 11's light and dark colours for setup, with the user's accent. */
-private data class SetupPalette(
+internal data class SetupPalette(
     val light: Boolean,
     val ground: Color,
     val bloomA: Color,
@@ -170,22 +167,23 @@ private data class SetupPalette(
     val accentHover: Color,
 ) {
     companion object {
-        val Doomsday = SetupPalette(
+        /** A signature theme's own colours, over its painted ground. */
+        fun of(theme: Signature) = SetupPalette(
             light = false,
-            ground = DoomsdayColors.Canvas,
+            ground = theme.canvas,
             bloomA = Color.Transparent,
             bloomB = Color.Transparent,
-            card = DoomsdayColors.Gunmetal.copy(alpha = 0.82f),
+            card = theme.control.copy(alpha = 0.82f),
             cardStroke = Color(0x24FFFFFF),
-            text = DoomsdayColors.Text,
-            secondary = DoomsdayColors.TextSecondary,
+            text = theme.text,
+            secondary = theme.textSecondary,
             control = Color(0x12FFFFFF),
             controlHover = Color(0x1CFFFFFF),
             controlStroke = Color(0x16FFFFFF),
             subtle = Color(0x0EFFFFFF),
-            accent = DoomsdayColors.Emerald,
-            onAccent = DoomsdayColors.OnEmerald,
-            accentHover = DoomsdayColors.Emerald.copy(alpha = 0.9f),
+            accent = theme.accent,
+            onAccent = theme.onAccent,
+            accentHover = theme.accent.copy(alpha = 0.9f),
         )
 
         fun of(light: Boolean, accentRgb: Int?): SetupPalette {
@@ -235,7 +233,7 @@ private data class SetupPalette(
     }
 }
 
-private val LocalPalette = staticCompositionLocalOf { SetupPalette.of(false, null) }
+internal val LocalPalette = staticCompositionLocalOf { SetupPalette.of(false, null) }
 
 /**
  * First-run setup. Shows once, before the app, and again from Settings → Run setup again or `--setup`.
@@ -245,9 +243,9 @@ private val LocalPalette = staticCompositionLocalOf { SetupPalette.of(false, nul
 @Composable
 fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () -> Unit) {
     var choices by remember { mutableStateOf(SetupChoices.from(AppSettings.current)) }
-    val palette = remember(choices.doomsday) {
-        if (choices.doomsday) SetupPalette.Doomsday
-        else SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
+    val palette = remember(choices.theme) {
+        choices.signature?.let { SetupPalette.of(it) }
+            ?: SetupPalette.of(SetupLaunch.lightOverride ?: WindowsTheme.appsUseLightTheme(), WindowsTheme.accentRgb())
     }
     SideEffect { ChromeNav.lightCaption = palette.light }
     var step by remember { mutableStateOf(SetupStep.Welcome) }
@@ -311,9 +309,9 @@ fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () ->
                 }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = card.value < 1f) { skipIntro() },
         ) {
-            Crossfade(choices.doomsday to choices.pureBlack, animationSpec = tween(700), label = "setup_ground") { (hall, black) ->
+            Crossfade(choices.signature to choices.pureBlack, animationSpec = tween(700), label = "setup_ground") { (theme, black) ->
                 when {
-                    hall -> DoomsdayBackdrop(black, Modifier.fillMaxSize(), dim = 0.5f)
+                    theme != null -> theme.ground(black, Modifier.fillMaxSize(), false, 0.5f)
                     black -> Box(Modifier.fillMaxSize().background(Color.Black))
                     else -> Backdrop(palette)
                 }
@@ -341,7 +339,7 @@ fun SetupScreen(player: DesktopPlayer, warmUp: suspend () -> Unit, onDone: () ->
                     Row(Modifier.fillMaxSize()) {
                         if (twoColumns) {
                             Box(Modifier.fillMaxHeight().weight(0.43f).padding(start = 28.dp, top = 64.dp, bottom = 40.dp, end = 8.dp)) {
-                                StepIllustration(step, forward)
+                                StepIllustration(step, forward, choices)
                             }
                         }
                         Box(Modifier.fillMaxHeight().weight(0.57f)) {
@@ -475,6 +473,12 @@ private fun StepPage(
                 primary = "Next" to onNext,
                 secondary = "Skip" to onNext,
             ) { LookStep(choices, onChange) }
+            SetupStep.Glass -> Page(
+                title = "Choose your glass",
+                subtitle = "It's what the sidebar, player bar and menus are made of.",
+                primary = "Next" to onNext,
+                secondary = "Skip" to onNext,
+            ) { GlassStep(choices, onChange) }
             SetupStep.Connect -> ConnectPage(onNext)
             SetupStep.Finishing -> Finishing()
         }
@@ -488,7 +492,7 @@ private fun WelcomeOutline() {
     listOf(
         "Music sources" to "Lossless, JioSaavn and YouTube Music, in your order",
         "Sound" to "Quality and the speakers or headphones to play on",
-        "Look and feel" to "Glass, motion, and what closing the window does",
+        "Look and feel" to "Theme, glass, and what closing the window does",
         "Your phone" to "Link Exhale on Android or Wear OS, if you like",
     ).forEachIndexed { i, (title, detail) ->
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -794,29 +798,10 @@ private fun ComboBox(options: List<Pair<String, String>>, selected: String, onSe
 @Composable
 private fun LookStep(choices: SetupChoices, onChange: (SetupChoices) -> Unit) {
     val palette = LocalPalette.current
-    ThemeChoice(choices.doomsday, { onChange(choices.copy(doomsday = it)) }, height = 168.dp)
+    ThemeChoice(choices.theme, { onChange(choices.copy(theme = it)) }, height = 168.dp)
     Spacer(Modifier.height(8.dp))
     ListRow("Pure black", "Exact black behind everything, for OLED screens", selected = false, onClick = { onChange(choices.copy(pureBlack = !choices.pureBlack)) }) {
         Toggle(choices.pureBlack, { onChange(choices.copy(pureBlack = it)) })
-    }
-    SectionLabel("Translucency")
-    ListRow("Liquid glass", "Panels pick up the colour of what's behind them", selected = choices.liquidGlass, onClick = { onChange(choices.copy(liquidGlass = true)) }) { Radio(choices.liquidGlass) }
-    Spacer(Modifier.height(2.dp))
-    ListRow("Solid", "Plain panels. Lighter on older graphics cards", selected = !choices.liquidGlass, onClick = { onChange(choices.copy(liquidGlass = false)) }) { Radio(!choices.liquidGlass) }
-    if (choices.liquidGlass) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Clear", style = TextStyle(fontFamily = Body, fontSize = 12.sp, color = palette.secondary))
-            LiquidSlider(
-                value = choices.glassIntensity,
-                onValueChange = {
-                    GlassDial.preview(it)
-                    onChange(choices.copy(glassIntensity = it))
-                },
-                accent = palette.accent,
-                modifier = Modifier.weight(1f),
-            )
-            Text("Tinted", style = TextStyle(fontFamily = Body, fontSize = 12.sp, color = palette.secondary))
-        }
     }
     SectionLabel("Window")
     ListRow("Moving background", "The artwork's colours drift slowly behind the app", selected = false, onClick = { onChange(choices.copy(animatedBackground = !choices.animatedBackground)) }) {
@@ -903,7 +888,7 @@ private fun ProgressRing(color: Color, size: Dp = 36.dp) {
 
 /** The left pane's picture for each step: Fluent geometry in the accent, crossfaded with the page. */
 @Composable
-private fun StepIllustration(step: SetupStep, forward: Boolean) {
+private fun StepIllustration(step: SetupStep, forward: Boolean, choices: SetupChoices) {
     val palette = LocalPalette.current
     AnimatedContent(
         targetState = step,
@@ -914,6 +899,10 @@ private fun StepIllustration(step: SetupStep, forward: Boolean) {
         modifier = Modifier.fillMaxSize(),
         label = "setup_art",
     ) { target ->
+        if (target == SetupStep.Glass) {
+            GlassPreview(choices)
+            return@AnimatedContent
+        }
         val breathe = rememberInfiniteTransition(label = "breathe")
         val pulse by breathe.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)), RepeatMode.Reverse), label = "pulse")
         Canvas(Modifier.fillMaxSize()) {
@@ -926,6 +915,7 @@ private fun StepIllustration(step: SetupStep, forward: Boolean) {
                 SetupStep.Sources -> layers(c, unit, accent, soft, palette)
                 SetupStep.Audio -> wave(c, unit, accent, soft, pulse)
                 SetupStep.Look -> glass(c, unit, accent, soft, palette)
+                SetupStep.Glass -> Unit
                 SetupStep.Connect -> devicesArt(c, unit, accent, soft, palette, pulse)
             }
         }

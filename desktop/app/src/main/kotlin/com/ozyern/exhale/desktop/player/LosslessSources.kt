@@ -213,7 +213,7 @@ object LosslessLibrary {
         LosslessKind.MONOCHROME -> "Monochrome FLAC"
         LosslessKind.TIDAL -> "Tidal (Public FLAC)"
         LosslessKind.QOBUZ -> "Qobuz Studio FLAC"
-        LosslessKind.ARCHIVE -> "Sabrina's Basement"
+        LosslessKind.ARCHIVE -> "The Basement"
         LosslessKind.WIKIMEDIA -> "Wikimedia Commons"
         else -> "Servers on this network"
     }
@@ -568,18 +568,18 @@ object LosslessLibrary {
     private class LosslessAnswer(val description: String, val stream: ResolvedStream)
 
     private fun archiveAnswer(copy: ArchiveCopies.Copy) = LosslessAnswer(
-        "${copy.url.substringAfterLast('/').substringBeforeLast('.').let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }} — Sabrina's Basement",
+        "${copy.url.substringAfterLast('/').substringBeforeLast('.').let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }} — The Basement",
         ResolvedStream(
             url = copy.url,
             headers = StreamHeaders(userAgent = "Exhale", origin = null, referer = null),
             mimeType = "audio/flac",
             bitrate = 0,
-            clientName = "Sabrina's Basement",
+            clientName = "The Basement",
             loudnessDb = null,
             sampleRate = copy.sampleRate,
             bitDepth = copy.bitDepth,
             lossless = true,
-            sourceLabel = "Sabrina's Basement",
+            sourceLabel = "The Basement",
         ),
     )
 
@@ -1362,7 +1362,7 @@ object LosslessLibrary {
                 break
             }
         }
-        val controlUrl = control?.let { URL(URL(descriptionUrl), it).toString() } ?: return emptyList()
+        val controlUrl = control?.let { java.net.URI(descriptionUrl).resolve(it).toString() } ?: return emptyList()
         val criteria = "(upnp:class derivedfrom \"object.item.audioItem\") and (dc:title contains \"${song.title.replace('"', ' ')}\")"
         val envelope = """<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
@@ -1461,7 +1461,7 @@ object LosslessLibrary {
                 format = "flac",
                 sampleRate = copy.sampleRate,
                 bitDepth = copy.bitDepth,
-                sourceName = "Sabrina's Basement",
+                sourceName = "The Basement",
                 verified = true,
             ),
         )

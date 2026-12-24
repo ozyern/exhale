@@ -14,11 +14,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,15 +63,24 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.desktop.data.AppStorage
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.integrations.DesktopConnect
-import com.ozyern.exhale.desktop.ui.Doomsday
+import com.ozyern.exhale.desktop.ui.DoomsdaySignature
+import com.ozyern.exhale.desktop.ui.DotField
+import com.ozyern.exhale.desktop.ui.Fruitcake
+import com.ozyern.exhale.desktop.ui.FruitcakeSignature
 import com.ozyern.exhale.desktop.ui.LocalSharedScopes
+import com.ozyern.exhale.desktop.ui.Motif
 import com.ozyern.exhale.desktop.ui.NavIcons
+import com.ozyern.exhale.desktop.ui.Signature
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
 import com.ozyern.exhale.desktop.ui.glass.pointerGlow
 import com.ozyern.exhale.desktop.ui.glass.specularRim
 import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.signature
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Surface
 
 /** What the ring around the mark is showing. */
 internal sealed interface HeroRing {
@@ -95,7 +107,8 @@ internal fun ReleaseHero(
     onBadge: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val doomsday = LocalSettings.current.doomsday
+    val look = LocalSettings.current
+    val signature = look.signature
     val shape = RoundedCornerShape(28.dp)
     val picture = rememberLayerBackdrop()
     val interaction = remember { MutableInteractionSource() }
@@ -123,9 +136,11 @@ internal fun ReleaseHero(
             .specularRim(shape, 0.55f),
     ) {
         Box(Modifier.fillMaxSize().layerBackdrop(picture).pointerGlow(shape, radius = 220.dp)) {
-            if (doomsday) {
+            if (signature === FruitcakeSignature) {
+                CranberryCard(look.pureBlack)
+            } else if (signature != null) {
                 Spacer(Modifier.fillMaxSize().drawWithCache {
-                    val mist = Brush.radialGradient(listOf(Color(0xFF12382A), Color(0xFF050807)), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
+                    val mist = Brush.radialGradient(listOf(Color(0xFF12382A), signature.canvas), Offset(size.width * 0.8f, size.height * 0.5f), size.width * 0.6f)
                     onDrawBehind { drawRect(mist) }
                 })
             } else {
@@ -136,7 +151,7 @@ internal fun ReleaseHero(
                 onDrawBehind { drawRect(shade) }
             })
         }
-        Mark(doomsday, ring, if (tall) 148 else 112, Modifier.align(Alignment.CenterEnd).padding(end = if (tall) 64.dp else 44.dp))
+        Mark(signature, ring, if (tall) 148 else 112, Modifier.align(Alignment.CenterEnd).padding(end = if (tall) 64.dp else 44.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(26.dp).fillMaxWidth(0.62f)) {
             Text(title, fontSize = if (tall) 38.sp else 32.sp, lineHeight = if (tall) 44.sp else 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, color = Color.White)
             Text(status, fontSize = 14.5.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -159,13 +174,71 @@ internal fun ReleaseHero(
     }
 }
 
+/** Fruitcake's mark, of a [Mark] this wide. */
+private const val BareMark = 0.92f
+
+/** Fruitcake's card: dark cranberry glass, a knitted star opening out from behind the mark. */
 @Composable
-private fun Mark(doomsday: Boolean, ring: HeroRing, size: Int, modifier: Modifier) {
-    val accent = if (doomsday) Doomsday.Emerald else Color(0xFFFFB340)
+private fun CranberryCard(pureBlack: Boolean) = Spacer(
+    Modifier.fillMaxSize().drawWithCache {
+        val glass = if (pureBlack) Brush.linearGradient(listOf(Color(0xFF0D0407), Color(0xFF050102)))
+        else Brush.linearGradient(listOf(Color(0xFF260A12), Color(0xFF17070D), Color(0xFF0F0408)))
+        val tall = size.height > 260.dp.toPx()
+        val middle = (if (tall) 155.dp else 117.dp).toPx()
+        val glow = Brush.radialGradient(
+            0f to Fruitcake.CranberryCore.copy(alpha = 0.30f),
+            0.45f to Fruitcake.CranberryCore.copy(alpha = 0.10f),
+            1f to Color.Transparent,
+            center = Offset(size.width - middle, size.height * 0.5f), radius = size.height * 1.2f,
+        )
+        // The sheen along the top of a pane.
+        val sheen = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.06f), 1f to Color.Transparent, endY = size.height * 0.36f)
+        val pitch = (DotField.PitchDp * density).roundToInt()
+        val across = (middle / pitch - 0.5f).roundToInt()
+        val down = (size.height * 0.5f / pitch - 0.5f).roundToInt()
+        val dots = DotField(
+            size.width, size.height, density,
+            listOf(
+                DotField.Flake(Motif.rose(if (tall) 12 else 9), across, down, 0.42f),
+                DotField.Flake(Motif.Crystal, across + 38, 3, 0.20f),
+                DotField.Flake(Motif.Star, across + 27, 2 * down - 4, 0.24f),
+                DotField.Flake(Motif.Frost, across + 62, 2 * down, 0.13f),
+            ),
+            // The mark is a circle: no dots in its gaps, nor hard against its edge.
+            veil = { x, y ->
+                val mark = (if (tall) 148 else 112) * BareMark * density / 2f
+                ((hypot(size.width * (1f - x) - middle, size.height * (y - 0.5f)) / mark - 1.02f) / 0.14f).coerceIn(0f, 1f)
+            },
+        )
+        // Painted once: the card is still, and there are hundreds of them.
+        val picture = Surface.makeRasterN32Premul(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)).use {
+            dots.paint(it.canvas)
+            it.makeImageSnapshot()
+        }
+        onDrawBehind {
+            drawRect(glass)
+            drawRect(glow)
+            drawIntoCanvas { it.skiaCanvas.drawImage(picture, 0f, 0f) }
+            drawRect(sheen)
+        }
+    },
+)
+
+@Composable
+private fun Mark(signature: Signature?, ring: HeroRing, size: Int, modifier: Modifier) {
+    val accent = signature?.accent ?: Color(0xFFFFB340)
     Box(modifier.size((size + 34).dp), contentAlignment = Alignment.Center) {
-        if (ring != HeroRing.None) Ring(ring, accent)
+        // Fruitcake's mark has nothing behind it but its star, unless there is progress to show.
+        val bare = signature === FruitcakeSignature
+        if (ring != HeroRing.None && !(bare && ring == HeroRing.Whole)) Ring(ring, accent)
+        if (bare) {
+            Image(Artwork.of("fruitcake_mark"), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size((size * BareMark).dp))
+            return@Box
+        }
         Image(
-            Artwork.of(if (doomsday) "welcome_icon_doomsday" else "theme_icon_dark"),
+            Artwork.of(
+                if (signature === DoomsdaySignature) "welcome_icon_doomsday" else "theme_icon_dark",
+            ),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size.dp).clip(CircleShape),

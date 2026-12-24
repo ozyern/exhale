@@ -113,6 +113,9 @@ object SaavnStreams {
         val found = normalize(candidate.title)
         if (wanted.isEmpty() || found.isEmpty()) return false
         if (wanted != found && !found.startsWith(wanted) && !wanted.startsWith(found)) return false
+        // The bracketed extras normalize() drops are where "(Instrumental)" and "(Live)" live: those mark
+        // another recording, so both titles have to carry the same ones.
+        if (versionWords(song.title) != versionWords(candidate.title)) return false
         val wantedSeconds = song.duration
         val foundSeconds = candidate.durationSeconds
         if (wantedSeconds != null && foundSeconds != null && abs(wantedSeconds - foundSeconds) > DurationSlackSeconds) return false
@@ -121,6 +124,15 @@ object SaavnStreams {
         if (ours.isEmpty() || theirs.isEmpty()) return wantedSeconds != null && foundSeconds != null
         return ours.any { artist -> theirs.any { it == artist || it.contains(artist) || artist.contains(it) } }
     }
+
+    private val VersionWords = setOf(
+        "live", "remix", "acoustic", "instrumental", "karaoke", "slowed", "sped", "reverb",
+        "nightcore", "cover", "demo", "edit", "unplugged", "orchestral", "piano", "lofi", "8d", "reprise",
+    )
+
+    /** The words in a title that make it a different recording from the plain one. */
+    private fun versionWords(title: String): Set<String> =
+        title.lowercase(Locale.ROOT).split(Regex("""[^\p{L}\p{N}]+""")).filterTo(HashSet()) { it in VersionWords }
 
     /** Lower case, accents and bracketed extras ("(From …)", "[Remastered]") gone, punctuation as spaces. */
     private fun normalize(text: String): String =

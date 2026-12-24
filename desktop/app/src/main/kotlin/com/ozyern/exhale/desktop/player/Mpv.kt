@@ -58,6 +58,9 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
 
         /** mpv has stopped the clock to wait for the network, or has enough again to carry on. */
         fun onBufferingChanged(buffering: Boolean) {}
+
+        /** An output was plugged in or taken away. */
+        fun onOutputsChanged() {}
     }
 
     private val lib: LibMpv = loadLibrary()
@@ -90,8 +93,12 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                 put("video", "auto")
                 put("vo", "gpu")
                 put("hwdec", "auto-safe")
+                // Videos on the integrated chip as well, not whichever card Windows lists first.
+                com.ozyern.exhale.desktop.data.Graphics.integratedGpu?.let { put("d3d11-adapter", it) }
                 put("keepaspect", "yes")
                 put("video-unscaled", "no")
+                // The surface is cut to the picture, unless it is to be filled or is the dock's square.
+                put("panscan", "1.0")
             } else {
                 put("vid", "no")
                 put("video", "no")
@@ -110,6 +117,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_observe_property(ctx, 0, "duration", FORMAT_DOUBLE)
         lib.mpv_observe_property(ctx, 0, "pause", FORMAT_FLAG)
         lib.mpv_observe_property(ctx, 0, "paused-for-cache", FORMAT_FLAG)
+        lib.mpv_observe_property(ctx, 0, "audio-device-list", FORMAT_NONE)
 
         eventThread = thread(name = "mpv-events", isDaemon = true) { eventLoop() }
     }
@@ -168,14 +176,15 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "start", value)
     }
 
-    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false) {
+    /** [cued] holds the song ready at [startSeconds], silent and still, until it is told to play: the next deck of a mix. */
+    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false, cued: Boolean = false) {
         setStart(startSeconds)
         // A short cushion, so the song starts as soon as it reasonably can. Most connections never touch
         // it again. One that runs dry gets a bigger one each time: see DesktopPlayer.onBuffering.
         // A hot-swap (same song, picked up at its place) carries straight on: the old stream covered it.
         // A lossless song from the top waits for a real cushion too: started on 0.2 s, a FLAC stream at
         // four to ten times YouTube's bitrate ran dry in its first seconds and stuttered.
-        val hotSwap = startSeconds != null
+        val hotSwap = startSeconds != null && !cued
         lib.mpv_set_property_string(ctx, "cache-pause-initial", if (hotSwap) "no" else "yes")
         lib.mpv_set_property_string(
             ctx,
@@ -190,6 +199,10 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         // network drains its much bigger stream far sooner than a compressed one's 40 s.
         lib.mpv_set_property_string(ctx, "demuxer-readahead-secs", if (lossless) "60" else "20")
         lib.mpv_set_property_string(ctx, "cache-secs", if (lossless) "120" else "40")
+        // 120 s of 24-bit/192 kHz FLAC is about 135 MB: room for all of it, and reads from the network
+        // in bigger pieces than the 128 KB default, which a fast stream otherwise spends its time on.
+        lib.mpv_set_property_string(ctx, "demuxer-max-bytes", (if (lossless) 192L else 128L).times(1024 * 1024).toString())
+        lib.mpv_set_property_string(ctx, "stream-buffer-size", if (lossless) "1MiB" else "128KiB")
         // A lossless file can be seeked by asking again, unlike YouTube's in-order streams, so it stays
         // in memory rather than writing tens of megabytes to the temp folder while it plays.
         lib.mpv_set_property_string(ctx, "cache-on-disk", if (lossless) "no" else "yes")
@@ -197,7 +210,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "referrer", headers.referer.orEmpty())
         // http-header-fields is a comma-separated list, so only comma-free values go here.
         lib.mpv_set_property_string(ctx, "http-header-fields", headers.origin?.let { "Origin: $it" }.orEmpty())
-        lib.mpv_set_property_string(ctx, "pause", "no")
+        lib.mpv_set_property_string(ctx, "pause", if (cued) "yes" else "no")
         loadsPending++
         if (!command("loadfile", url, "replace")) loadsPending--
     }
@@ -212,6 +225,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "cache-pause-initial", "no")
         lib.mpv_set_property_string(ctx, "cache-pause-wait", "1")
         lib.mpv_set_property_string(ctx, "cache-on-disk", "yes")
+        lib.mpv_set_property_string(ctx, "demuxer-max-bytes", (128L * 1024 * 1024).toString())
+        lib.mpv_set_property_string(ctx, "stream-buffer-size", "128KiB")
         lib.mpv_set_property_string(ctx, "user-agent", headers.userAgent)
         lib.mpv_set_property_string(ctx, "referrer", headers.referer.orEmpty())
         lib.mpv_set_property_string(ctx, "http-header-fields", headers.origin?.let { "Origin: $it" }.orEmpty())
@@ -266,6 +281,11 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         }
     }
 
+    /** Turns a filter already in the chain, by its label, without the chain being rebuilt. */
+    fun turnFilter(label: String, setting: String, value: String, filter: String) {
+        lib.mpv_command(ctx, arrayOf("af-command", label, setting, value, filter))
+    }
+
     /** Reopens the audio device, so channel layout and exclusive mode changes apply mid-song. */
     fun reloadAudioOutput() {
         lib.mpv_command(ctx, arrayOf("ao-reload"))
@@ -306,8 +326,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                     val data = event.getPointer(16)
                     when (data?.getInt(0)) {
                         // Only the file playing now: an older entry's end would skip the song just loaded.
-                        END_REASON_EOF -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onEndOfFile()
-                        END_REASON_ERROR -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data!!.getInt(4))}")
+                        END_REASON_EOF -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onEndOfFile()
+                        END_REASON_ERROR -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data.getInt(4))}")
                     }
                 }
                 EVENT_PROPERTY_CHANGE -> {
@@ -315,6 +335,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                     val property = event.getPointer(16)
                     val format = property?.getInt(8)
                     val value = property?.getPointer(16)
+                    if (property != null && property.getPointer(0).getString(0) == "audio-device-list") listener.onOutputsChanged()
                     if (property != null && value != null) {
                         when (property.getPointer(0).getString(0)) {
                             "duration" -> if (format == FORMAT_DOUBLE) listener.onDurationChanged(value.getDouble(0))
@@ -369,6 +390,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         /** Seconds of a lossless stream in hand before it starts. */
         const val LosslessCushionSeconds = 0.8
 
+        const val FORMAT_NONE = 0
         const val FORMAT_FLAG = 3
         const val FORMAT_DOUBLE = 5
 
