@@ -102,6 +102,10 @@ data class Settings(
     val ambientGlow: Boolean = true,
     /** ARTWORK (the cover fills the player), COLOURS (its colours, moving), BLUR, GRADIENT, GLOW or SOLID. */
     val playerBackground: String = "ARTWORK",
+    /** The full player: COVER, or ESPRESSO_VINYL for the record deck. */
+    val playerStyle: String = "COVER",
+    /** Whether the record deck last had its lyrics out beside it. */
+    val vinylNotes: Boolean = true,
     val reducedMotion: Boolean = false,
     val animatedBackground: Boolean = true,
     /** AUTO (judged from the PC, see Graphics), FULL or LITE. */
@@ -270,6 +274,8 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "glass_intensity" to glassIntensity.toString(),
     "ambient_glow" to ambientGlow.toString(),
     "player_background" to playerBackground,
+    "player_style" to playerStyle,
+    "vinyl_notes" to vinylNotes.toString(),
     "reduced_motion" to reducedMotion.toString(),
     "animated_background" to animatedBackground.toString(),
     "graphics" to graphics,
@@ -405,6 +411,8 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         glassIntensity = f("glass_intensity", d.glassIntensity).coerceIn(0f, 1f),
         ambientGlow = b("ambient_glow", d.ambientGlow),
         playerBackground = s("player_background", d.playerBackground),
+        playerStyle = s("player_style", d.playerStyle),
+        vinylNotes = b("vinyl_notes", d.vinylNotes),
         reducedMotion = b("reduced_motion", d.reducedMotion),
         animatedBackground = b("animated_background", d.animatedBackground),
         graphics = s("graphics", d.graphics),

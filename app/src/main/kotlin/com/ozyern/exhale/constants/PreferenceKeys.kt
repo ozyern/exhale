@@ -915,7 +915,14 @@ enum class LyricsAnimationStyle {
 
     /** Exhale master's Melody: every word a note on one curving line, a point of light running along it. */
     MELODY,
+
+    /** The notes inside a record sleeve: cream serif on walnut, swept in gold. */
+    VINTAGE_VINYL,
 }
+
+/** The Espresso player keeps a style of its own, so picking that player brings the sleeve notes with it. */
+val EspressoLyricsStyleKey = stringPreferencesKey("espressoLyricsStyle")
+val DefaultEspressoLyricsStyle get() = LyricsAnimationStyle.VINTAGE_VINYL
 
 /** The immersive lyrics stage: light round the rim, the clock, pictures beside words, and no flight. */
 val ImmersiveBeamsKey = booleanPreferencesKey("immersiveBeams")

@@ -106,14 +106,17 @@ class CatalogueSearch(
     private suspend fun songs(query: String): List<YTItem>? =
         PageCaches.searchResults.get(PageCaches.songsKey(query)) { YouTube.search(query, FILTER_SONG, anonymous = true).getOrNull() }?.items
 
-    private suspend fun library(query: String, filters: ContentFilters): List<Song> {
+    /** The library's own answer, for when no other source can be reached. */
+    suspend fun inLibrary(query: String, limit: Int): List<Song> = library(query, ContentFilters.read(context), limit)
+
+    private suspend fun library(query: String, filters: ContentFilters, limit: Int = LIBRARY_ROWS): List<Song> {
         val direct = database.searchSongs(query, LIBRARY_POOL).first()
         val pool = direct.ifEmpty { database.allSearchableSongs().first() }
         return SearchRanking.rank(query, pool.mapIndexed { i, song -> song.candidate(i) })
             .filter { it.score >= LIBRARY_MATCH }
             .map { it.candidate.payload }
             .filter { !(filters.hideVideos && it.song.isVideo) && !(filters.hideExplicit && it.song.explicit) }
-            .take(LIBRARY_ROWS)
+            .take(limit)
     }
 
     private fun candidates(page: SearchSummaryPage?, songs: List<YTItem>, filters: ContentFilters): List<SearchCandidate<YTItem>> {

@@ -128,6 +128,8 @@ data class PlayerLookSpec(
     val thumbnailShadow: Boolean,
     val showUpNext: Boolean,
     val showVolumeBar: Boolean = true,
+    /** The Espresso player with its sleeve notes open. */
+    val linerNotes: Boolean = false,
     val glow: UnderArtGlow = UnderArtGlow.SOFT,
     val pureBlack: Boolean = false,
 )
@@ -733,6 +735,52 @@ private fun CoverLight(url: String?, glow: UnderArtGlow, seam: Float) {
 @Composable
 internal fun rememberPreviewPalette(url: String?): List<Color> = rememberArtworkColors(url, glow = true).value
 
+/** The sleeve notes drawn small, over lines of the page's own. */
+@Composable
+private fun LinerNotesPreview(track: PreviewTrack?, tint: Color, pureBlack: Boolean, positionMs: () -> Long, isPlaying: Boolean) {
+    val clock = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    androidx.compose.runtime.LaunchedEffect(isPlaying) {
+        while (isPlaying) androidx.compose.runtime.withFrameMillis { clock.longValue = it % PreviewNotesMs }
+        clock.longValue = PreviewNotesMs / 3
+    }
+    Box(Modifier.fillMaxSize()) {
+        com.ozyern.exhale.ui.lyricsflow.LinerPaper(tint, pureBlack)
+        Column(Modifier.fillMaxSize()) {
+            StatusBar(Color.White)
+            Spacer(Modifier.height(18.dp))
+            com.ozyern.exhale.ui.lyricsflow.CatalogueStrip(
+                listOfNotNull("33⅓ RPM", "STEREO", track?.title?.uppercase()).joinToString(" · "),
+                Modifier.padding(horizontal = 34.dp),
+            )
+            com.ozyern.exhale.ui.lyricsflow.LinerPage(
+                lines = PreviewNotes,
+                clock = clock,
+                textSize = 26f,
+                onSeek = null,
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 26.dp),
+            )
+            StudioSeekBar(track, positionMs, Color.White)
+            Spacer(Modifier.height(6.dp))
+            Times(track, positionMs, Color.White)
+            Spacer(Modifier.height(20.dp))
+            Controls(isPlaying, Color.White, v2 = true)
+            Spacer(Modifier.height(40.dp))
+            BottomRow(Color.White)
+            Spacer(Modifier.height(34.dp))
+        }
+    }
+}
+
+private val PreviewNotes = com.ozyern.exhale.ui.lyricsflow.toFlowLines(
+    """
+    [00:00.10]Needle down, the room goes gold
+    [00:02.80]Every scratch a story told (every scratch)
+    [00:05.60]Turn it over, side by side
+    [00:08.20]Let the last song hold the night
+    """.trimIndent(),
+)
+private const val PreviewNotesMs = 11_000L
+
 /** The vinyl player drawn small: the same turntable, over the cover's own colours. */
 @Composable
 private fun VinylPreview(spec: PlayerLookSpec, track: PreviewTrack?, positionMs: () -> Long, isPlaying: Boolean) {
@@ -741,6 +789,10 @@ private fun VinylPreview(spec: PlayerLookSpec, track: PreviewTrack?, positionMs:
     val ground = colors.firstOrNull() ?: Color(0xFF2A2420)
     val duration = (track?.durationMs ?: 0L).coerceAtLeast(1L)
     val position by androidx.compose.runtime.rememberUpdatedState(positionMs)
+    if (spec.linerNotes) {
+        LinerNotesPreview(track, colors.firstOrNull() ?: finish.accent, spec.pureBlack, positionMs, isPlaying)
+        return
+    }
     Box(
         Modifier.fillMaxSize().background(Color.Black).then(
             if (spec.pureBlack) Modifier else Modifier.background(

@@ -2587,7 +2587,7 @@ private fun PlayerV2Content(
                     ) {
                     // Above the scrubber: the line being sung on the cover page, opening the lyrics
                     // on a tap; on the lyrics page, nothing.
-                    if (!isWidePlayerLayout && playerState != PlayerInternalState.QUEUE) {
+                    if (playerState != PlayerInternalState.QUEUE) {
                         androidx.compose.animation.AnimatedContent(
                             targetState = playerState == PlayerInternalState.LYRICS,
                             // Gone at once, back only once the cover has landed: shown during the
@@ -2606,6 +2606,7 @@ private fun PlayerV2Content(
                                 com.ozyern.exhale.ui.lyricsflow.CurrentLyricStrip(
                                     sliderPositionProvider = { sliderPosition ?: position },
                                     onClick = { playerState = PlayerInternalState.LYRICS },
+                                    active = !state.isCollapsed,
                                 )
                             }
                         }

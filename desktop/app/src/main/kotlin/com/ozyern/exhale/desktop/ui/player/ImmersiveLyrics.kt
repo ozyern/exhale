@@ -140,6 +140,8 @@ internal fun ImmersiveLyrics(
     onPlayPause: () -> Unit,
     onPlain: () -> Unit,
     onExit: () -> Unit,
+    /** The turntable, for the look that is one. */
+    vinyl: @Composable () -> Unit = {},
 ) {
     val song = state.current ?: return
     val settings = LocalSettings.current
@@ -147,7 +149,9 @@ internal fun ImmersiveLyrics(
     val lite = Graphics.lite
     val tunnel = remember(lyrics) { (lyrics as? Lyrics.Synced)?.let { WordTunnel.of(it.lines) } }
     val offset by rememberUpdatedState(offsetMs)
-    val pulse = rememberPulse(state.isPlaying, tunnel, still) { position.value + offset }
+    val sung = remember(lyrics) { (lyrics as? Lyrics.Synced)?.let { SungLine.of(it.lines) }.orEmpty() }
+    val style = StageStyle.of(settings.stageStyle).takeIf { sung.isNotEmpty() || it == StageStyle.Vinyl } ?: StageStyle.Tunnel
+    val pulse = rememberPulse(state.isPlaying, tunnel, still || style == StageStyle.Vinyl) { position.value + offset }
     val specks = remember { List(52) { Speck(Random(it * 6151 + 17)) } }
 
     val hudHover = remember { MutableInteractionSource() }
@@ -156,8 +160,6 @@ internal fun ImmersiveLyrics(
     val quiet = rememberStageQuiet(held = overHud || styling)
     StageFullscreen(settings.stageFullscreen)
 
-    val sung = remember(lyrics) { (lyrics as? Lyrics.Synced)?.let { SungLine.of(it.lines) }.orEmpty() }
-    val style = StageStyle.of(settings.stageStyle).takeIf { sung.isNotEmpty() } ?: StageStyle.Tunnel
     val air = remember { Atmosphere(settings.stageIntensity, settings.stageGlow, settings.stageMotion) }
     LaunchedEffect(settings.stageIntensity, settings.stageGlow, settings.stageMotion) {
         air.intensity = settings.stageIntensity
@@ -167,7 +169,9 @@ internal fun ImmersiveLyrics(
     val colors by rememberArtworkColors(song.thumbnail.takeIf { style != StageStyle.Tunnel }?.resizedThumbnail(226))
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).stagePointer(quiet)) {
-        if (style != StageStyle.Tunnel) {
+        if (style == StageStyle.Vinyl) {
+            vinyl()
+        } else if (style != StageStyle.Tunnel) {
             val scene = StyleScene(
                 lines = sung,
                 now = { position.value + offset },
@@ -210,7 +214,7 @@ internal fun ImmersiveLyrics(
 
         val tile = maxOf(metrics.u(52), 44.dp)
         val shape = RoundedCornerShape(tile * 0.2f)
-        AsyncImage(
+        if (style != StageStyle.Vinyl) AsyncImage(
             song.thumbnail.resizedThumbnail(226),
             contentDescription = "Back to the player",
             contentScale = ContentScale.Crop,

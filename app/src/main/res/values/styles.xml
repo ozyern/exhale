@@ -30,4 +30,15 @@
     <style name="Theme.Widget.Exhale" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:colorBackground">#E6E1E5</item>
     </style>
+
+    <!-- What the car screen tints its buttons and progress with. -->
+    <style name="Theme.Exhale.Car" parent="android:Theme.Material">
+        <item name="android:colorPrimary">@color/car_accent</item>
+        <item name="android:colorPrimaryDark">@color/car_accent_dark</item>
+        <item name="android:colorAccent">@color/car_accent</item>
+        <item name="carColorPrimary">@color/car_accent</item>
+        <item name="carColorPrimaryDark">@color/car_accent_dark</item>
+        <item name="carColorSecondary">@color/car_accent</item>
+        <item name="carColorSecondaryDark">@color/car_accent_dark</item>
+    </style>
 </resources>

@@ -364,6 +364,10 @@ dependencies {
     implementation(libs.media3)
     implementation(libs.media3.session)
     implementation(libs.media3.hls)
+    // The car app's templates, and the session token type they take.
+    implementation(libs.car.app)
+    implementation(libs.car.app.projected)
+    implementation(libs.media.compat)
     implementation(libs.media3.ui)
     // Lyrics share videos: the card and the song's audio, encoded on the device.
     implementation(libs.media3.transformer)

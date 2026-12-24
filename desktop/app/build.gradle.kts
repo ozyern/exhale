@@ -216,6 +216,11 @@ tasks.named<ProcessResources>("processResources") {
         include("settings_*.png", "exhale_about_card.webp", "exhale_about_card_doomsday.webp", "splash_exhale.png", "theme_icon_dark.webp", "welcome_icon_doomsday.webp", "welcome_icon_fruitcake.webp", "fruitcake_mark.webp")
         into("artwork")
     }
+    // Photographs of songs' own pressings, for the record deck.
+    from(android.resolve("drawable-nodpi")) {
+        include("*_vinyl.webp")
+        into("vinyl")
+    }
 }
 
 tasks.test {

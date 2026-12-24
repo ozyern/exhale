@@ -249,7 +249,7 @@ private fun StageLookMenu(look: StageLook, settings: Settings) {
         StageStyle.entries.forEach { style ->
             OptionsMenuRow(style.label, checked = style == look.style) { AppSettings.update { it.copy(stageStyle = style.id) } }
         }
-        if (look.style == StageStyle.Tunnel) return@OptionsMenu
+        if (look.style == StageStyle.Tunnel || look.style == StageStyle.Vinyl) return@OptionsMenu
         OptionsDivider()
         OptionsMenuTitle("Atmosphere")
         val air = look.air

@@ -214,28 +214,46 @@ internal fun PlayerStage(
         StageClock(metrics, motion, lyricsLeft, Modifier.reveal(0.4f, (-10).dp))
         GrabPill(onClose, Modifier.align(Alignment.TopCenter).padding(top = metrics.bar).then(dismissGesture).reveal(0.4f, (-8).dp))
 
-        val foot = Modifier.fillMaxWidth().padding(start = metrics.inset, end = metrics.inset).middleAt(metrics.fromFoot(1028)).reveal(0.6f, 20.dp)
-        if (outputOpen) {
-            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { onOutput(false) })
-        }
-        Row(foot, verticalAlignment = Alignment.CenterVertically) {
-            val button = maxOf(metrics.u(56), 46.dp)
-            StageButton(rememberOutputIcon(player), "Sound output", button, active = outputOpen, opens = true) { onOutput(!outputOpen) }
-            if (onVideo != null) {
-                Spacer(Modifier.width(12.dp))
-                StageButton(NavIcons.Video, "Watch the video", button, onClick = onVideo)
-            }
-            Spacer(Modifier.weight(1f))
-            if (panel == PlayerPanel.Lyrics) {
-                Row(Modifier.graphicsLayer { alpha = ((motion.open - 0.5f) * 2f).coerceIn(0f, 1f) }) {
-                    StageButton(NavIcons.Fullscreen, "Full-screen lyrics", button, onClick = onFullLyrics)
-                    Spacer(Modifier.width(10.dp))
-                }
-            }
-            PanelSwitch(panel, button, onToggle, onImmersive)
-        }
-        SoundOutputPopup(player, state, metrics, outputOpen)
+        StageFoot(state, player, metrics, motion, panel, onToggle, onFullLyrics, onImmersive, onVideo, outputOpen, onOutput)
     }
+}
+
+/** The buttons along the window's foot: where the sound goes, the video, and the panels. */
+@Composable
+internal fun BoxScope.StageFoot(
+    state: PlayerState,
+    player: DesktopPlayer,
+    metrics: StageMetrics,
+    motion: StageMotion,
+    panel: PlayerPanel,
+    onToggle: (PlayerPanel) -> Unit,
+    onFullLyrics: () -> Unit,
+    onImmersive: () -> Unit,
+    onVideo: (() -> Unit)?,
+    outputOpen: Boolean,
+    onOutput: (Boolean) -> Unit,
+) {
+    val foot = Modifier.fillMaxWidth().padding(start = metrics.inset, end = metrics.inset).middleAt(metrics.fromFoot(1028)).reveal(0.6f, 20.dp)
+    if (outputOpen) {
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { onOutput(false) })
+    }
+    Row(foot, verticalAlignment = Alignment.CenterVertically) {
+        val button = maxOf(metrics.u(56), 46.dp)
+        StageButton(rememberOutputIcon(player), "Sound output", button, active = outputOpen, opens = true) { onOutput(!outputOpen) }
+        if (onVideo != null) {
+            Spacer(Modifier.width(12.dp))
+            StageButton(NavIcons.Video, "Watch the video", button, onClick = onVideo)
+        }
+        Spacer(Modifier.weight(1f))
+        if (panel == PlayerPanel.Lyrics) {
+            Row(Modifier.graphicsLayer { alpha = ((motion.open - 0.5f) * 2f).coerceIn(0f, 1f) }) {
+                StageButton(NavIcons.Fullscreen, "Full-screen lyrics", button, onClick = onFullLyrics)
+                Spacer(Modifier.width(10.dp))
+            }
+        }
+        PanelSwitch(panel, button, onToggle, onImmersive)
+    }
+    SoundOutputPopup(player, state, metrics, outputOpen)
 }
 
 /** Title, artist, scrubber, transport and volume, each at its own height above the window's foot. */
@@ -307,8 +325,16 @@ private fun BoxScope.Controls(
         ProgressSection(state, player, settings, height = metrics.u(9), times = metrics.type(17f, 12f))
     }
 
+    StageTransport(state, player, metrics, Color.White, Modifier.middleAt(metrics.fromFoot(858)).reveal(0.56f, 22.dp))
+
+    Box(Modifier.middleAt(metrics.fromFoot(944)).reveal(0.62f, 22.dp)) { VolumeRow(state, player, height = metrics.u(5)) }
+}
+
+/** Previous, play and next. */
+@Composable
+internal fun StageTransport(state: PlayerState, player: DesktopPlayer, metrics: StageMetrics, tint: Color, modifier: Modifier) {
     Row(
-        Modifier.middleAt(metrics.fromFoot(858)).fillMaxWidth().reveal(0.56f, 22.dp),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -317,23 +343,21 @@ private fun BoxScope.Controls(
         val play = metrics.u(76)
         val gap = metrics.u(121) - (skip + play) / 2 - metrics.u(10)
         GlyphButton(skip + metrics.u(10), onClick = player::previous, nudge = -1f) {
-            Icon(TransportIcons.Previous, "Previous", tint = Color.White, modifier = Modifier.size(skip))
+            Icon(TransportIcons.Previous, "Previous", tint = tint, modifier = Modifier.size(skip))
         }
         Spacer(Modifier.width(gap))
         GlyphButton(play + metrics.u(10), onClick = player::togglePlayPause, enabled = !state.isLoading) {
             if ((state.isLoading || state.isBuffering) && LocalPlayerActive.current) {
-                LoadingRing(Modifier.size(metrics.u(46)), color = Color.White, stroke = 3.dp)
+                LoadingRing(Modifier.size(metrics.u(46)), color = tint, stroke = 3.dp)
             } else {
-                PlayPauseIcon(state.isPlaying, Color.White, Modifier.size(play))
+                PlayPauseIcon(state.isPlaying, tint, Modifier.size(play))
             }
         }
         Spacer(Modifier.width(gap))
         GlyphButton(skip + metrics.u(10), onClick = player::next, enabled = state.hasNext, nudge = 1f) {
-            Icon(TransportIcons.Next, "Next", tint = Color.White.copy(alpha = if (state.hasNext) 1f else 0.35f), modifier = Modifier.size(skip))
+            Icon(TransportIcons.Next, "Next", tint = tint.copy(alpha = if (state.hasNext) 1f else 0.35f), modifier = Modifier.size(skip))
         }
     }
-
-    Box(Modifier.middleAt(metrics.fromFoot(944)).reveal(0.62f, 22.dp)) { VolumeRow(state, player, height = metrics.u(5)) }
 }
 
 /** The sheet's type: Inter set tight, as SF is at these sizes. */
@@ -351,12 +375,12 @@ internal fun ExplicitBadge(side: Dp, plate: Color, ink: Color, modifier: Modifie
 
 /** The artists and the album, each a link to its page; the player folds away as one opens. */
 @Composable
-private fun ArtistLine(song: SongItem, style: TextStyle) {
+internal fun ArtistLine(song: SongItem, style: TextStyle, ink: Color = Color.White) {
     val nav = LocalNavigator.current
     Text(
-        remember(song, nav) {
+        remember(song, nav, ink) {
             buildAnnotatedString {
-                val hover = TextLinkStyles(hoveredStyle = SpanStyle(color = Color.White, textDecoration = TextDecoration.Underline))
+                val hover = TextLinkStyles(hoveredStyle = SpanStyle(color = ink, textDecoration = TextDecoration.Underline))
                 song.artists.forEachIndexed { i, artist ->
                     if (i > 0) append(if (i == song.artists.lastIndex) " & " else ", ")
                     val id = artist.id
@@ -377,14 +401,14 @@ private fun ArtistLine(song: SongItem, style: TextStyle) {
             }
         },
         style = style,
-        color = Color.White.copy(alpha = 0.66f),
+        color = ink.copy(alpha = 0.66f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
 @Composable
-private fun StagePanel(
+internal fun StagePanel(
     state: PlayerState,
     player: DesktopPlayer,
     metrics: StageMetrics,
@@ -399,6 +423,8 @@ private fun StagePanel(
     left: Boolean,
     onCloseArtist: () -> Unit,
     modifier: Modifier,
+    /** Lyrics of the player style's own, in place of the usual page. */
+    notes: (@Composable () -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(PlayerPanel.None) }
     if (panel != PlayerPanel.None && shown != panel) shown = panel
@@ -432,7 +458,7 @@ private fun StagePanel(
                     state, player,
                     edge.padding(top = metrics.cornerClockY + metrics.u(34), bottom = metrics.u(92)).width(metrics.width - metrics.panelStart - metrics.inset + 12.dp).fillMaxHeight(),
                 )
-                else -> {
+                else -> if (notes != null) notes() else {
                     // The lines carry their own padding; pull out by it so the type itself sits on the line.
                     val height = metrics.height - metrics.u(92)
                     val scale = 44f * metrics.unit / 30f
@@ -514,7 +540,7 @@ internal object StageTime {
 
 /** The handle at the top: click it, or pull it down, and the player goes back to the dock. */
 @Composable
-private fun GrabPill(onClose: () -> Unit, modifier: Modifier) {
+internal fun GrabPill(onClose: () -> Unit, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val wide by animateDpAsState(if (hovered) 64.dp else 48.dp, spring(0.7f, 500f), label = "grab_width")

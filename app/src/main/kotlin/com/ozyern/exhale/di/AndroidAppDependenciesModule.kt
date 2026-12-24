@@ -129,7 +129,7 @@ val androidAppDependenciesModule = module {
             lyricsHelper = get(),
         )
     }
-    single { MediaLibrarySessionCallback(androidContext(), get(), get()) }
+    single { MediaLibrarySessionCallback(androidContext(), get(), get(), get(), get(named("playerCache"))) }
     single { ExhaleWidgetManager(androidContext(), get()) }
     factory { PlaybackServiceConnector(ValueProvider { getKoin().get() }, get()) }
 }

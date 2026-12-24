@@ -40,7 +40,6 @@ import com.ozyern.exhale.ui.lyricsflow.immersive.StageStyle
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.constants.LyricsAnimationStyle
-import com.ozyern.exhale.constants.LyricsAnimationStyleKey
 import com.ozyern.exhale.ui.component.EnumDialog
 import com.ozyern.exhale.ui.component.ColorPickerDialog
 import com.ozyern.exhale.ui.component.lyricsStyleLabel
@@ -49,7 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 /** Lyrics look: glow and the two blur modes. Kept apart from the animation style and text layout. */
 @Composable
 fun LyricsSettingsScreen(navController: NavController) {
-    val (animationStyle, selectAnimationStyle) = rememberEnumPreference(LyricsAnimationStyleKey, com.ozyern.exhale.constants.DefaultLyricsAnimationStyle)
+    val (animationStyle, selectAnimationStyle) = com.ozyern.exhale.ui.component.rememberLyricsStyle()
     var showStyleDialog by rememberSaveable { mutableStateOf(false) }
     if (showStyleDialog) {
         EnumDialog(

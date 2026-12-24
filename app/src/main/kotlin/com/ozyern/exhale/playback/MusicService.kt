@@ -226,11 +226,14 @@ import com.ozyern.exhale.playback.audio.SilenceDetectorAudioProcessor
 import com.ozyern.exhale.playback.audio.SpatialAudioProcessor
 import com.ozyern.exhale.playback.audio.VocalSuppressionAudioProcessor
 import com.ozyern.exhale.playback.queues.EmptyQueue
+import com.ozyern.exhale.playback.queues.ListQueue
 import com.ozyern.exhale.playback.queues.PlaybackSource
 import com.ozyern.exhale.playback.queues.Queue
 import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.playback.queues.filterExplicit
 import com.ozyern.exhale.playback.queues.filterVideoSongs
+import com.ozyern.exhale.car.CarSelection
+import com.ozyern.exhale.car.resumePoint
 import com.ozyern.exhale.utils.CoilBitmapLoader
 import com.ozyern.exhale.utils.DiscordRPC
 import com.ozyern.exhale.utils.NetworkConnectivityObserver
@@ -1009,6 +1012,11 @@ class MusicService :
             notificationUpdater.updateWidgetUI(player.isPlaying)
         }
 
+        // The heart follows the tap; the settled update above is for everything else.
+        currentSong.map { it?.id to it?.song?.liked }.distinctUntilChanged().collect(scope) {
+            notificationUpdater.updateNotification()
+        }
+
         var previousPolicy: String? = null
         combine(
             currentMediaMetadata.distinctUntilChangedBy { it?.id },
@@ -1357,9 +1365,49 @@ class MusicService :
                     val restoredQueue = withContext(Dispatchers.IO) {
                         savedQueue.toQueue(database)
                     }
-                    playQueue(queue = restoredQueue, playWhenReady = false)
+                    if (player.mediaItemCount == 0) {
+                        playQueue(queue = restoredQueue, playWhenReady = false)
+                    } else if (currentQueue === EmptyQueue) {
+                        // A play request resumed the same songs first; the queue still supplies what follows them.
+                        currentQueue = restoredQueue
+                    }
                 }
             }
+        }
+    }
+
+    /** The saved queue at its saved place, or the last song played when no queue was kept. */
+    private suspend fun resumeSelection(): CarSelection? {
+        val saved = if (dataStore.get(PersistentQueueKey, true)) readPersistedPlaybackSnapshot()?.resumePoint() else null
+        if (saved != null) {
+            return CarSelection(saved.title, saved.items.map { it.toMediaItem() }, saved.index, saved.positionMs)
+        }
+        return database.latestEvent().first()?.song?.let { CarSelection(null, listOf(it.toMediaItem())) }
+    }
+
+    /**
+     * Songs chosen from the car or by voice are loaded by the session itself; this makes them the
+     * queue everything else works from, so an earlier one no longer adds its own pages to them.
+     */
+    private fun adoptSelection(selection: CarSelection) {
+        val requestVersion = ++queueRequestVersion
+        currentQueue = ListQueue(
+            title = selection.title,
+            items = selection.items,
+            startIndex = selection.index,
+            source = selection.source,
+        )
+        queueTitle = selection.title
+        queueSource = selection.source
+        originalQueueSize = selection.items.size
+        if (!dataStore.get(PersistentShuffleAcrossQueuesKey, false)) player.shuffleModeEnabled = false
+        val seed = selection.items.getOrNull(selection.index)?.mediaId
+        if (!selection.radio || seed == null || !YouTubeVideoId.matches(seed)) return
+        scope.launch {
+            withTimeoutOrNull(RADIO_START_LIMIT_MS) {
+                currentMediaMetadata.first { it?.id == seed && player.currentMediaItem?.mediaId == seed }
+            } ?: return@launch
+            if (requestVersion == queueRequestVersion) startRadioSeamlessly()
         }
     }
 
@@ -1572,6 +1620,9 @@ class MusicService :
             toggleLike = ::toggleLike
             toggleStartRadio = ::toggleStartRadio
             toggleLibrary = ::toggleLibrary
+            adoptSelection = ::adoptSelection
+            isOnline = { ::connectivityObserver.isInitialized && connectivityObserver.isCurrentlyConnected() }
+            resumeSelection = ::resumeSelection
         }
         mediaSession =
             MediaLibrarySession
@@ -1587,6 +1638,7 @@ class MusicService :
                     ),
                 ).setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this, scope)))
                 .build()
+        mediaLibrarySessionCallback.watch(mediaSession, currentMediaMetadata.map { it?.id })
         player.repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
 
         // YouTube Premium audio, read by the stream lookup as it resolves each song.
@@ -4674,7 +4726,7 @@ class MusicService :
                                 },
                             ),
                         )
-                        .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
+                        .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.car_favorite else R.drawable.car_favorite_off)
                         .setSessionCommand(CommandToggleLike)
                         .setEnabled(currentSong.value != null)
                         .build(),
@@ -4691,9 +4743,9 @@ class MusicService :
                             ),
                         ).setIconResId(
                             when (player.repeatMode) {
-                                REPEAT_MODE_OFF -> R.drawable.repeat
-                                REPEAT_MODE_ONE -> R.drawable.repeat_one_on
-                                REPEAT_MODE_ALL -> R.drawable.repeat_on
+                                REPEAT_MODE_OFF -> R.drawable.car_repeat
+                                REPEAT_MODE_ONE -> R.drawable.car_repeat_one
+                                REPEAT_MODE_ALL -> R.drawable.car_repeat_all
                                 else -> throw IllegalStateException()
                             },
                         ).setSessionCommand(CommandToggleRepeatMode)
@@ -4701,12 +4753,12 @@ class MusicService :
                     CommandButton
                         .Builder()
                         .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
-                        .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+                        .setIconResId(if (player.shuffleModeEnabled) R.drawable.car_shuffle_on else R.drawable.car_shuffle)
                         .setSessionCommand(CommandToggleShuffle)
                         .build(),
                     CommandButton.Builder()
                         .setDisplayName(getString(R.string.start_radio))
-                        .setIconResId(R.drawable.radio)
+                        .setIconResId(R.drawable.car_radio)
                         .setSessionCommand(CommandToggleStartRadio)
                         .setEnabled(currentSong.value != null)
                         .build(),
@@ -5010,16 +5062,8 @@ class MusicService :
         )
         /** Paused-and-backgrounded time before the service stops itself; matches Media3's FGS timeout. */
         private const val IdleStopMs = 10 * 60_000L
+        private const val RADIO_START_LIMIT_MS = 15_000L
         private const val CastInitDelayMs = 3_000L
-        const val ROOT = "root"
-        const val SONG = "song"
-        const val ARTIST = "artist"
-        const val ALBUM = "album"
-        const val PLAYLIST = "playlist"
-        const val YOUTUBE_PLAYLIST = "youtube_playlist"
-        const val SEARCH = "search"
-        const val SHUFFLE_ACTION = "__shuffle__"
-
         const val CHANNEL_ID = "music_channel_01"
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001

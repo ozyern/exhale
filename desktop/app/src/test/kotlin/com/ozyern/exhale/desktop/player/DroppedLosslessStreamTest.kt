@@ -95,7 +95,7 @@ class DroppedLosslessStreamTest {
         return file.readBytes()
     }
 
-    private fun serve(socket: Socket, files: Map<String, ByteArray>, cutAt: Int, dropped: AtomicBoolean, broken: AtomicBoolean) = socket.use {
+    private fun serve(socket: Socket, files: Map<String, ByteArray>, cutAt: Int, dropped: AtomicBoolean, broken: AtomicBoolean): Unit = socket.use {
         val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val request = input.readLine() ?: return
         val headers = generateSequence { input.readLine()?.takeIf { it.isNotEmpty() } }.toList()

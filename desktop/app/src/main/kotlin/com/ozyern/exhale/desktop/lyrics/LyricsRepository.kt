@@ -20,7 +20,11 @@ import com.ozyern.exhale.lyrics.YouTubeLyricsBackend
 import com.ozyern.exhale.lyrics.systemNow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -64,6 +68,16 @@ object LyricsRepository {
         kotlinx.coroutines.runBlocking { engine.clearCache() }
     }
 
+    /** Songs whose lyrics the listener asked to have from one source, by song; kept until Exhale closes. */
+    private val picked = MutableStateFlow<Map<String, String>>(emptyMap())
+    val chosen: StateFlow<Map<String, String>> = picked.asStateFlow()
+
+    /** [source] for this song alone, or null to choose among them all again. */
+    fun choose(songId: String, source: String?) = picked.update { if (source == null) it - songId else it + (songId to source) }
+
+    /** The sources switched on, in the listener's order. */
+    fun enabledSources(): List<String> = providers().map { it.id }
+
     private fun request(song: SongItem, fallbackDurationSeconds: Int) = LyricsRequest(
         id = song.id,
         title = song.title,
@@ -95,7 +109,8 @@ object LyricsRepository {
      */
     fun updates(song: SongItem, fallbackDurationSeconds: Int): Flow<Lyrics?> = callbackFlow {
         val job = launch {
-            engine.lookup(request(song, fallbackDurationSeconds), providers()) { progress ->
+            val sources = picked.value[song.id]?.let(LyricsProviderRegistry::getProvider)?.let(::listOf) ?: providers()
+            engine.lookup(request(song, fallbackDurationSeconds), sources) { progress ->
                 when {
                     progress.pick != null -> send(progress.pick.toLyrics())
                     progress.settled -> send(Lyrics.NotFound)

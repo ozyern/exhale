@@ -317,11 +317,13 @@ fun main(args: Array<String>) {
             com.ozyern.exhale.desktop.ui.BenchAction("maximize") { if (!com.ozyern.exhale.desktop.ui.Bench.grow(window)) WindowChrome.sysCommand(window, WindowChrome.ScMaximize) }
             com.ozyern.exhale.desktop.ui.BenchAction("restore") { if (!com.ozyern.exhale.desktop.ui.Bench.shrink(window)) WindowChrome.sysCommand(window, WindowChrome.ScRestore) }
             val away = remember { com.ozyern.exhale.desktop.ui.WindowAway { !windowVisible || windowState.isMinimized } }
+            val handle = remember(window) { { runCatching { com.sun.jna.Native.getComponentID(window) }.getOrNull() } }
             MemoryShed.WhileAway(!windowVisible || windowState.isMinimized)
             CompositionLocalProvider(
                 LocalWindowState provides windowState,
                 LocalTitleBarHeight provides TitleBarHeight,
                 com.ozyern.exhale.desktop.ui.LocalWindowAway provides away,
+                com.ozyern.exhale.desktop.ui.LocalWindowHandle provides handle,
                 com.ozyern.exhale.desktop.ui.player.LocalMixing provides (player?.getOrNull()?.mixing ?: com.ozyern.exhale.desktop.ui.player.NoMixing),
             ) {
                 ExhaleTheme(settings, artworkSeed) {

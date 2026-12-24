@@ -16,7 +16,7 @@ import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 
 /**
  * The line being sung, one row directly above the scrubber, swept word by word on the same clock
- * as the lyrics page. The next line takes its place as it starts; a tap opens the lyrics. Nothing
+ * as the lyrics page, moving along when it is longer than the row. The next line takes its place as it starts; a tap opens the lyrics. Nothing
  * at all for a song with no lyrics, so the scrubber keeps its place.
  */
 @Composable
@@ -24,6 +24,8 @@ fun CurrentLyricStrip(
     sliderPositionProvider: () -> Long?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False while the player is out of sight. */
+    active: Boolean = true,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
@@ -41,7 +43,7 @@ fun CurrentLyricStrip(
             lines = lines,
             trackKey = trackKey,
             playhead = rememberLyricPlayhead(position),
-            isPlaying = isPlaying,
+            isPlaying = isPlaying && active,
             durationMs = (mediaMetadata?.duration ?: 0) * 1000L,
             lyricsUnavailable = false,
             loadingText = "",

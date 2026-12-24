@@ -3,8 +3,7 @@
  * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * What the Espresso player, ported from Exhale master, takes from the rest of master's Now Playing:
- * the cover's colours, the bled ground under the cover, the slow ambient clock and the one-line
- * lyric. Kept small and to themselves so the port touches nothing else in this player.
+ * the cover's colours, the bled ground under the cover and the slow ambient clock. Kept small and to themselves so the port touches nothing else in this player.
  */
 
 package com.ozyern.exhale.ui.player
@@ -14,12 +13,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,16 +40,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
@@ -64,13 +51,6 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.ozyern.exhale.LocalPlayerConnection
-import com.ozyern.exhale.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
-import com.ozyern.exhale.ui.lyricsflow.LyricLine
-import com.ozyern.exhale.ui.lyricsflow.latestLyricRow
-import com.ozyern.exhale.ui.lyricsflow.rememberFlowPosition
-import com.ozyern.exhale.ui.lyricsflow.rememberLyricClock
-import com.ozyern.exhale.ui.lyricsflow.rememberLyricPlayhead
-import com.ozyern.exhale.ui.lyricsflow.toFlowLines
 import com.ozyern.exhale.ui.utils.resize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -286,95 +266,6 @@ internal fun rememberEspressoAmbientSeconds(running: Boolean = true): State<Floa
         }
     }
     return seconds
-}
-
-/** How the one-line lyric is set: the type, and the ink for what is to come and what is sung. */
-@Immutable
-internal data class StripLook(
-    val fontFamily: FontFamily? = null,
-    val fontSize: TextUnit = 17.sp,
-    val fontWeight: FontWeight = FontWeight.SemiBold,
-    val dim: Color = Color.White.copy(alpha = 0.42f),
-    val lit: Color = Color.White,
-    /** Light behind the sung words, or none. */
-    val glow: Color? = null,
-    val chevron: Color = Color.White.copy(alpha = 0.5f),
-)
-
-internal val LocalStripLook = staticCompositionLocalOf { StripLook() }
-
-/**
- * The line being sung, one line, the sung part lit: Espresso writes it across the label in script.
- * A tap opens the lyrics.
- */
-@Composable
-internal fun CurrentLyricStrip(trackKey: String, isPlaying: Boolean, onClick: () -> Unit) {
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val lyricsEntity by playerConnection.currentLyrics.collectAsState(initial = null)
-    val raw = lyricsEntity?.lyrics
-    val lines = remember(raw) {
-        if (raw == null || raw == LYRICS_NOT_FOUND) emptyList<LyricLine>() else toFlowLines(raw).filter { !it.isGap }
-    }
-    val look = LocalStripLook.current
-    if (lines.isEmpty() || lines.none { it.timeMs > 0L }) return
-    val position = rememberFlowPosition(playerConnection.player) { null }
-    val clock = rememberLyricClock(trackKey, rememberLyricPlayhead(position), isPlaying)
-    val index by remember(lines) { derivedStateOf { latestLyricRow(lines, clock.longValue) } }
-    val line = lines.getOrNull(index) ?: return
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-    ) {
-        Text(
-            text = line.text,
-            color = look.dim,
-            fontFamily = look.fontFamily,
-            fontSize = look.fontSize,
-            fontWeight = look.fontWeight,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        // The sung part, the same text lit and wiped in from the left as the line goes.
-        Text(
-            text = line.text,
-            color = look.lit,
-            fontFamily = look.fontFamily,
-            fontSize = look.fontSize,
-            fontWeight = look.fontWeight,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.graphicsLayer {
-                val words = line.words
-                val through = if (words.isEmpty()) 1f else {
-                    val start = words.first().startMs
-                    val end = words.last().endMs.coerceAtLeast(start + 1)
-                    ((clock.longValue - start).toFloat() / (end - start)).coerceIn(0f, 1f)
-                }
-                // Wipe: a clip growing from the left edge.
-                alpha = if (through <= 0f) 0f else 1f
-                clipFraction(through)
-            },
-        )
-    }
-}
-
-/** Clips the layer to the left [fraction] of its width. */
-private fun androidx.compose.ui.graphics.GraphicsLayerScope.clipFraction(fraction: Float) {
-    val f = fraction.coerceIn(0f, 1f)
-    shape = object : androidx.compose.ui.graphics.Shape {
-        override fun createOutline(
-            size: Size,
-            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-            density: androidx.compose.ui.unit.Density,
-        ) = androidx.compose.ui.graphics.Outline.Rectangle(
-            androidx.compose.ui.geometry.Rect(0f, 0f, size.width * f, size.height),
-        )
-    }
-    clip = true
 }
 
 /**

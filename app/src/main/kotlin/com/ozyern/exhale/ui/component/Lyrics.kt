@@ -124,7 +124,6 @@ import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.DarkModeKey
 import com.ozyern.exhale.constants.LyricsAnimationStyle
-import com.ozyern.exhale.constants.LyricsAnimationStyleKey
 import com.ozyern.exhale.constants.LyricsClickKey
 import com.ozyern.exhale.constants.LyricsGlowEffectKey
 import com.ozyern.exhale.constants.FlamingoBrightSingingWordsKey
@@ -425,7 +424,7 @@ fun Lyrics(
     val flamingoBrightSingingWords by rememberPreference(FlamingoBrightSingingWordsKey, true)
     val flamingoWordSwell by rememberPreference(FlamingoWordSwellKey, true)
     val flamingoGlowColor by rememberPreference(FlamingoGlowColorKey, 0xFFFFFFFF.toInt())
-    val lyricsAnimationStyle by rememberEnumPreference(LyricsAnimationStyleKey, com.ozyern.exhale.constants.DefaultLyricsAnimationStyle)
+    val lyricsAnimationStyle by rememberLyricsStyle()
     val lyricsFontSelection by rememberPreference(com.ozyern.exhale.constants.LyricsFontKey, "default")
     val lyricsFontFamily = com.ozyern.exhale.lyrics.rememberLyricsFont(lyricsFontSelection)
     val storedLyricsTextSize by rememberPreference(LyricsTextSizeKey, 30f)
@@ -672,7 +671,8 @@ fun Lyrics(
             lyricsAnimationStyle == LyricsAnimationStyle.MELODY) && lines.isNotEmpty() &&
         !usesMelodyRenderer && !usesDefaultRenderer
     val usesCrawlRenderer = lyricsAnimationStyle == LyricsAnimationStyle.STAR_CRAWL && lines.isNotEmpty()
-    val usesFlowRenderer = usesMelodyRenderer || usesDefaultRenderer
+    val usesLinerNotes = lyricsAnimationStyle == LyricsAnimationStyle.VINTAGE_VINYL && lines.isNotEmpty()
+    val usesFlowRenderer = usesMelodyRenderer || usesDefaultRenderer || usesLinerNotes
     val hasProviderRow = isLyricsProviderShown && !usesArchiveTuneRenderer && !usesFlamingoRenderer && !usesCrawlRenderer && !usesFlowRenderer
 
     val lazyListState = rememberLazyListState()
@@ -840,6 +840,18 @@ fun Lyrics(
                 sliderPositionProvider = sliderPositionProvider,
                 textScale = (lyricsTextSize / 30f).coerceIn(0.7f, 1.5f),
                 glowColor = Color(flamingoGlowColor),
+                modifier = Modifier.fillMaxSize().padding(horizontal = flowGutter),
+            )
+        } else if (usesLinerNotes) {
+            com.ozyern.exhale.ui.lyricsflow.LinerNotesLyrics(
+                sliderPositionProvider = sliderPositionProvider,
+                offsetMs = currentSong?.song?.lyricsOffset?.toLong() ?: 0L,
+                textSize = lyricsTextSize,
+                onSeek = if (changeLyrics && !isGuest) {
+                    { target -> playerConnection.player.seekTo(target) }
+                } else {
+                    null
+                },
                 modifier = Modifier.fillMaxSize().padding(horizontal = flowGutter),
             )
         } else if (usesDefaultRenderer) {

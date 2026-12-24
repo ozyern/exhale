@@ -22,4 +22,5 @@ fun lyricsStyleLabel(style: LyricsAnimationStyle): String = when (style) {
     LyricsAnimationStyle.ARCHIVE_TUNE -> stringResource(R.string.lyrics_animation_karaoke_apple)
     LyricsAnimationStyle.STAR_CRAWL -> stringResource(R.string.lyrics_animation_star_crawl)
     LyricsAnimationStyle.MELODY -> "Melody"
+    LyricsAnimationStyle.VINTAGE_VINYL -> stringResource(R.string.lyrics_style_vintage_vinyl)
 }

@@ -52,7 +52,7 @@ class StageStylesRenderTest {
         val lines = SungLine.of(song)
         // Line two, its fifth word half sung.
         val now = 2_000L + 3_000L + 4 * 340L + 160L
-        StageStyle.entries.filter { it != StageStyle.Tunnel }.forEach { style ->
+        StageStyle.entries.filter { it != StageStyle.Tunnel && it != StageStyle.Vinyl }.forEach { style ->
             val pulse = StagePulse().apply {
                 seconds = 12f
                 level = 0.6f

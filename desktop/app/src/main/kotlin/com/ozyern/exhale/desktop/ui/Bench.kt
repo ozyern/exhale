@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.ui.glass.GlassDial
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -249,6 +250,67 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             repeat(4) { measure("stage #${it + 1}") { delay(10_000) } }
             measure("out of the stage") { Bench.actions["player immersive"]?.invoke(); delay(2_000) }
             measure("player after it") { delay(3_000) }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "vinyl") {
+            // The record deck with the restored queue on it: turning, stopped, put away, and on pure black. At rest
+            // nothing may ask for frames, so those stretches are timed by the processor alone.
+            suspend fun press(name: String, wait: Long) { Bench.actions[name]?.invoke(); delay(wait) }
+            suspend fun rest(name: String, ms: Long) {
+                val os = java.lang.management.ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean
+                println("BENCH-REST $name")
+                val before = os.processCpuTime
+                delay(ms)
+                println("BENCH-CPU $name %.2f%% of one core".format((os.processCpuTime - before) / 10_000.0 / ms))
+            }
+            val window = java.awt.Window.getWindows().firstOrNull { it is androidx.compose.ui.awt.ComposeWindow && it.isShowing } as? androidx.compose.ui.awt.ComposeWindow
+            openPlayer()
+            delay(3_000)
+            press("player pause", 9_000)
+            measure("deck and notes") { delay(8_000) }
+            press("player lyrics", 1_500)
+            measure("deck alone") { delay(6_000) }
+            press("player lyrics", 1_500)
+            rest("playing", 5_000)
+            println("BENCH-REST pure black")
+            AppSettings.update { it.copy(pureBlack = true) }
+            delay(3_500)
+            AppSettings.update { it.copy(pureBlack = false) }
+            println("BENCH-REST stopping")
+            press("player pause", 9_000)
+            rest("paused", 6_000)
+            press("player pause", 3_000)
+            // Last: a window brought back from the taskbar would come up in front of whoever is using the PC.
+            window?.isMinimized = true
+            delay(2_500)
+            rest("playing, minimised", 6_000)
+            press("player pause", 6_000)
+            rest("paused, minimised", 5_000)
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "vinyl sizes") {
+            // The same deck in the smallest window, with its notes and alone, then filling the stage, then stacked in a tall window.
+            val window = java.awt.Window.getWindows().firstOrNull { it is androidx.compose.ui.awt.ComposeWindow && it.isShowing }
+            AppSettings.update { it.copy(stageStyle = "ESPRESSO_VINYL") }
+            openPlayer()
+            delay(2_000)
+            Bench.actions["player pause"]?.invoke()
+            window?.let { it.size = it.minimumSize }
+            delay(6_000)
+            measure("small, notes") { delay(4_000) }
+            Bench.actions["player lyrics"]?.invoke()
+            delay(1_500)
+            measure("small, alone") { delay(4_000) }
+            Bench.actions["player immersive"]?.invoke()
+            delay(2_000)
+            measure("stage") { delay(5_000) }
+            Bench.actions["player immersive"]?.invoke()
+            window?.let { it.setSize(it.minimumSize.width, it.minimumSize.width * 5 / 4) }
+            delay(2_500)
+            measure("tall, alone") { delay(4_000) }
+            Bench.actions["player lyrics"]?.invoke()
+            delay(1_500)
+            measure("tall, notes") { delay(4_000) }
             writeReport(phases)
         }
         if (System.getenv("EXHALE_BENCH_MODE") == "watch") {

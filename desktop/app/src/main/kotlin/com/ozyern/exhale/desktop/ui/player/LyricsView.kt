@@ -148,10 +148,15 @@ fun rememberSmoothPositionMs(state: PlayerState, playerPosition: StateFlow<Doubl
                 delay(200)
                 continue
             }
+            // Paused, nothing moves: the clock looks in on the player without asking for a frame.
+            if (!running) {
+                position.longValue = clock.frame(System.nanoTime() / 1_000_000.0, source.value * 1000.0, false, opening, speed, songId)
+                delay(90)
+                continue
+            }
             withFrameNanos { now ->
                 position.longValue = clock.frame(now / 1_000_000.0, source.value * 1000.0, running, opening, speed, songId)
             }
-            if (!running) delay(90)
         }
     }
     return position
@@ -295,7 +300,7 @@ internal fun LyricsPanel(
 
 /** − and + around the current offset: − runs the lyrics later, + earlier. */
 @Composable
-private fun SyncChip(offsetMs: Long, nudged: Boolean, onNudge: (Long) -> Unit, onReset: (() -> Unit)?, modifier: Modifier) {
+internal fun SyncChip(offsetMs: Long, nudged: Boolean, onNudge: (Long) -> Unit, onReset: (() -> Unit)?, modifier: Modifier) {
     Row(
         modifier
             .pageGlass(CircleShape)
@@ -769,7 +774,7 @@ private fun BreathingDots(active: Boolean) {
  * something, somewhere, is happening.
  */
 @Composable
-private fun LyricsSkeleton(modifier: Modifier = Modifier) {
+internal fun LyricsSkeleton(modifier: Modifier = Modifier) {
     val widths = remember { listOf(0.68f, 0.84f, 0.52f, 0.74f, 0.44f) }
     val size = LocalSettings.current.lyricsTextSize * LocalLyricsScale.current
     val travel = rememberInfiniteTransition(label = "lyrics_wait")

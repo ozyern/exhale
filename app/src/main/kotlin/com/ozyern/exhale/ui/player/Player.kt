@@ -1774,6 +1774,7 @@ fun BottomSheetPlayer(
                 }
             }
         }
+        val showLyricPreview by rememberPreference(com.ozyern.exhale.constants.ShowLyricPreviewKey, defaultValue = true)
         val controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit = { mediaMetadata ->
             val playPauseRoundness by animateDpAsState(
                 targetValue = if (isPlaying) 24.dp else 36.dp,
@@ -2245,6 +2246,17 @@ fun BottomSheetPlayer(
                     }
                     }
                     }
+                }
+            }
+
+            if (showLyricPreview && !classicPages.showing) {
+                CompositionLocalProvider(com.ozyern.exhale.ui.lyricsflow.LocalStripInk provides TextBackgroundColor) {
+                    com.ozyern.exhale.ui.lyricsflow.CurrentLyricStrip(
+                        sliderPositionProvider = { sliderPosition },
+                        onClick = { classicPages.value = PlayerInternalState.LYRICS },
+                        active = !state.isCollapsed,
+                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                    )
                 }
             }
 
@@ -3402,7 +3414,7 @@ fun BottomSheetPlayer(
 }
 
 /** Height the classic landscape control stack is laid out for; shorter screens scale it down. */
-private val LandscapeControlsDesignHeight = 340.dp
+private val LandscapeControlsDesignHeight = 368.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

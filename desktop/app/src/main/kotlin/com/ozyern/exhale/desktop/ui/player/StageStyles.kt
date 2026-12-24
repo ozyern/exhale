@@ -74,6 +74,7 @@ internal enum class StageStyle(val id: String, val label: String, val keepsClock
     Bubbles("BUBBLES", "Tactile Bubbles", false),
     Poster("POSTER", "Kinetic Poster", false),
     Spotlight("SPOTLIGHT", "Spotlight Stage", true),
+    Vinyl("ESPRESSO_VINYL", "Espresso Vinyl", false),
     ;
 
     companion object {
@@ -175,7 +176,7 @@ internal class StyleScene(
     val beat: Float get() = (pulse.level * 0.8f + (pulse.energy - 0.4f).coerceAtLeast(0f) * 0.5f).coerceIn(0f, 1f)
 }
 
-/** Draws [style] (any but [StageStyle.Tunnel], which ImmersiveLyrics draws itself) over the whole stage. */
+/** Draws [style] (any but the tunnel and the turntable, which ImmersiveLyrics draws itself) over the whole stage. */
 @Composable
 internal fun StyledStage(style: StageStyle, scene: StyleScene) {
     when (style) {
@@ -185,7 +186,7 @@ internal fun StyledStage(style: StageStyle, scene: StyleScene) {
         StageStyle.Bubbles -> TactileBubbles(scene)
         StageStyle.Poster -> KineticPoster(scene)
         StageStyle.Spotlight -> SpotlightStage(scene)
-        StageStyle.Tunnel -> Unit
+        StageStyle.Tunnel, StageStyle.Vinyl -> Unit
     }
 }
 

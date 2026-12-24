@@ -160,6 +160,8 @@ import com.ozyern.exhale.desktop.ui.rememberArtworkColors
 import com.ozyern.exhale.desktop.ui.rememberCoverInk
 import com.ozyern.exhale.desktop.ui.rememberDragReorder
 import com.ozyern.exhale.desktop.ui.rememberPosition
+import com.ozyern.exhale.desktop.ui.LocalWindowAway
+import com.ozyern.exhale.desktop.ui.rememberWindowCovered
 import com.ozyern.exhale.desktop.ui.reorderHandle
 import com.ozyern.exhale.desktop.ui.reorderable
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
@@ -246,10 +248,21 @@ fun FullPlayer(
     val watching by player.videoMode.collectAsState()
     // With the picture in its small window, the player is the player again.
     val videoMode = watching && !VideoPip.open
-    var panel by remember { mutableStateOf(initialPanel) }
+    val vinyl = settings.vinylPlayer()
+    // The record deck opens with its notes out unless they were last put away.
+    fun opening(wanted: PlayerPanel) = if (vinyl && wanted == PlayerPanel.None && settings.vinylNotes) PlayerPanel.Lyrics else wanted
+    var panel by remember { mutableStateOf(opening(initialPanel)) }
+    // Under another window the record keeps its place, and the whole window rests as if minimised.
+    val covered by rememberWindowCovered(vinyl && active && state.isPlaying)
+    val awake = active && !covered
+    val away = LocalWindowAway.current
+    DisposableEffect(away, covered) {
+        away.covered = covered
+        onDispose { away.covered = false }
+    }
     // The frame-by-frame lyrics clock runs only while lyrics are showing; otherwise it redrew the whole
     // player at the display's full rate for nothing.
-    val smoothPosition = rememberSmoothPositionMs(state, player.position, active = active && panel == PlayerPanel.Lyrics)
+    val smoothPosition = rememberSmoothPositionMs(state, player.position, active = awake && (vinyl || panel == PlayerPanel.Lyrics))
     var menuOpen by remember { mutableStateOf(false) }
     // Settings → Lyrics → Open lyrics as: full screen starts lyrics that way when opened from the dock.
     var layout by remember { mutableStateOf(if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside) }
@@ -267,8 +280,8 @@ fun FullPlayer(
     // each open starts it fresh here, and each close puts it away: panels shut, keyboard handed back.
     LaunchedEffect(active, initialPanel, initialImmersive) {
         if (active) {
-            panel = if (initialImmersive) PlayerPanel.Lyrics else initialPanel
-            beforeStage = if (initialImmersive) PlayerPanel.None else initialPanel
+            panel = if (initialImmersive) PlayerPanel.Lyrics else opening(initialPanel)
+            beforeStage = if (initialImmersive) PlayerPanel.None else opening(initialPanel)
             layout = if (initialImmersive) LyricsLayout.Immersive else if (initialPanel == PlayerPanel.Lyrics) settings.lyricsLayout() else LyricsLayout.Beside
             runCatching { focus.requestFocus() }
         } else {
@@ -294,13 +307,16 @@ fun FullPlayer(
     // then, so the first answer is the poor one and this is where the good one arrives.
     val durationKnown = state.durationSeconds > 0
     // The first good lyrics show the moment they're in, better ones replace them as they arrive.
-    val lyrics by produceState<Lyrics?>(initialValue = null, song.id, durationKnown) {
-        if (!durationKnown) value = null
+    val chosen by LyricsRepository.chosen.collectAsState()
+    val lyricsFrom = chosen[song.id]
+    val lyrics by produceState<Lyrics?>(initialValue = null, song.id, durationKnown, lyricsFrom) {
+        if (!durationKnown || lyricsFrom != null) value = null
         LyricsRepository.updates(song, state.durationSeconds.toInt()).collect { value = it }
     }
 
     fun toggle(target: PlayerPanel) {
         panel = if (panel == target) PlayerPanel.None else target
+        if (vinyl && target == PlayerPanel.Lyrics) AppSettings.update { it.copy(vinylNotes = panel == PlayerPanel.Lyrics) }
         layout = LyricsLayout.Beside
         outputOpen = false
     }
@@ -330,6 +346,7 @@ fun FullPlayer(
     BenchAction("player queue") { toggle(PlayerPanel.Queue) }
     BenchAction("player artist") { toggle(PlayerPanel.Artist) }
     BenchAction("player immersive") { toggleStage() }
+    BenchAction("player pause") { player.togglePlayPause() }
 
     fun nudge(deltaMs: Long) {
         LyricsSync.nudge(song.id, deltaMs)
@@ -377,7 +394,7 @@ fun FullPlayer(
     }
 
     val ground = rememberLayerBackdrop()
-    CompositionLocalProvider(LocalPlayerActive provides active, LocalPageBackdrop provides ground.takeUnless { videoMode }) {
+    CompositionLocalProvider(LocalPlayerActive provides awake, LocalPageBackdrop provides ground.takeUnless { videoMode }) {
     Box(
         Modifier
             .fillMaxSize()
@@ -420,7 +437,9 @@ fun FullPlayer(
                 Box(Modifier.fillMaxSize().background(Color.Black))
             } else {
                 Box(Modifier.fillMaxSize().recordBackdrop(ground)) {
-                    if (settings.fullBleedCover()) {
+                    if (vinyl) {
+                        LinerPaper(rememberVinylTint(song), settings.pureBlack)
+                    } else if (settings.fullBleedCover()) {
                         FullBleedCover(
                             song, plate,
                             playing = active && state.isPlaying && shown != LyricsLayout.Immersive,
@@ -442,6 +461,7 @@ fun FullPlayer(
                 VideoStage(state, player, Modifier.fillMaxSize().padding(top = if (filled) 0.dp else bar))
             } else {
                 val videoAvailable by player.videoAvailable.collectAsState()
+                val notes = NotesSource(state, player, lyrics, smoothPosition, lyricOffset, songNudge != 0L, ::nudge) { LyricsSync.reset(song.id) }
                 AnimatedContent(
                     targetState = shown,
                     transitionSpec = {
@@ -462,6 +482,7 @@ fun FullPlayer(
                             onNudge = ::nudge,
                             onResetNudge = { LyricsSync.reset(song.id) },
                             onExit = { layout = LyricsLayout.Beside },
+                            notes = notes.takeIf { vinyl },
                             modifier = Modifier.padding(top = bar + 12.dp),
                         )
                         LyricsLayout.Immersive -> ImmersiveLyrics(
@@ -474,8 +495,24 @@ fun FullPlayer(
                             onPlain = { layout = LyricsLayout.Beside },
                             onPlayPause = player::togglePlayPause,
                             onExit = ::toggleStage,
+                            vinyl = { EspressoVinylScene(notes, metrics, onMore = { menuOpen = true }) },
                         )
-                        LyricsLayout.Beside -> PlayerStage(
+                        LyricsLayout.Beside -> if (vinyl) EspressoVinylStage(
+                            source = notes,
+                            metrics = metrics,
+                            motion = motion,
+                            panel = panel,
+                            lyricsLeft = lyricsLeft,
+                            dismissGesture = dismissGesture,
+                            onToggle = ::toggle,
+                            onMore = { menuOpen = true },
+                            onFullLyrics = { toggleLayout(LyricsLayout.Full) },
+                            onImmersive = ::toggleStage,
+                            onVideo = if (videoAvailable) ({ player.setVideoMode(true) }) else null,
+                            onClose = onClose,
+                            outputOpen = outputOpen,
+                            onOutput = { outputOpen = it },
+                        ) else PlayerStage(
                             state = state,
                             player = player,
                             metrics = metrics,
@@ -536,12 +573,14 @@ private fun FullScreenLyrics(
     onResetNudge: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier,
+    /** Set as the record sleeve's notes, where the player is a record deck. */
+    notes: NotesSource? = null,
 ) {
     val song = state.current ?: return
     val duration = state.durationSeconds.coerceAtLeast(0.0)
     Column(modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth().reveal(0.4f, 24.dp), contentAlignment = Alignment.TopCenter) {
-            LyricsPanel(
+            if (notes != null) SleeveNotes(notes, 1.5f, Modifier.widthIn(max = 1240.dp).fillMaxSize(), onSolo = null) else LyricsPanel(
                 lyrics = lyrics,
                 position = position,
                 onSeek = player::seekTo,
@@ -1364,6 +1403,12 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
         }
         // One tap to a different sound, as on Android: the record-speed presets, with 8D beside them.
         val presets = com.ozyern.exhale.desktop.player.AudioEffects.SoundPresets
+        val styles = listOf(PlayerStyleCover to "Cover", PlayerStyleVinyl to "Espresso Vinyl")
+        OptionsMenuSetting("Player style", NavIcons.New, styles.firstOrNull { it.first == settings.playerStyle }?.second ?: "Cover", open == "style", { toggle("style") }) {
+            Segmented(styles.map { it.second }, styles.indexOfFirst { it.first == settings.playerStyle }) { index ->
+                AppSettings.update { it.copy(playerStyle = styles[index].first) }
+            }
+        }
         OptionsMenuSetting(
             "Sound",
             TransportIcons.Equalizer,

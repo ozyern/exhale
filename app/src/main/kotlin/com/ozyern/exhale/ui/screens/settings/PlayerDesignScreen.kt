@@ -260,6 +260,8 @@ internal fun PlayerDesignScreen(onClose: () -> Unit, onMoreOptions: () -> Unit) 
     val tools = toolsFor(shown, draft.look)
     if (tool != null && tool !in tools) tool = null
 
+    var showNotes by remember { mutableStateOf(false) }
+
     fun specFor(design: PlayerDesign) = PlayerLookSpec(
         design = design,
         background = backgroundFor(design, draft.background),
@@ -273,6 +275,7 @@ internal fun PlayerDesignScreen(onClose: () -> Unit, onMoreOptions: () -> Unit) 
         showVolumeBar = draft.volumeBar,
         glow = draft.glow,
         pureBlack = pureBlack,
+        linerNotes = showNotes,
     )
 
     fun apply() {
@@ -361,7 +364,7 @@ internal fun PlayerDesignScreen(onClose: () -> Unit, onMoreOptions: () -> Unit) 
             }
         }
         val options: @Composable (DesignTool) -> Unit = { open ->
-            ToolOptions(open, shown, draft, track, Color(staticColor), stops, onMoreOptions) { edited = it }
+            ToolOptions(open, shown, draft, track, Color(staticColor), stops, onMoreOptions, showNotes, { showNotes = it }) { edited = it }
         }
         if (beside) {
             Row(Modifier.fillMaxSize()) {
@@ -684,6 +687,8 @@ private fun ToolOptions(
     solid: Color,
     stops: List<Color>,
     onMoreOptions: () -> Unit,
+    showNotes: Boolean,
+    onShowNotes: (Boolean) -> Unit,
     onEdit: (DesignDraft) -> Unit,
 ) {
     val hero = design == PlayerDesign.STUDIO || (design == PlayerDesign.STUDIO_V2 && draft.look == PlayerLook.HERO)
@@ -697,6 +702,10 @@ private fun ToolOptions(
             DesignTool.Artwork -> {
                 if (!hero && design != PlayerDesign.VINYL) OptionRow("Shadow") {
                     OnOff(draft.shadow) { onEdit(draft.copy(shadow = it)) }
+                }
+                if (design == PlayerDesign.VINYL) OptionRow("Preview") {
+                    Chip("Turntable", !showNotes) { onShowNotes(false) }
+                    Chip("Lyrics", showNotes) { onShowNotes(true) }
                 }
                 if (design == PlayerDesign.STUDIO_V2 || design == PlayerDesign.VINYL) OptionRow("Glow") {
                     UnderArtGlow.entries.forEach { level ->

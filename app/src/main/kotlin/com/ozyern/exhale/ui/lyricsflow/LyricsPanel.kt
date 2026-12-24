@@ -633,8 +633,11 @@ internal fun CurrentLyricStrip(
         stripRtl = isRtl(activeText)
     }
 
-    val align: Alignment = if (stripRtl) Alignment.CenterStart else Alignment.CenterStart
-
+    val haptics = com.ozyern.exhale.ui.player.controls.rememberPlayerHaptics()
+    val open = {
+        haptics.light()
+        onClick()
+    }
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(
             modifier = Modifier
@@ -652,23 +655,23 @@ internal fun CurrentLyricStrip(
                     playhead = playhead,
                     isPlaying = isPlaying,
                     durationMs = durationMs,
-                    onClick = onClick,
+                    onClick = open,
                     modifier = Modifier
-                        .align(align),
+                        .align(Alignment.CenterStart),
                 )
             } else if (lyricsUnavailable) {
                 LyricsUnavailableLine(
                     trackKey = trackKey,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(align),
+                        .align(Alignment.CenterStart),
                 )
             } else {
                 LyricsLoadingLine(
                     text = loadingText,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(align),
+                        .align(Alignment.CenterStart),
                 )
             }
         }
@@ -818,6 +821,7 @@ private fun SweptLyricLine(
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
     glowAlpha: Float = 0f,
     glowRadius: Dp = GLOW_RADIUS,
     glowRoom: Dp = 0.dp,
@@ -829,6 +833,7 @@ private fun SweptLyricLine(
     translationProgress: State<Float>? = null,
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
+    onLayout: (TextLayoutResult) -> Unit = {},
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -941,7 +946,11 @@ private fun SweptLyricLine(
             color = color.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
-            onTextLayout = { layout = it },
+            softWrap = softWrap,
+            onTextLayout = {
+                layout = it
+                onLayout(it)
+            },
             modifier = riseAgainst(room),
         )
         if (glowAlpha > 0.01f) {
@@ -956,6 +965,7 @@ private fun SweptLyricLine(
                 color = color,
                 maxLines = maxLines,
                 overflow = overflow,
+            softWrap = softWrap,
                 modifier = glowAlphaLayer
                     .blur(glowRadius, BlurredEdgeTreatment.Unbounded)
                     .then(room)
@@ -987,6 +997,7 @@ private fun SweptLyricLine(
             color = color,
             maxLines = maxLines,
             overflow = overflow,
+            softWrap = softWrap,
             // The feather erases into this layer, so the layer has to exist —
             // and only while it is being drawn. Every line carrying one would
             // put the whole panel through an offscreen buffer to soften an edge
@@ -2877,17 +2888,21 @@ private fun String.stripParens(): String = replace("(", "").replace(")", "").tri
 /** The strip's fixed line box — about what Latin type at 16sp makes of itself. */
 private val STRIP_LINE_HEIGHT = 20.sp
 
-/** How much of a line's own length it spends fading out at the end, clamped to this range. */
-private const val LYRIC_FADE_FRACTION = 0.28f
-private const val LYRIC_FADE_MIN_MS = 160f
-private const val LYRIC_FADE_MAX_MS = 700f
+/** One line's way out and the next one's way in. */
+private const val LINE_FADE_OUT_MS = 180
+private const val LINE_FADE_IN_MS = 200
+
+private const val STRIP_ALPHA = 0.78f
+private const val CHEVRON_ALPHA = 0.35f
+
+/** What the strip above the scrubber is written in: white unless the player's ground is light. */
+internal val LocalStripInk = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
 
 /**
  * The single lyric line above the scrubber.
  *
- * The line fades out as it nears its end, and the next one slides up in its
- * place — [AnimatedContent] carries the slide, respecting
- * [PlayerSettings.reduceAnimation].
+ * A line too long for the row moves along as it is sung — see [PannedLyric] —
+ * and one line fades out before the next fades in.
  */
 @Composable
 private fun CurrentLyricLine(
@@ -2899,6 +2914,7 @@ private fun CurrentLyricLine(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val ink = LocalStripInk.current
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
@@ -2914,6 +2930,7 @@ private fun CurrentLyricLine(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
                 .padding(vertical = 4.dp),
@@ -2921,23 +2938,23 @@ private fun CurrentLyricLine(
             Icon(
                 imageVector = PlayerIcons.Instrumental,
                 contentDescription = null,
-                tint = Color.White,
+                tint = ink,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.open_lyrics),
                 style = stripStyle,
-                color = Color.White,
+                color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = PlayerIcons.ChevronRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = ink.copy(alpha = CHEVRON_ALPHA),
                 modifier = Modifier.size(14.dp),
             )
         }
@@ -2997,8 +3014,8 @@ private fun CurrentLyricLine(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
         modifier = modifier
+            .fillMaxWidth()
             .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
@@ -3007,7 +3024,7 @@ private fun CurrentLyricLine(
             Icon(
                 imageVector = PlayerIcons.Instrumental,
                 contentDescription = null,
-                tint = Color.White,
+                tint = ink,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
@@ -3015,80 +3032,54 @@ private fun CurrentLyricLine(
         AnimatedContent(
             targetState = Triple(index, current, text),
             transitionSpec = {
-                val duration = if (reduceAnimation) 0 else 340
-                if (reduceAnimation) {
-                    (fadeIn(snap()) togetherWith fadeOut(snap())).using(
-                        SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })
-                    )
+                // The new line comes in at its first word once the old one, wherever it had got to, is out of sight.
+                val change = if (reduceAnimation) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
                 } else {
-                    // The arriving line is not faded in: each line's own dynamic
-                    // fade (see the content below) has already taken the old line
-                    // out, so the new one slides straight up at full strength.
-                    slideInVertically(animationSpec = tween(duration, easing = FastOutSlowInEasing)) { height -> (height * 0.35f).toInt() }
-                        .togetherWith(
-                            fadeOut(animationSpec = tween(duration, easing = FastOutSlowInEasing)) +
-                                slideOutVertically(animationSpec = tween(duration, easing = FastOutSlowInEasing)) { height -> -(height * 0.35f).toInt() }
-                        ).using(
-                            SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> tween(duration, easing = FastOutSlowInEasing) })
-                        )
+                    fadeIn(tween(LINE_FADE_IN_MS, delayMillis = LINE_FADE_OUT_MS)) togetherWith fadeOut(tween(LINE_FADE_OUT_MS))
                 }
+                change using SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })
             },
             label = "currentLyricTransition",
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         ) { (itemIndex, lineItem, lineText) ->
             val itemInstrumental = lineItem == null || lineItem.isGap
             val swept = lineItem?.takeIf { !itemInstrumental && it.isWordSynced }
-            // Each line carries its own fade, read against its own end: the line
-            // leaving the strip is already faded out and stays that way while it
-            // slides off, and the one arriving is at full strength from its
-            // first frame. A single fade on the row would hand the old line the
-            // new line's alpha the instant the index changed.
-            val lineAlpha: () -> Float = {
-                val start = lines.getOrNull(itemIndex)?.timeMs ?: 0L
-                val end = lines.getOrNull(itemIndex + 1)?.timeMs
-                    ?: durationMs.takeIf { it > start }
-                    ?: (start + 4_000L)
-                val fade = ((end - start) * LYRIC_FADE_FRACTION)
-                    .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
-                val remaining = (end - clock.longValue).toFloat()
-                0.78f * (remaining / fade).coerceIn(0f, 1f)
-            }
-            val fading = if (!itemInstrumental && swept != null && itemIndex == index && glow > 0.01f) {
-                Modifier.alphaLayerWithOutset(alpha = lineAlpha, outset = GLOW_ROOM)
-            } else {
-                Modifier.graphicsLayer {
-                    if (!itemInstrumental) alpha = lineAlpha()
-                }
-            }
-            if (swept != null) {
-                SweptLyricLine(
-                    line = swept,
+            val style = voiceStyle(stripStyle, lineText, alignEnd = false, laneLocked = false)
+            Box(Modifier.fillMaxWidth()) {
+                PannedLyric(
+                    line = lineItem.takeUnless { itemInstrumental },
+                    nextMs = lines.getOrNull(itemIndex + 1)?.timeMs ?: durationMs.takeIf { it > 0L },
                     clock = clock,
-                    style = voiceStyle(stripStyle, text, alignEnd = false, laneLocked = false),
-                    dimAlpha = UNSUNG_ALPHA_STRIP,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    glowAlpha = if (itemIndex == index) glow else 0f,
-                    glowLayerOutset = GLOW_ROOM,
-                    feather = itemIndex == index,
-                    rise = false,
-                    modifier = fading,
-                )
-            } else {
-                Text(
-                    modifier = fading,
-                    text = lineText,
-                    style = voiceStyle(
-                        stripStyle.copy(
-                            color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White
-                        ),
-                        lineText,
-                        alignEnd = false,
-                        laneLocked = false,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    rtl = isRtl(lineText),
+                    alpha = if (itemInstrumental) 1f else STRIP_ALPHA,
+                    room = GLOW_ROOM,
+                ) { onLayout ->
+                    if (swept != null) {
+                        SweptLyricLine(
+                            line = swept,
+                            clock = clock,
+                            style = style,
+                            dimAlpha = UNSUNG_ALPHA_STRIP,
+                            maxLines = 1,
+                            softWrap = false,
+                            glowAlpha = if (itemIndex == index) glow else 0f,
+                            glowLayerOutset = GLOW_ROOM,
+                            feather = itemIndex == index,
+                            rise = false,
+                            color = ink,
+                            onLayout = onLayout,
+                        )
+                    } else {
+                        Text(
+                            text = lineText,
+                            style = style.copy(color = if (itemInstrumental) ink.copy(alpha = 0.5f) else ink),
+                            maxLines = 1,
+                            softWrap = false,
+                            onTextLayout = onLayout,
+                        )
+                    }
+                }
             }
         }
 
@@ -3098,7 +3089,7 @@ private fun CurrentLyricLine(
             Icon(
                 imageVector = PlayerIcons.ChevronRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = ink.copy(alpha = CHEVRON_ALPHA),
                 modifier = Modifier.size(14.dp),
             )
         } else {
@@ -3106,7 +3097,7 @@ private fun CurrentLyricLine(
             Icon(
                 imageVector = PlayerIcons.ChevronRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = ink.copy(alpha = CHEVRON_ALPHA),
                 modifier = Modifier
                     .size(14.dp)
                     .graphicsLayer { scaleX = -1f },

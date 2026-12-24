@@ -198,7 +198,7 @@ private fun cardWords(pick: TopPick, listenerName: String?): CardWords {
     }
 }
 
-private fun TopPickMood.words(): Pair<Int, Int> = when (this) {
+internal fun TopPickMood.words(): Pair<Int, Int> = when (this) {
     TopPickMood.ENERGY -> R.string.mood_energy to R.string.mood_energy_line
     TopPickMood.RELAX -> R.string.mood_relax to R.string.mood_relax_line
     TopPickMood.FEELING_BLUE -> R.string.mood_feeling_blue to R.string.mood_feeling_blue_line

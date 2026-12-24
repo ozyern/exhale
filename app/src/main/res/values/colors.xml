@@ -10,4 +10,7 @@
       overrides this per instance for the one case that isn't — a LIGHT card.
     -->
     <color name="widget_on_card">#FFFFFFFF</color>
+
+    <color name="car_accent">#FFC92838</color>
+    <color name="car_accent_dark">#FF5E0F1C</color>
 </resources>

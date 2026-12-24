@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Player background "Artwork": the cover itself fills the window, rather than a tile over its colours. */
-internal fun Settings.fullBleedCover(): Boolean = playerBackground == "ARTWORK"
+internal fun Settings.fullBleedCover(): Boolean = playerBackground == "ARTWORK" && !vinylPlayer()
 
 /**
  * A cover made as wide as any window: itself in the middle, mirrored out to either side, the mirror going

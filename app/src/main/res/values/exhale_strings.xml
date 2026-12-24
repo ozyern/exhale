@@ -602,6 +602,7 @@
     <string name="lyrics_style_studio">Studio</string>
     <string name="lyrics_style_studio_letter">Studio V2 (Letter by Letter)</string>
     <string name="lyrics_animation_standard">Standard</string>
+    <string name="lyrics_style_vintage_vinyl">Vintage Vinyl</string>
     <string name="exhale_1">Exhale (Fluid)</string>
     <string name="studio_lyrics_blur">Studio Lyrics Blur</string>
     <string name="studio_lyrics_blur_desc">Apply blur to inactive lyrics lines for a premium focus effect</string>
@@ -1892,4 +1893,14 @@
     <string name="lyric_moments_empty_body">Long-press a line in the lyrics, pick the ones you love, then tap the bookmark to keep them here.</string>
     <string name="peak_protection">Headroom &amp; peak protection</string>
     <string name="peak_protection_desc">Keeps EQ boosts, loudness and crossfades from clipping at full volume. Bit Perfect leaves it out</string>
+    <string name="car_downloads">Downloads</string>
+    <string name="car_favorite_songs">Favorite Songs</string>
+    <string name="car_shuffle_all">Shuffle all</string>
+    <string name="car_mixes">Mixes for You</string>
+    <string name="car_home_empty">Play a few songs and they will show up here</string>
+    <string name="car_library_empty">Nothing in your library yet</string>
+    <string name="car_downloads_empty">Songs you download play here without a signal</string>
+    <string name="car_queue_empty">Nothing is queued</string>
+    <string name="car_list_empty">Nothing here yet</string>
+    <string name="car_offline">Not available offline</string>
 </resources>

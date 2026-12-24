@@ -84,7 +84,6 @@ import com.ozyern.exhale.constants.LanguageCodeToName
 import com.ozyern.exhale.constants.SYSTEM_DEFAULT
 import com.ozyern.exhale.constants.ListenTogetherInTopBarKey
 import com.ozyern.exhale.constants.LyricsAnimationStyle
-import com.ozyern.exhale.constants.LyricsAnimationStyleKey
 import com.ozyern.exhale.constants.LyricsTextPositionKey
 import com.ozyern.exhale.constants.LyricsTextSizeKey
 import com.ozyern.exhale.constants.ShowCachedPlaylistKey
@@ -158,10 +157,7 @@ fun AppearanceSettings(
         LyricsScrollKey,
         defaultValue = true
     )
-    val (lyricsAnimationStyle, onLyricsAnimationStyleChange) = rememberEnumPreference(
-        LyricsAnimationStyleKey,
-        defaultValue = com.ozyern.exhale.constants.DefaultLyricsAnimationStyle
-    )
+    val (lyricsAnimationStyle, onLyricsAnimationStyleChange) = com.ozyern.exhale.ui.component.rememberLyricsStyle()
     val (lyricsTextSize, onLyricsTextSizeChange) = rememberPreference(LyricsTextSizeKey, defaultValue = 30f)
     val (lyricsLineSpacing, onLyricsLineSpacingChange) = rememberPreference(LyricsLineSpacingKey, defaultValue = 1.3f)
     val (swipeLyrics, onSwipeLyricsChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)
@@ -847,7 +843,7 @@ enum class PlayerTextAlignment {
 
 @Composable
 fun ColumnScope.LyricsAnimationSheetContent() {
-    val (selected, onSelect) = rememberEnumPreference(LyricsAnimationStyleKey, defaultValue = com.ozyern.exhale.constants.DefaultLyricsAnimationStyle)
+    val (selected, onSelect) = com.ozyern.exhale.ui.component.rememberLyricsStyle()
     val (position, onPositionChange) = rememberEnumPreference(LyricsTextPositionKey, defaultValue = LyricsPosition.LEFT)
     val (autoScroll, onAutoScrollChange) = rememberPreference(LyricsScrollKey, defaultValue = true)
     val (swipeToChange, onSwipeToChangeChange) = rememberPreference(SwipeLyricsKey, defaultValue = false)

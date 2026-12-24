@@ -144,6 +144,7 @@ import com.ozyern.exhale.desktop.ui.player.CoverPlateState
 import com.ozyern.exhale.desktop.ui.player.CoverPlates
 import com.ozyern.exhale.desktop.ui.player.FullPlayer
 import com.ozyern.exhale.desktop.ui.player.fullBleedCover
+import com.ozyern.exhale.desktop.ui.player.vinylPlayer
 import com.ozyern.exhale.desktop.ui.player.LocalPlayerReveal
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.player.VideoSurfaceHost
@@ -1231,7 +1232,7 @@ fun ExhaleApp(player: DesktopPlayer) {
             }
             // With the cover as the player's whole background there is no tile for it to land on: it opens out of
             // the dock with the player itself.
-            val flies = settings.playerBackground != "ARTWORK"
+            val flies = settings.playerBackground != "ARTWORK" && !settings.vinylPlayer()
             if (wide && playerShown && flies) {
                 FlyingArtwork(
                     url = state.current!!.thumbnail,

@@ -29,6 +29,7 @@ class ProfileSeed {
         DesktopPrefs.setArtists(people)
         mixed.reversed().forEach { DesktopPrefs.toggleFavorite(it) }
         mixed.take(40).reversed().forEach { DesktopPrefs.recordPlayed(it) }
+        DesktopPrefs.saveQueue(mixed.take(20), 0, 30.0)
         DesktopPrefs.volume = 0
         DesktopPrefs.setupCompleted = true
         DesktopPrefs.onboardingCompleted = true

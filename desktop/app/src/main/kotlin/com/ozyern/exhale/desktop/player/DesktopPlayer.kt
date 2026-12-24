@@ -70,6 +70,8 @@ data class PlayerState(
     val isHiRes: Boolean = false,
     val bitDepth: Int? = null,
     val sampleRate: Int? = null,
+    /** How many channels the decoder gives, once it has opened the stream. */
+    val channels: Int? = null,
     val sourceLabel: String? = null,
     /** The decoder mpv opened for the playing stream ("FLAC", "Opus"), once it has opened it. */
     val codec: String? = null,
@@ -540,11 +542,13 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         // audio-params exist once the decoder has produced its first frame, a moment after the file opens.
         var rate: Int? = null
         var format: String? = null
+        var channels: Int? = null
         for (attempt in 1..QualityProbeAttempts) {
             if (loadedStream !== stream) return
             withContext(Dispatchers.IO) {
                 rate = mpv.getProperty("audio-params/samplerate")?.toIntOrNull()
                 format = mpv.getProperty("audio-params/format")
+                channels = mpv.getProperty("audio-params/channel-count")?.toIntOrNull()
             }
             if (rate != null && format != null) break
             delay(QualityProbeIntervalMs)
@@ -578,7 +582,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 bitDepth = depth,
                 sampleRate = rate,
                 codec = codec?.uppercase(Locale.US),
+                channels = channels,
             )
+        }
+        // A song slow to start had nothing decoded yet: what it is gets filled in once it sounds.
+        if (rate == null) scope.launch {
+            while (loadedStream === stream) {
+                delay(LateProbeIntervalMs)
+                if (withContext(Dispatchers.IO) { mpv.getProperty("audio-params/samplerate") } == null) continue
+                if (loadedStream === stream) verifyQuality(stream, source)
+                break
+            }
         }
     }
 
@@ -767,6 +781,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sampleRate = null,
                 sourceLabel = null,
                 codec = null,
+                channels = null,
                 immersive = null,
                 passthrough = false,
                 error = null,
@@ -881,6 +896,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sampleRate = null,
                 sourceLabel = null,
                 codec = null,
+                channels = null,
                 immersive = null,
                 passthrough = false,
                 error = null,
@@ -1005,7 +1021,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                                 normalizationDb = flac.levelDb
                                 loadedStream = flac
                                 _state.update {
-                                    it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel)
+                                    it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, channels = null, sourceLabel = flac.sourceLabel)
                                 }
                                 playingSaavn = false
                                 playingFromLibrary = flac.sourceLabel != null
@@ -1532,7 +1548,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         LosslessLibrary.announce(songId.takeIf { playingFromLibrary })
         _state.update {
             it.copy(
-                streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel,
+                streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, channels = null, sourceLabel = flac.sourceLabel,
                 durationSeconds = reader.durationSeconds.takeIf { d -> d > 0 } ?: it.durationSeconds,
             )
         }
@@ -1722,6 +1738,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sampleRate = null,
                 sourceLabel = stream.sourceLabel,
                 codec = null,
+                channels = null,
                 immersive = null,
                 passthrough = false,
                 error = null,
@@ -2121,6 +2138,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         const val MaxRebuffers = 3
         const val QualityProbeAttempts = 20
         const val QualityProbeIntervalMs = 250L
+        const val LateProbeIntervalMs = 1_000L
 
         /** ffmpeg decoder names that keep every bit: what may be badged lossless. */
         val LosslessCodecs = listOf("flac", "alac", "pcm_", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless")

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +64,9 @@ import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AutoLoadMoreKey
 import com.ozyern.exhale.constants.EightDEnabledKey
+import com.ozyern.exhale.constants.LyricsAnimationStyle
 import com.ozyern.exhale.constants.PureBlackKey
+import com.ozyern.exhale.constants.ShowLyricPreviewKey
 import com.ozyern.exhale.constants.UnderArtGlow
 import com.ozyern.exhale.constants.UnderArtGlowKey
 import com.ozyern.exhale.core.AudioDeviceMenu
@@ -70,6 +76,10 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalMenuState
+import com.ozyern.exhale.ui.component.rememberLyricsStyle
+import com.ozyern.exhale.ui.lyricsflow.CurrentLyricStrip
+import com.ozyern.exhale.ui.lyricsflow.LinerPaper
+import com.ozyern.exhale.ui.lyricsflow.LocalLinerHeading
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.player.controls.BarGradient
 import com.ozyern.exhale.ui.player.controls.FavouriteGlyph
@@ -124,6 +134,12 @@ internal fun EspressoPlayerScreen(
     val palette = rememberArtworkPalette(mediaMetadata.thumbnailUrl)
     val glow = animateColorAsState(palette.accent, tween(900), label = "vinylGlow")
     val shown = !playerSheetState.isCollapsed
+    val showLyricPreview by rememberPreference(ShowLyricPreviewKey, true)
+    val lyricsStyle by rememberLyricsStyle()
+    // The sleeve notes bring their own paper, ink and heading.
+    val linerNotes = panel == EspressoPanel.Lyrics && lyricsStyle == LyricsAnimationStyle.VINTAGE_VINYL
+    val paper = animateFloatAsState(if (linerNotes) 1f else 0f, tween(420), label = "linerPaper")
+    val paperShown by remember { derivedStateOf { paper.value > 0f } }
     val spinning = isPlaying || (playbackState == Player.STATE_BUFFERING && playerConnection.player.playWhenReady)
 
     BackHandler(enabled = shown && panel != EspressoPanel.Cover) { panel = EspressoPanel.Cover }
@@ -180,12 +196,15 @@ internal fun EspressoPlayerScreen(
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                 )
-                EspressoPanel.Lyrics -> com.ozyern.exhale.ui.component.Lyrics(
-                    sliderPositionProvider = sliderPositionProvider,
-                    showLyrics = true,
-                    textSizeOverride = 24f,
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                )
+                EspressoPanel.Lyrics -> CompositionLocalProvider(LocalLinerHeading provides true) {
+                    com.ozyern.exhale.ui.component.Lyrics(
+                        sliderPositionProvider = sliderPositionProvider,
+                        showLyrics = true,
+                        textSizeOverride = 24f,
+                        flowGutter = if (lyricsStyle == LyricsAnimationStyle.VINTAGE_VINYL) 12.dp else 0.dp,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                    )
+                }
                 EspressoPanel.Queue -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     val queueSheet = com.ozyern.exhale.ui.component.rememberBottomSheetState(
                         dismissedBound = 0.dp,
@@ -216,9 +235,14 @@ internal fun EspressoPlayerScreen(
     }
 
     val controls: @Composable (Modifier, Boolean) -> Unit = { controlsModifier, compact ->
-        Column(controlsModifier.padding(horizontal = 30.dp)) {
+        Column(
+            if (linerNotes) controlsModifier.padding(horizontal = 14.dp).espressoPane(RoundedCornerShape(26.dp)).padding(horizontal = 16.dp).padding(top = 10.dp)
+            else controlsModifier.padding(horizontal = 30.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                if (linerNotes) {
+                    Box(Modifier.weight(1f)) { LyricsSourceChip(mediaMetadata) }
+                } else Column(Modifier.weight(1f)) {
                     val openArtist = rememberArtistOpener(navController, playerSheetState::collapseSoft)
                     MarqueeText(
                         text = mediaMetadata.title,
@@ -246,12 +270,16 @@ internal fun EspressoPlayerScreen(
                 )
                 MoreGlyph(open = false, contentDescription = stringResource(R.string.more_options), onClick = openMenu)
             }
-            if (!compact) {
-                Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.CenterStart) {
-                    if (panel != EspressoPanel.Lyrics) {
-                        CurrentLyricStrip(mediaMetadata.id, isPlaying && shown) { panel = EspressoPanel.Lyrics }
-                    }
+            if (showLyricPreview && panel != EspressoPanel.Lyrics) {
+                Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.CenterStart) {
+                    CurrentLyricStrip(
+                        sliderPositionProvider = sliderPositionProvider,
+                        onClick = { panel = EspressoPanel.Lyrics },
+                        active = shown,
+                    )
                 }
+            } else {
+                Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
             }
             NowPlayingSeekBar(
                 playerConnection = playerConnection,
@@ -325,6 +353,9 @@ internal fun EspressoPlayerScreen(
                     ),
                 ),
             )
+        }
+        if (paperShown) {
+            LinerPaper(glow.value, pureBlack, Modifier.graphicsLayer { alpha = paper.value })
         }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
             val posture = LocalWindowPosture.current

@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.desktop.ui.settings
 
+import com.ozyern.exhale.desktop.ui.player.PlayerStyleCover
+import com.ozyern.exhale.desktop.ui.player.PlayerStyleVinyl
 import com.ozyern.exhale.desktop.ui.signature
 import com.ozyern.exhale.desktop.ui.pressScale
 
@@ -356,6 +358,11 @@ internal fun categories(
                         null
                     },
                     SwitchItem("Tilt cards under the pointer", "Covers lean toward the mouse and catch the light.", s.cardTilt) { v -> update { it.copy(cardTilt = v) } }.withIcon(NavIcons.Image, "card_tilt"),
+                    ChoiceItem(
+                        "Player style", "Espresso Vinyl plays the song on a turntable, with its lyrics as the record's sleeve notes.",
+                        listOf(PlayerStyleCover to "Cover", PlayerStyleVinyl to "Espresso Vinyl"),
+                        s.playerStyle,
+                    ) { v -> update { it.copy(playerStyle = v) } }.withIcon(NavIcons.New, "player_style"),
                     ChoiceItem(
                         "Player background", "Artwork fills the window with the cover. The others show the cover over its colours.",
                         listOf("ARTWORK" to "Artwork", "COLOURS" to "Colours", "BLUR" to "Blur", "GRADIENT" to "Gradient", "GLOW" to "Glow", "SOLID" to "Solid"),
