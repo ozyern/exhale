@@ -47,7 +47,7 @@ data class DropletOptics(
     val rimWidthDp: Float = 0.8f,
     /** Darkening inside the edge where no light lands. */
     val innerShade: Float = 0f,
-    /** For panels that are clipped to their own corners: the edge matches the clip, and nothing is read from off the page. */
+    /** For panels whose bent edge can reach past what was captured: nothing is read from off the page, which would come back black. */
     val sealed: Boolean = false,
     /** Bends towards the middle as well as away from the edge, so the pane magnifies like a dome. */
     val depth: Boolean = false,
@@ -93,7 +93,7 @@ fun Modifier.liquidDroplet(
             val half = (g?.panelSize?.minDimension ?: 0f) / 2f
             val radius = g?.cornerRadius ?: 0f
             // A capsule has nowhere to start its curve from, so a corner goes round as it nears one.
-            val smooth = if (optics.sealed || half <= 0f) 0f else ((1f - radius / half) / 0.3f).coerceIn(0f, 1f)
+            val smooth = if (half <= 0f) 0f else ((1f - radius / half) / 0.3f).coerceIn(0f, 1f)
             setFloatUniform("corner", dropletCorner(radius * (1f + ContinuousReach * smooth), g?.panelSize ?: Size.Zero))
             setFloatUniform("squircle", 2f + 0.5f * smooth)
             setFloatUniform("closed", if (optics.sealed) 1f else 0f)

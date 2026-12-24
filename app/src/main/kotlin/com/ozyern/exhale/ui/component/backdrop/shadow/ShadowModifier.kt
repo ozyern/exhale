@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -32,10 +31,6 @@ import androidx.compose.ui.unit.IntSize
 import com.ozyern.exhale.ui.component.backdrop.internal.ShapeProvider
 import com.ozyern.exhale.ui.component.backdrop.internal.blur
 import kotlin.math.ceil
-
-/** [shadow] round [shape] and none of it underneath, where it would darken the glass that lies there. */
-internal fun Modifier.outerShadow(shape: Shape, shadow: Shadow): Modifier =
-    this then ShadowElement(ShapeProvider { shape }, { shadow })
 
 internal class ShadowElement(
     val shapeProvider: ShapeProvider,
