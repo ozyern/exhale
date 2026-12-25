@@ -723,6 +723,7 @@ private fun PlayerV2Content(
         label = "controlsUnderMenu",
     )
     val coverColours by rememberNowPlayingGradient(mediaMetadata?.thumbnailUrl, isHeroLook)
+    val coverBar = remember(coverColours) { coverColours?.let(::coverBarGradient) }
     // The controls take their colour from the artwork behind them. Over a near-black page there is
     // no light to take, and over a flat theme colour no artwork, so there they stay plain white.
     val blendControls = additiveChrome && playerBackground != PlayerBackgroundStyle.GLASS &&
@@ -2582,7 +2583,7 @@ private fun PlayerV2Content(
                         },
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
-                        accent = null,
+                        accent = coverBar,
                         onScrub = { fraction ->
                             if (!isListenTogetherGuest) sliderPosition = (fraction * duration).toLong()
                         },
@@ -2655,7 +2656,7 @@ private fun PlayerV2Content(
                                 }
                             },
                             onValueChangeFinished = {},
-                            accent = null,
+                            accent = coverBar,
                             solidSpeakers = true,
                         )
                     }

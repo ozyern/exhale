@@ -2920,6 +2920,8 @@ private fun CurrentLyricLine(
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
     val stripStyle = MaterialTheme.typography.titleMedium.copy(
+        // Letters placed between pixels: held to whole ones, they shimmer as a long line slides.
+        textMotion = androidx.compose.ui.text.style.TextMotion.Animated,
         lineHeight = STRIP_LINE_HEIGHT,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,

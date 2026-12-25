@@ -16,13 +16,15 @@ class LyricPanTest {
     /** Sung evenly from the first letter to the last. */
     private val head: (Long) -> Float = { ((it - start).toFloat() / sung).coerceIn(0f, 1f) * width }
 
-    private fun follow(ms: Long) = LyricPan.following(start + ms, start, span, view, max, head)
+    private val path = LyricPan.Path(start, span, view, max, head)
+
+    private fun follow(ms: Long) = path.offsetAt(start + ms)
     private fun glide(ms: Long) = LyricPan.gliding(start + ms, start, span, view, max) { 0f }
 
     @Test
     fun aLineThatFitsNeverMoves() {
         for (ms in 0L..span step 100) {
-            assertEquals(0f, LyricPan.following(start + ms, start, span, view, 0f, head), 0f)
+            assertEquals(0f, LyricPan.Path(start, span, view, 0f, head).offsetAt(start + ms), 0f)
             assertEquals(0f, LyricPan.gliding(start + ms, start, span, view, 0f, head), 0f)
         }
     }
@@ -56,7 +58,7 @@ class LyricPanTest {
             val t = it - start
             if (t < 3_500) t / 3_500f * 700f else 700f + ((t - 3_500) / 1_000f).coerceAtMost(1f) * 700f
         }
-        assertEquals(max, LyricPan.following(start + sung - 100, start, span, view, max, late), 0.01f)
+        assertEquals(max, LyricPan.Path(start, span, view, max, late).offsetAt(start + sung - 100), 0.01f)
     }
 
     @Test
@@ -70,6 +72,26 @@ class LyricPanTest {
                 last = now
             }
             assertEquals(max, last, 0.01f)
+        }
+    }
+
+    @Test
+    fun wordsThatStartAndStopDoNotJerkTheLine() {
+        // Six words, each sung in the first third of its slot and held for the rest.
+        val halting: (Long) -> Float = {
+            val t = ((it - start).toFloat() / sung).coerceIn(0f, 1f) * 6f
+            val word = t.toInt().coerceAtMost(5)
+            (word + ((t - word) * 3f).coerceAtMost(1f)) / 6f * width
+        }
+        for (spans in listOf(span, 3_000L)) {
+            val pace = spans.toFloat() / span
+            val sings: (Long) -> Float = { halting(start + ((it - start) / pace).toLong()) }
+            val way = LyricPan.Path(start, spans, view, max, sings)
+            val steps = (0L..spans step 20).map { way.offsetAt(start + it) }.zipWithNext { a, b -> b - a }
+            val hardest = steps.zipWithNext { a, b -> abs(b - a) }.max()
+            assertTrue("moves back", steps.min() >= -0.01f)
+            assertTrue("jerk of $hardest px over $spans ms", hardest < 1.6f / pace)
+            for (ms in 0L..spans step 20) assertTrue("off screen at $ms", sings(start + ms) - way.offsetAt(start + ms) <= view)
         }
     }
 

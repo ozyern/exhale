@@ -117,10 +117,10 @@ class MediaLibrarySessionCallback(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
-        if (!CarCallers.isTrusted(context, controller)) return MediaSession.ConnectionResult.reject()
-        if (CarCallers.isCar(controller)) LockScreenLyrics.carControllers += controller
+        val trusted = CarCallers.isTrusted(context, controller)
+        if (trusted && CarCallers.isCar(controller)) LockScreenLyrics.carControllers += controller
         val connectionResult = super.onConnect(session, controller)
-        val commands = connectionResult.availableSessionCommands.buildUpon()
+        val commands = CarCallers.sessionCommands(trusted, connectionResult.availableSessionCommands).buildUpon()
             .add(MediaSessionConstants.CommandToggleLike)
             .add(MediaSessionConstants.CommandToggleStartRadio)
             .add(MediaSessionConstants.CommandToggleLibrary)

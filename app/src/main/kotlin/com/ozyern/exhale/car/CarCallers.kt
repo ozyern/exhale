@@ -10,10 +10,15 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import java.security.MessageDigest
 
-/** Decides which apps may browse the library and drive playback through the exported service. */
+/** Decides which apps may browse the library through the exported service. */
+@OptIn(UnstableApi::class)
 internal object CarCallers {
     private const val PROJECTION = "com.google.android.projection.gearhead"
 
@@ -34,6 +39,18 @@ internal object CarCallers {
     )
 
     fun isCar(controller: MediaSession.ControllerInfo) = controller.packageName == PROJECTION
+
+    /**
+     * Anyone may play, pause and skip: phone makers' game bars and control panels are often hidden from
+     * other apps, so they cannot be recognised, and turning them away leaves their buttons dead.
+     * Only [isTrusted] callers may read the library; the rest see its empty root, without which a
+     * panel that connects as a media browser is refused the session altogether.
+     */
+    fun sessionCommands(trusted: Boolean, granted: SessionCommands): SessionCommands =
+        if (trusted) granted
+        else MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT)
+            .build()
 
     fun isTrusted(context: Context, controller: MediaSession.ControllerInfo): Boolean =
         controller.isTrusted ||

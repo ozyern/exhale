@@ -11,6 +11,8 @@ import androidx.car.app.model.TabContents
 import androidx.car.app.model.TabTemplate
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaConstants
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.ozyern.exhale.R
@@ -186,6 +188,21 @@ class CarLibraryTest {
         assertTrue(CarCallers.isTrusted(context, context.packageName, 12_345))
         assertEquals(false, CarCallers.isTrusted(context, "com.example.stranger", 12_345))
         assertEquals(false, CarCallers.isTrusted(context, "com.google.android.projection.gearhead", 12_345))
+    }
+
+    @Test
+    fun strangersControlPlaybackButCannotBrowse() {
+        val granted = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+        val stranger = CarCallers.sessionCommands(false, granted)
+        assertEquals(granted, CarCallers.sessionCommands(true, granted))
+        assertTrue(stranger.contains(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT))
+        listOf(
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_CHILDREN,
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_ITEM,
+            SessionCommand.COMMAND_CODE_LIBRARY_SUBSCRIBE,
+            SessionCommand.COMMAND_CODE_LIBRARY_SEARCH,
+            SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT,
+        ).forEach { assertEquals(false, stranger.contains(it)) }
     }
 
     @Test

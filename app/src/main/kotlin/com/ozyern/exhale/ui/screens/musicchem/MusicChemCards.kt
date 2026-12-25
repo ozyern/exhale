@@ -44,17 +44,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +74,9 @@ import com.ozyern.exhale.ui.component.filmGrain
 import com.ozyern.exhale.ui.player.rememberFullArtworkBlur
 import com.ozyern.exhale.ui.player.rememberNowPlayingGradient
 import com.ozyern.exhale.ui.screens.OptionStats
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.Fruitcake
+import com.ozyern.exhale.ui.theme.LocalSignature
 import com.ozyern.exhale.viewmodels.StatsViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
@@ -344,11 +350,7 @@ private fun MusicChemCard(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Image(
-                    painter = painterResource(R.drawable.exhale_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(38.dp),
-                )
+                ThemeMark(Modifier.size(44.dp))
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -443,6 +445,24 @@ private fun MusicChemCard(
             }
         }
     }
+}
+
+/** The mark of the theme in use, on nothing but the card. */
+@Composable
+private fun ThemeMark(modifier: Modifier = Modifier) {
+    val theme = LocalSignature.current?.id
+    val mark = when (theme) {
+        Fruitcake.Id -> R.drawable.fruitcake_mark
+        Doomsday.Id -> R.drawable.doomsday_mark
+        else -> R.drawable.splash_logo_gold
+    }
+    Image(
+        bitmap = ImageBitmap.imageResource(mark),
+        contentDescription = null,
+        filterQuality = FilterQuality.High,
+        // The gold picture keeps room for its glow, so it is drawn larger to match the others.
+        modifier = if (mark == R.drawable.splash_logo_gold) modifier.scale(1.38f) else modifier,
+    )
 }
 
 /** A line pressed into the card: monospaced and tracked, lit from above. */

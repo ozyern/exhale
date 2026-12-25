@@ -28,6 +28,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
 
 /**
@@ -40,18 +42,48 @@ internal object LyricPan {
         (spanMs * READ_IN).toLong().coerceIn(READ_IN_MIN_MS, READ_IN_MAX_MS).coerceAtMost(spanMs / 3)
 
     /**
-     * With the words timed: the word being sung is kept a little left of the middle. [head] gives
-     * the sung edge's distance from the line's start at a time.
+     * With the words timed: the word being sung is kept a little left of the middle. The whole way
+     * across is worked out once, as one curve. A singer's words start and stop, and following them as
+     * they come made the line speed up and slow down with each one. [head] gives the sung edge's
+     * distance from the line's start at a time.
      */
-    fun following(positionMs: Long, startMs: Long, spanMs: Long, viewport: Float, max: Float, head: (Long) -> Float): Float {
-        if (max <= 0f) return 0f
-        val elapsed = positionMs - startMs
-        if (elapsed <= 0L) return 0f
-        var sum = 0f
-        for (i in 0 until SAMPLES) sum += head(positionMs - LOOK_BACK_MS + i * SAMPLE_MS)
-        val follow = (sum / SAMPLES - viewport * READING_PLACE).coerceIn(0f, max)
-        val arrive = ease((elapsed - readInMs(spanMs)).toFloat() / ARRIVE_MS)
-        return inView(follow * arrive, head(positionMs), viewport, max)
+    class Path(
+        private val startMs: Long,
+        spanMs: Long,
+        private val viewport: Float,
+        private val max: Float,
+        private val head: (Long) -> Float,
+    ) {
+        private val offsets: FloatArray
+
+        init {
+            // Quicker lines have less time to settle in, so they are smoothed over less of it.
+            val window = (spanMs * WINDOW_SHARE).toLong().coerceIn(WINDOW_MIN_MS, WINDOW_MAX_MS)
+            val taps = (window / STEP_MS).toInt()
+            val behind = (taps * BEHIND_SHARE).toInt()
+            val ahead = taps - behind
+            val leaveAt = startMs + readInMs(spanMs) + ahead * STEP_MS
+            val count = (spanMs / STEP_MS).toInt() + behind + 2
+            val wanted = FloatArray(count + taps + 1) {
+                val at = startMs + (it - behind) * STEP_MS
+                if (max <= 0f || at <= leaveAt) 0f else (head(at) - viewport * READING_PLACE).coerceIn(0f, max)
+            }
+            val weights = FloatArray(taps + 1) { 1f - cos(2f * PI.toFloat() * (it + 0.5f) / (taps + 1)) }
+            val total = weights.sum()
+            offsets = FloatArray(count) { at ->
+                var sum = 0f
+                for (tap in weights.indices) sum += wanted[at + tap] * weights[tap]
+                (sum / total).coerceIn(0f, max.coerceAtLeast(0f))
+            }
+        }
+
+        fun offsetAt(positionMs: Long): Float {
+            if (max <= 0f) return 0f
+            val at = ((positionMs - startMs).toFloat() / STEP_MS).coerceIn(0f, (offsets.size - 1).toFloat())
+            val from = at.toInt()
+            val to = min(from + 1, offsets.size - 1)
+            return inView(offsets[from] + (offsets[to] - offsets[from]) * (at - from), head(positionMs), viewport, max)
+        }
     }
 
     /** With only the line timed: one slow glide across, at rest at both ends. */
@@ -79,13 +111,16 @@ internal object LyricPan {
     private const val READ_IN_MIN_MS = 500L
     private const val READ_IN_MAX_MS = 1_200L
     private const val READING_PLACE = 0.40f
-    private const val FURTHEST = 0.82f
-    private const val ARRIVE_MS = 520f
+    /** Only a word far quicker than the rest gets this near the edge. */
+    private const val FURTHEST = 0.95f
     private const val GLIDE_FROM = 0.20f
     private const val GLIDE_TO = 0.82f
-    private const val SAMPLES = 9
-    private const val SAMPLE_MS = 90L
-    private const val LOOK_BACK_MS = 270L
+    private const val STEP_MS = 20L
+    private const val WINDOW_SHARE = 0.26f
+    private const val WINDOW_MIN_MS = 300L
+    private const val WINDOW_MAX_MS = 1_300L
+    /** Looks further ahead than back, so the line has arrived before its last word ends. */
+    private const val BEHIND_SHARE = 0.3f
 }
 
 /** How long [line] is on: up to the next one, but not through a long break after it. */
@@ -186,6 +221,8 @@ private class PanState(private val line: LyricLine?, nextMs: Long?, private val 
     /** Each letter's distance from the line's start, measured once for a layout. */
     private var edges = FloatArray(0)
     private var edgesOf: TextLayoutResult? = null
+    private var path: LyricPan.Path? = null
+    private var pathFor = 0 to 0
 
     fun measured(content: Int, row: Int) {
         max = (content - row).coerceAtLeast(0)
@@ -202,10 +239,16 @@ private class PanState(private val line: LyricLine?, nextMs: Long?, private val 
                 if (rtl) layout.size.width - x else x
             }
             edgesOf = layout
+            path = null
         }
         val wordByWord = line.isWordSynced && !line.wordsEstimated
-        return if (wordByWord) LyricPan.following(positionMs, line.timeMs, span, viewport.toFloat(), end, ::head)
-        else LyricPan.gliding(positionMs, line.timeMs, span, viewport.toFloat(), end, if (line.isWordSynced) ::head else NoHead)
+        if (wordByWord) {
+            val size = max to viewport
+            val way = path?.takeIf { pathFor == size }
+                ?: LyricPan.Path(line.timeMs, span, viewport.toFloat(), end, ::head).also { path = it; pathFor = size }
+            return way.offsetAt(positionMs)
+        }
+        return LyricPan.gliding(positionMs, line.timeMs, span, viewport.toFloat(), end, if (line.isWordSynced) ::head else NoHead)
     }
 
     private fun head(positionMs: Long): Float {

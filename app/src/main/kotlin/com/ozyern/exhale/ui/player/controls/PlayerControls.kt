@@ -477,7 +477,7 @@ internal fun PlayerActionRow(
     eightDEnabled: Boolean = false,
     onToggleEightD: () -> Unit = {},
     outputSymbol: String? = null,
-    /** Marks the queue glyph with how the queue plays (autoplay, shuffle, repeat) while it is shut. */
+    /** Marks the queue glyph with what is on inside it (autoplay, shuffle, repeat, 8D) while it is shut. */
     queueBadges: Boolean = false,
     /** Draws the lyrics and queue glyphs in thinner lines. */
     fineGlyphs: Boolean = false,
@@ -656,6 +656,8 @@ internal fun PlayerActionRow(
             val autoplayBadge = queueBadges && autoplayEnabled
             val modePresence = rememberBadgePresence(mode != null && !queueOpen)
             val autoplayPresence = rememberBadgePresence(autoplayBadge && !queueOpen)
+            val eightDBadge = queueBadges && eightDEnabled
+            val eightDPresence = rememberBadgePresence(eightDBadge && !queueOpen)
             // The last mark stays drawn while it fades away.
             var lastMode by remember { mutableStateOf(mode) }
             if (mode != null && mode != lastMode) lastMode = mode
@@ -669,6 +671,7 @@ internal fun PlayerActionRow(
                             Modifier
                                 .queueBadgeDisc(modePresence, bottom = false)
                                 .queueBadgeDisc(autoplayPresence, bottom = true)
+                                .queueBadgeDisc(eightDPresence, bottom = true, start = true)
                                 // One layer for the list and its marks, so a mark can cut the list away under it.
                                 .then(
                                     if (chrome) Modifier.brightRowChrome(true)
@@ -684,7 +687,11 @@ internal fun PlayerActionRow(
                     highlighted = queueOpen,
                     haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
                     vibrant = true,
-                    status = listOfNotNull(mode?.second, Res.string.autoplay_on.takeIf { autoplayBadge })
+                    status = listOfNotNull(
+                        mode?.second,
+                        Res.string.autoplay_on.takeIf { autoplayBadge },
+                        Res.string.eight_d_on.takeIf { eightDBadge },
+                    )
                         .joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen },
                     blendedOutside = queueBadges,
                     fine = fineGlyphs,
@@ -692,6 +699,13 @@ internal fun PlayerActionRow(
                 if (queueBadges) {
                     lastMode?.let { QueueBadge(it.first, modePresence, bottom = false, Modifier.matchParentSize()) }
                     QueueBadge(PlayerIcons.Infinity, autoplayPresence, bottom = true, Modifier.matchParentSize())
+                    QueueBadge(
+                        ImageVector.vectorResource(com.ozyern.exhale.R.drawable.ic_queue_8d),
+                        eightDPresence,
+                        bottom = true,
+                        Modifier.matchParentSize(),
+                        start = true,
+                    )
                 }
             }
         }
@@ -704,15 +718,20 @@ private fun rememberBadgePresence(shown: Boolean): State<Float> {
     return animateFloatAsState(if (shown) 1f else 0f, if (reduceAnimation) snap() else tween(180), label = "queueBadge")
 }
 
-/** A small mark in the queue glyph's upper or lower corner, with the list cut away beneath it. */
+/** A small mark in one of the queue glyph's corners, with the list cut away beneath it. */
 @Composable
-private fun QueueBadge(icon: ImageVector, presence: State<Float>, bottom: Boolean, modifier: Modifier) {
+private fun QueueBadge(icon: ImageVector, presence: State<Float>, bottom: Boolean, modifier: Modifier, start: Boolean = false) {
     val ink = if (LocalPlayerChrome.current) brightRowInk() else chromeWhite(0.95f)
     Box(
         modifier = modifier
-            .queueBadgeDisc(presence, bottom, cutout = true)
+            .queueBadgeDisc(presence, bottom, start, cutout = true)
             .padding(QUEUE_BADGE_INSET),
-        contentAlignment = if (bottom) Alignment.BottomEnd else Alignment.TopEnd,
+        contentAlignment = when {
+            bottom && start -> Alignment.BottomStart
+            bottom -> Alignment.BottomEnd
+            start -> Alignment.TopStart
+            else -> Alignment.TopEnd
+        },
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -735,7 +754,12 @@ private const val QUEUE_BADGE_DISC_ALPHA = 0.08f
 
 private fun queueBadgeScale(presence: Float): Float = 0.8f + 0.2f * presence
 
-private fun Modifier.queueBadgeDisc(presence: State<Float>, bottom: Boolean, cutout: Boolean = false): Modifier =
+private fun Modifier.queueBadgeDisc(
+    presence: State<Float>,
+    bottom: Boolean,
+    start: Boolean = false,
+    cutout: Boolean = false,
+): Modifier =
     drawBehind {
         val shown = presence.value
         if (shown <= 0f) return@drawBehind
@@ -745,7 +769,7 @@ private fun Modifier.queueBadgeDisc(presence: State<Float>, bottom: Boolean, cut
             color = if (cutout) Color.Black else Color.White.copy(alpha = QUEUE_BADGE_DISC_ALPHA),
             radius = radius * queueBadgeScale(shown),
             center = Offset(
-                if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) inset else size.width - inset,
+                if ((layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) != start) inset else size.width - inset,
                 if (bottom) size.height - inset else inset,
             ),
             alpha = shown,
