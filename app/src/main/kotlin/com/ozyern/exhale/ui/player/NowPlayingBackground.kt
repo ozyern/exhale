@@ -468,7 +468,8 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
             drawBesideCover(bleed, seam = beside.right.coerceAtMost(size.width), saturate)
             return@Canvas
         }
-        val bannerH = size.height * heroFraction
+        // Whole pixels: the reflection hangs from this row, and a fraction of one opened a line between them.
+        val bannerH = (size.height * heroFraction).roundToInt().toFloat()
         val scale = maxOf(size.width / image.width, bannerH / image.height)
         val srcW = (size.width / scale).coerceAtMost(image.width.toFloat())
         val srcH = (bannerH / scale).coerceAtMost(image.height.toFloat())
