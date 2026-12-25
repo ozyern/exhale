@@ -8,9 +8,7 @@ import Segments from './components/Segments.jsx'
 import Phone from './components/Phone.jsx'
 import KeyHero from './components/KeyHero.jsx'
 import {
-  DownloadIcon,
   GlassIcon,
-  HomeIcon,
   LibraryIcon,
   NextIcon,
   PaletteIcon,
@@ -35,20 +33,17 @@ import { Link } from './router.jsx'
 
 const Changelog = lazy(() => import('./components/Changelog.jsx'))
 
-/** Screens from the 1.0.405 build, taken on a phone. */
-const SHOT_405 = {
-  settings: { src: '/shots/405-settings.jpg', alt: 'Library: the Exhale card, then playlists, artists, albums and songs as grouped glass tables.' },
-}
+const shot710 = (name, alt) => ({ src: `/shots/710-${name}.webp`, alt })
 
-/** Screens from the 1.0.601 build, taken on a phone. */
-const SHOT_601 = {
-  home: { src: '/shots/601-phone-home.jpg', alt: 'Home in 1.0.601: Top Picks for You, the mini player above the glass tab bar.' },
-  player: { src: '/shots/601-phone-player.jpg', alt: 'The player in 1.0.601: the cover across the top, its colours washing into the controls, Hi-Res Lossless under the bar.' },
-  lyrics: { src: '/shots/601-phone-lyrics.jpg', alt: 'Word-synced lyrics for Sugar Talking, the sung words lit, Hi-Res Lossless under the progress bar.' },
-  downloaded: { src: '/shots/601-phone-downloaded.jpg', alt: 'Downloaded: three songs saved to the phone, ready with no network, above the glass tab bar.' },
-  artist: { src: '/shots/601-phone-artist.jpg', alt: 'Sabrina Carpenter’s artist page: her portrait full bleed, Play between info and favourite, Man’s Best Friend, then Top songs.' },
-  about: { src: '/shots/601-phone-about.jpg', alt: 'About: the Exhale 1.0.601 card, saying Exhale is up to date.' },
-  update: { src: '/shots/601-phone-update.jpg', alt: 'Software Update: Exhale 1.0.601 is up to date.' },
+/** 1.0.710 in Fruitcake, captured on a phone. */
+const SHOT_710 = {
+  vinyl: shot710('vinyl', 'The Espresso player: a clear record full of red and green glitter under a brass tonearm.'),
+  immersive: shot710('immersive', 'The Immersive player, the cover running into the controls in its own colours.'),
+  lyrics: shot710('lyrics', 'Lyrics with the line being sung lit word by word.'),
+  design: shot710('design', 'The Player Design page, previewing the Immersive player.'),
+  album: shot710('album', 'The fruitcake album page, its cover filling the top of the screen.'),
+  library: shot710('library', 'The Library: a listening card above playlists, artists, albums and songs.'),
+  about: shot710('about', 'The About page with the frosted Exhale logo.'),
 }
 
 const SECTIONS = [
@@ -86,13 +81,12 @@ function Bars({ active, onSelect }) {
  * rising out of the bottom. Arrows and dots underneath, as on Apple's pages.
  */
 const HIGHLIGHTS = [
-  { shot: SHOT_601.home, lead: 'Home leads with what you play.', rest: 'Top Picks for You, learned from your own listening, with the mini player above the glass dock.' },
-  { shot: SHOT_601.player, lead: 'A player rebuilt around the cover.', rest: 'The artwork washes into the controls, and Hi-Res is told apart from Lossless.' },
-  { shot: SHOT_601.lyrics, lead: 'Lyrics land on the word.', rest: 'The line being sung lights up as it is sung, and the rest fall out of focus.' },
-  { shot: SHOT_601.downloaded, lead: 'It plays with the radio off.', rest: 'Downloads play with no network at all, cover edge to edge.' },
-  { shot: SHOT_601.artist, lead: 'Artists, the way they should look.', rest: 'Portrait, story and the songs that matter, on one page.' },
-  { shot: SHOT_601.about, lead: 'Dressed for the icon you pick.', rest: 'Pick the GTA VI icon and the About card wears its artwork too.' },
-  { shot: SHOT_601.update, lead: 'It updates itself.', rest: 'Check, download and install without leaving the app, and keep everything you had.' },
+  { shot: SHOT_710.vinyl, lead: 'Your song, on a turntable.', rest: 'Espresso turns the cover into a record, with an arm that follows the song across it.' },
+  { shot: SHOT_710.lyrics, lead: 'Lyrics land on the word.', rest: 'The line being sung lights up as it is sung, and the rest fall out of focus.' },
+  { shot: SHOT_710.design, lead: 'Pick the player you like.', rest: 'Five designs with a live preview of each. Nothing changes until you tap Apply.' },
+  { shot: SHOT_710.album, lead: 'Albums wear their cover.', rest: 'The artwork runs edge to edge and colours the page, with Lossless marked under the title.' },
+  { shot: SHOT_710.library, lead: 'Everything you keep, in one place.', rest: 'Your month in music on a card, then playlists, albums, songs and your own files.' },
+  { shot: SHOT_710.about, lead: 'Dressed for the holidays.', rest: 'Fruitcake brings dotted snowflakes, its own icon and an About card to match.' },
 ]
 
 /* ------------------------------------------------------------------ film */
@@ -174,13 +168,13 @@ function Film({ running }) {
         <div className="film-frame">
           <video
             ref={video}
-            src="/media/promo_703.mp4"
-            poster="/hero/hero_703_bg.webp"
+            src="/media/film-710-velvet.mp4"
+            poster="/710/film-velvet.webp"
             muted
             loop
             playsInline
             preload="metadata"
-            aria-label="The Exhale 1.0.703 promo film."
+            aria-label="The Velvet Winter, the Exhale 1.0.710 film."
           />
           <button type="button" className="film-watch" onClick={watch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
@@ -433,33 +427,33 @@ function Design() {
           Icon={PaletteIcon}
           title="The song brings its own color."
           body="The player takes its palette from the cover, with the artwork filling the screen behind the controls."
-          shot={SHOT_601.player}
+          shot={SHOT_710.immersive}
           crop="top"
           aura="amber"
         />
         <ShotTile
-          kicker="Offline"
-          Icon={DownloadIcon}
-          title="It plays with the radio off."
-          body="Downloads play with no network at all, and the queue skips straight to what is saved on the phone."
-          shot={SHOT_601.downloaded}
+          kicker="Player"
+          Icon={PlayIcon}
+          title="A record with an arm that moves."
+          body="Espresso puts the song on a turntable, and the needle follows it from the first groove to the last."
+          shot={SHOT_710.vinyl}
           aura="rose"
           delay={90}
         />
         <ShotTile
-          kicker="Home"
-          Icon={HomeIcon}
-          title="It leads with what you play."
-          body="Top Picks for You, learned from your own listening, then New from Your Artists."
-          shot={SHOT_601.home}
+          kicker="Albums"
+          Icon={PaletteIcon}
+          title="Albums wear their cover."
+          body="The artwork runs edge to edge and colours the page, with Lossless marked under the title."
+          shot={SHOT_710.album}
           aura="gold"
         />
         <ShotTile
           kicker="Library"
           Icon={LibraryIcon}
           title="One material, everywhere."
-          body="Grouped glass tables, hairlines inset to the label, and a coloured glyph on every row."
-          shot={SHOT_405.settings}
+          body="Glass cards over dotted snowflakes, hairlines inset to the label, and a glyph on every row."
+          shot={SHOT_710.library}
           aura="crimson"
           delay={90}
         />

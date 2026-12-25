@@ -29,13 +29,12 @@ export const CLIPS = {
   badge: clip('badge', 720, 1608, 'Tapping the badge opens a card: Hi-Res Lossless, FLAC, 24-bit, 44.1 kHz, stereo, 2116 kbps.'),
   lyrics: clip('lyrics', 720, 1608, 'Lyrics on a phone, each word lighting up as it is sung.'),
   sleeve: clip('sleeve', 1600, 900, 'Vintage Vinyl lyrics on Windows, set beside the turning record.'),
+  rail: clip('rail', 1600, 900, 'The Windows sidebar folding into a floating rail of icons and covers.'),
   constellation: clip('constellation', 1600, 900, 'Constellation: each sung word becomes a star joined to the last.'),
   highlighter: clip('highlighter', 1600, 900, 'Editorial Highlighter: a marker runs under each line as it is sung.'),
 }
 
-const [intro, ...sections] = raw.replace(/\r/g, '').trim().split(/\n### /)
-
-export const INTRO_710 = intro.trim()
+const [, ...sections] = raw.replace(/\r/g, '').trim().split(/\n### /)
 
 export const NOTES_710 = sections.map((section) => {
   const [title, ...lines] = section.split('\n')

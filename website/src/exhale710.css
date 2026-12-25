@@ -14,6 +14,8 @@
   --ink: #f6ece2;
   --soft: #c9b4aa;
   --line: rgba(246, 220, 200, 0.14);
+  --band: #3a0713;
+  --deep: #27050d;
   --champagne: #ecd3a8;
   --gutter: clamp(20px, 5vw, 72px);
   --head: 'Bricolage', 'DisplaySans', system-ui, sans-serif;
@@ -30,6 +32,8 @@
 .x7[data-ground='black'] {
   --ground: #000;
   --lift: #14090b;
+  --band: #000;
+  --deep: #000;
 }
 
 .x7 *,
@@ -52,8 +56,8 @@
   outline-offset: 3px;
 }
 
-.x7 :where(section[id]) {
-  scroll-margin-top: 72px;
+.x7 :where([id]) {
+  scroll-margin-top: 40px;
 }
 
 .x7 :where(h1, h2, h3) {
@@ -71,37 +75,132 @@
   font-size: clamp(38px, 5.4vw, 76px);
 }
 
-/* ---------------------------------------------------------------- header */
+/* ---------------------------------------------------------- floating menu */
 
 .x7-head {
   position: fixed;
-  inset: 0 0 auto;
-  z-index: 10;
+  inset: max(14px, env(safe-area-inset-top)) 12px auto;
+  z-index: 20;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.x7-bar,
+.x7-panel {
+  background: rgba(38, 7, 15, 0.66);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 220, 0.2),
+    inset 0 0 0 1px var(--line),
+    0 18px 44px -14px rgba(0, 0, 0, 0.75);
+  pointer-events: auto;
+}
+
+.x7[data-ground='black'] :is(.x7-bar, .x7-panel) {
+  background: rgba(10, 6, 7, 0.72);
+}
+
+.x7-bar {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 12px var(--gutter);
+  gap: 14px;
+  height: 56px;
+  padding: 0 8px 0 18px;
+  border-radius: 999px;
 }
 
 .x7-brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   font: 600 18px/1 var(--head);
   white-space: nowrap;
 }
 
-.x7-head nav {
+.x7-links {
+  position: relative;
   display: flex;
-  gap: 26px;
-  margin-inline: auto;
-  color: var(--soft);
-  font-size: 15px;
 }
 
-.x7-head nav a:hover,
+.x7-links a {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: 15px;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.x7-links a:hover,
+.x7-links a[aria-current],
 .x7-foot a:hover {
   color: var(--ink);
+}
+
+.x7-pill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: rgba(255, 226, 208, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 220, 0.2);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.45s cubic-bezier(0.3, 1.25, 0.5, 1), opacity 0.25s ease;
+}
+
+.x7-menu {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 15px/1 'DisplaySans', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.x7-menu svg {
+  transition: transform 0.25s ease;
+}
+
+.x7-menu[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.x7-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 26px;
+}
+
+.x7-panel[hidden] {
+  display: none;
+}
+
+.x7-panel a {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 17px;
+}
+
+.x7-panel a[aria-current] {
+  background: rgba(255, 226, 208, 0.13);
 }
 
 .x7-btn {
@@ -150,31 +249,6 @@
   gap: 12px;
 }
 
-.x7-head::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--ground);
-  opacity: 0;
-  animation: x7-solid linear both;
-  animation-timeline: scroll();
-  animation-range: 40vh 80vh;
-  content: '';
-}
-
-@supports not (animation-timeline: scroll()) {
-  .x7-head::before {
-    opacity: 0.94;
-    animation: none;
-  }
-}
-
-@keyframes x7-solid {
-  to {
-    opacity: 0.96;
-  }
-}
-
 /* ------------------------------------------------------------------ hero */
 
 .x7-hero {
@@ -197,7 +271,7 @@
 .x7-hero::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(16, 2, 7, 0.55), transparent 52%, transparent 78%, var(--ground));
+  background: linear-gradient(rgba(16, 2, 7, 0.55), transparent 52%, transparent 78%, var(--band));
   content: '';
 }
 
@@ -232,21 +306,12 @@
   }
 }
 
-.x7-intro {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: clamp(72px, 11vw, 150px) var(--gutter) 0;
-  font: 400 clamp(23px, 2.7vw, 36px) / 1.32 var(--head);
-  letter-spacing: -0.012em;
-  text-wrap: pretty;
-}
-
 /* -------------------------------------------------------------- sections */
 
 .x7-section {
   max-width: 1360px;
   margin: 0 auto;
-  padding: clamp(96px, 13vw, 190px) var(--gutter) 0;
+  padding: clamp(80px, 9vw, 140px) var(--gutter) 0;
 }
 
 .x7-section h2 + p {
@@ -255,6 +320,50 @@
   color: var(--soft);
   font-size: clamp(17px, 1.4vw, 20px);
   text-wrap: pretty;
+}
+
+/* Colour runs edge to edge: brighter velvet for the theme, deeper for the desk. */
+.x7-band {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: clamp(80px, 9vw, 140px);
+  background: var(--band);
+  transition: background-color 0.5s ease;
+}
+
+.x7-band.is-deep {
+  margin-top: clamp(80px, 9vw, 140px);
+  background: var(--deep);
+}
+
+.x7-band > .x7-section {
+  position: relative;
+}
+
+.x7-flake {
+  position: absolute;
+  fill: var(--champagne);
+  opacity: 0.2;
+}
+
+.x7-flake.is-a {
+  top: -6%;
+  right: -8%;
+  width: min(62vw, 860px);
+}
+
+.x7-flake.is-b {
+  bottom: -14%;
+  left: -12%;
+  width: min(46vw, 620px);
+  transform: rotate(14deg);
+}
+
+.x7-flake.is-c {
+  top: -10%;
+  right: 2%;
+  width: min(48vw, 640px);
+  opacity: 0.13;
 }
 
 .x7-top {
@@ -415,21 +524,110 @@
 }
 
 .x7-get {
+  position: relative;
   display: grid;
+  align-content: end;
   justify-items: center;
-  gap: 20px;
-  padding: clamp(110px, 14vw, 200px) var(--gutter) 0;
+  gap: 18px;
+  min-height: min(100vh, 58vw);
+  margin-top: clamp(80px, 9vw, 140px);
+  padding: 34vw var(--gutter) 40px;
   text-align: center;
+}
+
+.x7-get > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 43% 0;
+}
+
+.x7-get::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--ground), transparent 16%, transparent 40%, color-mix(in srgb, var(--ground) 80%, transparent) 72%, var(--ground));
+  content: '';
+}
+
+.x7-get > :not(img) {
+  position: relative;
+  z-index: 1;
 }
 
 .x7-get p {
   max-width: 50ch;
-  color: var(--soft);
   text-wrap: balance;
 }
 
 .x7-get .x7-actions {
   margin-top: 12px;
+}
+
+/* The needle in the groove, with the words over the dark side of the deck. */
+.x7-sound {
+  margin-top: clamp(80px, 9vw, 140px);
+}
+
+.x7-scene {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: min(92vh, 860px);
+}
+
+.x7-scene > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 50%;
+}
+
+.x7-scene::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--ground), transparent 22%, transparent 42%, color-mix(in srgb, var(--ground) 78%, transparent) 78%, var(--ground));
+  content: '';
+}
+
+.x7-scene-text {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 20px;
+}
+
+.x7-scene-text p {
+  max-width: 54ch;
+  margin-top: 20px;
+  font-size: clamp(17px, 1.4vw, 20px);
+}
+
+.x7-sound .x7-section {
+  padding-top: clamp(48px, 5vw, 80px);
+}
+
+.x7-figures {
+  display: grid;
+  gap: 26px;
+}
+
+.x7-figures dt {
+  color: var(--champagne);
+  font: 600 clamp(38px, 4.6vw, 66px) / 1 var(--head);
+  font-stretch: 88%;
+  letter-spacing: -0.025em;
+}
+
+.x7-figures dd {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 18px;
 }
 
 /* ----------------------------------------------------------------- notes */
@@ -491,7 +689,7 @@
 
 .x7 code {
   color: var(--ink);
-  font: 0.92em ui-monospace, Consolas, monospace;
+  font: inherit;
 }
 
 .x7-foot {
@@ -512,14 +710,32 @@
   gap: 10px 26px;
 }
 
-@media (max-width: 820px) {
-  .x7-head nav {
+@media (min-width: 921px) {
+  .x7-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 920px) {
+  .x7-links {
     display: none;
   }
 
-  .x7-head {
-    justify-content: space-between;
+  .x7-menu {
+    display: flex;
   }
+
+  .x7-bar {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .x7-panel {
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 820px) {
 
   .x7-hero-art {
     object-position: 46% 100%;
@@ -548,6 +764,14 @@
 }
 
 @media (max-width: 480px) {
+  .x7-brand span {
+    display: none;
+  }
+
+  .x7-get {
+    padding-top: 92vw;
+  }
+
   .x7-actions {
     flex-direction: column;
     align-self: stretch;

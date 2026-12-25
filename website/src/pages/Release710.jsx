@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import FloatNav from '../components/FloatNav.jsx'
 import { prefersReducedMotion, useOnScreen } from '../hooks.js'
 import {
   APK_710_URL,
   CLIPS,
-  INTRO_710,
   NOTES_710,
   RELEASES_URL,
   REPO_URL,
@@ -18,6 +18,7 @@ const NAV = [
   ['espresso', 'Espresso'],
   ['sound', 'Sound'],
   ['lyrics', 'Lyrics'],
+  ['windows', 'Windows'],
   ['film', 'Film'],
   ['notes', 'Notes'],
 ]
@@ -108,6 +109,27 @@ const inline = (text) =>
     return part
   })
 
+/** One arm of the theme's knitted snowflake, in dots; the flake is six of them turned about the middle. */
+const ARM = [
+  ...Array.from({ length: 12 }, (_, i) => [0, i + 1]),
+  ...[4, 7, 10].flatMap((at) => [1, 2, 3].slice(0, at === 10 ? 2 : 3).flatMap((k) => [[k, at + k * 0.6], [-k, at + k * 0.6]])),
+]
+
+function Flake({ className }) {
+  return (
+    <svg className={`x7-flake ${className}`} viewBox="-14 -14 28 28" aria-hidden="true">
+      <circle r="0.3" />
+      {[0, 60, 120, 180, 240, 300].map((turn) => (
+        <g key={turn} transform={`rotate(${turn})`}>
+          {ARM.map(([x, y]) => (
+            <circle key={`${x},${y}`} cx={x} cy={y} r="0.3" />
+          ))}
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 function Points({ items }) {
   return (
     <dl className="x7-points">
@@ -134,58 +156,57 @@ export default function Release710() {
 
   return (
     <div className="x7" data-ground={black ? 'black' : 'velvet'}>
-      <header className="x7-head">
-        <a className="x7-brand" href="#top">
-          <img src="/710/icon.webp" alt="" width="28" height="28" />
-          Exhale 710
-        </a>
-        <nav aria-label="On this page">
-          {NAV.map(([id, label]) => (
-            <a key={id} href={`#${id}`}>
-              {label}
-            </a>
-          ))}
-        </nav>
-        <a className="x7-btn x7-btn-small" href="#get">
+      <FloatNav
+        items={NAV}
+        brand={
+          <a className="x7-brand" href="#top" aria-label="Exhale 710, back to the top">
+            <img src="/710/icon.webp" alt="" width="28" height="28" />
+            <span>Exhale 710</span>
+          </a>
+        }
+      >
+        <a className="x7-btn x7-btn-main x7-btn-small" href="#get">
           Download
         </a>
-      </header>
+      </FloatNav>
 
       <main>
         <Hero />
 
-        <p className="x7-intro">{INTRO_710}</p>
-
-        <section className="x7-section" id="theme">
-          <div className="x7-top">
-            <div>
-              <h2>Fruitcake, everywhere.</h2>
-              <p>
-                Snowflakes knitted from small round dots, ivory and champagne on crimson velvet, behind every page on
-                both platforms.
-              </p>
+        <div className="x7-band" id="theme">
+          <Flake className="is-a" />
+          <Flake className="is-b" />
+          <section className="x7-section">
+            <div className="x7-top">
+              <div>
+                <h2>Fruitcake, everywhere.</h2>
+                <p>
+                  Snowflakes knitted from small round dots, ivory and champagne on crimson velvet, behind every page on
+                  both platforms.
+                </p>
+              </div>
+              <div className="x7-switch" role="group" aria-label="Background">
+                <button type="button" aria-pressed={!black} onClick={() => setBlack(false)}>
+                  Crimson
+                </button>
+                <button type="button" aria-pressed={black} onClick={() => setBlack(true)}>
+                  Pure Black
+                </button>
+              </div>
             </div>
-            <div className="x7-switch" role="group" aria-label="Background">
-              <button type="button" aria-pressed={!black} onClick={() => setBlack(false)}>
-                Crimson
-              </button>
-              <button type="button" aria-pressed={black} onClick={() => setBlack(true)}>
-                Pure Black
-              </button>
+            <div className="x7-pair">
+              <Clip clip={black ? CLIPS.homeBlack : CLIPS.home} frame="is-window" />
+              <Clip clip={black ? CLIPS.libBlack : CLIPS.lib} frame="is-phone" />
             </div>
-          </div>
-          <div className="x7-pair">
-            <Clip clip={black ? CLIPS.homeBlack : CLIPS.home} frame="is-window" />
-            <Clip clip={black ? CLIPS.libBlack : CLIPS.lib} frame="is-phone" />
-          </div>
-          <Points
-            items={[
-              ['Snow, if you want it', 'Subtle, Festive or Off. On Windows it moves out of the way of the pointer.'],
-              ['Its own icon', 'It arrives with the theme, and your old one comes back when you leave.'],
-              ['Yours stays yours', 'New installs start in Fruitcake. If Exhale is already set up, nothing changes until you pick it.'],
-            ]}
-          />
-        </section>
+            <Points
+              items={[
+                ['Snow, if you want it', 'Subtle, Festive or Off. On Windows it moves out of the way of the pointer.'],
+                ['Its own icon', 'It arrives with the theme, and your old one comes back when you leave.'],
+                ['Yours stays yours', 'New installs start in Fruitcake. If Exhale is already set up, nothing changes until you pick it.'],
+              ]}
+            />
+          </section>
+        </div>
 
         <section className="x7-section x7-split" id="espresso">
           <div className="x7-copy">
@@ -212,26 +233,45 @@ export default function Release710() {
           </div>
         </section>
 
-        <section className="x7-section x7-split is-flipped" id="sound">
-          <div className="x7-copy">
-            <h2>Know what you&rsquo;re hearing.</h2>
-            <p>
-              Every song has a quality badge, lossless or not. Tap it for the codec, bit depth, sample rate, channels
-              and bitrate.
-            </p>
-            <Points
-              items={[
-                ['Loud, without the clipping', '32-bit float processing, automatic equalizer headroom and a limiter that holds peaks at \u22121.0 dBTP on Android. Windows gets a limiter in shared mode.'],
-                ['Bit-perfect left alone', 'Bit-perfect and exclusive output pass through untouched.'],
-                ['Songs that keep playing', 'Streams recover on their own from expired links, network switches and connections that hang.'],
-                ['Smarter DJ mixes', 'On Android the next song is matched in tempo, locked to the beat and blended in to suit the pair.'],
-              ]}
-            />
+        <div className="x7-sound" id="sound">
+          <div className="x7-scene">
+            <img src="/710/sound.webp" alt="" width="2200" height="1238" loading="lazy" decoding="async" />
+            <div className="x7-scene-text">
+              <h2>Know what you&rsquo;re hearing.</h2>
+              <p>
+                Every song has a quality badge, lossless or not. Tap it for the codec, bit depth, sample rate, channels
+                and bitrate.
+              </p>
+            </div>
           </div>
-          <div className="x7-phones">
-            <Clip clip={CLIPS.badge} frame="is-phone" />
-          </div>
-        </section>
+          <section className="x7-section x7-split is-flipped">
+            <div className="x7-copy">
+              <dl className="x7-figures">
+                <div>
+                  <dt>32-bit float</dt>
+                  <dd>processing on Android, with equalizer headroom set for you</dd>
+                </div>
+                <div>
+                  <dt>{'\u22121.0 dBTP'}</dt>
+                  <dd>is as high as a peak can go, so loud songs stop clipping</dd>
+                </div>
+                <div>
+                  <dt>Untouched</dt>
+                  <dd>is how bit-perfect and exclusive output stay</dd>
+                </div>
+              </dl>
+              <Points
+                items={[
+                  ['Songs that keep playing', 'Streams recover on their own from expired links, network switches and connections that hang.'],
+                  ['Smarter DJ mixes', 'On Android the next song is matched in tempo, locked to the beat and blended in to suit the pair.'],
+                ]}
+              />
+            </div>
+            <div className="x7-phones">
+              <Clip clip={CLIPS.badge} frame="is-phone" />
+            </div>
+          </section>
+        </div>
 
         <section className="x7-section" id="lyrics">
           <div className="x7-top">
@@ -272,24 +312,49 @@ export default function Release710() {
           </p>
         </section>
 
-        <section className="x7-section" id="film">
-          <h2>Watch the film.</h2>
+        <div className="x7-band is-deep" id="windows">
+          <Flake className="is-c" />
+          <section className="x7-section">
+            <div className="x7-top">
+              <div>
+                <h2>A lighter desk.</h2>
+                <p>
+                  On Windows the sidebar folds into a floating rail that keeps your pages, pins and playlist covers one
+                  click away.
+                </p>
+              </div>
+            </div>
+            <Clip clip={CLIPS.rail} frame="is-window" />
+            <Points
+              items={[
+                ['Search, rebuilt', 'And Home shelves that line up, with faster scrolling through both.'],
+                ['Albums that stay with you', 'The cover, Shuffle and Play follow in the title bar. Press the title to go back up.'],
+                ['In the car', 'Android Auto gets Home, Library, Downloads and mixes, with voice search.'],
+                ['While you play', 'Play, pause and skip work from game sidebars and system panels again.'],
+              ]}
+            />
+          </section>
+        </div>
+
+        <section className="x7-section x7-film" id="film">
+          <h2>The Velvet Winter.</h2>
+          <p>Exhale 710 in 29 seconds, with every screen recorded from the app.</p>
           <div className="x7-frame is-window">
             <video
-              src="/media/film-710.mp4"
-              poster="/710/film.webp"
+              src="/media/film-710-velvet.mp4"
+              poster="/710/film-velvet.webp"
               width="1920"
               height="1080"
               controls
               playsInline
               preload="none"
-              aria-label="Exhale 710, the 41 second film"
+              aria-label="The Velvet Winter, the 29 second film"
             />
           </div>
         </section>
 
         <section className="x7-get" id="get">
-          <img src="/710/icon.webp" alt="" width="112" height="112" />
+          <img src="/710/get.webp" alt="" width="2200" height="1238" loading="lazy" decoding="async" />
           <h2>Get Exhale 710.</h2>
           <p>
             Free and open source. Install it over 1.0.703 and your library, likes, history, downloads and settings
