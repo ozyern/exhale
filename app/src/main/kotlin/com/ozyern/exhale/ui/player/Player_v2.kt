@@ -140,6 +140,7 @@ import androidx.compose.ui.semantics.semantics
 import com.ozyern.exhale.ui.player.customize.AbsoluteFrameDiyStickers
 import com.ozyern.exhale.ui.player.customize.PlayerGlyph
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.inset
 import com.ozyern.exhale.ui.utils.flamingoChrome
 import com.ozyern.exhale.ui.player.customize.AnimatedPlayerGlyph
 import com.ozyern.exhale.ui.player.customize.PlayerIconSlot
@@ -1489,10 +1490,12 @@ private fun PlayerV2Content(
                                 val top = (size.height - windowH) / 2f
                                 // Erases what the foot hides, scaled by what is left of it, so the top of
                                 // the card is never dimmed on the way.
-                                translate(left, top) {
+                                // Inset rather than moved: a brush is stretched over the scope's own size, so in a
+                                // short window, where the cover shows less than its square, the fade ran on past
+                                // the cover's edge and left a line there.
+                                inset(left, top) {
                                     drawRect(
                                         brush = heroFootEraser,
-                                        size = androidx.compose.ui.geometry.Size(windowW, windowH),
                                         alpha = mask,
                                         blendMode = BlendMode.DstOut,
                                     )
