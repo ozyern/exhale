@@ -207,6 +207,45 @@ function Add-AppClassArchive {
 }
 Add-AppClassArchive $image
 
+# The finished image opened once as it will be on someone's PC: its own launcher, class archive and all, on a
+# profile of its own and out of sight. The recordings above run without the archive, so only this shows
+# a fault the two make together. Nothing is packed unless the window opens and stays open.
+function Test-Launch {
+    param([string]$Image)
+    $place = Join-Path $out 'launch-check'
+    Remove-Item $place -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force "$place\roaming\Exhale", "$place\local" | Out-Null
+    [IO.File]::WriteAllText("$place\roaming\Exhale\settings.properties", "setup_completed=true`nonboarding_completed=true`nvolume=0`n", (New-Object Text.UTF8Encoding $false))
+    $exe = Join-Path $Image 'Exhale.exe'
+    $names = 'APPDATA', 'LOCALAPPDATA', 'EXHALE_AT'
+    $kept = @{}
+    foreach ($name in $names) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
+    try {
+        $env:APPDATA = "$place\roaming"; $env:LOCALAPPDATA = "$place\local"
+        if (-not $kept['EXHALE_AT']) { $env:EXHALE_AT = '-6000,100' }
+        $run = Start-Process $exe -PassThru
+    } finally {
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
+    }
+    try {
+        $until = (Get-Date).AddSeconds(90)
+        $opened = $null
+        while ((Get-Date) -lt $until) {
+            Start-Sleep -Milliseconds 500
+            $crash = Get-ChildItem "$place\roaming\Exhale\crashes" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($crash) { throw ("The packaged app crashed on launch:`n" + ((Get-Content $crash.FullName -TotalCount 20) -join "`n")) }
+            $window = Get-Process Exhale -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowTitle }
+            if ($opened -and -not $window) { throw "The packaged app's window opened and closed again" }
+            if ($window -and -not $opened) { $opened = Get-Date }
+            if ($opened -and ((Get-Date) - $opened).TotalSeconds -ge 20) { Write-Host "The packaged app opens and stays open."; return }
+        }
+        throw "The packaged app didn't open a window in 90 seconds"
+    } finally {
+        Get-Process Exhale -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+}
+Test-Launch $image
+
 # Signed before they go into the payload, so the installed app is signed too.
 Invoke-SignTree $image
 

@@ -102,6 +102,11 @@ val unsealedJbrApi = tasks.register<Unseal>("unsealedJbrApi") {
     source.from(jbrApiSealed)
     unsealed.set(layout.buildDirectory.file("jbr-api/jbr-api-unsealed.jar"))
 }
+// Compose brings the sealed jar in for itself. With both on the classpath the installed app, whose class
+// archive has already defined the package, fails on the sealed one before its window opens.
+listOf("compileClasspath", "runtimeClasspath").forEach { name ->
+    configurations.named(name) { exclude(group = "org.jetbrains.runtime", module = "jbr-api") }
+}
 
 dependencies {
     implementation(project(":innertube"))
