@@ -144,6 +144,41 @@ object PlayerIcons {
         }.build()
     }
 
+    /** The same bubble in a thinner line, for the main player. */
+    internal val LyricsQuoteFine: ImageVector by lazy {
+        ImageVector.Builder("player_lyrics_quote_fine", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = stroke, strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6f, 3.5f)
+                lineTo(18f, 3.5f)
+                quadTo(21f, 3.5f, 21f, 6.5f)
+                lineTo(21f, 15f)
+                quadTo(21f, 18f, 18f, 18f)
+                lineTo(10f, 18f)
+                lineTo(6f, 21f)
+                lineTo(6f, 18f)
+                quadTo(3f, 18f, 3f, 15f)
+                lineTo(3f, 6.5f)
+                quadTo(3f, 3.5f, 6f, 3.5f)
+                close()
+            }
+            path(fill = stroke) {
+                for (x in listOf(7.6f, 12.8f)) {
+                    moveTo(x, 8f)
+                    lineTo(x + 3f, 8f)
+                    lineTo(x + 3f, 11.1f)
+                    quadTo(x + 3f, 13.2f, x + 0.5f, 13.7f)
+                    lineTo(x + 0.5f, 12.3f)
+                    quadTo(x + 1.7f, 12f, x + 1.7f, 11f)
+                    lineTo(x, 11f)
+                    close()
+                }
+            }
+        }.build()
+    }
+
     val Play: ImageVector by lazy {
         ImageVector.Builder(
             name = "player_play",
@@ -338,6 +373,49 @@ object PlayerIcons {
     }
 
     val Repeat: ImageVector by lazy { repeatLoop("player_repeat") }
+
+    // The marks on the queue glyph: the modes above, drawn smaller and lighter so they read at 13dp.
+    private const val MARK_STROKE = 2f
+
+    internal val QueueRepeat: ImageVector by lazy { queueRepeat("player_queue_repeat", one = false) }
+    internal val QueueRepeatOne: ImageVector by lazy { queueRepeat("player_queue_repeat_one", one = true) }
+
+    internal val QueueShuffle: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "player_queue_shuffle",
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(stroke = stroke, strokeLineWidth = MARK_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 8.4f); lineTo(7.4f, 8.4f); lineTo(15.6f, 15.6f); lineTo(20f, 15.6f)
+                moveTo(17.9f, 13.5f); lineTo(20f, 15.6f); lineTo(17.9f, 17.7f)
+                moveTo(4f, 15.6f); lineTo(7.4f, 15.6f); lineTo(9.9f, 13.4f)
+                moveTo(13.1f, 10.6f); lineTo(15.6f, 8.4f); lineTo(20f, 8.4f)
+                moveTo(17.9f, 6.3f); lineTo(20f, 8.4f); lineTo(17.9f, 10.5f)
+            }
+        }.build()
+    }
+
+    /** Two arrows running opposite ways; for one song the top one stops short to make room for the numeral. */
+    private fun queueRepeat(name: String, one: Boolean): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            val tip = if (one) 15.6f else 19.5f
+            path(stroke = stroke, strokeLineWidth = MARK_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4.5f, 11.2f); curveTo(4.5f, 9.4f, 5.9f, 8f, 7.7f, 8f); lineTo(tip, 8f)
+                moveTo(tip - 2.2f, 5.8f); lineTo(tip, 8f); lineTo(tip - 2.2f, 10.2f)
+                moveTo(19.5f, 12.8f); curveTo(19.5f, 14.6f, 18.1f, 16f, 16.3f, 16f); lineTo(4.5f, 16f)
+                moveTo(6.7f, 13.8f); lineTo(4.5f, 16f); lineTo(6.7f, 18.2f)
+            }
+            if (one) {
+                path(stroke = stroke, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                    moveTo(18.1f, 6.6f); lineTo(19.6f, 5.6f); lineTo(19.6f, 10.4f)
+                }
+            }
+        }.build()
 
     /**
      * Two straight runs joined by semicircles, with the arrow heads lying flat

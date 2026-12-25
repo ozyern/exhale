@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 
 import androidx.compose.animation.animateContentSize
@@ -26,6 +27,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -49,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -64,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -289,10 +293,13 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    /** The main player's larger, slightly flattened skip glyphs; their touch box and press circle stay. */
+    wideSkips: Boolean = false,
 ) {
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val skipSize = if (compact) 44.dp else if (wideSkips) PLAYER_SKIP_WIDE_SIZE else PLAYER_SKIP_ICON_SIZE
+    val skipHeight = if (wideSkips) PLAYER_SKIP_FLAT else 1f
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -313,6 +320,7 @@ internal fun TransportRow(
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            heightScale = skipHeight,
             onClick = onPrevious,
             enabled = previousEnabled,
             haptic = Haptic.SkipPrevious,
@@ -345,6 +353,7 @@ internal fun TransportRow(
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            heightScale = skipHeight,
             onClick = onNext,
             enabled = nextEnabled,
             haptic = Haptic.SkipNext,
@@ -430,6 +439,10 @@ internal fun PlayerActionRow(
     eightDEnabled: Boolean = false,
     onToggleEightD: () -> Unit = {},
     outputSymbol: String? = null,
+    /** Marks the queue glyph with how the queue plays (autoplay, shuffle, repeat) while it is shut. */
+    queueBadges: Boolean = false,
+    /** Draws the lyrics and queue glyphs in thinner lines. */
+    fineGlyphs: Boolean = false,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = false
@@ -472,6 +485,7 @@ internal fun PlayerActionRow(
                     onClick = onToggleLyrics,
                     highlighted = lyricsOpen,
                     vibrant = true,
+                    fine = fineGlyphs,
                 )
             }
             AnimatedContent(
@@ -563,22 +577,49 @@ internal fun PlayerActionRow(
                                     onClick = onOpenOutput,
                                 ),
                         ) {
+                            val chrome = LocalPlayerChrome.current
                             com.ozyern.exhale.ui.component.SymbolIcon(
                                 symbol = com.ozyern.exhale.ui.component.sf(outputSymbol ?: "airplayaudio"),
                                 contentDescription = stringResource(Res.string.output),
-                                size = 23.dp,
-                                tint = chromeWhite(0.75f),
+                                size = if (chrome) 25.dp else 23.dp,
+                                tint = if (chrome) brightRowInk() else chromeWhite(0.75f),
                                 bounceOnChange = true,
-                                modifier = Modifier.tactileScale(press, 0.88f),
+                                modifier = Modifier.tactileScale(press, 0.88f).brightRowChrome(chrome),
                             )
                         }
                     }
                 }
             }
+            val mode = when {
+                !queueBadges -> null
+                repeatMode == RepeatModes.ONE -> PlayerIcons.QueueRepeatOne to Res.string.repeat_one
+                shuffleEnabled -> PlayerIcons.QueueShuffle to Res.string.shuffle_on
+                repeatMode == RepeatModes.ALL -> PlayerIcons.QueueRepeat to Res.string.repeat_all
+                else -> null
+            }
+            val autoplayBadge = queueBadges && autoplayEnabled
+            val modePresence = rememberBadgePresence(mode != null && !queueOpen)
+            val autoplayPresence = rememberBadgePresence(autoplayBadge && !queueOpen)
+            // The last mark stays drawn while it fades away.
+            var lastMode by remember { mutableStateOf(mode) }
+            if (mode != null && mode != lastMode) lastMode = mode
+            val chrome = LocalPlayerChrome.current
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) },
+                    .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) }
+                    .then(
+                        if (queueBadges) {
+                            Modifier
+                                .queueBadgeDisc(modePresence, bottom = false)
+                                .queueBadgeDisc(autoplayPresence, bottom = true)
+                                // One layer for the list and its marks, so a mark can cut the list away under it.
+                                .then(
+                                    if (chrome) Modifier.brightRowChrome(true)
+                                    else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+                                )
+                        } else Modifier,
+                    ),
             ) {
                 BottomGlyph(
                     kind = ToggleGlyphKind.Queue,
@@ -587,11 +628,74 @@ internal fun PlayerActionRow(
                     highlighted = queueOpen,
                     haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
                     vibrant = true,
+                    status = listOfNotNull(mode?.second, Res.string.autoplay_on.takeIf { autoplayBadge })
+                        .joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen },
+                    blendedOutside = queueBadges,
+                    fine = fineGlyphs,
                 )
+                if (queueBadges) {
+                    lastMode?.let { QueueBadge(it.first, modePresence, bottom = false, Modifier.matchParentSize()) }
+                    QueueBadge(PlayerIcons.Infinity, autoplayPresence, bottom = true, Modifier.matchParentSize())
+                }
             }
         }
     }
 }
+
+@Composable
+private fun rememberBadgePresence(shown: Boolean): State<Float> {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    return animateFloatAsState(if (shown) 1f else 0f, if (reduceAnimation) snap() else tween(180), label = "queueBadge")
+}
+
+/** A small mark in the queue glyph's upper or lower corner, with the list cut away beneath it. */
+@Composable
+private fun QueueBadge(icon: ImageVector, presence: State<Float>, bottom: Boolean, modifier: Modifier) {
+    val ink = if (LocalPlayerChrome.current) brightRowInk() else chromeWhite(0.95f)
+    Box(
+        modifier = modifier
+            .queueBadgeDisc(presence, bottom, cutout = true)
+            .padding(QUEUE_BADGE_INSET),
+        contentAlignment = if (bottom) Alignment.BottomEnd else Alignment.TopEnd,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(QUEUE_BADGE_SIZE)
+                .graphicsLayer {
+                    alpha = presence.value
+                    scaleX = queueBadgeScale(presence.value)
+                    scaleY = scaleX
+                },
+        ) {
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
+        }
+    }
+}
+
+private val QUEUE_BADGE_INSET = 4.dp
+private val QUEUE_BADGE_SIZE = 17.dp
+private const val QUEUE_BADGE_DISC_ALPHA = 0.08f
+
+private fun queueBadgeScale(presence: Float): Float = 0.8f + 0.2f * presence
+
+private fun Modifier.queueBadgeDisc(presence: State<Float>, bottom: Boolean, cutout: Boolean = false): Modifier =
+    drawBehind {
+        val shown = presence.value
+        if (shown <= 0f) return@drawBehind
+        val radius = QUEUE_BADGE_SIZE.toPx() / 2f
+        val inset = QUEUE_BADGE_INSET.toPx() + radius
+        drawCircle(
+            color = if (cutout) Color.Black else Color.White.copy(alpha = QUEUE_BADGE_DISC_ALPHA),
+            radius = radius * queueBadgeScale(shown),
+            center = Offset(
+                if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) inset else size.width - inset,
+                if (bottom) size.height - inset else inset,
+            ),
+            alpha = shown,
+            blendMode = if (cutout) BlendMode.DstOut else BlendMode.SrcOver,
+        )
+    }
 
 /**
  * The lyrics, output and queue glyphs, and the volume bar's speakers, dodged
@@ -692,6 +796,7 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    heightScale: Float = 1f,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -739,8 +844,9 @@ private fun TransportGlyph(
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier
-                    .size(size)
-                    .tactileScale(press, 0.88f),
+                    .requiredSize(size)
+                    .tactileScale(press, 0.88f)
+                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
                 previous = skipPrevious,
             )
         } else if (playPauseMotion != null) {
@@ -761,6 +867,10 @@ private fun TransportGlyph(
         }
     }
 }
+
+/** The main player's skip glyphs: wide and a little flattened, beside the full-height play button. */
+private const val PLAYER_SKIP_FLAT = 0.94f
+private val PLAYER_SKIP_WIDE_SIZE = 71.dp
 
 /** The skip glyphs' width, and their touch box, beside the larger play button. */
 private val PLAYER_SKIP_ICON_SIZE = 53.dp
@@ -992,6 +1102,11 @@ private fun BottomGlyph(
     tapWindowMs: Long = 0L,
     /** Dodged rather than added, for the bottom row's glyphs — see [vibrantChrome]. */
     vibrant: Boolean = false,
+    /** Said after [contentDescription]: what the marks on the glyph mean. */
+    status: String? = null,
+    /** The caller's own layer blends this glyph with what it draws beside it. */
+    blendedOutside: Boolean = false,
+    fine: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
@@ -1017,7 +1132,9 @@ private fun BottomGlyph(
             .then(
                 if (highlighted) {
                     (
-                        if (tileDodged) {
+                        if (blendedOutside) {
+                            Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        } else if (tileDodged) {
                             Modifier.vibrantChrome(true)
                         } else if (tileChrome) {
                             Modifier.additiveChrome(true)
@@ -1052,7 +1169,7 @@ private fun BottomGlyph(
                     onClick()
                 }
             }
-            .semantics { this.contentDescription = contentDescription },
+            .semantics { this.contentDescription = if (status == null) contentDescription else "$contentDescription, $status" },
         contentAlignment = Alignment.Center,
     ) {
         // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
@@ -1063,8 +1180,8 @@ private fun BottomGlyph(
             highlighted -> Color.White
             else -> chromeWhite(0.75f)
         }
-        val glyphChrome = if (vibrant) Modifier.vibrantChrome(chrome) else Modifier.additiveChrome(chrome)
-        ToggleGlyph(kind, toggle, tint, iconSize, Modifier.tactileScale(press, 0.88f).then(glyphChrome))
+        val glyphChrome = if (blendedOutside) Modifier else if (vibrant) Modifier.vibrantChrome(chrome) else Modifier.additiveChrome(chrome)
+        ToggleGlyph(kind, toggle, tint, iconSize, Modifier.tactileScale(press, 0.88f).then(glyphChrome), fine)
     }
 }
 

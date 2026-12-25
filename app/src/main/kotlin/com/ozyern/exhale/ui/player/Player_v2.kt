@@ -723,7 +723,13 @@ private fun PlayerV2Content(
         label = "controlsUnderMenu",
     )
     val coverColours by rememberNowPlayingGradient(mediaMetadata?.thumbnailUrl, isHeroLook)
-    val coverBar = remember(coverColours) { coverColours?.let(::coverBarGradient) }
+    // The controls take their colour from the artwork behind them. Over a near-black page there is
+    // no light to take, and over a flat theme colour no artwork, so there they stay plain white.
+    val blendControls = additiveChrome && playerBackground != PlayerBackgroundStyle.GLASS &&
+        playerBackground != PlayerBackgroundStyle.DEFAULT && playerBackground != PlayerBackgroundStyle.STATIC &&
+        playerBackground != PlayerBackgroundStyle.CUSTOM_GRADIENT && coverColours?.let(::lightsControls) == true
+    val softenControls = playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
+        playerBackground == PlayerBackgroundStyle.FLUID_MESH || playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED
     // The hero's title and artist, larger (the reference design's size); the square keeps the reference design's 17.
     val trackMetaStyle = AppTheme.typography.bodyLarge.copy(
         fontSize = if (isHeroLook) 22.sp else 17.sp,
@@ -1124,7 +1130,7 @@ private fun PlayerV2Content(
         val plates = com.ozyern.exhale.ui.component.glass.LocalGlassPlates.current
         androidx.compose.runtime.SideEffect { plates?.palette = glassPalette }
         androidx.compose.runtime.CompositionLocalProvider(
-            // Neutral white over every cover: blended, the glyphs took a warm cover's yellow.
+            // Only the controls below the cover blend (see blendControls); the rest of the page is plain white.
             com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides false,
             com.ozyern.exhale.ui.player.controls.LocalChromeSoftened provides false,
             com.ozyern.exhale.ui.component.glass.LocalGlassPalette provides glassPalette,
@@ -1547,7 +1553,7 @@ private fun PlayerV2Content(
                                 } else {
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 32.dp)
+                                        .padding(horizontal = PlayerGutter)
                                         .aspectRatio(1f)
                                 })
                                     .onGloballyPositioned { coordinates ->
@@ -1614,7 +1620,7 @@ private fun PlayerV2Content(
                                 }
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerGutter)
                                     .padding(top = if (isHeroLook) 8.dp else 0.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1981,7 +1987,7 @@ private fun PlayerV2Content(
                                     } else {
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 32.dp)
+                                            .padding(horizontal = PlayerGutter)
                                             .aspectRatio(1f)
                                     }
                                 ) {
@@ -2251,7 +2257,7 @@ private fun PlayerV2Content(
                                 }
 
                                 if (!isWidePlayerLayout) Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerGutter)
                                         .padding(top = if (isHeroLook) 8.dp else 0.dp, bottom = 16.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -2526,6 +2532,10 @@ private fun PlayerV2Content(
             }
             },
             controls = {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides (blendControls && !videoActive),
+                com.ozyern.exhale.ui.player.controls.LocalChromeSoftened provides softenControls,
+            ) {
             if (videoActive || isWidePlayerLayout) {
                 AnimatedVisibility(
                     visible = !wideLyrics || controlsShown,
@@ -2537,7 +2547,7 @@ private fun PlayerV2Content(
                         androidx.compose.animation.shrinkVertically(ControlsHideSpec(), shrinkTowards = Alignment.Top),
                 ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(top = 16.dp, bottom = 24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerGutter).padding(top = 16.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2560,6 +2570,9 @@ private fun PlayerV2Content(
             if (lyricsShown) {
                 Box(Modifier.fillMaxSize()) {
                     com.ozyern.exhale.ui.utils.ProvideUnscaledDensity {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides false,
+                        ) {
                         Lyrics(
                             sliderPositionProvider = { sliderPosition ?: position },
                             showLyrics = true,
@@ -2567,23 +2580,25 @@ private fun PlayerV2Content(
                             flowGutter = 30.dp,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        }
                     }
                 }
             } else
             AnimatedVisibility(
                     visible = controlsShown,
-                    enter = fadeIn(animationSpec = ControlsShowSpec()) +
-                            slideInVertically(animationSpec = ControlsShowSpec()) { it / 2 } +
+                    // Faded by controlsGlassFade below: a transition's own fade draws into a layer apart
+                    // from the artwork, where the controls have nothing to blend with.
+                    enter = slideInVertically(animationSpec = ControlsShowSpec()) { it / 2 } +
                             androidx.compose.animation.expandVertically(animationSpec = ControlsShowSpec()),
-                    exit = fadeOut(animationSpec = ControlsHideSpec()) +
-                           slideOutVertically(animationSpec = ControlsHideSpec()) { it / 2 } +
+                    exit = slideOutVertically(animationSpec = ControlsHideSpec()) { it / 2 } +
                            androidx.compose.animation.shrinkVertically(animationSpec = ControlsHideSpec())
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .blendedFade { controlsGlassFade.value }
                             .holdTouches()
-                            .padding(horizontal = 32.dp)
+                            .padding(horizontal = PlayerGutter)
                     ) {
                     // Above the scrubber: the line being sung on the cover page, opening the lyrics
                     // on a tap; on the lyrics page, nothing.
@@ -2623,7 +2638,7 @@ private fun PlayerV2Content(
                         },
                         durationMs = duration,
                         showTotalDuration = showTotalDuration,
-                        accent = coverBar,
+                        accent = null,
                         onScrub = { fraction ->
                             if (!isListenTogetherGuest) sliderPosition = (fraction * duration).toLong()
                         },
@@ -2650,10 +2665,10 @@ private fun PlayerV2Content(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // The reference design's transport. A Listen Together guest's middle button mutes, as before.
-                    Box(Modifier.graphicsLayer { alpha = underMenu.value }) {
+                    Box(Modifier.blendedFade { underMenu.value }) {
                     com.ozyern.exhale.ui.player.controls.TransportRow(
                         isPlaying = if (isListenTogetherGuest) !isMuted else glyphPlaying,
                         isLoading = false,
@@ -2665,18 +2680,19 @@ private fun PlayerV2Content(
                             else playerConnection.player.togglePlayPause()
                         },
                         onNext = { playerConnection.requestSkip(forward = true) },
+                        wideSkips = true,
                     )
                     }
 
-                    Spacer(modifier = Modifier.height(23.dp)) // Leave room for the volume control's touch target.
+                    Spacer(modifier = Modifier.height(12.dp)) // The volume row's own touch target adds the rest.
 
                     // The reference design's volume bar.
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .graphicsLayer { alpha = underMenu.value }
+                            .blendedFade { underMenu.value }
                             // Keep the row's layout space when hidden so DIY stickers do not jump.
-                            .alpha(if (hideVolumeBar) 0f else 1f)
+                            .then(if (hideVolumeBar) Modifier.alpha(0f) else Modifier)
                             .then(if (hideVolumeBar) Modifier.clearAndSetSemantics {} else Modifier),
                     ) {
                         com.ozyern.exhale.ui.player.controls.VolumeRow(
@@ -2694,7 +2710,7 @@ private fun PlayerV2Content(
                                 }
                             },
                             onValueChangeFinished = {},
-                            accent = coverBar,
+                            accent = null,
                         )
                     }
                     }
@@ -2708,11 +2724,9 @@ private fun PlayerV2Content(
             }
             AnimatedVisibility(
                 visible = controlsShown,
-                enter = fadeIn(animationSpec = ControlsShowSpec()) +
-                        slideInVertically(animationSpec = ControlsShowSpec()) { it / 2 } +
+                enter = slideInVertically(animationSpec = ControlsShowSpec()) { it / 2 } +
                         androidx.compose.animation.expandVertically(animationSpec = ControlsShowSpec()),
-                exit = fadeOut(animationSpec = ControlsHideSpec()) +
-                       slideOutVertically(animationSpec = ControlsHideSpec()) { it / 2 } +
+                exit = slideOutVertically(animationSpec = ControlsHideSpec()) { it / 2 } +
                        androidx.compose.animation.shrinkVertically(animationSpec = ControlsHideSpec())
             ) {
                 // The reference design's bottom row: lyrics, the capsule, the queue. The capsule is Exhale's output
@@ -2725,13 +2739,13 @@ private fun PlayerV2Content(
                 val isQueueActive = playerState == PlayerInternalState.QUEUE
                 // The output line below the row takes the bottom inset in its place.
                 val showOutputLabel = !isWidePlayerLayout
-                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = underMenu.value }) {
+                Column(Modifier.fillMaxWidth().blendedFade { underMenu.value * controlsGlassFade.value }) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .holdTouches()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp, bottom = if (showOutputLabel) 2.dp else bottomBarPad),
+                        .padding(horizontal = PlayerGutter)
+                        .padding(top = 6.dp, bottom = if (showOutputLabel) 16.dp else bottomBarPad),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (showRoutePopover) ExhaleSoundOutputPopup(
@@ -2761,6 +2775,8 @@ private fun PlayerV2Content(
                         onOpenListenTogetherMembers = {},
                         eightDEnabled = eightD,
                         onToggleEightD = { eightD = !eightD },
+                        queueBadges = true,
+                        fineGlyphs = true,
                         outputSymbol = rememberRemoteOutputSymbol()
                             ?: audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "airplayaudio",
                     )
@@ -2774,9 +2790,11 @@ private fun PlayerV2Content(
                             .fillMaxWidth()
                             .padding(horizontal = 48.dp)
                             .padding(bottom = bottomBarPad),
+                        quiet = true,
                     )
                 }
                 }
+            }
             }
             },
         )
@@ -2787,6 +2805,23 @@ private fun PlayerV2Content(
         }
         }
     }
+}
+
+/** The page's side margin: the title, the bars and the bottom row all start on it. */
+private val PlayerGutter = 30.dp
+
+/** Whether a cover leaves enough light under the controls for them to take its colour. */
+internal fun lightsControls(cover: NowPlayingGradient): Boolean {
+    val ground = cover.bottom
+    return maxOf((ground shr 16) and 0xFF, (ground shr 8) and 0xFF, ground and 0xFF) >= DARK_GROUND
+}
+
+private const val DARK_GROUND = 0x30
+
+/** Fades each piece as it is drawn, so what blends with the artwork keeps doing so while it fades. */
+private fun Modifier.blendedFade(alpha: () -> Float): Modifier = graphicsLayer {
+    this.alpha = alpha()
+    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
 }
 
 /**

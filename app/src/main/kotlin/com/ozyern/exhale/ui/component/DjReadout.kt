@@ -97,7 +97,7 @@ private fun DjState.describe(): String? {
 }
 
 private fun DjState.tierLabel(): String? {
-    val base = when (tier ?: return null) {
+    val base = mix ?: when (tier ?: return null) {
         DjMixTier.FULL_DJ -> "beatmatched"
         DjMixTier.SMART_CROSSFADE -> "tempo matched"
         DjMixTier.PLAIN_CROSSFADE -> "crossfade"

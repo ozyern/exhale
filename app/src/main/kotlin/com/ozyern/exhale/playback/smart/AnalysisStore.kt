@@ -148,6 +148,11 @@ class AnalysisStore(private val context: Context) {
         val lowEnergyCurve: List<StoredEnergy> = emptyList(),
         val vocalActivityMask: List<Double> = emptyList(),
         val vocalProbability: Double = 0.0,
+        // Absent from entries written before these were measured; see TrackAnalyzer.restoreOnce.
+        val headBeats: BeatSide? = null,
+        val tailBeats: BeatSide? = null,
+        val vocalWindows: List<CurveWindow> = emptyList(),
+        val levelWindows: List<CurveWindow> = emptyList(),
     ) {
         fun toAnalysis(trackId: String) = TrackAnalysis(
             status = TrackAnalysis.STATUS_READY,
@@ -174,6 +179,10 @@ class AnalysisStore(private val context: Context) {
             lowEnergyCurve = lowEnergyCurve.map { it.toSample() },
             vocalActivityMask = vocalActivityMask,
             vocalProbability = vocalProbability,
+            headBeats = headBeats,
+            tailBeats = tailBeats,
+            vocalWindows = vocalWindows,
+            levelWindows = levelWindows,
         )
 
         companion object {
@@ -200,6 +209,10 @@ class AnalysisStore(private val context: Context) {
                 lowEnergyCurve = analysis.lowEnergyCurve.map(StoredEnergy::of),
                 vocalActivityMask = analysis.vocalActivityMask.map(::round),
                 vocalProbability = analysis.vocalProbability,
+                headBeats = analysis.headBeats?.let(::round),
+                tailBeats = analysis.tailBeats?.let(::round),
+                vocalWindows = analysis.vocalWindows.map(::round),
+                levelWindows = analysis.levelWindows.map(::round),
             )
         }
     }
@@ -236,6 +249,12 @@ class AnalysisStore(private val context: Context) {
 
         /** Sized so a whole library analysed in one pass is not evicted as it is written. */
         const val MAX_ENTRIES = 6_000
+
+        fun round(side: BeatSide): BeatSide = side.copy(beats = side.beats.map(::round), downbeats = side.downbeats.map(::round))
+
+        /** Hundredths: finer than any threshold read against them. */
+        fun round(window: CurveWindow): CurveWindow =
+            window.copy(values = window.values.map { if (it.isFinite()) Math.round(it * 100f) / 100f else 0f })
 
         /** Milliseconds is finer than anything downstream distinguishes. */
         fun round(value: Double): Double =

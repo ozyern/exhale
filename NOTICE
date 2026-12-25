@@ -65,6 +65,15 @@ from BitChord (https://github.com/kushagrasinghx/BitChord), Copyright its
 contributors, licensed under GPL-3.0. See LICENSE. Exhale's source files carry
 no third-party names; this file is where that attribution lives.
 
+## Smart mixing
+
+The mix planner, its transition styles, the channel EQ and echo, the beat lock and the tempo ease-back
+(MixPlanner.kt, MixStrategy.kt, MixStyles.kt and MixLanes.kt in app/.../playback/smart,
+TransitionFilterProcessor.kt and CrossfadeController.kt in app/.../playback) and the marks on the queue
+button (PlayerControls.kt, PlayerIcons.kt) are adapted from BitChord
+(https://github.com/kushagrasinghx/BitChord), Copyright (C) 2026 Kushagra Singh and contributors,
+licensed under GPL-3.0. See LICENSE.
+
 ## Top Picks for You
 
 Home's Top Picks row (TopPicksArt.kt and TopPicksShelf.kt in app/.../ui/screens, and

@@ -80,6 +80,14 @@ data class TrackAnalysis(
     val vocalActivityMask: List<Double> = emptyList(),
     /** Whole-track vocal likelihood, distinct from the per-sample [vocalActivityMask]. */
     val vocalProbability: Double = 0.0,
+
+    /** The beat model's grid over the opening (mixed in on) and the end (mixed out on); null where it found too few beats. */
+    val headBeats: BeatSide? = null,
+    val tailBeats: BeatSide? = null,
+    /** The vocal model's own output over each window it ran on, so what was never measured can be told from instrumental. */
+    val vocalWindows: List<CurveWindow> = emptyList(),
+    /** Level over the same windows, at [LEVEL_FRAME_RATE]: where a song's sound really starts and ends. */
+    val levelWindows: List<CurveWindow> = emptyList(),
 ) {
     /** True when analysis completed and produced a tempo. */
     val isUsable: Boolean get() = status == STATUS_READY && bpm > 0
@@ -88,6 +96,28 @@ data class TrackAnalysis(
         const val STATUS_READY = "ready"
     }
 }
+
+/** The beats over one stretch of a track, in its own seconds: the tempo across them and how far to trust it, 0..1. */
+@Serializable
+data class BeatSide(
+    val beats: List<Double>,
+    val downbeats: List<Double>,
+    val bpm: Double,
+    val confidence: Double,
+)
+
+/** One curve over one analysed window: [values] at [frameRate] per second from [startTime], in track seconds. */
+@Serializable
+data class CurveWindow(val startTime: Double, val frameRate: Double, val values: List<Float>) {
+    val endTime: Double get() = startTime + values.size / frameRate
+}
+
+/** Frames per second of [TrackAnalysis.levelWindows]. */
+const val LEVEL_FRAME_RATE = 10.0
+
+/** A level window's value for an RMS: -60..0 dBFS onto 0..1. */
+fun levelFromRms(rms: Double): Double =
+    if (rms <= 1e-3) 0.0 else ((20 * kotlin.math.log10(rms) + 60) / 60).coerceIn(0.0, 1.0)
 
 /** One point on an energy curve. [energy] is in whatever scale the analyzer chose. */
 @Serializable

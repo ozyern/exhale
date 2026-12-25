@@ -12,6 +12,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.ozyern.exhale.db.MusicDatabase
 import com.ozyern.exhale.db.entities.SongAnalysisEntity
+import com.ozyern.exhale.playback.TransitionFilterProcessor
 import com.ozyern.exhale.playback.audio.DelayAudioProcessor
 import com.ozyern.exhale.playback.audio.DjFilterAudioProcessor
 import com.ozyern.exhale.playback.audio.DjAmbienceAudioProcessor
@@ -46,6 +47,8 @@ data class DjState(
     val nextKey: String? = null,
     val tier: DjMixTier? = null,
     val style: TransitionStyle? = null,
+    /** What the smart mix lined up is called, e.g. "bass swap"; null for a plain crossfade. */
+    val mix: String? = null,
 )
 
 @UnstableApi
@@ -85,6 +88,9 @@ class DjEngine(
     private val delays = java.util.concurrent.ConcurrentHashMap<Player, DelayAudioProcessor>()
     private val ambience = java.util.concurrent.ConcurrentHashMap<Player, DjAmbienceAudioProcessor>()
 
+    private val mixers = java.util.concurrent.ConcurrentHashMap<Player, TransitionFilterProcessor>()
+    private var mixName: String? = null
+
     private val recentStyles = ArrayDeque<TransitionStyle>()
     private var transitionIndex = 0L
     private var echoFrozen = false
@@ -116,7 +122,9 @@ class DjEngine(
         tail: DjTailAudioProcessor,
         delay: DelayAudioProcessor,
         ambience: DjAmbienceAudioProcessor,
+        mixer: TransitionFilterProcessor,
     ) {
+        mixers[player] = mixer
         analyzers[player] = analyzer
         filters[player] = filter
         tails[player] = tail
@@ -130,7 +138,17 @@ class DjEngine(
         tails.remove(player)
         delays.remove(player)
         ambience.remove(player)
+        mixers.remove(player)
         analyzingMediaId.remove(player)
+    }
+
+    fun mixerFor(player: Player?): TransitionFilterProcessor? = player?.let { mixers[it] }
+
+    /** Names the smart mix for the DJ readout. */
+    fun announceMix(name: String?) {
+        if (mixName == name) return
+        mixName = name
+        _state.value = _state.value.copy(mix = name)
     }
 
     fun filterFor(player: Player?): DjFilterAudioProcessor? = player?.let { filters[it] }
@@ -194,6 +212,7 @@ class DjEngine(
             nextKey = next?.key?.takeIf { it.confidence >= MusicalKey.MIN_USABLE_CONFIDENCE }?.camelot,
             tier = activePlan?.tier,
             style = activePlan?.let { activeStyle },
+            mix = mixName,
         )
     }
 
@@ -433,7 +452,13 @@ class DjEngine(
         }
     }
 
-    fun driveTransitionEffects(outgoing: Player?, incoming: Player?, progress: Float) {
+    fun driveTransitionEffects(
+        outgoing: Player?,
+        incoming: Player?,
+        progress: Float,
+        /** How loud the outgoing song itself is by now, under the wash it leaves behind. */
+        outgoingLevel: Float = cos(progress.coerceIn(0f, 1f) * (PI / 2)).toFloat(),
+    ) {
         if (!effectsActive || outgoing == null || incoming == null) return
         if (!creativeEnabled) {
             stopTailEffects(outgoing, incoming)
@@ -442,7 +467,7 @@ class DjEngine(
         val position = progress.coerceIn(0f, 1f)
         if (activeStyle !in TailStyles) filters[outgoing]?.stereoWidth = 1f - 0.65f * position
         // Only a ringing wash fades the dry here; every other style fades through player volume.
-        if (activeStyle in TailStyles) delays[outgoing]?.dryLevel = cos(position * (PI / 2)).toFloat()
+        if (activeStyle in TailStyles) delays[outgoing]?.dryLevel = outgoingLevel
         filters[incoming]?.pan = orbitPan(position)
         val wash = (position / WASH_PEAK_AT).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
         ambience[outgoing]?.wetMix = wash * if (activeStyle == TransitionStyle.REVERB_BLOOM) 0.5f else 0.15f
@@ -501,7 +526,8 @@ class DjEngine(
         activePlan = null
         activeStyle = TransitionStyle.TRANSPARENT
         transitionIndex++
-        _state.value = _state.value.copy(tier = null, style = null)
+        mixName = null
+        _state.value = _state.value.copy(tier = null, style = null, mix = null)
     }
 
     fun refreshState(currentMediaId: String?) = publishState(currentMediaId, null)
@@ -555,6 +581,7 @@ class DjEngine(
         tails.clear()
         delays.clear()
         ambience.clear()
+        mixers.clear()
         analyzingMediaId.clear()
         recentStyles.clear()
         analyses.clear()

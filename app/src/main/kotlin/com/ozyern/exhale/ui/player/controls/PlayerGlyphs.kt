@@ -93,11 +93,13 @@ internal fun ToggleGlyph(
     ink: Color,
     size: Dp,
     modifier: Modifier = Modifier,
+    /** Thinner lines, spread a little wider, for the lyrics and queue glyphs. */
+    fine: Boolean = false,
 ) {
-    val parts = remember(kind) {
+    val parts = remember(kind, fine) {
         VectorParts(
             when (kind) {
-                ToggleGlyphKind.Lyrics -> PlayerIcons.LyricsQuote
+                ToggleGlyphKind.Lyrics -> if (fine) PlayerIcons.LyricsQuoteFine else PlayerIcons.LyricsQuote
                 ToggleGlyphKind.Queue -> PlayerIcons.Queue
                 ToggleGlyphKind.Shuffle -> PlayerIcons.Shuffle
                 ToggleGlyphKind.Repeat -> PlayerIcons.Repeat
@@ -124,7 +126,7 @@ internal fun ToggleGlyph(
                 val unit = this.size.minDimension / parts.viewport
                 scale(unit, unit, Offset.Zero) {
                     if (kind == ToggleGlyphKind.Queue) {
-                        drawQueueRows(motion.kick.value, ink)
+                        drawQueueRows(motion.kick.value, ink, fine)
                     } else {
                         parts.paths.forEachIndexed { index, path ->
                             val stroke = parts.strokes[index]
@@ -144,12 +146,13 @@ internal fun ToggleGlyph(
 internal fun queueRowShift(index: Int, kick: Float): Float =
     sin(PI.toFloat() * ((kick - 0.14f * index) / 0.64f).coerceIn(0f, 1f))
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawQueueRows(kick: Float, color: Color) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawQueueRows(kick: Float, color: Color, fine: Boolean) {
+    val pitch = if (fine) 6.5f else 5.5f
     for (row in 0..2) {
-        val y = 7.5f + 5.5f * row
+        val y = 13f + pitch * (row - 1)
         translate(left = queueRowShift(row, kick) * if (row % 2 == 0) 3f else -3f) {
-            drawCircle(color, 1.9f, Offset(4.15f, y))
-            drawLine(color, Offset(8.2f, y), Offset(22.2f, y), 3f, StrokeCap.Round)
+            drawCircle(color, if (fine) 1.35f else 1.9f, Offset(if (fine) 3.4f else 4.15f, y))
+            drawLine(color, Offset(if (fine) 8.7f else 8.2f, y), Offset(if (fine) 22.75f else 22.2f, y), if (fine) 2.17f else 3f, StrokeCap.Round)
         }
     }
 }

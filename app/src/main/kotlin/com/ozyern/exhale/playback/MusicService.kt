@@ -1725,6 +1725,7 @@ class MusicService :
         val djTail = DjTailAudioProcessor()
         val djDelay = DelayAudioProcessor()
         val djAmbience = DjAmbienceAudioProcessor()
+        val djMixer = TransitionFilterProcessor()
         val spatialProcessor = SpatialAudioProcessor()
         val vocalSuppressionProcessor = VocalSuppressionAudioProcessor()
         // Use cached preferences; reading DataStore here could stall player creation during crossfade.
@@ -1737,7 +1738,7 @@ class MusicService :
             .setRenderersFactory(
                 streamResolver.createRenderersFactory(
                     eqProcessor, silenceProcessor, stallWatchdog, bpmAnalyzer, spatialProcessor, vocalSuppressionProcessor,
-                    djFilter, djTail, djDelay, djAmbience, analysisOnly,
+                    djFilter, djMixer, djTail, djDelay, djAmbience, analysisOnly,
                 )
             )
             .setLoadControl(
@@ -1779,7 +1780,7 @@ class MusicService :
             playerSpatialProcessors[player] = spatialProcessor
             playerVocalSuppressionProcessors[player] = vocalSuppressionProcessor
         }
-        djEngine.registerPlayer(player, bpmAnalyzer, djFilter, djTail, djDelay, djAmbience)
+        djEngine.registerPlayer(player, bpmAnalyzer, djFilter, djTail, djDelay, djAmbience, djMixer)
 
         player.setOffloadEnabled(cachedOffloadEnabled && !analysisOnly)
         player.skipSilenceEnabled = cachedSkipSilence && !cachedBitPerfect && !roomPlaybackBridge.jamActive.value
@@ -4441,6 +4442,7 @@ class MusicService :
             spatialProcessor: SpatialAudioProcessor,
             vocalSuppressionProcessor: VocalSuppressionAudioProcessor,
             djFilter: DjFilterAudioProcessor,
+            djMixer: TransitionFilterProcessor,
             djTail: DjTailAudioProcessor,
             djDelay: DelayAudioProcessor,
             djAmbience: DjAmbienceAudioProcessor,
@@ -4471,6 +4473,7 @@ class MusicService :
                                 // After the stage is built: 8D moves the whole of it round the head.
                                 EightDAudioProcessor(),
                                 djFilter,
+                                djMixer,
                                 djTail,
                                 djDelay,
                                 djAmbience,
@@ -4482,7 +4485,11 @@ class MusicService :
                         ),
                     ).build().let { sink ->
                         val processed =
-                            com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                            com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(
+                                sink,
+                                allowOffload = { cachedOffloadEnabled && !analysisOnly },
+                                onLead = { djMixer.leadUs = it },
+                            )
                         // A track the DAC can take as it is skips the effects and Android's mixer altogether.
                         if (analysisOnly) processed
                         else BitPerfectRoutingSink(

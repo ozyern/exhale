@@ -115,7 +115,12 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
     private fun restoreOnce(trackId: String, uri: Uri? = null) {
         if (results.containsKey(trackId) || !restoreAttempted.add(trackId)) return
         val fingerprint = uri?.takeIf(::isDeviceFile)?.let { { SongFingerprint.of(appContext, it) } }
-        store.load(trackId, fingerprint)?.let { results.putIfAbsent(trackId, it) }
+        store.load(trackId, fingerprint)?.let {
+            // Stored before each end of a song had its own grid: good enough to mix on now, measured again
+            // when the song next comes up.
+            if (it.levelWindows.isEmpty()) provisional.add(trackId)
+            results.putIfAbsent(trackId, it)
+        }
     }
 
     fun isAnalysed(trackId: String): Boolean = results.containsKey(trackId)
@@ -212,7 +217,7 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
             if (!isWorkCurrent()) return
             Log.w(TAG, "Analysis of $trackId failed", error)
             if (wholeAttempt) {
-                results[trackId] = empty(trackId, durationSeconds)
+                if (results[trackId]?.isUsable != true) results[trackId] = empty(trackId, durationSeconds)
                 provisional.remove(trackId)
             }
         }
@@ -388,8 +393,12 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
             introEndTime = entry?.introEndTime ?: 0.0,
             mixInTime = entry?.mixInTime ?: 0.0,
             mixInCandidates = entry?.mixInCandidates.orEmpty(),
+            headBeats = grid?.side(),
+            levelWindows = listOfNotNull(head.levelWindow),
         )
     }
+
+    private fun BeatTracker.Grid.side() = BeatSide(beats, downbeats, bpm, beatConfidence)
 
     /**
      * Chooses a complete cached copy that matches the playing track's duration.
@@ -536,7 +545,7 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
         val window = BeatTracker.WINDOW_SECONDS
         val tailStart = max(0.0, effectiveDuration - window)
         val head = region(::openSource, 0.0, minOf(window, effectiveDuration), features)
-        val tail = if (tailStart > window / 2) region(::openSource, tailStart, effectiveDuration, features) else null
+        val tail = if (tailStart > window / 2) region(::openSource, tailStart, effectiveDuration, features, toTheEnd = true) else null
 
         val headGrid = head?.grid
         val tailGrid = tail?.grid
@@ -585,6 +594,11 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
                     ?: mergeMasks(features.energyCurve.size, head?.vocalMask, tail?.vocalMask)
                     ?: features.vocalActivityMask,
                 vocalProbability = features.vocalProbability,
+                headBeats = headGrid?.side(),
+                // A song too short for a window of its own at the end is heard whole in the first.
+                tailBeats = (tailGrid ?: headGrid.takeIf { tail == null })?.side(),
+                vocalWindows = head?.vocalWindows.orEmpty() + tail?.vocalWindows.orEmpty(),
+                levelWindows = listOfNotNull(head?.levelWindow, tail?.levelWindow),
             ),
         )
     }
@@ -600,6 +614,8 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
         val seconds: Double,
         /** Only populated when the caller asked for it; see [region]'s `deriveFeatures`. */
         val features: TrackFeatures.Features? = null,
+        val vocalWindows: List<CurveWindow> = emptyList(),
+        val levelWindow: CurveWindow? = null,
     )
 
     /** Decodes one window; null means decoding failed or returned under one second. */
@@ -609,6 +625,8 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
         endSeconds: Double,
         features: TrackFeatures.Features?,
         deriveFeatures: Boolean = false,
+        /** Runs the vocal model over the window's end as well as its start: a mix out happens there. */
+        toTheEnd: Boolean = false,
     ): Region? {
         checkWorkCurrent()
         val decoded = openSource()?.use { AudioDecoder.decodeRegionStereo(it, startSeconds, endSeconds, ::isWorkCurrent) }
@@ -627,13 +645,16 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
         // Keep the large mono downmix inside this helper so it can be collected before inference.
         val inputs = regionInputs(stereo, seconds, deriveFeatures)
         checkWorkCurrent()
+        val sung = if (features != null) vocalWindows(stereo, actualStart, toTheEnd) else emptyList()
 
         return Region(
             // The decoder may seek back to a sync sample; beat times use the actual start.
             grid = inputs.modelInput?.let { tracker.track(it, offsetSeconds = actualStart) },
-            vocalMask = features?.let { vocalMask(stereo, it, actualStart) },
+            vocalMask = features?.let { vocalMask(sung, it) },
             seconds = seconds,
             features = inputs.features,
+            vocalWindows = sung,
+            levelWindow = levelCurve(stereo, actualStart),
         )
     }
 
@@ -666,29 +687,55 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
         return RegionInputs(modelInput, features)
     }
 
-    /** Builds an energy-curve-sized mask; unmeasured points stay below the vocal activity threshold. */
-    private fun vocalMask(
-        stereo: AudioDecoder.StereoPcm,
-        features: TrackFeatures.Features,
-        actualStart: Double,
-    ): DoubleArray? {
-        val curve = features.energyCurve
-        if (curve.isEmpty() || !VocalSpectrogram.available) return null
-
-        // The vocal model has a fixed input size; leave two frames for resampling rounding.
+    /** The vocal model over the start of [stereo], and over its end too when asked and the first pass left some. */
+    private fun vocalWindows(stereo: AudioDecoder.StereoPcm, actualStart: Double, toTheEnd: Boolean): List<CurveWindow> {
+        if (!VocalSpectrogram.available) return emptyList()
+        // The model has a fixed input size; leave two frames for resampling rounding.
         val maxSeconds = (VocalTracker.FIXED_FRAMES - 2) * VocalSpectrogram.hop / VocalSpectrogram.sampleRate
-        val maxSamples = (maxSeconds * stereo.sampleRate).toInt().coerceAtMost(stereo.left.size)
-        if (maxSamples <= 0) return null
-        val left = if (maxSamples < stereo.left.size) stereo.left.copyOf(maxSamples) else stereo.left
-        val right = if (maxSamples < stereo.right.size) stereo.right.copyOf(maxSamples) else stereo.right
+        val size = stereo.left.size
+        val span = (maxSeconds * stereo.sampleRate).toInt().coerceAtMost(size)
+        if (span <= 0) return emptyList()
+        val starts = if (toTheEnd && size - span > stereo.sampleRate) listOf(0, size - span) else listOf(0)
+        val curves = starts.mapNotNull { from ->
+            checkWorkCurrent()
+            val whole = from == 0 && span == size
+            val left = if (whole) stereo.left else stereo.left.copyOfRange(from, from + span)
+            val right = if (whole) stereo.right else stereo.right.copyOfRange(from, from + span)
+            vocals.track(left, right, stereo.sampleRate)
+                ?.let { CurveWindow(actualStart + from / stereo.sampleRate, VocalSpectrogram.frameRate, it.asList()) }
+        }
+        if (curves.size < 2) return curves
+        // Cut at the seam, so no moment is counted twice.
+        val (first, second) = curves
+        val keep = ((second.startTime - first.startTime) * first.frameRate).toInt().coerceIn(0, first.values.size)
+        return listOf(first.copy(values = first.values.take(keep)), second)
+    }
 
-        checkWorkCurrent()
-        val values = vocals.track(left, right, stereo.sampleRate) ?: return null
+    /** RMS of the mix in frames of 1 / [LEVEL_FRAME_RATE] s; every fourth sample is plenty for a level. */
+    private fun levelCurve(stereo: AudioDecoder.StereoPcm, actualStart: Double): CurveWindow? {
+        val frame = (stereo.sampleRate / LEVEL_FRAME_RATE).toInt()
+        if (frame <= 0 || stereo.left.size < frame) return null
+        val values = List(stereo.left.size / frame) { index ->
+            var sum = 0.0
+            var n = 0
+            for (sample in index * frame until (index + 1) * frame step 4) {
+                val mixed = (stereo.left[sample] + stereo.right[sample]) * 0.5f
+                sum += mixed * mixed
+                n++
+            }
+            levelFromRms(kotlin.math.sqrt(sum / n)).toFloat()
+        }
+        return CurveWindow(actualStart, LEVEL_FRAME_RATE, values)
+    }
 
+    /** An energy-curve-sized mask; unmeasured points stay below the vocal activity threshold. */
+    private fun vocalMask(windows: List<CurveWindow>, features: TrackFeatures.Features): DoubleArray? {
+        val curve = features.energyCurve
+        if (curve.isEmpty() || windows.isEmpty()) return null
         val mask = DoubleArray(curve.size) { NEUTRAL_VOCAL }
-        for (index in curve.indices) {
-            val frame = ((curve[index].time - actualStart) * VocalSpectrogram.frameRate).toInt()
-            if (frame in values.indices) mask[index] = values[frame].toDouble()
+        for (index in curve.indices) for (window in windows) {
+            val frame = ((curve[index].time - window.startTime) * window.frameRate).toInt()
+            if (curve[index].time >= window.startTime && frame in window.values.indices) mask[index] = window.values[frame].toDouble()
         }
         return mask
     }

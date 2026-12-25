@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.player
 
+import androidx.compose.ui.text.font.FontWeight
+import com.ozyern.exhale.ui.player.controls.LocalPlayerChrome
+import com.ozyern.exhale.ui.player.controls.additiveChrome
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -49,6 +52,8 @@ fun OutputDeviceLabel(
     color: Color,
     onOpenInAppPicker: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The device's name alone, small and in one tone, blended into the page behind it. */
+    quiet: Boolean = false,
 ) {
     val context = LocalContext.current
     val output by rememberActiveAudioOutput()
@@ -65,7 +70,15 @@ fun OutputDeviceLabel(
         listOfNotNull(bitDepth?.let { "$it-bit" }, formatKhz(sampleRate)).joinToString("/")
     } else null
 
+    val chrome = quiet && LocalPlayerChrome.current
     val label = buildAnnotatedString {
+        if (quiet) {
+            withStyle(SpanStyle(color = color.copy(alpha = if (chrome) 0.40f else 0.55f))) {
+                append(name)
+                if (resolution != null) { append(" · "); append(resolution) }
+            }
+            return@buildAnnotatedString
+        }
         if (prefix != null) {
             withStyle(SpanStyle(color = color.copy(alpha = 0.42f))) { append(prefix); append(" – ") }
         }
@@ -77,7 +90,8 @@ fun OutputDeviceLabel(
     val description = stringResource(R.string.output_device_label, label.text)
     Text(
         text = label,
-        fontSize = 12.sp,
+        fontSize = if (quiet) 11.sp else 12.sp,
+        fontWeight = if (quiet) FontWeight.Medium else null,
         lineHeight = 16.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -91,7 +105,8 @@ fun OutputDeviceLabel(
             ) {
                 if (!openSystemOutputSwitcher(context)) onOpenInAppPicker()
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp)
+            .additiveChrome(chrome),
     )
 }
 
