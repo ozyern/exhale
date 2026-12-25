@@ -159,6 +159,8 @@ import com.ozyern.exhale.desktop.ui.shell.PlayerBar
 import com.ozyern.exhale.desktop.ui.shell.PlayerBarHeight
 import com.ozyern.exhale.desktop.ui.shell.SidebarItem
 import com.ozyern.exhale.desktop.ui.shell.SidebarInset
+import com.ozyern.exhale.desktop.ui.shell.SidebarRailInset
+import com.ozyern.exhale.desktop.ui.shell.SidebarRailWidth
 import com.ozyern.exhale.desktop.ui.shell.DockHeight
 import com.ozyern.exhale.desktop.ui.shell.DockMaxWidth
 import com.ozyern.exhale.desktop.ui.shell.DockTab
@@ -778,7 +780,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                     Command.GoHome -> { playerOpen = false; selectRoot(Route.Home) }
                     Command.GoLibrary -> { playerOpen = false; selectRoot(Route.Library) }
                     Command.OpenSettings -> { playerOpen = false; if (stack.last() != Route.Settings) push(Route.Settings) }
-                    Command.Sidebar -> if (latestWide) DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) } else return@run false
+                    Command.Sidebar -> if (latestWide) DesktopPrefs.updateSidebar { it.copy(minimized = !it.minimized) } else return@run false
                     Command.Mute -> player.toggleMute()
                     Command.Shuffle -> player.toggleShuffle()
                     Command.Repeat -> player.cycleRepeat()
@@ -818,37 +820,37 @@ fun ExhaleApp(player: DesktopPlayer) {
             }
         }
 
-        // The sidebar: dragged to a width, and slid away and back by its button (or Ctrl+Alt+S).
+        // The sidebar: dragged to a width, and shrunk to its symbols and back by its button (or Ctrl+Alt+S).
         val sidebarPrefs by DesktopPrefs.sidebar.collectAsState()
         var sidebarWidth by remember { mutableStateOf(sidebarPrefs.width.dp) }
         // Read only where it's drawn or placed (never here, in composition): read here, every frame of the
         // slide recomposed the whole window and laid every page out again at a new width.
         val sidebarAnim = animateFloatAsState(
-            if (sidebarPrefs.hidden) 0f else 1f,
+            if (sidebarPrefs.minimized) 0f else 1f,
             if (AppSettings.current.reducedMotion) tween(120) else spring(dampingRatio = 1f, stiffness = 340f),
-            label = "sidebar_shown",
+            label = "sidebar_expanded",
         )
         val sidebarFull = SidebarInset + sidebarWidth
+        val sidebarRail = SidebarRailInset + SidebarRailWidth
         // How far out the pages are laid out for: once, at the start of the slide, and at the wider of the
-        // two widths — at once when the sidebar goes, only after it has arrived when it comes back. The
+        // two widths — at once when the sidebar shrinks, only after it has arrived when it comes back. The
         // slide itself is a translation of the laid-out page, which the GPU does for free; the part laid
         // out beyond the window's edge meanwhile is clipped, so no edge ever jumps.
         val sidebarLaidOut by remember {
-            derivedStateOf { if (sidebarPrefs.hidden || sidebarAnim.value < 0.999f) 0f else 1f }
+            derivedStateOf { if (sidebarPrefs.minimized || sidebarAnim.value < 0.999f) 0f else 1f }
         }
-        val sidebarSpace = sidebarFull * sidebarLaidOut
+        val sidebarSpace = androidx.compose.ui.unit.lerp(sidebarRail, sidebarFull, sidebarLaidOut)
         // Where the visible page is offset from where it's laid out, this frame.
-        val sidebarSlide: androidx.compose.ui.unit.Density.() -> Float = { (sidebarFull * (sidebarAnim.value - sidebarLaidOut)).toPx() }
+        val sidebarSlide: androidx.compose.ui.unit.Density.() -> Float = { ((sidebarFull - sidebarRail) * (sidebarAnim.value - sidebarLaidOut)).toPx() }
         SideEffect {
-            ChromeNav.sidebarToggle = if (wide && !playerOpen) ({ DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) } }) else null
+            ChromeNav.sidebarToggle = if (wide && !playerOpen) ({ DesktopPrefs.updateSidebar { it.copy(minimized = !it.minimized) } }) else null
         }
         // The sidebar button rides the pane's edge; set from the animation itself, outside composition.
         LaunchedEffect(wide, playerOpen, sidebarFull) {
             snapshotFlow { sidebarAnim.value }.collect { shown ->
-                ChromeNav.sidebarEnd = if (wide && !playerOpen) sidebarFull * shown else 0.dp
+                ChromeNav.sidebarEnd = if (wide && !playerOpen) androidx.compose.ui.unit.lerp(sidebarRail, sidebarFull, shown) else 0.dp
             }
         }
-        val sidebarVisible by remember { derivedStateOf { sidebarAnim.value > 0.001f } }
 
         // Content clears the dock — and on narrow windows the mini player stacked above it too.
         val insets = if (wide) {
@@ -1058,7 +1060,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                     else -> null
                 }
                 val sidebarItem = itemFor(route) ?: itemFor(stack.first())
-                if (sidebarVisible) AppSidebar(
+                AppSidebar(
                     selected = sidebarItem,
                     selectedPage = when (route) {
                         is Route.Playlist -> route.playlistId
@@ -1069,6 +1071,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                     player = player,
                     glassBackdrop = groundBackdrop,
                     width = sidebarWidth,
+                    expanded = { sidebarAnim.value.coerceIn(0f, 1f) },
                     onResize = { sidebarWidth = it },
                     onSignIn = { signingIn = true },
                     onSelect = { item ->
@@ -1085,9 +1088,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                     },
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .fillMaxHeight()
-                        // Slides out past the window's left edge; placement only, so the glass keeps sampling true.
-                        .offset { IntOffset(-((SidebarInset + sidebarWidth + 24.dp).toPx() * (1f - sidebarAnim.value)).toInt(), 0) },
+                        .fillMaxHeight(),
                 )
                 Box(
                     Modifier

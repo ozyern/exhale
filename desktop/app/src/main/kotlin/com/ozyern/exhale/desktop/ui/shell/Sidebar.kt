@@ -21,6 +21,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,6 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
@@ -62,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -73,6 +83,7 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -82,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -125,6 +137,20 @@ private val SidebarFooter = 50.dp
 private val BlurFeather = 64.dp
 
 
+/** The sidebar minimised to its symbols and covers. */
+val SidebarRailWidth = 56.dp
+
+/** The space the minimised sidebar keeps from the window's edge, and where it starts: clear of its button. */
+val SidebarRailInset = 12.dp
+private val SidebarRailTop = TitleBarHeight + 6.dp
+
+/** How much lighter than the page the minimised sidebar stands. */
+private const val RailLift = 0.085f
+
+/** How far out the rail's symbols have gone, and from where the rows start in: they pass each other, so the pane is never empty. */
+private const val RailGone = 0.6f
+private const val RowsFrom = 0.3f
+
 private val RowShape = RoundedCornerShape(7.dp)
 
 /**
@@ -156,6 +182,16 @@ private val LocalSidebarMetrics = androidx.compose.runtime.compositionLocalOf { 
 /** Dark sidebar text and symbols: near-white, the symbols a step quieter. */
 private val RowInk = com.ozyern.exhale.desktop.ui.AppleColors.Label
 
+/** Keeps what's in the pane at the height and place it has with [top] above it and [bottom] below, while the pane's own edges move. */
+private fun Modifier.heldInPane(expanded: () -> Float, top: Dp, bottom: Dp): Modifier = layout { measurable, constraints ->
+    val out = expanded()
+    val above = lerp(SidebarRailTop, SidebarInset, out).roundToPx()
+    val below = lerp(SidebarRailInset, SidebarInset, out).roundToPx()
+    val down = (constraints.maxHeight + above + below - top.roundToPx() - bottom.roundToPx()).coerceAtLeast(0)
+    val held = measurable.measure(constraints.copy(minHeight = down, maxHeight = down))
+    layout(held.width, constraints.maxHeight) { held.place(0, top.roundToPx() - above) }
+}
+
 /** Every place the sidebar can take you, FLAC under Store among them. */
 enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
     Search("Search"),
@@ -175,7 +211,7 @@ enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
 }
 
 /** Rows Edit Sidebar can switch off, by the key [SidebarPrefs.off] keeps. Search always stays. */
-private const val PinsKey = "Pins"
+internal const val PinsKey = "Pins"
 
 /**
  * The sidebar, row for row: a pane of glass floating inside the window, its
@@ -183,7 +219,8 @@ private const val PinsKey = "Pins"
  * your playlists with their covers; and you at the foot, over a blur the rows scroll on into.
  *
  * Headings fold their rows away (the chevron that shows on hover), Edit Sidebar puts a checkbox on
- * every row, the right edge drags to resize, and the sidebar button in the title bar hides it.
+ * every row, the right edge drags to resize, and the sidebar button in the title bar shrinks it to
+ * [SidebarRail]. [expanded] is how far out it is, 0 to 1, read only where the pane is laid out and drawn.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -193,6 +230,7 @@ fun AppSidebar(
     player: DesktopPlayer,
     glassBackdrop: com.kyant.backdrop.Backdrop?,
     width: Dp,
+    expanded: () -> Float,
     onResize: (Dp) -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
@@ -220,23 +258,106 @@ fun AppSidebar(
     fun shown(key: String) = editing || key !in prefs.off
     fun open(heading: String) = editing || heading !in prefs.folded
     fun toggleRow(key: String) = DesktopPrefs.updateSidebar { it.copy(off = if (key in it.off) it.off - key else it.off + key) }
-    fun hide() = DesktopPrefs.updateSidebar { it.copy(hidden = true) }
+    fun minimize(on: Boolean) = DesktopPrefs.updateSidebar { it.copy(minimized = on) }
 
     // What a right-click anywhere on the pane offers, under whatever the row itself adds.
     val paneMenu: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
-        MenuAction(if (editing) "Done Editing" else "Edit Sidebar", com.ozyern.exhale.desktop.ui.OptionsIcons.Edit) { editing = !editing; dismiss() }
-        MenuAction("Hide Sidebar", com.ozyern.exhale.desktop.ui.OptionsIcons.Sidebar) { hide(); dismiss() }
+        MenuAction(if (editing) "Done Editing" else "Edit Sidebar", com.ozyern.exhale.desktop.ui.OptionsIcons.Edit) { editing = !editing; if (editing) minimize(false); dismiss() }
+        MenuAction(if (prefs.minimized) "Expand Sidebar" else "Minimize Sidebar", com.ozyern.exhale.desktop.ui.OptionsIcons.Sidebar) { minimize(!prefs.minimized); dismiss() }
     }
+    val pinMenu: @Composable ColumnScope.(Pin, () -> Unit) -> Unit = { pin, dismiss ->
+        MenuAction("Unpin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) { DesktopPrefs.togglePin(pin); dismiss() }
+        MenuDivider()
+        paneMenu(dismiss)
+    }
+    val playlistMenu: @Composable ColumnScope.(PlaylistItem, () -> Unit) -> Unit = { playlist, dismiss ->
+        MenuAction("Play", com.ozyern.exhale.desktop.ui.OptionsIcons.Play) { player.playItem(playlist); dismiss() }
+        MenuAction(if (DesktopPrefs.isPinned(playlist.id)) "Unpin" else "Pin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) {
+            DesktopPrefs.togglePin(Pin(Pin.Kind.Playlist, playlist.id, playlist.title, playlist.author?.name, playlist.thumbnail))
+            dismiss()
+        }
+        MenuAction("Copy Link", com.ozyern.exhale.desktop.ui.OptionsIcons.Link) {
+            runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(com.ozyern.exhale.desktop.data.ShareLinks.playlist(playlist.id)), null) }
+            dismiss()
+        }
+        MenuDivider()
+        paneMenu(dismiss)
+    }
+    fun openPin(pin: Pin) {
+        when (pin.kind) {
+            Pin.Kind.Song -> player.playItem(
+                SongItem(
+                    id = pin.id,
+                    title = pin.title,
+                    artists = listOfNotNull(pin.subtitle?.let { Artist(name = it, id = null) }),
+                    thumbnail = pin.thumbnail.orEmpty(),
+                ),
+            )
+            Pin.Kind.Album -> navigator?.openAlbum?.invoke(pin.id, pin.title, pin.thumbnail)
+            Pin.Kind.Playlist -> navigator?.openPlaylist?.invoke(pin.id, pin.title, pin.thumbnail)
+            Pin.Kind.Artist -> navigator?.openArtist?.invoke(pin.id, pin.title, pin.thumbnail)
+        }
+    }
+    val full by remember { derivedStateOf { expanded() > 0.001f } }
+    val rail by remember { derivedStateOf { expanded() < 0.999f } }
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
+    Box(
         modifier
-            .padding(start = SidebarInset, top = SidebarInset, bottom = SidebarInset)
-            .width(width)
-            .fillMaxHeight()
+            .layout { measurable, constraints ->
+                val out = expanded()
+                val across = lerp(SidebarRailWidth, width, out).roundToPx()
+                val start = lerp(SidebarRailInset, SidebarInset, out).roundToPx()
+                val top = lerp(SidebarRailTop, SidebarInset, out).roundToPx()
+                val down = (constraints.maxHeight - top - lerp(SidebarRailInset, SidebarInset, out).roundToPx()).coerceAtLeast(0)
+                val pane = measurable.measure(Constraints.fixed(across, down))
+                layout(start + across, constraints.maxHeight) { pane.place(start, top) }
+            }
             .then(if (appBackdrop != null) Modifier.sidebarGlass(appBackdrop) else Modifier.background(Color(0xF5222224), SidebarShape))
+            .drawBehind {
+                val lift = 1f - expanded()
+                if (lift <= 0f) return@drawBehind
+                val corner = SidebarShape.topStart.toPx(size, this)
+                val line = 1.dp.toPx()
+                drawRoundRect(Color.White.copy(alpha = RailLift * lift), cornerRadius = CornerRadius(corner))
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f * lift), Color.White.copy(alpha = 0.05f * lift))),
+                    topLeft = Offset(line / 2, line / 2),
+                    size = Size(size.width - line, size.height - line),
+                    cornerRadius = CornerRadius(corner - line / 2),
+                    style = Stroke(line),
+                )
+            }
             // Rows and the blur at the foot stay inside the pane's rounded corners.
             .clip(SidebarShape),
     ) {
+        // Each is laid out once at its own width and the pane's edge passes over it, so nothing in them
+        // is measured again while it moves.
+        if (rail) SidebarRail(
+            selected = selected,
+            selectedPage = selectedPage,
+            prefs = prefs,
+            pins = pins,
+            playlists = playlists,
+            account = account,
+            onSelect = onSelect,
+            onPin = ::openPin,
+            onPlaylist = { navigator?.openPlaylist?.invoke(it.id, it.title, it.thumbnail) },
+            onSignIn = onSignIn,
+            paneMenu = paneMenu,
+            pinMenu = pinMenu,
+            playlistMenu = playlistMenu,
+            modifier = Modifier
+                .width(SidebarRailWidth)
+                .heldInPane(expanded, SidebarRailTop, SidebarRailInset)
+                .graphicsLayer { alpha = 1f - (expanded() / RailGone).coerceIn(0f, 1f) },
+        )
+        if (full) androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .width(width)
+                .heldInPane(expanded, SidebarInset, SidebarInset)
+                .graphicsLayer { alpha = ((expanded() - RowsFrom) / (1f - RowsFrom)).coerceIn(0f, 1f) },
+        ) {
         // With fewer rows than fill the pane, they share out the height left over (up to RowHeightMax);
         // with more, they keep RowHeight and scroll.
         val rowCount = run {
@@ -315,26 +436,8 @@ fun AppSidebar(
                                     artwork = pin.thumbnail,
                                     roundArt = pin.kind == Pin.Kind.Artist,
                                     indent = 16.dp,
-                                    menu = { dismiss ->
-                                        MenuAction("Unpin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) { DesktopPrefs.togglePin(pin); dismiss() }
-                                        MenuDivider()
-                                        paneMenu(dismiss)
-                                    },
-                                ) {
-                                    when (pin.kind) {
-                                        Pin.Kind.Song -> player.playItem(
-                                            SongItem(
-                                                id = pin.id,
-                                                title = pin.title,
-                                                artists = listOfNotNull(pin.subtitle?.let { Artist(name = it, id = null) }),
-                                                thumbnail = pin.thumbnail.orEmpty(),
-                                            ),
-                                        )
-                                        Pin.Kind.Album -> navigator?.openAlbum?.invoke(pin.id, pin.title, pin.thumbnail)
-                                        Pin.Kind.Playlist -> navigator?.openPlaylist?.invoke(pin.id, pin.title, pin.thumbnail)
-                                        Pin.Kind.Artist -> navigator?.openArtist?.invoke(pin.id, pin.title, pin.thumbnail)
-                                    }
-                                }
+                                    menu = { dismiss -> pinMenu(pin, dismiss) },
+                                ) { openPin(pin) }
                             }
                         }
                     }
@@ -361,19 +464,7 @@ fun AppSidebar(
                             label = playlist.title,
                             on = selectedPage == playlist.id,
                             artwork = playlist.thumbnail,
-                            menu = { dismiss ->
-                                MenuAction("Play", com.ozyern.exhale.desktop.ui.OptionsIcons.Play) { player.playItem(playlist); dismiss() }
-                                MenuAction(if (DesktopPrefs.isPinned(playlist.id)) "Unpin" else "Pin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) {
-                                    DesktopPrefs.togglePin(Pin(Pin.Kind.Playlist, playlist.id, playlist.title, playlist.author?.name, playlist.thumbnail))
-                                    dismiss()
-                                }
-                                MenuAction("Copy Link", com.ozyern.exhale.desktop.ui.OptionsIcons.Link) {
-                                    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(com.ozyern.exhale.desktop.data.ShareLinks.playlist(playlist.id)), null) }
-                                    dismiss()
-                                }
-                                MenuDivider()
-                                paneMenu(dismiss)
-                            },
+                            menu = { dismiss -> playlistMenu(playlist, dismiss) },
                         ) { navigator?.openPlaylist?.invoke(playlist.id, playlist.title, playlist.thumbnail) }
                     }
                 }
@@ -437,6 +528,7 @@ fun AppSidebar(
                     }
                 },
         )
+        }
         }
     }
 }
@@ -592,13 +684,15 @@ private fun SidebarRow(
 /** You, at the foot: your picture and name. Clicking opens what's yours — Settings, or signing in. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun AccountRow(
+internal fun AccountRow(
     name: String?,
     avatar: String?,
     on: Boolean,
     onSettings: () -> Unit,
     onSignIn: () -> Unit,
     paneMenu: @Composable ColumnScope.(() -> Unit) -> Unit,
+    /** Your picture alone, for the rail. */
+    compact: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -614,7 +708,8 @@ private fun AccountRow(
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null) { menuOpen = true }
                 .background(ink.copy(alpha = if (on) 0.11f else 0f))
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = if (compact) 0.dp else 6.dp),
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -627,8 +722,8 @@ private fun AccountRow(
                     Icon(SidebarIcons.Person, null, tint = ink.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Text(
+            if (!compact) Spacer(Modifier.width(8.dp))
+            if (!compact) Text(
                 name ?: "Not Signed In",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -681,7 +776,7 @@ private fun Checkbox(checked: Boolean) {
 
 /** The sidebar's menus are the app's one menu: the Android ⋯ panel ([com.ozyern.exhale.desktop.ui.OptionsMenu]). */
 @Composable
-private fun SidebarMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+internal fun SidebarMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     com.ozyern.exhale.desktop.ui.OptionsMenu(expanded = expanded, onDismiss = onDismiss, content = content)
 
 @Composable
@@ -725,7 +820,7 @@ private fun phosphor(name: String, pathData: String, inner: String? = null, inne
     return builder.build()
 }
 
-private object SidebarIcons {
+internal object SidebarIcons {
     val Search by lazy { phosphor("Sidebar.Search", "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z") }
     val Home by lazy { phosphor("Sidebar.Home", "M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z") }
     val Grid by lazy { phosphor("Sidebar.Grid", "M104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48Z") }

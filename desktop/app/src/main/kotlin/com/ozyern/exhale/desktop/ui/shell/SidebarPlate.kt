@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -77,17 +78,18 @@ internal val LocalSidebarPlate = compositionLocalOf<SidebarPlate?> { null }
 private val Crisp = spring<Float>(1f, 900f)
 private val Settle = spring<Float>(0.86f, 420f)
 
-internal fun Modifier.slidingPlate(plate: SidebarPlate, ink: Color): Modifier = composed {
+/** [strength] is how solid the fill is: a faint grey under a row, the full accent under one of the rail's symbols. */
+internal fun Modifier.slidingPlate(plate: SidebarPlate, ink: Color, strength: Float = 0.10f, corner: Dp = 8.dp): Modifier = composed {
     // Another row lit in the same frame takes the plate over; with none, it fades where it is.
     LaunchedEffect(plate.owner == null) { if (plate.owner == null) plate.shown.animateTo(0f, Crisp) }
     onGloballyPositioned { plate.column = it }.drawBehind {
         val alpha = plate.shown.value
         val height = plate.bottom.value - plate.top.value
         if (alpha <= 0f || height <= 0f) return@drawBehind
-        val corner = CornerRadius(8.dp.toPx())
+        val round = CornerRadius(corner.toPx())
         val at = Offset(0f, plate.top.value)
         val area = Size(size.width, height)
-        drawRoundRect(ink.copy(alpha = 0.10f * alpha), at, area, corner)
+        drawRoundRect(ink.copy(alpha = strength * alpha), at, area, round)
         val hairline = 0.75.dp.toPx()
         drawRoundRect(
             Brush.linearGradient(
@@ -99,7 +101,7 @@ internal fun Modifier.slidingPlate(plate: SidebarPlate, ink: Color): Modifier = 
             ),
             at + Offset(hairline / 2, hairline / 2),
             Size(area.width - hairline, area.height - hairline),
-            corner,
+            round,
             style = Stroke(hairline),
         )
     }

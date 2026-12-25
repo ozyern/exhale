@@ -1821,7 +1821,7 @@ private fun PlayerV2Content(
                         ) {
                             CompositionLocalProvider(com.ozyern.exhale.ui.lyricsflow.LocalLyricsReveal provides reveal) {
                                 Lyrics(
-                                    sliderPositionProvider = { sliderPosition ?: position },
+                                    sliderPositionProvider = { sliderPosition },
                                     showLyrics = true,
                                     introKey = lyricsIntroKey,
                                     controlsOpen = controlsVisible,
@@ -2438,7 +2438,7 @@ private fun PlayerV2Content(
                         },
                 ) {
                     Lyrics(
-                        sliderPositionProvider = { sliderPosition ?: position },
+                        sliderPositionProvider = { sliderPosition },
                         showLyrics = true,
                         introKey = lyricsIntroKey,
                         controlsOpen = controlsVisible,
@@ -2518,7 +2518,7 @@ private fun PlayerV2Content(
                             com.ozyern.exhale.ui.player.controls.LocalPlayerChrome provides false,
                         ) {
                         Lyrics(
-                            sliderPositionProvider = { sliderPosition ?: position },
+                            sliderPositionProvider = { sliderPosition },
                             showLyrics = true,
                             introKey = lyricsIntroKey,
                             flowGutter = 30.dp,
@@ -2564,7 +2564,7 @@ private fun PlayerV2Content(
                                 Spacer(Modifier.fillMaxWidth().height(28.dp))
                             } else if (showLyricPreview) {
                                 com.ozyern.exhale.ui.lyricsflow.CurrentLyricStrip(
-                                    sliderPositionProvider = { sliderPosition ?: position },
+                                    sliderPositionProvider = { sliderPosition },
                                     onClick = { playerState = PlayerInternalState.LYRICS },
                                     active = !state.isCollapsed,
                                 )

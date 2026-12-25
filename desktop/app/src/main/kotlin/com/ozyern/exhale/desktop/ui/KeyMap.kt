@@ -106,7 +106,7 @@ internal enum class Command(val scope: KeyScope, val label: String, val keys: Li
     GoLibrary(KeyScope.Anywhere, "Library", ctrl(Awt.VK_2)),
     OpenSettings(KeyScope.Anywhere, "Settings", ctrl(Awt.VK_COMMA)),
     MiniPlayer(KeyScope.Anywhere, "Mini player", ctrl(Awt.VK_M)),
-    Sidebar(KeyScope.Anywhere, "Show or hide the sidebar", listOf(Chord(Awt.VK_S, ctrl = true, alt = true))),
+    Sidebar(KeyScope.Anywhere, "Minimize or expand the sidebar", listOf(Chord(Awt.VK_S, ctrl = true, alt = true))),
     Fullscreen(KeyScope.Anywhere, "Full screen window", plain(Awt.VK_F11)),
     ShowKeys(KeyScope.Anywhere, "List of shortcuts", ctrl(Awt.VK_SLASH)),
 

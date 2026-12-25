@@ -29,11 +29,11 @@ data class Pin(val kind: Kind, val id: String, val title: String, val subtitle: 
 }
 
 /**
- * The sidebar as the listener left it. [width] is in dp; [folded] holds the headings whose rows are
+ * The sidebar as the listener left it. [minimized] shows only its symbols and covers. [width] is in dp; [folded] holds the headings whose rows are
  * tucked away, and [off] the rows switched off under Edit Sidebar.
  */
 data class SidebarPrefs(
-    val hidden: Boolean = false,
+    val minimized: Boolean = false,
     val width: Float = DefaultWidth,
     val folded: Set<String> = emptySet(),
     val off: Set<String> = emptySet(),
@@ -222,7 +222,7 @@ object DesktopPrefs {
         if (f.size < 3) null else Pin(kind, f[1], f[2], f.getOrNull(3)?.ifBlank { null }, f.getOrNull(4)?.ifBlank { null })
     }
 
-    // The sidebar's own state: hidden or shown, how wide it was dragged, folded sections, rows switched
+    // The sidebar's own state: minimised (kept under the name it had when it hid instead) or not, how wide it was dragged, folded sections, rows switched
     // off under Edit Sidebar, and whether Pins is open.
 
     private val _sidebar = MutableStateFlow(readSidebar())
@@ -234,7 +234,7 @@ object DesktopPrefs {
         _sidebar.value = updated
         putAll(
             mapOf(
-                "sidebar_hidden" to updated.hidden.toString(),
+                "sidebar_hidden" to updated.minimized.toString(),
                 "sidebar_width" to updated.width.toString(),
                 "sidebar_folded" to updated.folded.joinToString(","),
                 "sidebar_off" to updated.off.joinToString(","),
@@ -244,7 +244,7 @@ object DesktopPrefs {
     }
 
     private fun readSidebar() = SidebarPrefs(
-        hidden = props.getProperty("sidebar_hidden") == "true",
+        minimized = props.getProperty("sidebar_hidden") == "true",
         width = props.getProperty("sidebar_width")?.toFloatOrNull()
             ?.takeIf { it.isFinite() }
             ?.takeUnless { it in SidebarPrefs.OldDefaultWidths }

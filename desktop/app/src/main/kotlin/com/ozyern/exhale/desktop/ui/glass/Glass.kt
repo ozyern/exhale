@@ -121,8 +121,19 @@ private const val ShadeShare = 0.5f
 
 private val FlatShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
 
-/** The sidebar pane's corners, rounded inside the window's own. */
-val SidebarShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+/** The sidebar pane's corners: a capsule like the player bar while it's down to its symbols, rounded inside the window's own once it's out. */
+val SidebarShape = androidx.compose.foundation.shape.RoundedCornerShape(SidebarCorner)
+
+private object SidebarCorner : androidx.compose.foundation.shape.CornerSize {
+    private val Out = 16.dp
+    private val Settled = 200.dp
+
+    override fun toPx(shapeSize: androidx.compose.ui.geometry.Size, density: androidx.compose.ui.unit.Density): Float = with(density) {
+        val narrow = com.ozyern.exhale.desktop.ui.shell.SidebarRailWidth.toPx()
+        val out = ((shapeSize.width - narrow) / (Settled.toPx() - narrow)).coerceIn(0f, 1f)
+        narrow / 2f + (Out.toPx() - narrow / 2f) * out
+    }
+}
 
 /**
  * The sidebar: a pane of glass floating inside the window, inset from its edges, with

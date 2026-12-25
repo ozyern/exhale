@@ -73,7 +73,7 @@ val LocalTitleBarHeight = compositionLocalOf { 0.dp }
 object ChromeNav {
     var back by mutableStateOf<(() -> Unit)?>(null)
 
-    /** Shows and hides the sidebar, from the button at its top right. Null where there's no sidebar. */
+    /** Minimises and expands the sidebar, from the button at its top right. Null where there's no sidebar. */
     var sidebarToggle by mutableStateOf<(() -> Unit)?>(null)
 
     /** Where the sidebar's pane ends, so the back button sits beside it rather than on it. */
@@ -199,12 +199,12 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 }
             }
 
-            // The sidebar button: at the sidebar's top right while it's out, at the window's
-            // left edge once it's hidden.
+            // The sidebar button: at the sidebar's top right while it's out, centred above it once it's
+            // down to its symbols.
             val toggle = ChromeNav.sidebarToggle
             if (toggle != null) {
                 val end = ChromeNav.sidebarEnd
-                val lead = if (end > 0.dp) (end - 46.dp).coerceAtLeast(10.dp) else 10.dp
+                val lead = (end - 47.dp).coerceAtLeast(SidebarRailInset + (SidebarRailWidth - 38.dp) / 2)
                 DragRegion(Modifier.width(lead).fillMaxHeight())
                 CaptionButton(nativeBar, onClick = toggle, width = 38.dp, glyphColor = glyph, glyphSize = 18.dp, rounded = true) { color -> drawSidebar(color) }
                 Box(Modifier.width((end - lead - 38.dp).coerceAtLeast(0.dp) + 6.dp))
