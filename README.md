@@ -63,6 +63,8 @@ And since 1.0.506 there's **Exhale for Windows** too — the same library, lyric
 
 **Listening**
 
+- **Lossless and Hi-Res Lossless** — FLAC for many songs, new and mainstream releases included, whenever a lossless copy is available. A badge shows what you are hearing.
+- **USB DAC support** — bit-perfect output at the track's own rate, through Android 14's mixer or Exhale's own USB driver on any supported Android version, with volume set on the DAC. [How it works](https://exhale.ozyern.me/lossless/)
 - **Stream & offline** — play directly or download tracks for when you've got no signal.
 - **Synced lyrics** — real-time, line-by-line lyrics that follow the track.
 - **Built-in equalizer** — tweak the sound to taste.

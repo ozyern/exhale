@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Hi-Res Lossless music and USB DAC support on Android and Windows — Exhale</title>
+<meta name="description" content="Exhale is a free, open-source music player that plays Hi-Res Lossless and Lossless FLAC, new releases included, with bit-perfect USB DAC output on Android and exclusive mode on Windows." />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+<meta name="theme-color" content="#000000" />
+<meta name="darkreader-lock" />
+<link rel="canonical" href="https://exhale.ozyern.me/lossless/" />
+<link rel="icon" type="image/png" href="/favicon.png" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Exhale" />
+<meta property="og:url" content="https://exhale.ozyern.me/lossless/" />
+<meta property="og:title" content="Hi-Res Lossless and USB DAC support in Exhale" />
+<meta property="og:description" content="Free and open source. Lossless and Hi-Res Lossless FLAC, a badge that shows what you are hearing, and bit-perfect output to a USB DAC." />
+<meta property="og:image" content="https://exhale.ozyern.me/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+@font-face{font-family:DisplaySans;src:url(/fonts/DisplaySans-VF.woff2) format('woff2');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#f5f5f7;font:400 17px/1.6 DisplaySans,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main,header,footer{width:min(760px,100% - 48px);margin:0 auto}
+header{padding:28px 0;display:flex;gap:12px;align-items:center;font-weight:600}
+header img{width:32px;height:32px;border-radius:8px}
+a{color:#ffd15c;text-decoration:none}a:hover{text-decoration:underline}
+header a{color:inherit}
+h1{font-size:clamp(36px,7vw,60px);line-height:1.05;letter-spacing:-.03em;margin:48px 0 20px;text-wrap:balance}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:64px 0 12px}
+h3{font-size:18px;margin:28px 0 4px}
+p,li,td{color:#b9b9c0}p{margin:0 0 16px}strong{color:#f5f5f7}
+.lead{font-size:20px}
+ul{padding-left:20px}li{margin:8px 0}
+.get{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
+.get a{padding:12px 22px;border-radius:999px;font-weight:600;background:#1c1c1f;color:#f5f5f7}
+.get a:first-child{background:#fff;color:#000}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:12px 16px 12px 0;border-bottom:1px solid #26262a;vertical-align:top}
+footer{padding:64px 0;color:#86868b;font-size:14px}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Does Exhale play Hi-Res Lossless music?","acceptedAnswer":{"@type":"Answer","text":"Yes. Exhale plays Lossless and Hi-Res Lossless FLAC on Android and Windows, for many songs including new and mainstream releases. It depends on whether one of its sources has a lossless copy of that song. A badge under the seek bar shows what is playing."}},
+{"@type":"Question","name":"Does Exhale support USB DACs?","acceptedAnswer":{"@type":"Answer","text":"Yes. On Android, Exhale can send lossless tracks to a USB DAC bit-perfect in two ways: through the bit-perfect mixer on Android 14 and later, or through its own direct USB driver on any Android version it supports. It can also open the built-in DAC of a music player exclusively. On Windows it has WASAPI exclusive mode."}},
+{"@type":"Question","name":"Is Exhale free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Exhale is free and open source under the GPL-3.0 license, with no ads."}},
+{"@type":"Question","name":"Does bit-perfect output work with the equalizer?","acceptedAnswer":{"@type":"Answer","text":"No. Bit-perfect output sends the track to the DAC unchanged, so the equalizer, spatial audio, loudness normalization, crossfade and playback speed are bypassed while it is on."}}
+]}
+</script>
+</head>
+<body>
+<header><img src="/logo.png" alt="" width="32" height="32" /><a href="/">Exhale</a></header>
+<main>
+<h1>Hi-Res Lossless, and a real path to your DAC.</h1>
+<p class="lead"><strong>Exhale is a free, open-source music player for Android and Windows that plays Lossless and Hi-Res Lossless FLAC</strong>, across many songs including new and mainstream releases, and can send them bit-perfect to a USB DAC.</p>
+<div class="get">
+<a href="https://github.com/ozyern/exhale/releases/latest">Download Exhale</a>
+<a href="https://github.com/ozyern/exhale">Source code</a>
+</div>
+
+<h2>Lossless playback</h2>
+<ul>
+<li><strong>Lossless and Hi-Res Lossless are told apart.</strong> The badge under the seek bar names the quality of the song that is playing now.</li>
+<li><strong>Your own files come first.</strong> If a FLAC, WAV or AIFF of the song is already in your folders, Exhale plays that copy instead of the stream.</li>
+<li><strong>A built-in FLAC Store.</strong> Concert recordings, netlabels, 78s, Creative Commons and classical music, streamed as FLAC.</li>
+<li><strong>Fast starts.</strong> Lossless files are read over several connections at once.</li>
+</ul>
+<p>Not every song has a lossless copy. When none is found, Exhale plays the best standard version, and the badge changes to match.</p>
+
+<h2>USB DAC and bit-perfect output</h2>
+<div class="wrap"><table>
+<tr><th>Output</th><th>Works on</th><th>What it does</th></tr>
+<tr><td><strong>USB DAC, direct driver</strong></td><td>Android 8.0 and later</td><td>Exhale drives the DAC itself and sets the volume on the DAC, so the music is never scaled.</td></tr>
+<tr><td><strong>USB DAC, system mixer</strong></td><td>Android 14 and later</td><td>Opens the DAC at each track's own sample rate and bit depth, with no mixing or resampling.</td></tr>
+<tr><td><strong>Built-in DAC, exclusive</strong></td><td>Android music players that allow it</td><td>Opens the headphone or line output exclusively at each track's own rate.</td></tr>
+<tr><td><strong>WASAPI exclusive</strong></td><td>Windows 10 and 11</td><td>Takes the output device for itself, past the Windows mixer.</td></tr>
+</table></div>
+<ul>
+<li>The live output format, such as 96 kHz and 24-bit, is shown in settings while you listen.</li>
+<li>Tracks above your DAC's limit can be converted to the highest format it accepts.</li>
+<li>Turn it on in Settings, under Bit-perfect output. Start with the DAC or amplifier turned down.</li>
+</ul>
+
+<h2>Questions</h2>
+<h3>Does Exhale play Hi-Res Lossless music?</h3>
+<p>Yes, on Android and Windows, for many songs including new and mainstream releases. It depends on whether one of its sources has a lossless copy of that song.</p>
+<h3>Does Exhale support USB DACs?</h3>
+<p>Yes. On Android it can use its own direct USB driver, or the bit-perfect mixer on Android 14 and later. On Windows it has WASAPI exclusive mode.</p>
+<h3>Does bit-perfect output work with the equalizer?</h3>
+<p>No. Bit-perfect output sends the track unchanged, so the equalizer, spatial audio, loudness normalization, crossfade and playback speed are bypassed while it is on.</p>
+<h3>Is Exhale free?</h3>
+<p>Yes. It is free and open source under GPL-3.0, with no ads.</p>
+</main>
+<footer><a href="/">Exhale</a> · <a href="/support">Support</a> · <a href="https://github.com/ozyern/exhale">GitHub</a></footer>
+</body>
+</html>

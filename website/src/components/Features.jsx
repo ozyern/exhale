@@ -31,6 +31,14 @@ export const GLYPHS = {
       <path {...s} d="M4 12h1.5M7.5 8v8M11 5v14M14.5 8.5v7M18 10.5v3M20 12h0" />
     </>
   ),
+  dac: (
+    <>
+      <path {...s} d="M12 20.5V5M9.6 7.2 12 4.4l2.4 2.8" />
+      <path {...s} d="M12 16.5 7.4 14v-2.6M12 14l4.6-2.5V9.2" />
+      <circle {...s} cx="7.4" cy="10" r="1.4" />
+      <path {...s} d="M15.2 6.6h2.8v2.6h-2.8z" />
+    </>
+  ),
   save: (
     <>
       <path {...s} d="M12 4v10.5M7.8 10.6 12 14.8l4.2-4.2" />
@@ -128,7 +136,15 @@ export default function Features({ items }) {
             </svg>
           </span>
           <b className="fx-title">{item.title}</b>
-          <span className="fx-body">{item.body}</span>
+          <span className="fx-body">
+            {item.body}
+            {item.href && (
+              <>
+                {' '}
+                <a href={item.href} style={{ color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Learn more</a>
+              </>
+            )}
+          </span>
         </li>
       ))}
     </ul>

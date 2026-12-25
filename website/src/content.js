@@ -136,6 +136,8 @@ export const LYRICS = [
  */
 export const FEATURES = [
   { glyph: 'update', title: 'Updates itself', body: 'Checks, downloads and installs new builds without a browser.' },
+  { glyph: 'lossless', title: 'Hi-Res Lossless', body: 'FLAC for many songs, new releases included, with a badge that says which you are hearing.', href: '/lossless/' },
+  { glyph: 'dac', title: 'USB DAC, bit-perfect', body: 'A direct USB driver on Android and exclusive mode on Windows, at the track’s own rate.', href: '/lossless/' },
   { glyph: 'lossless', title: 'Your lossless files', body: 'A FLAC, WAV or AIFF you already own plays instead of the stream.' },
   { glyph: 'save', title: 'Save to device', body: 'A tagged .m4a with cover art and synced lyrics, for any player.' },
   { glyph: 'spatial', title: 'Spatial stages', body: 'Natural, Wide and Cinema — the width of the stage, on two speakers.' },

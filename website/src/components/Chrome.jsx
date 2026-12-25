@@ -160,6 +160,9 @@ export function SiteFooter({ onNotes }) {
                 <a href="/#features">Features</a>
               </li>
               <li>
+                <a href="/lossless/">Lossless and USB DAC</a>
+              </li>
+              <li>
                 <a href="/#download">Download</a>
               </li>
             </ul>

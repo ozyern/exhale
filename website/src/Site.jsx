@@ -33,7 +33,7 @@ const HEAD = {
   home: {
     title: 'Exhale — a music player that breathes',
     description:
-      'A fast, open-source music player for Android, Windows, and Wear OS. Live liquid glass, word-synced lyrics on the beat, lossless playback, and color that follows your album art.',
+      'A free, open-source music player for Android, Windows, and Wear OS. Hi-Res Lossless FLAC, bit-perfect USB DAC output, word-synced lyrics, and live liquid glass that follows your album art.',
     path: '/',
     type: 'website',
   },

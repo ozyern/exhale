@@ -1,0 +1,21 @@
+# Exhale
+
+> Exhale is a free, open-source (GPL-3.0) music player for Android 8.0 and later, Windows 10 and 11, and Wear OS. It plays Lossless and Hi-Res Lossless FLAC, supports USB DACs with bit-perfect output, and shows word-synced lyrics.
+
+## Audio
+- Lossless and Hi-Res Lossless FLAC playback for many songs, including new and mainstream releases, when one of its sources has a lossless copy. A badge shows the quality of the song that is playing.
+- Your own FLAC, WAV and AIFF files play in place of the stream.
+- A FLAC Store with concert recordings, netlabels, Creative Commons and classical music.
+- Bit-perfect USB DAC output on Android: a direct USB driver on any supported version, or the system's bit-perfect mixer on Android 14 and later. Volume can be set on the DAC itself.
+- Exclusive output for music players with a built-in DAC (AAudio), and WASAPI exclusive mode on Windows.
+
+## Other features
+- Word-synced lyrics, offline downloads, equalizer, spatial audio, Android Auto, Last.fm and ListenBrainz, and listening together.
+- No ads.
+
+## Links
+- [Lossless and USB DAC support](https://exhale.ozyern.me/lossless/)
+- [Home](https://exhale.ozyern.me/)
+- [Latest release](https://github.com/ozyern/exhale/releases/latest)
+- [Source code](https://github.com/ozyern/exhale)
+- [Support](https://exhale.ozyern.me/support)
