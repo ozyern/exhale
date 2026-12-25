@@ -189,10 +189,10 @@ fun FrostedTopBar(
                     onLongClick = onBackLongClick,
                     modifier = Modifier.align(Alignment.CenterStart)
                         .padding(start = sideInset + 16.dp),
-                    size = 36.dp,
+                    size = 44.dp,
                 ) {
-                    // The design system's proportion: a semibold chevron a little under half the button, not two thirds.
-                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back", size = 17.dp, weight = SfWeight.Semibold)
+                    // As large as the back button on the album and playlist pages, with a semibold chevron half its size.
+                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back", size = 22.dp, weight = SfWeight.Semibold)
                 }
             } else {
                 androidx.compose.runtime.CompositionLocalProvider(com.ozyern.exhale.ui.ios.compat.LocalContentColor provides resolvedIconColor) {

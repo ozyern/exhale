@@ -163,7 +163,7 @@ internal fun VinylStage(
     }
     val lowered = animateFloatAsState(
         if (playing && !changing) 1f else 0f,
-        spring(dampingRatio = 0.86f, stiffness = 46f, visibilityThreshold = 0.0005f),
+        spring(dampingRatio = 0.68f, stiffness = 46f, visibilityThreshold = 0.0005f),
         label = "tonearm",
     )
     val record = if (dockPage != null) remember(angle, lowered) { RecordMorph(angle, lowered) } else null
@@ -187,7 +187,7 @@ internal fun VinylStage(
         val shift = radius * RECORD_SHIFT
         // What belongs to the turntable rather than the record stays behind as the record leaves it.
         val table = Modifier.graphicsLayer {
-            alpha = PageMorph.stageShown(inHeader())
+            alpha = (1f - inHeader() / 0.45f).coerceIn(0f, 1f)
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
         Spacer(
@@ -217,22 +217,11 @@ internal fun VinylStage(
                     val away = inHeader()
                     if (away <= 0f) return@graphicsLayer
                     val stage = Offset(constraints.maxWidth / 2f + shift.toPx(), constraints.maxHeight / 2f)
-                    // It fades out where it stands and in where it goes, and is never seen on the way.
-                    val header = PageMorph.headerRecordShown(away)
-                    if (header > 0f) {
-                        val scale = headerPlace.width / size.width * lerp(PageMorph.STAGE_SCALE, 1f, header)
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = headerPlace.center.x - stage.x
-                        translationY = headerPlace.center.y - stage.y
-                        alpha = header
-                    } else {
-                        val shown = PageMorph.stageShown(away)
-                        val scale = lerp(PageMorph.STAGE_SCALE, 1f, shown)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = shown
-                    }
+                    val scale = lerp(1f, headerPlace.width / size.width, away)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = (headerPlace.center.x - stage.x) * away
+                    translationY = (headerPlace.center.y - stage.y) * away
                 }
                 .then(if (record != null && dockPage != null) Modifier.recordMorphTarget(record, dockPage) else Modifier)
                 .graphicsLayer { translationX = pull.value }
@@ -291,13 +280,10 @@ internal fun VinylStage(
             }
         }
         Spacer(
-            Modifier.fillMaxSize().graphicsLayer {
-                alpha = PageMorph.armShown(inHeader())
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }.drawWithCache {
+            Modifier.fillMaxSize().then(table).drawWithCache {
                 val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
                 val arm = Tonearm(radius.toPx(), finish)
-                onDrawBehind { with(arm) { drawAt(centre, lowered.value * PageMorph.armShown(inHeader()), progress()) } }
+                onDrawBehind { with(arm) { drawAt(centre, lowered.value, progress()) } }
             },
         )
     }

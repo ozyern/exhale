@@ -181,7 +181,7 @@ private fun UpdateHeader(viewModel: UpdateViewModel, artwork: LayerBackdrop, onB
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        GlassCircleButton(onClick = onBack, size = 40.dp, modifier = Modifier.frostedGlass(artwork, CircleShape, tint = Color.White.copy(alpha = 0.10f), blur = 14.dp, rim = 0.2f)) {
+        GlassCircleButton(onClick = onBack, size = 44.dp, modifier = Modifier.frostedGlass(artwork, CircleShape, tint = Color.White.copy(alpha = 0.10f), blur = 14.dp, rim = 0.2f)) {
             SymbolIcon(symbol = sf("chevron.left"), contentDescription = stringResource(R.string.back_content_desc))
         }
         Text(

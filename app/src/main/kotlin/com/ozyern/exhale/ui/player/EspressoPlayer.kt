@@ -451,7 +451,7 @@ internal fun EspressoPlayerScreen(
     val underMenu = animateFloatAsState(if (covered) 0.5f else 1f, ExhaleMotion.crisp(), label = "controlsUnderMenu")
     val outputLevel by OutputVolume.level.collectAsStateWithLifecycle()
     val controls: @Composable (Modifier, Boolean, Boolean) -> Unit = { controlsModifier, tight, roomForVolume ->
-        androidx.compose.runtime.CompositionLocalProvider(com.ozyern.exhale.ui.player.controls.LocalBarHeights provides SlimBars) { Column(controlsModifier) {
+        Column(controlsModifier) {
             NowPlayingSeekBar(
                 playerConnection = playerConnection,
                 fraction = clock.fraction,
@@ -536,7 +536,7 @@ internal fun EspressoPlayerScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 6.dp),
                 )
             }
-        } }
+        }
     }
     val lyricStrip: @Composable () -> Unit = {
         if (showLyricPreview) {
@@ -612,15 +612,7 @@ internal fun EspressoPlayerScreen(
                 if (beside) {
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            stage(
-                                Modifier.fillMaxSize().graphicsLayer {
-                                    alpha = PageMorph.playerChrome(opened.value)
-                                    val scale = androidx.compose.ui.util.lerp(PageMorph.STAGE_SCALE, 1f, alpha)
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                                null,
-                            )
+                            stage(Modifier.fillMaxSize().graphicsLayer { alpha = PageMorph.playerChrome(opened.value) }, null)
                             pageBody(Modifier.fillMaxSize())
                         }
                         Column(Modifier.weight(1f).widthIn(max = 520.dp).padding(horizontal = 26.dp)) {
@@ -902,7 +894,6 @@ private val SideEdge: Dp = 30.dp
 private val HeaderEdge = 26.dp
 private val HeaderTop = 6.dp
 private val HeaderRecord = 54.dp
-private val SlimBars = 4.dp to 8.dp
 private const val COLOUR_MS = 350
 private const val PAUSE_SETTLE_MS = 120L
 private const val READING_MS = 3_000L

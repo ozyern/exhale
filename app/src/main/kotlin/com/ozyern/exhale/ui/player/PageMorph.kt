@@ -78,18 +78,6 @@ internal object PageMorph {
     /** Chrome that belongs to the player page (its buttons, the Best Part pill): gone by [MASK_END]. */
     fun playerChrome(p: Float): Float = 1f - smoothstep(p / MASK_END)
 
-    /** The turntable's own page change: it steps back in place to this size, and forward out of it. */
-    const val STAGE_SCALE = 0.94f
-
-    /** The record and its ground on the turntable: gone before anything shows in the header. */
-    fun stageShown(p: Float): Float = 1f - smoothstep(p / 0.45f)
-
-    /** The arm waits for the record to be nearly home. */
-    fun armShown(p: Float): Float = 1f - smoothstep(p / 0.16f)
-
-    /** The small record in the page header. */
-    fun headerRecordShown(p: Float): Float = smoothstep((p - 0.55f) / 0.45f)
-
     /** Chrome that belongs to the page header (its menu button): in once the art has nearly landed. */
     fun pageChrome(p: Float): Float = smoothstep((p - 0.6f) / 0.4f)
 

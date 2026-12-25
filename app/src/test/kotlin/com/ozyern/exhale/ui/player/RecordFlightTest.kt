@@ -38,29 +38,8 @@ class RecordFlightTest {
     @Test
     fun armArrivesBeforeItLowers() {
         assertEquals(0f, RecordFlight.armLowered(RecordFlightArmIn), 0f)
-        assertEquals(0f, RecordFlight.armShown(0.72f), 0f)
-        assertEquals(1f, RecordFlight.armShown(1f), 0f)
+        assertEquals(1f, RecordFlight.armShown(0.77f), 0f)
         assertEquals(1f, RecordFlight.armLowered(1f), 0f)
-    }
-
-    @Test
-    fun noDiscShowsBehindACoverThatStillHasCorners() {
-        for (step in 0..100) {
-            val fraction = step / 100f
-            if (RecordFlight.round(fraction) < 1f) assertEquals(0f, RecordFlight.discShown(fraction), 0f)
-        }
-    }
-
-    @Test
-    fun dockAndTurntablePageAreNeverUpTogether() {
-        for (step in 0..100) assertEquals(0f, turntableDockAlpha(step / 100f) * turntablePageAlpha(step / 100f), 0f)
-        assertEquals(1f, turntableDockAlpha(0f), 0f)
-        assertEquals(1f, turntablePageAlpha(1f), 0f)
-    }
-
-    @Test
-    fun recordNeverShowsInTwoPlacesOnAPageChange() {
-        for (step in 0..100) assertEquals(0f, PageMorph.stageShown(step / 100f) * PageMorph.headerRecordShown(step / 100f), 0f)
     }
 
     @Test

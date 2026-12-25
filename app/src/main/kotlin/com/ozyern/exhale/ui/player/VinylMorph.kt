@@ -65,29 +65,24 @@ internal class RecordMorph(
 
 /** Each moving part of the record's flight, as a function of how open the player is. */
 internal object RecordFlight {
-    /** The disc's radius over the label's. It opens out only once the cover is a circle, so no corner crosses it. */
-    fun disc(fraction: Float): Float = lerp(DISC_HIDDEN, 1f / VINYL_LABEL, smooth((fraction - DISC_FROM) / (1f - DISC_FROM)))
-
-    fun discShown(fraction: Float): Float = smooth((fraction - DISC_FROM) / 0.08f)
+    /** The disc's radius over the label's: under the cover at the dock, the whole record at the top. */
+    fun disc(fraction: Float): Float = lerp(DISC_HIDDEN, 1f / VINYL_LABEL, smooth((fraction - 0.16f) / 0.74f))
 
     /** How round the cover has become: the dock's own corners at 0, the label's circle at 1. */
-    fun round(fraction: Float): Float = smooth(fraction / DISC_FROM)
+    fun round(fraction: Float): Float = smooth(fraction / 0.62f)
 
     /** How far the cover has turned to meet the record under it. */
     fun turned(fraction: Float): Float = smooth((fraction - 0.12f) / 0.7f)
 
-    /** The arm belongs to the settled turntable: first to go on the way down, last to arrive. */
-    fun armShown(fraction: Float): Float = smooth((fraction - ARM_FROM) / (1f - ARM_FROM)).let { it * it }
+    fun armShown(fraction: Float): Float = smooth((fraction - 0.5f) / 0.26f)
 
     /** The arm reaches the groove as the sheet settles, and is first to leave it on the way down. */
-    fun armLowered(fraction: Float): Float = smooth((fraction - 0.78f) / 0.22f)
+    fun armLowered(fraction: Float): Float = smooth((fraction - 0.74f) / 0.26f)
 
     /** A pressing's photograph has its own label, so the cover gives way to it on landing. */
-    fun photoLabel(fraction: Float): Float = smooth((fraction - 0.68f) / 0.3f)
+    fun photoLabel(fraction: Float): Float = smooth((fraction - 0.7f) / 0.28f)
 
     private const val DISC_HIDDEN = 0.86f
-    private const val DISC_FROM = 0.65f
-    private const val ARM_FROM = 0.72f
 
     private fun smooth(value: Float): Float {
         val t = value.coerceIn(0f, 1f)
@@ -211,7 +206,6 @@ internal fun RecordMorphOverlay(
                 val size = grown(fraction) * RecordFlight.disc(fraction) * VINYL_LABEL
                 scaleX = size
                 scaleY = size
-                alpha = RecordFlight.discShown(fraction)
             },
         ) {
             Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn() }) {
@@ -289,11 +283,10 @@ internal fun RecordMorphOverlay(
                 .fillMaxSize()
                 .graphicsLayer {
                     val fraction = progress()
-                    val shown = RecordFlight.armShown(fraction)
-                    val size = grown(fraction) * lerp(0.96f, 1f, shown)
+                    val size = grown(fraction)
                     scaleX = size
                     scaleY = size
-                    alpha = shown * (1f - record.docked())
+                    alpha = RecordFlight.armShown(fraction) * (1f - record.docked())
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .drawWithCache {

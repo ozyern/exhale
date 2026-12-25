@@ -147,9 +147,6 @@ internal fun ProportionalControls(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(density.density * controlsShare(), density.fontScale), content = content)
 }
 
-/** How thick a player's bars are, at rest and under a finger; null keeps each bar's own. */
-internal val LocalBarHeights = androidx.compose.runtime.compositionLocalOf<Pair<Dp, Dp>?> { null }
-
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
 internal val SCRUBBER_LABEL_LIFT = 9.dp
 
@@ -202,8 +199,6 @@ internal fun PlayerScrubber(
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
             buffered = buffered,
-            idleHeight = LocalBarHeights.current?.first ?: 7.dp,
-            activeHeight = LocalBarHeights.current?.second ?: 12.dp,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -436,8 +431,8 @@ internal fun VolumeRow(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = LocalBarHeights.current?.first ?: 6.dp,
-            activeHeight = LocalBarHeights.current?.second ?: 10.dp,
+            idleHeight = 6.dp,
+            activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),

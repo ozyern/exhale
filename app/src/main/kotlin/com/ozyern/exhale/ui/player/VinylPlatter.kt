@@ -53,8 +53,8 @@ internal class Platter {
         const val DEGREES_PER_SECOND = 120f
         private const val AT_REST = 0.004f
         private const val LONGEST_FRAME_S = 0.05f
-        private const val SPIN_UP_S = 0.8f
-        private const val COAST_S = 1.3f
+        private const val SPIN_UP_S = 0.42f
+        private const val COAST_S = 0.85f
 
         fun speedAfter(speed: Float, spinning: Boolean, seconds: Float): Float {
             val target = if (spinning) 1f else 0f
