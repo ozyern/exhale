@@ -9,7 +9,6 @@ import android.content.Context
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,11 +39,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ozyern.exhale.BuildConfig
@@ -61,7 +57,6 @@ import com.ozyern.exhale.ui.component.OppoSans
 import com.ozyern.exhale.ui.component.SettingsGlyph
 import com.ozyern.exhale.ui.component.glass.touchGlow
 import com.ozyern.exhale.ui.component.groupedCard
-import com.ozyern.exhale.ui.component.rememberDuotone
 import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -69,7 +64,6 @@ import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.ui.player.audioQualityLabel
 import com.ozyern.exhale.ui.player.rememberLiveAudioFormat
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.wear.WatchHandoff
 import kotlinx.coroutines.Dispatchers
@@ -77,17 +71,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-private val TileShape = RoundedCornerShape(24.dp)
-private val PlainShape = ContinuousRoundedRectangle(24.dp)
-private val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
+private val TileShape = ContinuousRoundedRectangle(24.dp)
 private val TileGap = 12.dp
 
 /** What this Exhale is and is doing right now, two cards to a row; each opens the page it reports on. */
 @Composable
-internal fun AboutBento(navController: NavController, onCopyBuildInfo: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AboutBento(navController: NavController, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TileGap)) {
         BentoRow(0) {
-            VersionTile(Modifier.weight(1f).fillMaxHeight(), onCopyBuildInfo) { navController.navigate("settings/changelog") }
+            VersionTile(Modifier.weight(1f).fillMaxHeight()) { navController.navigate("settings/changelog") }
             EngineTile(Modifier.weight(1f).fillMaxHeight()) { navController.navigate("settings/bit_perfect") }
         }
         BentoRow(1) {
@@ -100,11 +92,7 @@ internal fun AboutBento(navController: NavController, onCopyBuildInfo: () -> Uni
                 icon = R.drawable.glyph_model,
                 label = stringResource(R.string.about_tile_architecture),
                 value = BuildConfig.ARCHITECTURE,
-                detail = if (rememberAboutGlass() != null) {
-                    stringResource(R.string.about_tile_commit, BuildConfig.GIT_COMMIT)
-                } else {
-                    "Kotlin ${KotlinVersion.CURRENT}, Compose ${BuildConfig.COMPOSE_VERSION}"
-                },
+                detail = "Kotlin ${KotlinVersion.CURRENT}, Compose ${BuildConfig.COMPOSE_VERSION}",
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             ) { navController.navigate("settings/commits") }
         }
@@ -134,6 +122,7 @@ private fun BentoRow(index: Int, content: @Composable androidx.compose.foundatio
     )
 }
 
+/** A tile on the theme's own settings plate. */
 @Composable
 private fun BentoTile(
     @DrawableRes icon: Int,
@@ -142,63 +131,13 @@ private fun BentoTile(
     detail: String,
     modifier: Modifier = Modifier,
     extra: (@Composable () -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val glass = rememberAboutGlass()
-    if (glass == null) {
-        PlainTile(icon, label, value, detail, modifier, extra, onClick)
-        return
-    }
-    Column(
-        modifier
-            .combinedBounceClick(onLongClick = onLongClick, onClick = onClick)
-            .touchGlow(TileShape, reach = 0.9f)
-            .aboutPane(TileShape, glass.tile, glass.tileRim, glass.tileRimFar)
-            .heightIn(min = 156.dp)
-            .padding(16.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(32.dp)
-                .aboutPane(CircleShape, listOf(glass.chip, glass.chip), glass.glyph.copy(alpha = 0.26f), glass.glyph.copy(alpha = 0.05f)),
-        ) {
-            Image(rememberDuotone(icon, glass.glyph), contentDescription = null, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            label, fontFamily = OppoSans, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium,
-            color = IosTheme.colors.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            value, style = TabularFigures, fontFamily = OppoSans, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
-        )
-        Text(
-            detail, style = TabularFigures, fontFamily = OppoSans, fontSize = 13.sp, lineHeight = 17.sp, color = IosTheme.colors.secondaryLabel,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp),
-        )
-        extra?.invoke()
-    }
-}
-
-/** The tile on the theme's own settings plate. */
-@Composable
-private fun PlainTile(
-    @DrawableRes icon: Int,
-    label: String,
-    value: String,
-    detail: String,
-    modifier: Modifier,
-    extra: (@Composable () -> Unit)?,
     onClick: () -> Unit,
 ) {
     Column(
         modifier
             .bounceClick(onClick = onClick)
-            .touchGlow(PlainShape, reach = 0.9f)
-            .groupedCard(PlainShape)
+            .touchGlow(TileShape, reach = 0.9f)
+            .groupedCard(TileShape)
             .heightIn(min = 132.dp)
             .padding(16.dp),
     ) {
@@ -220,14 +159,13 @@ private fun PlainTile(
 }
 
 @Composable
-private fun VersionTile(modifier: Modifier, onCopy: () -> Unit, onClick: () -> Unit) = BentoTile(
-    icon = if (rememberAboutGlass() != null) R.drawable.glyph_whats_new else R.drawable.glyph_info,
+private fun VersionTile(modifier: Modifier, onClick: () -> Unit) = BentoTile(
+    icon = R.drawable.glyph_info,
     label = stringResource(R.string.about_tile_version),
     value = BuildConfig.VERSION_NAME,
-    detail = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() } + " " + exhaleBuildFlavor.uppercase() + (if (rememberAboutGlass() != null) " · " else "\n") +
+    detail = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() } + " " + exhaleBuildFlavor.uppercase() + "\n" +
         stringResource(R.string.about_tile_build, BuildConfig.VERSION_CODE),
     modifier = modifier,
-    onLongClick = onCopy,
     onClick = onClick,
 )
 
@@ -245,7 +183,7 @@ private fun EngineTile(modifier: Modifier, onClick: () -> Unit) {
         icon = R.drawable.glyph_wave,
         label = stringResource(R.string.about_tile_engine),
         value = output ?: stringResource(R.string.about_tile_speaker),
-        detail = listOfNotNull(quality?.label, rate).joinToString(if (rememberAboutGlass() != null) " · " else ", ").ifEmpty { stringResource(R.string.about_tile_idle) },
+        detail = listOfNotNull(quality?.label, rate).joinToString(", ").ifEmpty { stringResource(R.string.about_tile_idle) },
         modifier = modifier,
         onClick = onClick,
     )

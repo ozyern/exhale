@@ -41,6 +41,7 @@ import com.ozyern.exhale.constants.HolidaySnowKey
 import com.ozyern.exhale.constants.ReduceDynamicBlurKey
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
@@ -171,20 +172,29 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
             }
         }
 
-        /** The About card: one great star opening out from behind the mark in its middle. */
+        /** The About card: a flake in each corner and a star on either side of the mark. */
         val Card = KnitScene { w, h, density ->
-            DotGrid(w, h, density * (min(w, h) / density / 328f).coerceIn(0.5f, 1.4f), veil = clearOf(w, h, KNIT_CARD_MIDDLE, KNIT_CARD_MARK * density)) { columns, rows ->
+            val clear = clearOf(w, h, KNIT_CARD_MIDDLE, KNIT_CARD_MARK * h)
+            DotGrid(w, h, min(w, h) / 100f / DotGrid.PITCH_DP, veil = { x, y ->
+                // Hushed behind the name above and the status below.
+                val beside = (abs(x - 0.5f) * w / h / 0.30f).coerceIn(0f, 1f)
+                val written = if (y < 0.23f || y > 0.80f) 0.25f + 0.75f * beside * beside else 1f
+                clear(x, y) * written
+            }) { columns, rows ->
                 val x = columns / 2
                 val y = (rows * KNIT_CARD_MIDDLE).toInt()
                 buildList {
-                    add(DotGrid.Flake(Motif.rose(12), x, y, 0.95f))
-                    for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) add(DotGrid.Flake(Motif.Star, x + sx * 17, y + sy * 17, 0.80f))
-                    if (columns > 60) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Crystal, x + s * 38, y, 0.76f))
+                    for (left in listOf(false, true)) {
+                        add(DotGrid.Flake(Motif.Frost, 13, 14, 0.95f, fromLeft = left))
+                        add(DotGrid.Flake(Motif.Frost, 13, 14, 0.95f, fromLeft = left, fromFoot = true))
+                    }
+                    for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Star, x + s * 41, y, 0.90f))
+                    if (columns > 160) for (s in listOf(-1, 1)) add(DotGrid.Flake(Motif.Crystal, x + s * 74, y, 0.86f))
                 }
             }
         }
 
-        /** The update page: the same star behind the mark, and smaller ones around the rest of a tall page. */
+        /** The update page: a star behind the mark, and smaller ones around the rest of a tall page. */
         val Poster = poster(KNIT_POSTER_MARK)
 
         /** The same page where it has no mark. */
@@ -214,11 +224,12 @@ internal class KnitScene(val grid: (w: Float, h: Float, density: Float) -> DotGr
 }
 
 /** How far down each scene its mark sits. */
-internal const val KNIT_CARD_MIDDLE = 0.53f
+internal const val KNIT_CARD_MIDDLE = 0.515f
 internal const val KNIT_POSTER_MIDDLE = 0.42f
 
-/** How wide it is there, in dp. */
-internal const val KNIT_CARD_MARK = 128f
+/** How wide it is there: a share of the card's height, and on the update page in dp. */
+internal const val KNIT_CARD_MARK = 0.66f
+internal const val KNIT_BANNER_MARK = 0.54f
 internal const val KNIT_POSTER_MARK = 148f
 
 /** The ground painted once for a size, for phones without runtime shaders. */

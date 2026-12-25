@@ -14,8 +14,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -95,7 +93,6 @@ fun AboutScreen(
         Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
     }
 
-    val glass = rememberAboutGlass()
     var showEasterEgg by remember { mutableStateOf(false) }
     if (showEasterEgg) {
         ExhaleBreathingEgg(onDismiss = { showEasterEgg = false })
@@ -106,47 +103,24 @@ fun AboutScreen(
         title = stringResource(R.string.about),
         onBack = { onBack?.invoke() ?: navController.navigateUp() },
         horizontalPadding = 16.dp,
-        largeTitle = if (glass == null) {
-            settingsLargeTitle(stringResource(R.string.about), 16.dp)
-        } else {
-            {
-                Text(
-                    stringResource(R.string.about),
-                    style = IosTheme.typography.largeTitle,
-                    color = IosTheme.colors.label,
-                    modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 16.dp),
-                )
-            }
-        },
+        largeTitle = settingsLargeTitle(stringResource(R.string.about), 16.dp),
     ) {
-        if (glass != null) {
-            AboutHero(
-                update = updateState,
-                onOpen = { navController.navigate("update") },
-                onCheck = { updateViewModel.check(manual = true) },
-                onSecretUnlocked = { showEasterEgg = true },
-                glass = glass,
-                modifier = Modifier.sharedArtworkSource(UpdateMorphId, UpdateMorphId),
-            )
-            Spacer(Modifier.height(12.dp))
-        } else {
-            Spacer(Modifier.height(8.dp))
-            // Beside the landscape sidebar the card is a wide banner over the page, as a tablet's
-            // About page has it; on its own it stays the square card.
-            val inPane = LocalSettingsPane.current
-            AboutReleaseCard(
-                status = updateStatusText(updateState),
-                onClick = { navController.navigate("update") },
-                onSecretUnlocked = { showEasterEgg = true },
-                aspectRatio = if (inPane) AboutBannerAspect else 1f,
-                modifier = (if (inPane) Modifier.fillMaxWidth()
-                    else Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally))
-                    .sharedArtworkSource(UpdateMorphId, UpdateMorphId),
-            )
-            Spacer(Modifier.height(16.dp))
-        }
+        Spacer(Modifier.height(8.dp))
+        // Beside the landscape sidebar the card is a wide banner over the page, as a tablet's
+        // About page has it; on its own it stays the square card.
+        val inPane = LocalSettingsPane.current
+        AboutReleaseCard(
+            status = updateStatusText(updateState),
+            onClick = { navController.navigate("update") },
+            onSecretUnlocked = { showEasterEgg = true },
+            aspectRatio = if (inPane) AboutBannerAspect else 1f,
+            modifier = (if (inPane) Modifier.fillMaxWidth()
+                else Modifier.widthIn(max = 520.dp).align(Alignment.CenterHorizontally))
+                .sharedArtworkSource(UpdateMorphId, UpdateMorphId),
+        )
+        Spacer(Modifier.height(16.dp))
 
-        AboutBento(navController, onCopyBuildInfo = copyBuildInfo)
+        AboutBento(navController)
         Spacer(Modifier.height(16.dp))
 
         IosSettingsGroup(
@@ -210,7 +184,7 @@ fun AboutScreen(
                 ),
             ),
         )
-        Spacer((if (glass != null) Modifier.navigationBarsPadding() else Modifier).height(32.dp))
+        Spacer(Modifier.height(32.dp))
     }
 }
 

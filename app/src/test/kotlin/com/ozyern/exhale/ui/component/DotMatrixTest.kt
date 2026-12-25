@@ -12,7 +12,7 @@ import org.junit.Test
 class DotMatrixTest {
     @Test
     fun `a flake is the same in all eight directions`() {
-        for (motif in listOf(Motif.Rose, Motif.Crystal, Motif.Frost, Motif.Star, Motif.rose(12))) {
+        for (motif in listOf(Motif.Rose, Motif.Crystal, Motif.Frost, Motif.Star, Motif.Snowflake, Motif.rose(12))) {
             val dots = motif.dots.associate { (it.x to it.y) to it.ivory }
             for ((at, ivory) in dots) {
                 val (x, y) = at
@@ -70,23 +70,39 @@ class DotMatrixTest {
     }
 
     @Test
-    fun `the star on the card and the poster is centred behind the mark`() {
-        for ((w, h, density) in Screens) for ((scene, middle) in listOf(KnitScene.Card to KNIT_CARD_MIDDLE, KnitScene.Poster to KNIT_POSTER_MIDDLE)) {
-            val grid = scene.grid(w, h, density)
-            val column = (grid.columns - 1) / 2
-            val row = ((grid.rows - 1) * middle).toInt()
-            for (side in listOf(-17, 17)) assertTrue(grid.cells[row * grid.columns + column + side] != 0)
-            assertEquals(w / 2f, grid.centreX(column), grid.pitch.toFloat())
-            assertEquals(h * middle, grid.centreY(row), grid.pitch * 1.5f)
+    fun `the card and the poster are laid out around the mark`() {
+        for ((w, h, density) in Screens) {
+            centred(KnitScene.Poster.grid(w, h, density), KNIT_POSTER_MIDDLE, listOf(-17, 17))
+            for (wide in listOf(1f, 2.6f)) centred(KnitScene.Card.grid(w, w / wide, density), KNIT_CARD_MIDDLE, listOf(-41, 41))
         }
+    }
+
+    private fun centred(grid: DotGrid, middle: Float, sides: List<Int>) {
+        val column = (grid.columns - 1) / 2
+        val row = ((grid.rows - 1) * middle).toInt()
+        for (side in sides) assertTrue(grid.cells[row * grid.columns + column + side] != 0)
+        assertEquals(grid.w / 2f, grid.centreX(column), grid.pitch.toFloat())
+        assertEquals(grid.h * middle, grid.centreY(row), grid.pitch * 1.5f)
     }
 
     @Test
     fun `no dot shows through the mark on the card and the poster`() {
-        for ((w, h, density) in Screens) for ((scene, middle, size) in listOf(Triple(KnitScene.Card, KNIT_CARD_MIDDLE, KNIT_CARD_MARK), Triple(KnitScene.Poster, KNIT_POSTER_MIDDLE, KNIT_POSTER_MARK))) {
-            scene.grid(w, h, density).each { x, y, _ ->
-                assertTrue(kotlin.math.hypot(x - w / 2f, y - h * middle) >= size * density / 2f)
-            }
+        for ((w, h, density) in Screens) {
+            clear(KnitScene.Poster.grid(w, h, density), KNIT_POSTER_MIDDLE, KNIT_POSTER_MARK * density)
+            clear(KnitScene.Card.grid(w, w, density), KNIT_CARD_MIDDLE, KNIT_CARD_MARK * w)
+        }
+    }
+
+    private fun clear(grid: DotGrid, middle: Float, size: Float) = grid.each { x, y, _ ->
+        assertTrue(kotlin.math.hypot(x - grid.w / 2f, y - grid.h * middle) >= size / 2f)
+    }
+
+    @Test
+    fun `the card is quiet behind its name and its status`() {
+        val grid = KnitScene.Card.grid(1312f, 1312f, 4f)
+        grid.each { x, y, color ->
+            val written = y < grid.h * 0.2f || y > grid.h * 0.82f
+            if (written && kotlin.math.abs(x / grid.w - 0.5f) < 0.18f) assertTrue((color ushr 24) / 255f < 0.35f)
         }
     }
 

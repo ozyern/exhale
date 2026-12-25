@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.R
+import com.ozyern.exhale.core.updater.UpdateUiState
+import com.ozyern.exhale.core.updater.UpdatePhase
 import com.ozyern.exhale.ui.component.ExhaleBreathingEgg
 import com.ozyern.exhale.ui.component.ExhaleGlowWordmark
 import com.ozyern.exhale.ui.component.FruitcakeCard
@@ -266,3 +268,12 @@ private fun AboutReleaseFace(status: String, modifier: Modifier = Modifier) {
 
 /** The About banner's width to height beside the landscape sidebar. */
 internal const val AboutBannerAspect = 2.6f
+
+@Composable
+internal fun updateStatusText(state: UpdateUiState): String = when {
+    !state.enabled -> stringResource(R.string.exhale_about_status_unmanaged)
+    state.phase == UpdatePhase.CHECKING -> stringResource(R.string.exhale_about_status_checking)
+    state.release != null -> stringResource(R.string.exhale_about_status_available, state.release.version)
+    state.error != null -> stringResource(R.string.exhale_about_status_failed)
+    else -> stringResource(R.string.exhale_about_status_up_to_date)
+}
