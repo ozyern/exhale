@@ -31,6 +31,7 @@ internal fun NowPlayingSeekBar(
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     onOpenQualitySettings: () -> Unit,
+    plainTimes: Boolean = false,
 ) {
     val arrived = rememberBufferedFraction(playerConnection)
     PlayerScrubber(
@@ -44,6 +45,7 @@ internal fun NowPlayingSeekBar(
         transitionWindow = null,
         onScrub = onScrub,
         onScrubFinished = onScrubFinished,
+        plainTimes = plainTimes,
     ) {
         AudioQualityBadge(
             playerConnection = playerConnection,

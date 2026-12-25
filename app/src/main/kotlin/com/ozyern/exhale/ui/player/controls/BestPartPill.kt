@@ -1,11 +1,17 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.ui.player.controls
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,10 +50,6 @@ import com.ozyern.exhale.bestpart.LyricLine
  * button or by just listening, it goes for the rest of the track. A track with no best part
  * known (no replay curve, no synced lyrics to find a chorus in) never shows it, rather than
  * guessing.
- *
- * The reference design blurs the player under the pill with its haze; Exhale's player has no haze to share
- * here, so the pill takes the reference design's flat fallback: the disc fill over a dark slab, under the
- * same light rim.
  */
 @Composable
 internal fun BestPartPill(
@@ -64,6 +63,8 @@ internal fun BestPartPill(
     mixing: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Told whether the pill is there to press, so its neighbours can make room. */
+    onOffered: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val start by produceState<Long?>(null, videoId, durationMs > 0, lines) {
@@ -95,44 +96,51 @@ internal fun BestPartPill(
         animationSpec = tween(BEST_PART_FADE_MS),
         label = "bestPartShown",
     )
-    Box(modifier = modifier.graphicsLayer { alpha = shown }) {
-        val shape = CircleShape
-        Box(
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .clip(shape)
-                .background(Color.Black.copy(alpha = GLASS_FLAT_ALPHA * 0.5f))
-                .clickable(enabled = visible, role = Role.Button) {
-                    val target = at ?: return@clickable
-                    haptics.play(Haptic.Tap)
-                    heard = true
-                    onSeek(target)
-                }
-                .semantics { contentDescription = BEST_PART_DESCRIPTION },
-        ) {
-            Box(Modifier.matchParentSize().background(Color.White.copy(alpha = DISC_ALPHA)))
-            Box(Modifier.matchParentSize().glassRim(shape))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
+    val offered by rememberUpdatedState(onOffered)
+    LaunchedEffect(visible) { offered(visible) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        // The Song / Video pill's glass and measures: the two face each other across the strip.
+        modifier = modifier
+            .graphicsLayer {
+                alpha = shown
+                scaleX = 0.94f + 0.06f * shown
+                scaleY = 0.94f + 0.06f * shown
+            }
+            .height(30.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            .clickable(enabled = visible, role = Role.Button) {
+                val target = at ?: return@clickable
+                haptics.play(Haptic.Tap)
+                heard = true
+                onSeek(target)
+            }
+            .semantics { contentDescription = BEST_PART_DESCRIPTION }
+            .padding(horizontal = 12.dp),
+    ) {
+        Icon(BestPartGlyph, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text = BEST_PART_LABEL, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** The song as a short wave, rising to its peak. */
+private val BestPartGlyph: ImageVector by lazy {
+    ImageVector.Builder("BestPart", 15.dp, 15.dp, 15f, 15f).apply {
+        listOf(1.6f to 2.4f, 4.55f to 5.4f, 7.5f to 12.6f, 10.45f to 7.4f, 13.4f to 3.4f).forEach { (x, tall) ->
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeAlpha = if (tall > 12f) 1f else 0.62f,
             ) {
-                Icon(
-                    imageVector = PlayerIcons.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = BEST_PART_LABEL,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.W700,
-                    color = Color.White,
-                    maxLines = 1,
-                )
+                moveTo(x, 7.5f - tall / 2f + 0.85f)
+                lineTo(x, 7.5f + tall / 2f - 0.85f)
             }
         }
-    }
+    }.build()
 }
 
 private const val BEST_PART_LABEL = "Best Part"
@@ -145,9 +153,3 @@ private const val AHEAD_SLACK_MS = 400L
 private const val HEARD_WINDOW_MS = 20_000L
 
 private const val BEST_PART_FADE_MS = 280
-
-/** The star and ⋯ discs' fill at rest, over the slab. */
-private const val DISC_ALPHA = 0.18f
-
-/** The slab alone, with no blur under it, thick enough to hold the glyph on any cover. */
-private const val GLASS_FLAT_ALPHA = 0.72f

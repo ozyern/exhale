@@ -46,6 +46,9 @@ object PlayerMorph {
      */
     @JvmField var rise: Boolean = false
 
+    /** The rising player is the turntable: the dock leaves before its controls arrive, so the two never overlap. */
+    @JvmField var turntable: Boolean = false
+
     /** The pill's own drop-shadow elevation (px). The card casts it while it is still the
      *  pill, so the shadow is there all the way down instead of popping in on landing. */
     @JvmField var miniShadowElevationPx: Float = 0f

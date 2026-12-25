@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -370,7 +371,7 @@ internal fun LazyListScope.topSongsSection(
             val queue = remember(songs) { songs.map { it.toMediaItem() } }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
             ) {
                 itemsIndexed(songs, key = { _, song -> song.id }, contentType = { _, _ -> "figma_hero" }) { index, song ->
@@ -383,13 +384,7 @@ internal fun LazyListScope.topSongsSection(
                         }
                     }
                     HomePopMenu(HomePop.Local(song), deps, song.song.thumbnailUrl, song.song.title, artists, play) {
-                        FigmaTopPickCard(
-                            thumbnail = song.song.thumbnailUrl,
-                            title = song.song.title,
-                            label = song.artists.firstOrNull()?.name,
-                            detail = song.album?.title,
-                            artworkKey = song.album?.id,
-                        )
+                        SongPickCard(song, Modifier.fillParentMaxWidth(SONG_PICK_FRACTION).widthIn(max = SongPickMaxWidth))
                     }
                 }
             }

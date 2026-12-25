@@ -252,11 +252,13 @@ internal fun pressingFor(title: String, artists: List<String>, album: String?): 
         name == "housetour" -> "house_tour_vinyl"
         name in MansBestFriend -> "mans_best_friend_vinyl"
         name in ShortNSweet -> "short_n_sweet_vinyl"
+        name in FruitcakeSongs -> "fruitcake_vinyl"
         else -> {
             val record = album?.lowercase(Locale.ROOT)?.replace(Regex("[^a-z]"), "").orEmpty()
             when {
                 record.startsWith("mansbestfriend") -> "mans_best_friend_vinyl"
                 record.startsWith("shortnsweet") -> "short_n_sweet_vinyl"
+                record == "fruitcake" -> "fruitcake_vinyl"
                 else -> null
             }
         }
@@ -266,6 +268,10 @@ internal fun pressingFor(title: String, artists: List<String>, album: String?): 
 private val ShortNSweet = setOf(
     "goodgraces", "sharpesttool", "coincidence", "dumbpoetic", "dumbandpoetic", "slimpickins", "juno",
     "lietogirls", "dontsmile", "minutes", "couldntmakeitanyharder", "busywoman",
+)
+
+private val FruitcakeSongs = setOf(
+    "anonsensechristmas", "buymepresents", "santadoesntknowyoulikeido", "cindylouwho", "isitnewyearsyet", "whitexmas",
 )
 
 private val MansBestFriend = setOf(

@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -75,7 +77,11 @@ import com.ozyern.exhale.ui.theme.LocalSignature
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sin
 import androidx.compose.ui.util.lerp
 
 /** The metal and trim a turntable wears. */
@@ -157,7 +163,7 @@ internal fun VinylStage(
     }
     val lowered = animateFloatAsState(
         if (playing && !changing) 1f else 0f,
-        spring(dampingRatio = 0.68f, stiffness = 46f, visibilityThreshold = 0.0005f),
+        spring(dampingRatio = 0.86f, stiffness = 46f, visibilityThreshold = 0.0005f),
         label = "tonearm",
     )
     val record = if (dockPage != null) remember(angle, lowered) { RecordMorph(angle, lowered) } else null
@@ -181,7 +187,7 @@ internal fun VinylStage(
         val shift = radius * RECORD_SHIFT
         // What belongs to the turntable rather than the record stays behind as the record leaves it.
         val table = Modifier.graphicsLayer {
-            alpha = (1f - inHeader() / 0.45f).coerceIn(0f, 1f)
+            alpha = PageMorph.stageShown(inHeader())
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
         Spacer(
@@ -211,11 +217,22 @@ internal fun VinylStage(
                     val away = inHeader()
                     if (away <= 0f) return@graphicsLayer
                     val stage = Offset(constraints.maxWidth / 2f + shift.toPx(), constraints.maxHeight / 2f)
-                    val scale = lerp(1f, headerPlace.width / size.width, away)
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = (headerPlace.center.x - stage.x) * away
-                    translationY = (headerPlace.center.y - stage.y) * away
+                    // It fades out where it stands and in where it goes, and is never seen on the way.
+                    val header = PageMorph.headerRecordShown(away)
+                    if (header > 0f) {
+                        val scale = headerPlace.width / size.width * lerp(PageMorph.STAGE_SCALE, 1f, header)
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = headerPlace.center.x - stage.x
+                        translationY = headerPlace.center.y - stage.y
+                        alpha = header
+                    } else {
+                        val shown = PageMorph.stageShown(away)
+                        val scale = lerp(PageMorph.STAGE_SCALE, 1f, shown)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = shown
+                    }
                 }
                 .then(if (record != null && dockPage != null) Modifier.recordMorphTarget(record, dockPage) else Modifier)
                 .graphicsLayer { translationX = pull.value }
@@ -265,13 +282,22 @@ internal fun VinylStage(
                     }
                 }
                 VinylSheen(finish)
+                Spacer(
+                    Modifier.fillMaxSize().drawWithCache {
+                        val spindle = Spindle(Offset(size.width / 2f, size.height / 2f), size.minDimension / 2f, finish)
+                        onDrawBehind { with(spindle) { draw() } }
+                    },
+                )
             }
         }
         Spacer(
-            Modifier.fillMaxSize().then(table).drawWithCache {
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = PageMorph.armShown(inHeader())
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }.drawWithCache {
                 val centre = Offset(size.width / 2f + shift.toPx(), size.height / 2f)
                 val arm = Tonearm(radius.toPx(), finish)
-                onDrawBehind { with(arm) { drawAt(centre, lowered.value, progress()) } }
+                onDrawBehind { with(arm) { drawAt(centre, lowered.value * PageMorph.armShown(inHeader()), progress()) } }
             },
         )
     }
@@ -334,14 +360,14 @@ internal fun DrawScope.drawVinylDisc(label: Float = VINYL_LABEL) {
             drawCircle(Color.Black.copy(alpha = 0.62f), r * at, c, style = Stroke(r * 0.009f))
             drawCircle(Color.White.copy(alpha = 0.055f), r * (at + 0.005f), c, style = fine)
         } else {
-            drawCircle(Color.White.copy(alpha = if (ring % 3 == 0) 0.048f else 0.024f), r * at, c, style = fine)
+            drawCircle(Color.White.copy(alpha = if (ring % 3 == 0) 0.075f else 0.036f), r * at, c, style = fine)
         }
         at += if (gap) 0.014f else 0.0052f
         ring++
     }
     // The run-out is smooth and polished, with one locked groove.
     val wax = label + 0.036f
-    drawCircle(Color(0xFF17171C), r * wax, c, style = Stroke(r * 0.066f))
+    drawCircle(Color(0xFF1C1C22), r * wax, c, style = Stroke(r * 0.066f))
     drawCircle(Color.White.copy(alpha = 0.10f), r * (label + 0.045f), c, style = fine)
     val line = 1.dp.toPx()
     drawCircle(
@@ -450,34 +476,101 @@ half4 main(float2 p) {
 }
 """
 
-/** The arm, built once for a record's size and turned about its pivot. */
+/** The pin through the middle of the record, in its recessed ring. It is lit by the room, so it does not turn. */
+internal class Spindle(private val centre: Offset, private val r: Float, private val finish: VinylFinish) {
+    private val ring = metalSweep(finish, centre)
+    private val pin = Brush.radialGradient(
+        0f to finish.light,
+        0.45f to finish.metal,
+        1f to finish.shade,
+        center = centre - Offset(r * 0.007f, r * 0.007f),
+        radius = r * 0.024f,
+    )
+
+    fun DrawScope.draw() {
+        drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.054f, centre + Offset(0f, r * 0.004f))
+        drawCircle(ring, r * 0.050f, centre)
+        drawCircle(lerp(finish.shade, Color.Black, 0.7f), r * 0.040f, centre)
+        drawCircle(Color.Black, r * 0.027f, centre)
+        drawCircle(pin, r * 0.019f, centre)
+    }
+}
+
+/** Radially brushed metal: light and dark spokes round [centre], brightest towards the lamp. */
+private fun metalSweep(finish: VinylFinish, centre: Offset): Brush {
+    val soft = lerp(finish.metal, finish.shade, 0.45f)
+    return Brush.sweepGradient(
+        0f to finish.metal, 0.08f to soft, 0.17f to finish.metal, 0.27f to finish.shade, 0.38f to soft,
+        0.50f to finish.metal, 0.58f to soft, 0.64f to finish.light, 0.71f to finish.metal, 0.82f to finish.shade,
+        0.92f to soft, 1f to finish.metal,
+        center = centre,
+    )
+}
+
+/**
+ * The arm, built once for a record's size and turned about its pivot: a tapered tube with a
+ * counterweight behind it and, at the end, a headshell turned in towards the groove.
+ */
 internal class Tonearm(private val r: Float, private val finish: VinylFinish) {
     private val length = ArmGeometry.LENGTH * r
-    private val tube = Path().apply {
-        val wide = r * 0.026f
-        val slim = r * 0.015f
-        moveTo(-wide, 0f)
-        lineTo(wide, 0f)
-        lineTo(slim, length * 0.88f)
-        lineTo(-slim, length * 0.88f)
+
+    /** Where the tube meets the headshell. The headshell turns about the stylus, which stays on the arm's line. */
+    private val knee = Offset(
+        SHELL * r * sin(Math.toRadians(OFFSET_DEGREES.toDouble())).toFloat(),
+        length - SHELL * r * cos(Math.toRadians(OFFSET_DEGREES.toDouble())).toFloat(),
+    )
+    private val lean = Math.toDegrees(atan2(knee.x, knee.y).toDouble()).toFloat()
+    private val reach = hypot(knee.x, knee.y)
+    private val matte = lerp(finish.shade, Color.Black, 0.6f)
+
+    private val tube = taper(r * 0.023f, r * 0.0135f, 0f, reach)
+    private val shell = Path().apply {
+        moveTo(-r * 0.018f, -r * SHELL)
+        lineTo(r * 0.018f, -r * SHELL)
+        lineTo(r * 0.036f, -r * 0.125f)
+        lineTo(r * 0.033f, -r * 0.004f)
+        lineTo(-r * 0.033f, -r * 0.004f)
+        lineTo(-r * 0.036f, -r * 0.125f)
         close()
     }
-    private val brushed = Brush.horizontalGradient(
-        0f to finish.shade,
-        0.3f to finish.metal,
-        0.5f to finish.light,
-        0.72f to finish.metal,
-        1f to finish.shade,
-        startX = -r * 0.03f,
-        endX = r * 0.03f,
+    private val shadow = Path().apply {
+        moveTo(0f, -r * 0.16f)
+        lineTo(knee.x, knee.y)
+        lineTo(0f, length)
+    }
+    private val tubeMetal = across(r * 0.023f)
+    private val shellMetal = across(r * 0.036f)
+    private val weightMetal = across(r * 0.058f)
+    private val base = metalSweep(finish, Offset.Zero)
+    private val baseShadow = Brush.radialGradient(
+        0.55f to Color.Black.copy(alpha = 0.55f),
+        1f to Color.Transparent,
+        center = Offset(r * 0.010f, r * 0.024f),
+        radius = r * 0.19f,
     )
-    private val weight = Brush.horizontalGradient(
+    private val cap = Brush.linearGradient(
+        listOf(finish.light, finish.metal, finish.shade),
+        start = Offset(-r * 0.045f, -r * 0.045f),
+        end = Offset(r * 0.045f, r * 0.045f),
+    )
+
+    private fun taper(from: Float, to: Float, top: Float, bottom: Float) = Path().apply {
+        moveTo(-from, top)
+        lineTo(from, top)
+        lineTo(to, bottom)
+        lineTo(-to, bottom)
+        close()
+    }
+
+    /** A round bar's light: a bright line left of the middle, falling away to both edges. */
+    private fun across(half: Float) = Brush.horizontalGradient(
         0f to finish.shade,
-        0.35f to finish.metal,
-        0.5f to finish.light,
-        1f to finish.shade,
-        startX = -r * 0.07f,
-        endX = r * 0.07f,
+        0.22f to finish.metal,
+        0.38f to finish.light,
+        0.56f to finish.metal,
+        1f to lerp(finish.shade, Color.Black, 0.25f),
+        startX = -half,
+        endX = half,
     )
 
     /** The arm over a record at [centre]: parked at 0 [down], in the groove at 1. */
@@ -487,73 +580,81 @@ internal class Tonearm(private val r: Float, private val finish: VinylFinish) {
         draw(pivot, ArmGeometry.REST_DEGREES + (at - ArmGeometry.REST_DEGREES) * down, 1f - down)
     }
 
-    /** [lift] 0 with the stylus down, 1 raised: the shadow falls further from a raised arm. */
+    /** [lift] 0 with the stylus down, 1 raised: the shadow falls further from a raised arm, and softer. */
     fun DrawScope.draw(pivot: Offset, degrees: Float, lift: Float) {
-        val fall = r * (0.018f + 0.05f * lift.coerceIn(0f, 1.2f))
-        translate(pivot.x + fall * 0.5f, pivot.y + fall) {
+        val raised = lift.coerceIn(0f, 1.2f)
+        val fall = r * (0.022f + 0.045f * raised)
+        translate(pivot.x + fall * 0.55f, pivot.y + fall) {
             rotate(degrees - 90f, Offset.Zero) {
-                for (layer in 1..3) {
-                    drawLine(
-                        Color.Black.copy(alpha = 0.13f),
-                        Offset(0f, -r * 0.12f),
-                        Offset(0f, length),
-                        r * (0.03f + 0.022f * layer),
-                        StrokeCap.Round,
+                for (layer in 0..3) {
+                    drawPath(
+                        shadow,
+                        Color.Black.copy(alpha = 0.15f - 0.03f * raised),
+                        style = Stroke(r * (0.026f + (0.016f + 0.012f * raised) * layer), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
             }
         }
         // The base stays put; the arm turns on it.
-        drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.145f, pivot + Offset(0f, r * 0.02f))
-        drawCircle(
-            Brush.linearGradient(
-                listOf(finish.metal, finish.shade),
-                start = pivot - Offset(r * 0.13f, r * 0.13f),
-                end = pivot + Offset(r * 0.13f, r * 0.13f),
-            ),
-            r * 0.13f,
-            pivot,
-        )
-        drawCircle(finish.light.copy(alpha = 0.55f), r * 0.13f, pivot, style = Stroke(r * 0.006f))
         translate(pivot.x, pivot.y) {
+            drawCircle(baseShadow, r * 0.19f, Offset(r * 0.010f, r * 0.024f))
+            drawCircle(matte, r * 0.138f, Offset.Zero)
+            drawCircle(base, r * 0.130f, Offset.Zero)
+            drawCircle(matte.copy(alpha = 0.75f), r * 0.101f, Offset.Zero, style = Stroke(r * 0.007f))
+            drawCircle(finish.light.copy(alpha = 0.35f), r * 0.096f, Offset.Zero, style = Stroke(r * 0.003f))
+            catchlight(r * 0.134f)
             rotate(degrees - 90f, Offset.Zero) {
-                drawRoundRect(
-                    weight,
-                    Offset(-r * 0.06f, -r * 0.13f),
-                    Size(r * 0.12f, r * 0.10f),
-                    androidx.compose.ui.geometry.CornerRadius(r * 0.02f),
-                )
-                drawPath(tube, brushed)
-                rotate(9f, Offset(0f, length * 0.88f)) {
-                    drawRoundRect(
-                        finish.shade,
-                        Offset(-r * 0.034f, length * 0.855f),
-                        Size(r * 0.068f, length * 0.145f),
-                        androidx.compose.ui.geometry.CornerRadius(r * 0.014f),
-                    )
-                    drawRoundRect(
-                        finish.accent,
-                        Offset(-r * 0.034f, length * 0.965f),
-                        Size(r * 0.068f, length * 0.035f),
-                        androidx.compose.ui.geometry.CornerRadius(r * 0.012f),
-                    )
-                    drawLine(
-                        finish.light.copy(alpha = 0.6f),
-                        Offset(-r * 0.022f, length * 0.87f),
-                        Offset(-r * 0.022f, length * 0.95f),
-                        r * 0.006f,
-                        StrokeCap.Round,
-                    )
+                rotate(-lean, Offset.Zero) {
+                    drawRect(tubeMetal, Offset(-r * 0.018f, -r * 0.15f), Size(r * 0.036f, r * 0.15f))
+                    drawRoundRect(weightMetal, Offset(-r * 0.058f, -r * 0.215f), Size(r * 0.116f, r * 0.092f), CornerRadius(r * 0.014f))
+                    for (line in 0..2) {
+                        val y = -r * (0.192f - 0.022f * line)
+                        drawLine(matte.copy(alpha = 0.55f), Offset(-r * 0.056f, y), Offset(r * 0.056f, y), r * 0.005f)
+                    }
+                    drawPath(tube, tubeMetal)
+                    drawRoundRect(shellMetal, Offset(-r * 0.024f, reach - r * 0.030f), Size(r * 0.048f, r * 0.030f), CornerRadius(r * 0.006f))
+                }
+                rotate(OFFSET_DEGREES, Offset(0f, length)) {
+                    translate(0f, length) {
+                        // The finger lift, then the shell, then the cartridge hanging under its end.
+                        drawLine(finish.metal, Offset(r * 0.034f, -r * 0.095f), Offset(r * 0.066f, -r * 0.078f), r * 0.009f, StrokeCap.Round)
+                        drawPath(shell, shellMetal)
+                        drawRoundRect(matte, Offset(-r * 0.026f, -r * 0.088f), Size(r * 0.052f, r * 0.078f), CornerRadius(r * 0.007f))
+                        drawLine(finish.accent, Offset(-r * 0.026f, -r * 0.026f), Offset(r * 0.026f, -r * 0.026f), r * 0.007f)
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(-r * 0.020f, -r * 0.082f), Offset(-r * 0.020f, -r * 0.034f), r * 0.004f)
+                        drawCircle(finish.light, r * 0.0055f, Offset(-r * 0.012f, -r * 0.108f))
+                        drawCircle(finish.light, r * 0.0055f, Offset(r * 0.012f, -r * 0.108f))
+                        drawLine(finish.light, Offset(0f, -r * 0.006f), Offset(0f, r * 0.010f), r * 0.007f, StrokeCap.Round)
+                    }
                 }
             }
+            drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.056f, Offset(r * 0.003f, r * 0.007f))
+            drawCircle(cap, r * 0.050f, Offset.Zero)
+            drawCircle(matte, r * 0.018f, Offset.Zero)
+            catchlight(r * 0.049f)
         }
-        drawCircle(finish.light, r * 0.045f, pivot)
-        drawCircle(finish.shade, r * 0.045f, pivot, style = Stroke(r * 0.008f))
     }
+
+    /** A hairline of lamp light on the upper left of a turned edge. */
+    private fun DrawScope.catchlight(radius: Float) = drawArc(
+        Color.White.copy(alpha = 0.75f),
+        startAngle = 200f,
+        sweepAngle = 58f,
+        useCenter = false,
+        topLeft = Offset(-radius, -radius),
+        size = Size(radius * 2f, radius * 2f),
+        style = Stroke(1.dp.toPx() / 2f, cap = StrokeCap.Round),
+    )
 
     private inline fun DrawScope.translate(x: Float, y: Float, block: DrawScope.() -> Unit) {
         drawContext.transform.translate(x, y)
         block()
         drawContext.transform.translate(-x, -y)
+    }
+
+    private companion object {
+        /** The headshell's length in record radii, and how far it turns in. */
+        const val SHELL = 0.19f
+        const val OFFSET_DEGREES = 21f
     }
 }

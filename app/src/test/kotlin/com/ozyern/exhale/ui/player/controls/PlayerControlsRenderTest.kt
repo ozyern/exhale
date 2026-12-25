@@ -108,7 +108,7 @@ class PlayerControlsRenderTest {
                             PlayerScrubber(
                                 shown = { 0.35f }, durationMs = 214_000, showTotalDuration = false, accent = null,
                                 buffered = { 0.7f }, loading = false, mixing = false, transitionWindow = null,
-                                onScrub = {}, onScrubFinished = {},
+                                onScrub = {}, onScrubFinished = {}, plainTimes = true,
                             ) {}
                             Spacer(Modifier.height(8.dp))
                             TransportRow(
@@ -116,7 +116,7 @@ class PlayerControlsRenderTest {
                                 onPrevious = {}, onPlayPause = {}, onNext = {}, wideSkips = true,
                             )
                             Spacer(Modifier.height(12.dp))
-                            VolumeRow(value = { 0.5f }, onValueChange = {}, onValueChangeFinished = {})
+                            VolumeRow(value = { 0.5f }, onValueChange = {}, onValueChangeFinished = {}, solidSpeakers = true)
                             Spacer(Modifier.height(6.dp))
                             PlayerActionRow(
                                 lyricsOpen = false, queueOpen = queue, shuffleEnabled = false, repeatMode = repeat,

@@ -71,6 +71,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -116,6 +121,35 @@ private const val AUTOPLAY_TAP_WINDOW_MS = 700L
 
 
 
+/** The plain medium face under the main player's cover: its times and the name of the output. */
+internal val PlainFace = FontFamily(Font(com.ozyern.exhale.R.font.sf_pro_text_medium, FontWeight.Medium))
+private val PlainTimeStyle = TextStyle(fontFamily = PlainFace, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)
+
+/** The screen width the main player's controls are measured for. */
+private const val CONTROLS_WIDTH_DP = 360f
+
+/** What a dp has to grow by for [CONTROLS_WIDTH_DP] of them to span an upright phone; 1 anywhere else. */
+@Composable
+internal fun controlsShare(): Float {
+    val window = LocalWindowInfo.current.containerSize
+    if (window.height < window.width * 1.9f) return 1f
+    val share = window.width / CONTROLS_WIDTH_DP / LocalDensity.current.density
+    return if (share in 0.85f..1.35f) share else 1f
+}
+
+/**
+ * The main player's controls at the same share of the screen on every phone: the bars, glyphs and gaps
+ * grow with it together, instead of standing smaller and closer on a wider one.
+ */
+@Composable
+internal fun ProportionalControls(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * controlsShare(), density.fontScale), content = content)
+}
+
+/** How thick a player's bars are, at rest and under a finger; null keeps each bar's own. */
+internal val LocalBarHeights = androidx.compose.runtime.compositionLocalOf<Pair<Dp, Dp>?> { null }
+
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
 internal val SCRUBBER_LABEL_LIFT = 9.dp
 
@@ -144,6 +178,8 @@ internal fun PlayerScrubber(
     accent: BarGradient? = null,
     /** How much of the song has arrived, 0..1. */
     buffered: () -> Float = { 0f },
+    /** The times in the plain medium face of the main player rather than the app's own. */
+    plainTimes: Boolean = false,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -166,6 +202,8 @@ internal fun PlayerScrubber(
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
             buffered = buffered,
+            idleHeight = LocalBarHeights.current?.first ?: 7.dp,
+            activeHeight = LocalBarHeights.current?.second ?: 12.dp,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -182,6 +220,7 @@ internal fun PlayerScrubber(
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current
             val dodged = chrome && SCRUBBER_LABELS_DODGED
+            val timeStyle = if (plainTimes) PlainTimeStyle else MaterialTheme.typography.labelMedium
             val timeColor = if (dodged) brightRowInk() else chromeWhite(0.55f)
             Row(
                 modifier = Modifier
@@ -191,7 +230,7 @@ internal fun PlayerScrubber(
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
                 Text(
@@ -200,7 +239,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
             }
@@ -346,6 +385,7 @@ internal fun TransportRow(
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
                 playPauseMotion = playPauseMotion,
+                soft = wideSkips,
             )
         }
         TransportGlyph(
@@ -376,6 +416,7 @@ internal fun VolumeRow(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     accent: BarGradient? = null,
+    solidSpeakers: Boolean = false,
 ) {
     val chrome = LocalPlayerChrome.current
     Row(
@@ -385,6 +426,7 @@ internal fun VolumeRow(
         VolumeSpeaker(
             level = value,
             loud = false,
+            solid = solidSpeakers,
             ink = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.brightRowChrome(chrome),
         )
@@ -394,8 +436,8 @@ internal fun VolumeRow(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
+            idleHeight = LocalBarHeights.current?.first ?: 6.dp,
+            activeHeight = LocalBarHeights.current?.second ?: 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
@@ -406,6 +448,7 @@ internal fun VolumeRow(
         VolumeSpeaker(
             level = value,
             loud = true,
+            solid = solidSpeakers,
             ink = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.brightRowChrome(chrome),
         )
@@ -578,14 +621,32 @@ internal fun PlayerActionRow(
                                 ),
                         ) {
                             val chrome = LocalPlayerChrome.current
-                            com.ozyern.exhale.ui.component.SymbolIcon(
-                                symbol = com.ozyern.exhale.ui.component.sf(outputSymbol ?: "airplayaudio"),
-                                contentDescription = stringResource(Res.string.output),
-                                size = if (chrome) 25.dp else 23.dp,
-                                tint = if (chrome) brightRowInk() else chromeWhite(0.75f),
-                                bounceOnChange = true,
-                                modifier = Modifier.tactileScale(press, 0.88f).brightRowChrome(chrome),
-                            )
+                            val ink = if (chrome) brightRowInk() else chromeWhite(0.75f)
+                            val place = Modifier.tactileScale(press, 0.88f).brightRowChrome(chrome)
+                            if (outputSymbol == "airpods") {
+                                val arrival = remember { Animatable(0.8f) }
+                                LaunchedEffect(Unit) { arrival.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f)) }
+                                Icon(
+                                    imageVector = EarbudsGlyph,
+                                    contentDescription = stringResource(Res.string.output),
+                                    tint = ink,
+                                    modifier = place
+                                        .size(27.dp)
+                                        .graphicsLayer {
+                                            scaleX = arrival.value
+                                            scaleY = arrival.value
+                                        },
+                                )
+                            } else {
+                                com.ozyern.exhale.ui.component.SymbolIcon(
+                                    symbol = com.ozyern.exhale.ui.component.sf(outputSymbol ?: "airplayaudio"),
+                                    contentDescription = stringResource(Res.string.output),
+                                    size = if (chrome) 25.dp else 23.dp,
+                                    tint = ink,
+                                    bounceOnChange = true,
+                                    modifier = place,
+                                )
+                            }
                         }
                     }
                 }
@@ -797,6 +858,7 @@ private fun TransportGlyph(
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
     heightScale: Float = 1f,
+    soft: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -855,6 +917,7 @@ private fun TransportGlyph(
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier.size(size).tactileScale(press, 0.86f),
+                soft = soft,
             )
         } else {
             Icon(

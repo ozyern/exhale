@@ -133,8 +133,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Listen Together invite link (HTTPS App Link - works after APK installation verification) -->
-            <intent-filter android:autoVerify="true">
+            <!-- Listen Together invite link (opens here once the listener allows the link in the app's settings) -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -178,8 +178,9 @@
                 <data android:host="listen" />
             </intent-filter>
 
-            <!-- Links shared from Exhale (exhale.ozyern.me). Verified separately from the YouTube
-                 hosts below, against /.well-known/assetlinks.json on the domain. -->
+            <!-- Links shared from Exhale (exhale.ozyern.me), verified against
+                 /.well-known/assetlinks.json on the domain. The only filter that asks to be
+                 verified: before Android 12 one host that fails takes every other one with it. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -195,7 +196,7 @@
             </intent-filter>
 
             <!-- Youtube filter -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
@@ -226,7 +227,7 @@
             </intent-filter>
 
 
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />

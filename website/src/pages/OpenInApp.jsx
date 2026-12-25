@@ -8,17 +8,21 @@ import { APK_URL, RELEASES } from '../content.js'
  * /.well-known/assetlinks.json, so on most phones a tap never reaches this page. It does when
  * the link is opened inside another app's browser (chats, social apps), on a phone that has not
  * verified the domain yet, or where Exhale isn't installed. So: on Android, hand the link to the
- * app straight away through an intent URL, which Chrome and its relatives open in the app even
- * when the domain isn't verified; and offer the buttons for everything else.
+ * app straight away on Exhale's own scheme, which needs no verified domain. Browsers that read
+ * intent URLs come back here when nothing answers; the ones that ignore them get the plain
+ * exhale:// link a moment later. Buttons cover everything else.
  *
  * The paths keep YouTube Music's shape (see ShareUtils.kt), so the same link with its host
  * swapped is the song on YouTube Music for someone without the app.
  */
 
-const PACKAGE = 'com.ozyern.exhale'
+/** How long an intent URL gets before the plain scheme is tried: the page is hidden by then if it worked. */
+const INTENT_WAIT_MS = 900
 const HOST = 'exhale.ozyern.me'
 
 const isAndroid = () => /android/i.test(navigator.userAgent)
+/** A page inside another app: a scheme it does not know replaces the page with an error. */
+const isWebView = () => /; wv\)/.test(navigator.userAgent)
 
 const KIND = {
   watch: 'song',
@@ -41,7 +45,7 @@ export default function OpenInApp({ path }) {
       noApp,
       kind: KIND[path.split('/')[1]] ?? 'link',
       intent:
-        `intent://${HOST}${target}#Intent;scheme=https;package=${PACKAGE};` +
+        `intent://${HOST}${target}#Intent;scheme=exhale;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;` +
         `S.browser_fallback_url=${encodeURIComponent(fallback)};end`,
       // For browsers that don't speak intent URLs. The app reads the path and the query from it.
       scheme: `exhale://${HOST}${target}`,
@@ -60,7 +64,13 @@ export default function OpenInApp({ path }) {
 
   // Straight into the app on Android, unless this is the way back from not having it.
   useEffect(() => {
-    if (isAndroid() && !links.noApp) window.location.replace(links.intent)
+    if (!isAndroid() || links.noApp) return undefined
+    window.location.href = links.intent
+    if (isWebView()) return undefined
+    const timer = setTimeout(() => {
+      if (document.visibilityState === 'visible') window.location.href = links.scheme
+    }, INTENT_WAIT_MS)
+    return () => clearTimeout(timer)
   }, [links])
 
   const android = isAndroid()
@@ -99,13 +109,18 @@ export default function OpenInApp({ path }) {
         </p>
         <div style={{ display: 'grid', gap: 12 }}>
           {!links.noApp && (
-            <a href={android ? links.intent : links.scheme} style={{ ...button, background: '#fff', color: '#000' }}>
+            <a href={android && isWebView() ? links.intent : links.scheme} style={{ ...button, background: '#fff', color: '#000' }}>
               Open in Exhale
             </a>
           )}
           {(links.noApp || !android) && (
             <a href={android ? APK_URL : RELEASES} style={{ ...button, background: links.noApp ? '#fff' : 'var(--tile-lift)', color: links.noApp ? '#000' : 'var(--ink)' }}>
               Get Exhale
+            </a>
+          )}
+          {links.noApp && (
+            <a href={links.scheme} style={{ ...button, background: 'var(--tile-lift)', color: 'var(--ink)' }}>
+              I have Exhale, open it
             </a>
           )}
           <a href={links.youtubeMusic} style={{ ...button, background: 'var(--tile-lift)', color: 'var(--ink)' }}>

@@ -857,7 +857,12 @@ private fun PlayerV2Content(
     // its edges faces the controls. Reported in this box's pixels, which are the background's too.
     val playerRoot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     // The design previews run this player too, at a thumbnail's size: only the real one reports.
-    androidx.compose.runtime.SideEffect { if (!isPreviewOnly) UnderArtStage.sideBySide = isWidePlayerLayout }
+    androidx.compose.runtime.SideEffect {
+        if (!isPreviewOnly) {
+            UnderArtStage.sideBySide = isWidePlayerLayout
+            UnderArtStage.dissolves = isHeroLook
+        }
+    }
     androidx.compose.runtime.DisposableEffect(isPreviewOnly) {
         if (!isPreviewOnly) UnderArtStage.pageProgress = { pageProgress.value }
         onDispose {
@@ -1163,6 +1168,7 @@ private fun PlayerV2Content(
             // Kept through the page change (fading on its progress) rather than cut on the tap.
             val showVideoSwitch = canWatchVideo && videoSwitchEnabled &&
                 (playerState == PlayerInternalState.COVER || !onPage)
+            var bestPartOffered by remember { mutableStateOf(false) }
             val windowWidth = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat()
             Box(
                 modifier = Modifier
@@ -1195,6 +1201,32 @@ private fun PlayerV2Content(
                         selectVideo(selected)
                     }
                 }
+                // Opposite the Song / Video pill, clear of the cover and the title.
+                if (showBestPart && !videoActive && (playerState == PlayerInternalState.COVER || !onPage)) {
+                    val bestPartLines = remember(currentLyrics?.lyrics) {
+                        val raw = currentLyrics?.lyrics.orEmpty()
+                        if (!raw.trimStart().startsWith("[")) emptyList() else runCatching {
+                            com.ozyern.exhale.lyrics.LyricsUtils.parseLyrics(raw)
+                                .map { com.ozyern.exhale.bestpart.LyricLine(it.time, it.text) }
+                        }.getOrDefault(emptyList())
+                    }
+                    com.ozyern.exhale.ui.player.controls.BestPartPill(
+                        videoId = mediaMetadata?.id,
+                        durationMs = duration,
+                        lines = bestPartLines,
+                        positionMs = { position },
+                        mixing = false,
+                        onSeek = { target ->
+                            if (!isListenTogetherGuest) {
+                                playerConnection.player.seekTo(target)
+                                position = target
+                            }
+                        },
+                        onOffered = { bestPartOffered = it },
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp)
+                            .graphicsLayer { alpha = PageMorph.playerChrome(pageProgress.value) },
+                    )
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
@@ -1212,7 +1244,8 @@ private fun PlayerV2Content(
                     color = adaptivePrimary,
                     modifier = Modifier
                         .padding(top = 8.dp)
-                        .widthIn(max = 240.dp)
+                        // Between the two pills there is less room for it.
+                        .widthIn(max = if (showVideoSwitch || bestPartOffered) 132.dp else 240.dp)
                         .graphicsLayer { alpha = PageMorph.playerChrome(pageProgress.value) },
                 )
                 val partyViewModel: com.ozyern.exhale.viewmodels.JamViewModel = koinViewModel()
@@ -1580,45 +1613,7 @@ private fun PlayerV2Content(
                                         }
                                     ),
                             )
-                            Box(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                contentAlignment = if (isHeroLook) Alignment.BottomCenter else Alignment.TopCenter,
-                            ) {
-                                if (showBestPart) {
-                                    val bestPartLines = remember(currentLyrics?.lyrics) {
-                                        val raw = currentLyrics?.lyrics.orEmpty()
-                                        if (!raw.trimStart().startsWith("[")) emptyList() else runCatching {
-                                            com.ozyern.exhale.lyrics.LyricsUtils.parseLyrics(raw)
-                                                .map { com.ozyern.exhale.bestpart.LyricLine(it.time, it.text) }
-                                        }.getOrDefault(emptyList())
-                                    }
-                                    com.ozyern.exhale.ui.player.controls.BestPartPill(
-                                        videoId = mediaMetadata?.id,
-                                        durationMs = duration,
-                                        lines = bestPartLines,
-                                        positionMs = { position },
-                                        mixing = false,
-                                        onSeek = { target ->
-                                            if (!isListenTogetherGuest) {
-                                                playerConnection.player.seekTo(target)
-                                                position = target
-                                            }
-                                        },
-                                        modifier = (if (isHeroLook) {
-                                            Modifier
-                                                .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
-                                                .padding(bottom = 14.dp)
-                                        } else {
-                                            Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
-                                        }).graphicsLayer {
-                                            val v = PageMorph.playerChrome(pageProgress.value)
-                                            alpha = v
-                                            scaleX = 0.94f + 0.06f * v
-                                            scaleY = 0.94f + 0.06f * v
-                                        },
-                                    )
-                                }
-                            }
+                            Spacer(Modifier.weight(1f).fillMaxWidth())
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerGutter)
                                     .padding(top = if (isHeroLook) 8.dp else 0.dp, bottom = 16.dp),
@@ -1946,7 +1941,7 @@ private fun PlayerV2Content(
                                     ) else com.ozyern.exhale.ui.component.heroFadeOutBrush(start = 0.58f)
                                 }
                                 Box(
-                                    modifier = if (isHeroLook) {
+                                    modifier = (if (isHeroLook) {
                                         Modifier
                                             .fillMaxWidth()
                                             .then(if (isWidePlayerLayout) {
@@ -1989,6 +1984,8 @@ private fun PlayerV2Content(
                                             .fillMaxWidth()
                                             .padding(horizontal = PlayerGutter)
                                             .aspectRatio(1f)
+                                    }).onGloballyPositioned { coordinates ->
+                                        if (!isPreviewOnly) reportUnderArtCover(playerRoot[0], coordinates)
                                     }
                                 ) {
                                     // Read only the drag direction here; the animated offset is read during placement.
@@ -2200,61 +2197,7 @@ private fun PlayerV2Content(
                                 }
 
                                 // Keep leftover pane height above the title to prevent overlap with the timeline.
-                                // The Best Part pill floats here without taking layout space, so it never moves
-                                // the title or the controls when it comes and goes. Squared hangs it from the top
-                                // of the gap under its card; Hero Blend leaves no gap, so there it rises from
-                                // the title row into the cover's dissolving foot instead of landing on the title.
-                                Box(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                    contentAlignment = if (isHeroLook) Alignment.BottomCenter else Alignment.TopCenter,
-                                ) {
-                                    if (showBestPart && !isWidePlayerLayout) {
-                                        val bestPartLines = remember(currentLyrics?.lyrics) {
-                                            val raw = currentLyrics?.lyrics.orEmpty()
-                                            if (!raw.trimStart().startsWith("[")) emptyList() else runCatching {
-                                                com.ozyern.exhale.lyrics.LyricsUtils.parseLyrics(raw)
-                                                    .map { com.ozyern.exhale.bestpart.LyricLine(it.time, it.text) }
-                                            }.getOrDefault(emptyList())
-                                        }
-                                        // Held back until the cover has landed: shown during the flight it sat
-                                        // alone mid-screen, over the lyrics leaving and under the title arriving.
-                                        val pillReveal = this@AnimatedContent.transition.animateFloat(
-                                            transitionSpec = {
-                                                if (this.targetState == EnterExitState.Visible) {
-                                                    tween(260, delayMillis = (PAGE_TRAVEL_MS * 0.8f).toInt(), easing = SeamlessEasing)
-                                                } else {
-                                                    tween(80)
-                                                }
-                                            },
-                                            label = "bestPartReveal",
-                                        ) { if (it == EnterExitState.Visible) 1f else 0f }
-                                        com.ozyern.exhale.ui.player.controls.BestPartPill(
-                                            videoId = mediaMetadata?.id,
-                                            durationMs = duration,
-                                            lines = bestPartLines,
-                                            positionMs = { position },
-                                            mixing = false,
-                                            onSeek = { target ->
-                                                if (!isListenTogetherGuest) {
-                                                    playerConnection.player.seekTo(target)
-                                                    position = target
-                                                }
-                                            },
-                                            modifier = (if (isHeroLook) {
-                                                Modifier
-                                                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
-                                                    .padding(bottom = 14.dp)
-                                            } else {
-                                                Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
-                                            }).graphicsLayer {
-                                                val v = pillReveal.value
-                                                alpha = v
-                                                scaleX = 0.94f + 0.06f * v
-                                                scaleY = 0.94f + 0.06f * v
-                                            },
-                                        )
-                                    }
-                                }
+                                Spacer(Modifier.weight(1f).fillMaxWidth())
 
                                 if (!isWidePlayerLayout) Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerGutter)
@@ -2593,6 +2536,7 @@ private fun PlayerV2Content(
                     exit = slideOutVertically(animationSpec = ControlsHideSpec()) { it / 2 } +
                            androidx.compose.animation.shrinkVertically(animationSpec = ControlsHideSpec())
                 ) {
+                    com.ozyern.exhale.ui.player.controls.ProportionalControls {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2653,6 +2597,7 @@ private fun PlayerV2Content(
                             state.collapseSoft()
                             navController.navigate("settings/player")
                         },
+                        plainTimes = true,
                     )
 
                     if (showUpNext) {
@@ -2711,7 +2656,9 @@ private fun PlayerV2Content(
                             },
                             onValueChangeFinished = {},
                             accent = null,
+                            solidSpeakers = true,
                         )
+                    }
                     }
                     }
                 }
@@ -2739,13 +2686,14 @@ private fun PlayerV2Content(
                 val isQueueActive = playerState == PlayerInternalState.QUEUE
                 // The output line below the row takes the bottom inset in its place.
                 val showOutputLabel = !isWidePlayerLayout
+                com.ozyern.exhale.ui.player.controls.ProportionalControls {
                 Column(Modifier.fillMaxWidth().blendedFade { underMenu.value * controlsGlassFade.value }) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .holdTouches()
                         .padding(horizontal = PlayerGutter)
-                        .padding(top = 6.dp, bottom = if (showOutputLabel) 16.dp else bottomBarPad),
+                        .padding(top = 6.dp, bottom = if (showOutputLabel) 14.dp else bottomBarPad),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (showRoutePopover) ExhaleSoundOutputPopup(
@@ -2794,6 +2742,7 @@ private fun PlayerV2Content(
                     )
                 }
                 }
+                }
             }
             }
             },
@@ -2808,7 +2757,8 @@ private fun PlayerV2Content(
 }
 
 /** The page's side margin: the title, the bars and the bottom row all start on it. */
-private val PlayerGutter = 30.dp
+private val PlayerGutter: androidx.compose.ui.unit.Dp
+    @Composable get() = 30.dp * com.ozyern.exhale.ui.player.controls.controlsShare()
 
 /** Whether a cover leaves enough light under the controls for them to take its colour. */
 internal fun lightsControls(cover: NowPlayingGradient): Boolean {

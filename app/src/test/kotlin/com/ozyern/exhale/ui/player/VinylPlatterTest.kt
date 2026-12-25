@@ -46,9 +46,10 @@ class VinylPlatterTest {
             val a = Math.toRadians(degrees.toDouble())
             return Math.hypot(ArmGeometry.PIVOT_X + ArmGeometry.LENGTH * Math.cos(a), ArmGeometry.PIVOT_Y + ArmGeometry.LENGTH * Math.sin(a))
         }
-        assertEquals(0.95, groove(arm.first()), 0.01)
-        assertEquals(0.47, groove(arm.last()), 0.01)
+        assertEquals(0.84, groove(arm.first()), 0.01)
+        assertEquals(0.78, groove(arm.last()), 0.01)
         assertTrue(groove(ArmGeometry.REST_DEGREES) > 1.05)
         assertEquals(arm.last(), ArmGeometry.playing(4f), 0f)
+        assertTrue(arm.all { it - ArmGeometry.REST_DEGREES in 20f..26f })
     }
 }

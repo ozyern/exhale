@@ -1040,7 +1040,8 @@ fun ExhaleApp(player: DesktopPlayer) {
         if (!Graphics.lite && !playerCovering && route !is Route.Artist && route != Route.Search && route != Route.Settings) {
             val bar = LocalTitleBarHeight.current
             if (settings.signature === FruitcakeSignature) {
-                KnitEdge(settings.pureBlack, Modifier.padding(top = bar).fillMaxWidth().height(22.dp))
+                // An album or playlist fades its own rows out, over the cover's colour.
+                if (route !is Route.Album && route !is Route.Playlist) KnitEdge(settings.pureBlack, Modifier.padding(top = bar).fillMaxWidth().height(22.dp))
                 // And under the player, so no title is left half showing around it.
                 if (wide) KnitEdge(settings.pureBlack, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlayerBarHeight + 44.dp), whole = 0.42f, foot = true)
             } else Box(Modifier.fillMaxWidth().height(bar + 22.dp).topEdgeBlur(appBackdrop, edge = bar / (bar + 22.dp)))

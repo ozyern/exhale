@@ -1,6 +1,9 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.ui.player.controls
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -93,6 +96,8 @@ internal fun ExpandedPlayPauseGlyph(
     contentDescription: String,
     tint: Color,
     modifier: Modifier = Modifier,
+    /** The play triangle taller and rounder, and set a little to the right of centre. The pause bars are the same. */
+    soft: Boolean = false,
 ) {
     Spacer(
         modifier
@@ -114,7 +119,20 @@ internal fun ExpandedPlayPauseGlyph(
                         PlayPauseMorph.build(path, phase, scratch)
                         built = phase
                     }
-                    withTransform({ scale(unit, unit, Offset.Zero) }) { drawPath(path, tint) }
+                    if (!soft) {
+                        withTransform({ scale(unit, unit, Offset.Zero) }) { drawPath(path, tint) }
+                        return@onDrawBehind
+                    }
+                    val play = PlayPauseMorph.playness(phase)
+                    val aside = 3.3.dp.toPx()
+                    withTransform({
+                        translate(left = aside * play)
+                        scale(1f - 0.065f * play, 1f + 0.03f * play, center)
+                        scale(unit, unit, Offset.Zero)
+                    }) {
+                        drawPath(path, tint)
+                        if (play > 0f) drawPath(path, tint, style = Stroke(2.7.dp.toPx() / unit * play, join = StrokeJoin.Round))
+                    }
                 }
             },
     )

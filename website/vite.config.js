@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -19,6 +19,20 @@ const pagesFallback = () => ({
   closeBundle() {
     const dist = resolve(import.meta.dirname, 'dist')
     copyFileSync(resolve(dist, 'index.html'), resolve(dist, '404.html'))
+
+    // Shared songs and playlists get a real page: chat apps skip the preview card of a 404, and some
+    // phone browsers replace one with an error of their own.
+    const shared = readFileSync(resolve(dist, 'index.html'), 'utf8')
+      .replace(/<title>[^<]*<\/title>/, '<title>Open in Exhale</title>')
+      .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex" />')
+      .replace(/<link rel="canonical"[^>]*>\s*/, '')
+      .replace(/(<meta (?:property="og|name="twitter):title" content=")[^"]*/g, '$1Shared from Exhale')
+      .replace(/(<meta\s+(?:property="og|name="twitter):description"\s+content=")[^"]*/g, '$1Tap to listen in Exhale.')
+      .replace(/<meta (?:property="og|name="twitter):url"[^>]*>\s*/g, '')
+    for (const route of ['watch', 'playlist']) {
+      mkdirSync(resolve(dist, route), { recursive: true })
+      writeFileSync(resolve(dist, route, 'index.html'), shared)
+    }
   },
 })
 

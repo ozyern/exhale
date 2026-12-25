@@ -356,7 +356,7 @@ internal fun EspressoPlayerScreen(
                 visible = shown,
                 finish = finish,
                 pressing = pressingFor(mediaMetadata),
-                glow = { glow.value.copy(alpha = vinylGlow(glowLevel)) },
+                glow = { glow.value.copy(alpha = if (pureBlack) 0f else vinylGlow(glowLevel)) },
                 dockPage = dockPage,
                 gutter = 12.dp,
                 inHeader = inHeader ?: { 0f },
@@ -451,7 +451,7 @@ internal fun EspressoPlayerScreen(
     val underMenu = animateFloatAsState(if (covered) 0.5f else 1f, ExhaleMotion.crisp(), label = "controlsUnderMenu")
     val outputLevel by OutputVolume.level.collectAsStateWithLifecycle()
     val controls: @Composable (Modifier, Boolean, Boolean) -> Unit = { controlsModifier, tight, roomForVolume ->
-        Column(controlsModifier) {
+        androidx.compose.runtime.CompositionLocalProvider(com.ozyern.exhale.ui.player.controls.LocalBarHeights provides SlimBars) { Column(controlsModifier) {
             NowPlayingSeekBar(
                 playerConnection = playerConnection,
                 fraction = clock.fraction,
@@ -536,7 +536,7 @@ internal fun EspressoPlayerScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 6.dp),
                 )
             }
-        }
+        } }
     }
     val lyricStrip: @Composable () -> Unit = {
         if (showLyricPreview) {
@@ -607,11 +607,20 @@ internal fun EspressoPlayerScreen(
                     coverShare = { PageMorph.playerChrome(opened.value) },
                     interactive = page == PlayerInternalState.COVER,
                     onToggleVideo = toggleVideo,
+                    bestPart = { if (page == PlayerInternalState.COVER) bestPart(it) },
                 )
                 if (beside) {
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            stage(Modifier.fillMaxSize().graphicsLayer { alpha = PageMorph.playerChrome(opened.value) }, null)
+                            stage(
+                                Modifier.fillMaxSize().graphicsLayer {
+                                    alpha = PageMorph.playerChrome(opened.value)
+                                    val scale = androidx.compose.ui.util.lerp(PageMorph.STAGE_SCALE, 1f, alpha)
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                                null,
+                            )
                             pageBody(Modifier.fillMaxSize())
                         }
                         Column(Modifier.weight(1f).widthIn(max = 520.dp).padding(horizontal = 26.dp)) {
@@ -631,9 +640,6 @@ internal fun EspressoPlayerScreen(
                                     stage(
                                         Modifier.fillMaxSize().graphicsLayer { alpha = if (opened.value > 0f) headerShare(opened.value, chrome.value) else 1f },
                                     ) { opened.value }
-                                    if (page == PlayerInternalState.COVER) {
-                                        bestPart(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = PageMorph.playerChrome(opened.value) })
-                                    }
                                 }
                                 Column(
                                     Modifier
@@ -760,6 +766,7 @@ private fun TopStrip(
     coverShare: () -> Float,
     interactive: Boolean,
     onToggleVideo: () -> Unit,
+    bestPart: @Composable (Modifier) -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
@@ -779,7 +786,7 @@ private fun TopStrip(
             PlayingFromLabel(
                 playerConnection = playerConnection,
                 color = Color.White,
-                modifier = Modifier.padding(top = 8.dp).widthIn(max = 200.dp).graphicsLayer { alpha = coverShare() },
+                modifier = Modifier.padding(top = 8.dp).widthIn(max = 132.dp).graphicsLayer { alpha = coverShare() },
             )
             val party by koinViewModel<com.ozyern.exhale.viewmodels.JamViewModel>().session.collectAsStateWithLifecycle()
             party?.let {
@@ -789,6 +796,7 @@ private fun TopStrip(
                 }
             }
         }
+        if (interactive) bestPart(Modifier.align(Alignment.TopStart).padding(start = 14.dp).graphicsLayer { alpha = coverShare() })
         if (video != null && interactive) {
             VideoModePill(
                 watchingVideo = video.watch,
@@ -894,6 +902,7 @@ private val SideEdge: Dp = 30.dp
 private val HeaderEdge = 26.dp
 private val HeaderTop = 6.dp
 private val HeaderRecord = 54.dp
+private val SlimBars = 4.dp to 8.dp
 private const val COLOUR_MS = 350
 private const val PAUSE_SETTLE_MS = 120L
 private const val READING_MS = 3_000L

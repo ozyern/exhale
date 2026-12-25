@@ -5,6 +5,8 @@
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.ozyern.exhale.desktop.ui.player.CoverPlates
 import coil3.request.ImageRequest
@@ -92,6 +94,10 @@ import com.ozyern.exhale.desktop.ui.OptionsIcons
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -422,7 +428,7 @@ private fun CollectionPage(
         }
     }
 
-    ArtworkWash(header.artwork) {
+    ArtworkWash(header.artwork, above = LocalTitleBarHeight.current) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val start = insets.start + 20.dp
             val tracks: LazyListScope.() -> Unit = {
@@ -441,11 +447,23 @@ private fun CollectionPage(
             // artist and Play / Shuffle beside it at the top, then the tracks across the page beneath.
             // (A side column of its own left the cover a sliver once the sidebar took its share.)
             val coverSize = (maxWidth * 0.24f).coerceIn(200.dp, 300.dp)
+            val clear = with(LocalDensity.current) { CompactHeaderHeight.toPx() }
+            val headerGone by remember(listState, clear) {
+                derivedStateOf {
+                    val big = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" }
+                    if (big != null) big.offset + big.size < clear else listState.firstVisibleItemIndex > 1
+                }
+            }
+            val compact = animateFloatAsState(if (headerGone) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "compact_header")
+            val scope = rememberCoroutineScope()
+            val scrolled = remember(listState) {
+                { if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE else listState.firstVisibleItemScrollOffset.toFloat() }
+            }
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(start = start, end = 40.dp, top = 8.dp, bottom = insets.bottom + 16.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().fadeUnderHeader(scrolled) { compact.value },
                 ) {
                     // The Music app's toolbar over an album: Share, ⋯, and Find in Album at the right.
                     item(key = "toolbar") {
@@ -468,15 +486,17 @@ private fun CollectionPage(
                     tracks()
                 }
                 PageScrollbar(listState, insets)
-                // Better than the Music app, which makes you scroll back up to play: once the header has
-                // gone, its cover, title and Play / Shuffle wait at the top of the page.
-                val headerGone by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+                // Better than the Music app, which makes you scroll back up to play: once the cover and its
+                // buttons have gone, they wait at the top of the page.
                 CompactHeader(
-                    header = header,
-                    visible = headerGone,
+                    title = header.title,
+                    artists = header.artists.joinToString { it.name },
+                    artwork = header.artwork,
+                    shown = { compact.value },
                     canPlay = songs.isNotEmpty(),
                     onPlay = onPlay,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(start = insets.start + 56.dp, end = 160.dp, top = 6.dp),
+                    onTop = { scope.launch { listState.animateScrollToItem(0) } },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(start = start + 12.dp, end = 52.dp),
                 )
             }
         }
@@ -495,16 +515,17 @@ internal fun PageScrollbar(state: LazyListState, insets: ChromeInsets) {
 
 /**
  * The page's ground: the cover's colour pooled at the top and draining away. A gradient rather than a
- * blurred copy of the cover, so it costs nothing to scroll over.
+ * blurred copy of the cover, so it costs nothing to scroll over. It starts [above] the page, to colour the
+ * strip under the window's buttons too.
  */
 @Composable
-internal fun ArtworkWash(artwork: String?, content: @Composable () -> Unit) {
+internal fun ArtworkWash(artwork: String?, above: Dp = 0.dp, content: @Composable () -> Unit) {
     val colors by rememberArtworkColors(artwork?.resizedThumbnail(120))
     val tint by animateColorAsState(colors.firstOrNull() ?: Color.Transparent, tween(900), label = "page_wash")
     val second by animateColorAsState(colors.getOrNull(1) ?: colors.firstOrNull() ?: Color.Transparent, tween(900), label = "page_wash_2")
     Box(Modifier.fillMaxSize()) {
         Box(
-            Modifier.fillMaxWidth().height(620.dp).background(
+            Modifier.fillMaxWidth().offset(y = -above).height(620.dp + above).background(
                 Brush.verticalGradient(listOf(tint.copy(alpha = tint.alpha * 0.34f), second.copy(alpha = second.alpha * 0.10f), Color.Transparent)),
             ),
         )
@@ -581,47 +602,81 @@ private fun Cover(artwork: String?, size: Dp, sharedKey: String?, shape: Shape) 
 }
 
 /**
- * The header in brief, at the top of the page once the real one has scrolled away: the cover, title
- * and artist, and Play / Shuffle. A plain frosted plate rather than live glass, so scrolling the
- * tracks under it re-blurs nothing.
+ * The header in brief, along the top of the page once the real one has scrolled away: the cover, title
+ * and artist on the tracks' own margins, and Shuffle and Play over their right-hand column. It has no
+ * plate of its own; the tracks fade out beneath it ([fadeUnderHeader]). Pressing the cover or the
+ * title goes back to the top.
  */
 @Composable
-private fun CompactHeader(header: CollectionHeader, visible: Boolean, canPlay: Boolean, onPlay: (Boolean) -> Unit, modifier: Modifier) {
-    val shown by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "compact_header")
-    if (shown < 0.01f) return
-    val shape = RoundedCornerShape(14.dp)
+internal fun CompactHeader(title: String, artists: String, artwork: String?, shown: () -> Float, canPlay: Boolean, onPlay: (Boolean) -> Unit, onTop: () -> Unit, modifier: Modifier = Modifier) {
+    val there by remember(shown) { derivedStateOf { shown() > 0.01f } }
+    if (!there) return
     Row(
         modifier
-            .widthIn(max = 620.dp)
             .fillMaxWidth()
+            .height(CompactHeaderHeight)
             .graphicsLayer {
-                alpha = shown
-                translationY = (1f - shown) * -12.dp.toPx()
-            }
-            .height(46.dp)
-            .shadow(14.dp, shape)
-            .clip(shape)
-            .background(Color(0xF0222224))
-            .border(0.75.dp, Color.White.copy(alpha = 0.12f), shape)
-            .padding(start = 7.dp, end = 8.dp),
+                alpha = shown()
+                translationY = (1f - shown()) * 10.dp.toPx()
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            AsyncImage(header.artwork?.resizedThumbnail(120), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(header.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (header.artists.isNotEmpty()) {
-                Text(header.artists.joinToString { it.name }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier
+                .weight(1f)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Back to top", onClick = onTop),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val shape = RoundedCornerShape(7.dp)
+            Box(Modifier.size(44.dp).shadow(10.dp, shape).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                AsyncImage(artwork?.resizedThumbnail(120), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (artists.isNotEmpty()) {
+                    Text(artists, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-        Spacer(Modifier.width(10.dp))
-        CircleAction(TransportIcons.Shuffle, "Shuffle", filled = false, enabled = canPlay) { onPlay(true) }
-        Spacer(Modifier.width(6.dp))
-        CircleAction(TransportIcons.Play, "Play", filled = true, enabled = canPlay) { onPlay(false) }
+        Spacer(Modifier.width(16.dp))
+        CircleAction(TransportIcons.Shuffle, "Shuffle", filled = false, enabled = canPlay, size = 34.dp) { onPlay(true) }
+        Spacer(Modifier.width(8.dp))
+        CircleAction(TransportIcons.Play, "Play", filled = true, enabled = canPlay, size = 34.dp) { onPlay(false) }
     }
 }
+
+internal val CompactHeaderHeight = 60.dp
+
+/**
+ * Fades out what scrolls beneath the [CompactHeader], as far as it is [shown], and before that softens the rows
+ * leaving at the top once the page has [scrolled]. The page fades rather than the ground being laid over it, so the
+ * colour behind stays whole up to the window's edge.
+ */
+internal fun Modifier.fadeUnderHeader(scrolled: () -> Float = { 0f }, shown: () -> Float): Modifier = this
+    .graphicsLayer { compositingStrategy = if (shown() > 0.01f || scrolled() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+    .drawWithContent {
+        drawContent()
+        val edge = 22.dp.toPx()
+        val left = (scrolled() / edge).coerceIn(0f, 1f)
+        if (left > 0f) {
+            drawRect(
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - left), 1f to Color.Black, endY = edge),
+                size = Size(size.width, edge),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        val there = shown()
+        if (there > 0.01f) {
+            val clear = CompactHeaderHeight.toPx()
+            val whole = clear + 30.dp.toPx()
+            drawRect(
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - there), clear / whole to Color.Black.copy(alpha = 1f - there), 1f to Color.Black, endY = whole),
+                size = Size(size.width, whole),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /** A round button: the accent filled for the main action, a grey disc for the rest. */
 @Composable

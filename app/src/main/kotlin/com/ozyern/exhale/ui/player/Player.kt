@@ -1570,7 +1570,11 @@ fun BottomSheetPlayer(
             // It opens with the rise too: the dock's cover flies up into the record's label.
             androidx.compose.runtime.DisposableEffect(Unit) {
                 PlayerMorph.rise = true
-                onDispose { PlayerMorph.rise = false }
+                PlayerMorph.turntable = true
+                onDispose {
+                    PlayerMorph.rise = false
+                    PlayerMorph.turntable = false
+                }
             }
             EspressoPlayerScreen(
                 playerSheetState = state,

@@ -79,6 +79,11 @@ class EspressoVinylTest {
             assertNotNull(it, it?.let { name -> javaClass.getResource("/vinyl/$name.webp") })
         }
         assertNull(pressingFor("Espresso", listOf("Someone Else"), null))
+        listOf("A Nonsense Christmas", "buy me presents", "santa doesn\u2019t know you like i do (Lyric Video)", "cindy lou who", "is it new years yet?", "white xmas").forEach {
+            assertEquals("fruitcake_vinyl", pressingFor(it, artist, null))
+        }
+        assertEquals("fruitcake_vinyl", pressingFor("Another Song", artist, "fruitcake"))
+        assertNotNull(javaClass.getResource("/vinyl/fruitcake_vinyl.webp"))
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.ozyern.exhale.ui.component.PLAYER_CONTENT_APPEAR_START
 import com.ozyern.exhale.ui.component.PLAYER_MINI_FADE_END
@@ -127,6 +128,7 @@ fun PlayerContainerMorphOverlay(
                 val clipPath = Path()
                 val shadowLayer = obtainGraphicsLayer()
                 val flight = RiseLayer(obtainGraphicsLayer())
+                val flightPage = RiseLayer(obtainGraphicsLayer())
                 // Both pill-side rects frozen for the flight, like the artwork's ends: the
                 // pill's own stretch and the bar's inline/expanded resize move the live rect
                 // mid-gesture, which walked the card's source edge away from the flying cover.
@@ -172,6 +174,7 @@ fun PlayerContainerMorphOverlay(
                             fullBackgroundLayer = fullBackgroundLayer,
                             fullContentLayer = fullContentLayer,
                             flight = flight,
+                            flightPage = flightPage,
                         )
                         return@onDrawBehind
                     }
@@ -306,6 +309,17 @@ internal fun riseAlpha(fraction: Float): Float =
 
 private const val DOCK_FADE_LEAD = 0.15f
 
+/** The dock's opacity under a rising turntable: gone well before [turntablePageAlpha] starts. */
+internal fun turntableDockAlpha(fraction: Float): Float = 1f - (sanitizedProgress(fraction) / 0.22f).coerceIn(0f, 1f)
+
+/** The turntable's ground: solid through most of the pull, so the page behind does not show through the controls. */
+internal fun turntableGroundAlpha(fraction: Float): Float = ((sanitizedProgress(fraction) - DOCK_FADE_LEAD) / 0.4f).coerceIn(0f, 1f)
+
+/** The turntable page's title and controls. */
+internal fun turntablePageAlpha(fraction: Float): Float = ((sanitizedProgress(fraction) - 0.45f) / 0.55f).coerceIn(0f, 1f)
+
+private val TURNTABLE_SETTLE = 12.dp
+
 /** The dim over the page behind a fully open player; as deep as the player is open. */
 private const val DOCK_SCRIM = 0.32f
 
@@ -321,8 +335,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     fullBackgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     fullContentLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     flight: RiseLayer,
+    flightPage: RiseLayer,
 ) {
-    drawDockedMini(mini.translate(0f, -PlayerMorph.pullLift), miniLayer)
+    val turntable = PlayerMorph.turntable
+    drawDockedMini(mini.translate(0f, -PlayerMorph.pullLift), miniLayer, if (turntable) turntableDockAlpha(fraction) else 1f)
     drawRect(Color.Black, alpha = DOCK_SCRIM * fraction)
     val alpha = riseAlpha(fraction)
     if (alpha <= 0f) return
@@ -330,6 +346,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRise(
     fullBackgroundLayer.renderEffect = null
     fullContentLayer.alpha = 1f
     fullContentLayer.renderEffect = null
+    if (turntable) {
+        flight.hold(this, null, fullBackgroundLayer)
+        flight.layer.alpha = turntableGroundAlpha(fraction)
+        flight.layer.translationY = riseSheetTop(size.height, fraction)
+        drawLayer(flight.layer)
+        val page = turntablePageAlpha(fraction)
+        if (page <= 0f) return
+        flightPage.hold(this, null, fullContentLayer)
+        flightPage.layer.alpha = page
+        flightPage.layer.translationY = riseSheetTop(size.height, fraction) + TURNTABLE_SETTLE.toPx() * (1f - page)
+        drawLayer(flightPage.layer)
+        return
+    }
     flight.hold(this, fullBackgroundLayer, fullContentLayer)
     flight.layer.alpha = alpha
     flight.layer.translationY = riseSheetTop(size.height, fraction)
@@ -347,7 +376,7 @@ private class RiseLayer(val layer: androidx.compose.ui.graphics.layer.GraphicsLa
 
     fun hold(
         scope: androidx.compose.ui.graphics.drawscope.DrawScope,
-        ground: androidx.compose.ui.graphics.layer.GraphicsLayer,
+        ground: androidx.compose.ui.graphics.layer.GraphicsLayer?,
         content: androidx.compose.ui.graphics.layer.GraphicsLayer,
     ) {
         val now = androidx.compose.ui.unit.IntSize(scope.size.width.roundToInt(), scope.size.height.roundToInt())
@@ -358,7 +387,7 @@ private class RiseLayer(val layer: androidx.compose.ui.graphics.layer.GraphicsLa
         layer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
         with(scope) {
             layer.record(now) {
-                drawLayer(ground)
+                if (ground != null) drawLayer(ground)
                 drawLayer(content)
             }
         }
@@ -369,15 +398,17 @@ private class RiseLayer(val layer: androidx.compose.ui.graphics.layer.GraphicsLa
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDockedMini(
     mini: Rect,
     miniLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    alpha: Float,
 ) {
+    if (alpha <= 0f) return
     translate(left = mini.left, top = mini.top) {
         val surface = PlayerMorph.miniSurfaceLayer
         if (surface != null && surface.size.width > 0 && surface.size.height > 0) {
-            surface.alpha = 1f
+            surface.alpha = alpha
             drawLayer(surface)
         }
         if (miniLayer.size.width > 0) {
-            miniLayer.alpha = 1f
+            miniLayer.alpha = alpha
             miniLayer.renderEffect = null
             drawLayer(miniLayer)
         }

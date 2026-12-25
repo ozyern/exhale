@@ -64,6 +64,7 @@ import com.music.innertube.models.Artist
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AlbumCanvasEnabledKey
 import com.ozyern.exhale.constants.DataSaverEnabledKey
+import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.ui.component.LocalPageCovered
 import com.ozyern.exhale.ui.component.NavigationTitle
 import com.ozyern.exhale.ui.ios.compat.Icon
@@ -88,6 +89,11 @@ private const val CARD_RATIO = 0.75f
 /** Share of the row a card takes, so the next one shows past it. */
 private const val CARD_FRACTION = 0.60f
 private val CardMaxWidth = 280.dp
+
+/** The same measures for a row of [SongPickCard]s. */
+internal const val SONG_PICK_FRACTION = CARD_FRACTION
+internal val SongPickMaxWidth = CardMaxWidth
+
 private val CardShape = RoundedCornerShape(12.dp)
 private const val COVER_PX = 720
 private const val FACE_PX = 480
@@ -166,6 +172,22 @@ private fun TopPick(pick: TopPick, listenerName: String?, width: Dp, deps: HomeS
     } else {
         TopPickCard(pick, words, Modifier.width(width).bounceClick { onPlay(pick, words.title) })
     }
+}
+
+/** One song on a Top Picks card: its cover running on behind the artist, the title and the album. */
+@Composable
+internal fun SongPickCard(song: Song, modifier: Modifier = Modifier) {
+    val artist = song.artists.firstOrNull()?.name.orEmpty()
+    val pick = remember(song) {
+        TopPick(
+            kind = TopPickKind.NEW_RELEASE_MIX,
+            title = song.song.title,
+            artistName = artist,
+            images = listOfNotNull(song.song.thumbnailUrl),
+            albumId = song.album?.id,
+        )
+    }
+    TopPickCard(pick, CardWords(artist, song.song.title, song.album?.title.orEmpty()), modifier)
 }
 
 /** What a card says: a small coloured line, the title, and an optional line under it. */

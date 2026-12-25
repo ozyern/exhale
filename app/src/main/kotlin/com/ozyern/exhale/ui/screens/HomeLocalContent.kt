@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -296,13 +297,7 @@ internal fun LazyListScope.localSongShelf(
                     song.artists.joinToString { it.name },
                     { deps.onLocalItemClick(song) },
                 ) {
-                    FigmaTopPickCard(
-                        thumbnail = song.song.thumbnailUrl,
-                        title = song.song.title,
-                        label = song.artists.firstOrNull()?.name,
-                        detail = song.album?.title,
-                        artworkKey = song.album?.id,
-                    )
+                    SongPickCard(song, Modifier.fillParentMaxWidth(SONG_PICK_FRACTION).widthIn(max = SongPickMaxWidth))
                 }
             }
         }

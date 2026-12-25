@@ -14,7 +14,8 @@ import java.util.Locale
  * Sabrina Carpenter's: from Short n' Sweet, Bed Chem's silver 7", Please Please Please's cream one,
  * Taste's pink one, Espresso's coffee-splash 12" and the album's kiss-print record for the rest of
  * it and its deluxe edition; and from Man's Best Friend, Manchild's clear 7",
- * Tears' red 7", House Tour's pink one, and the album's picture disc for every other song on it.
+ * Tears' red 7", House Tour's pink one, and the album's picture disc for every other song on it;
+ * and fruitcake's clear record full of red and green glitter for all six of its songs.
  * Matched on the song, wherever it is playing from.
  */
 internal fun pressingFor(song: MediaMetadata): Int? {
@@ -33,12 +34,14 @@ internal fun pressingFor(song: MediaMetadata): Int? {
         title == "housetour" -> R.drawable.house_tour_vinyl
         title in MansBestFriend -> R.drawable.mans_best_friend_vinyl
         title in ShortNSweet -> R.drawable.short_n_sweet_vinyl
+        title in FruitcakeSongs -> R.drawable.fruitcake_vinyl
         else -> {
             val album = song.album?.title?.lowercase(Locale.ROOT)?.replace(Regex("[^a-z]"), "").orEmpty()
             when {
                 album.startsWith("mansbestfriend") -> R.drawable.mans_best_friend_vinyl
                 // The deluxe edition too: its title only adds to this.
                 album.startsWith("shortnsweet") -> R.drawable.short_n_sweet_vinyl
+                album == "fruitcake" -> R.drawable.fruitcake_vinyl
                 else -> null
             }
         }
@@ -59,6 +62,16 @@ private val ShortNSweet = setOf(
     "minutes",
     "couldntmakeitanyharder",
     "busywoman",
+)
+
+/** fruitcake's songs, as [pressingFor] writes a title. */
+private val FruitcakeSongs = setOf(
+    "anonsensechristmas",
+    "buymepresents",
+    "santadoesntknowyoulikeido",
+    "cindylouwho",
+    "isitnewyearsyet",
+    "whitexmas",
 )
 
 /** Man's Best Friend's songs, as [pressingFor] writes a title. */

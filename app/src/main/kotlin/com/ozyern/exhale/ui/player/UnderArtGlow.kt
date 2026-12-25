@@ -56,6 +56,9 @@ object UnderArtStage {
     /** Side-by-side player: the cover's right edge faces the controls instead of its foot. */
     var sideBySide: Boolean by mutableStateOf(false)
 
+    /** Side by side, with a full-bleed cover fading away towards the controls instead of ending at an edge. */
+    var dissolves: Boolean by mutableStateOf(false)
+
     /** 0 on the player, 1 on lyrics or the queue. */
     var pageProgress: () -> Float by mutableStateOf({ 0f })
 }
@@ -166,7 +169,7 @@ internal fun UnderArtGlow(
                     if (shader != null && brush != null) {
                         shader.setFloatUniform("size", size.width, size.height)
                         shader.setFloatUniform("time", t)
-                        shader.setFloatUniform("edge", edge.seam, if (edge.sideways) 1f else 0f, edge.from, edge.to)
+                        shader.setFloatUniform("edge", edge.seam, (if (edge.sideways) 1f else 0f) + if (UnderArtStage.dissolves) 2f else 0f, edge.from, edge.to)
                         shader.setColorUniform("spill", spill.value.toArgb())
                         shader.setColorUniform("aura", aura.value.toArgb())
                         shader.setColorUniform("accent", accent.value.toArgb())
@@ -269,10 +272,10 @@ private fun DrawScope.drawGlowFallback(
 private const val GlowAgsl = """
 uniform float2 size;
 uniform float time;
-uniform float4 edge;      // seam, sideways (0/1), edge start, edge end
-uniform layout(color) half4 spill;
-uniform layout(color) half4 aura;
-uniform layout(color) half4 accent;
+uniform float4 edge;      // seam, sideways (0/1) plus 2 for a cover that fades away, edge start, edge end
+layout(color) uniform half4 spill;
+layout(color) uniform half4 aura;
+layout(color) uniform half4 accent;
 uniform float energy;
 uniform float strength;
 uniform float melt;
@@ -283,19 +286,24 @@ half pool(float2 q, float2 c, float r) {
 }
 
 half4 main(float2 fragCoord) {
-    bool sideways = edge.y > 0.5;
+    bool sideways = mod(edge.y, 2.0) > 0.5;
     float2 p = sideways ? fragCoord.yx : fragCoord;
     float2 s = sideways ? size.yx : size;
     float seam = edge.x;
     float span = max(edge.w - edge.z, 1.0);
     float deck = max(s.y - seam, 1.0);
-    if (p.y < seam - 2.0) return half4(0.0);
+    // A cover that fades away shows the ground before its edge: the light comes up with the fade, or
+    // the stretch it left unlit would stand there as a dark band.
+    bool fading = edge.y > 1.5;
+    if (!fading && p.y < seam - 2.0) return half4(0.0);
+    half enter = fading ? half(smoothstep(seam * 0.42, seam * 1.04, p.y)) : half(1.0);
 
     // The reflection: as wide as the cover, hugging its edge, gone within a short reach.
     float drift = sin(time * 0.21) * 0.04 * energy;
     float u = (p.x - (edge.z + edge.w) * 0.5) / span - drift;
     float v = max(p.y - seam, 0.0) / deck;
-    half glint = half(exp(-u * u * 4.6) * exp(-v * 7.5) * smoothstep(-2.0, 6.0, p.y - seam));
+    // Under a cover that fades away it is a wide, low light: a tight one would draw a bright bar at the join.
+    half glint = half(exp(-u * u * (fading ? 1.6 : 4.6)) * (fading ? 0.3 * exp(-v * 1.8) : exp(-v * 7.5)) * (fading ? 1.0 : smoothstep(-2.0, 6.0, p.y - seam)));
 
     // Two pools drifting behind the controls, breathing on slow, unrelated beats.
     float2 q = float2(p.x / s.x, v * deck / s.x);
@@ -308,7 +316,7 @@ half4 main(float2 fragCoord) {
     half level = half(strength * (0.55 + 0.45 * energy));
     half3 light = spill.rgb * glint * 0.42 + aura.rgb * a * 0.20 + accent.rgb * c * 0.20;
     // Pure black: the colour leaves the deck well before the transport, so the ground there is #000000.
-    light *= half(1.0 - melt * smoothstep(0.18, 0.62, v)) * level;
+    light *= half(1.0 - melt * smoothstep(0.18, 0.62, v)) * level * enter;
 
     // Dither where there is light, never on black: a smooth falloff on an 8-bit panel bands otherwise.
     half peak = max(light.r, max(light.g, light.b));

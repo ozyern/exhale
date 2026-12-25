@@ -23,9 +23,6 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = android.app.Application::class)
 class ShaderCompileTest {
-    /** The glow under the cover has never compiled, and the player is drawn without it. */
-    private val knownRefused = setOf("UnderArtGlow.kt")
-
     private class Source(val file: String, val code: String)
 
     /** Every shader as written in the sources, with the constants of its own file filled in. */
@@ -55,7 +52,7 @@ class ShaderCompileTest {
         val all = shaders()
         assertTrue("only ${all.size} shaders found", all.size >= 15)
         assertTrue(all.any { it.file == "LiquidDroplet.kt" })
-        assertEquals(emptyList<String>(), all.filter { it.file !in knownRefused }.mapNotNull { s -> refusal(s.code)?.let { "${s.file}: $it" } })
+        assertEquals(emptyList<String>(), all.mapNotNull { s -> refusal(s.code)?.let { "${s.file}: $it" } })
     }
 
     @Test

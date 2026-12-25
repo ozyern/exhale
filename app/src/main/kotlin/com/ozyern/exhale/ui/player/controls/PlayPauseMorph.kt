@@ -53,6 +53,9 @@ internal object PlayPauseMorph {
         if (out[2] < 0f) out[2] = 0f
     }
 
+    /** How much of the glyph is the play triangle at [phase]: 1 at rest, 0 on the pause bars. */
+    fun playness(phase: Float): Float = (1f - phase).coerceIn(0f, 1f)
+
     /** Rebuilds [path] in place. [scratch] holds one half's corners. */
     fun build(path: Path, phase: Float, scratch: Scratch) {
         path.rewind()

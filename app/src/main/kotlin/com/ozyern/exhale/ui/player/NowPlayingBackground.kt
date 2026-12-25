@@ -327,7 +327,7 @@ fun NowPlayingBackground(
                         } else {
                             1f
                         }
-                        BleedingArtwork(url, heroFraction = heroFraction, hero = hero)
+                        BleedingArtwork(url, heroFraction = heroFraction, hero = hero, live = live)
                     }
                 }
             }
@@ -405,7 +405,13 @@ private const val EASED_STEPS = 10
 private val bleedCache = android.util.LruCache<String, Bleed>(8)
 
 /** A decoded bleed: the softened cover, the colour its foot settles into, and how light its lower part is (0..1). */
-private class Bleed(val image: androidx.compose.ui.graphics.ImageBitmap, val foot: Color, val deckLight: Float)
+private class Bleed(
+    val image: androidx.compose.ui.graphics.ImageBitmap,
+    val foot: Color,
+    val deckLight: Float,
+    /** What its right edge averages to, for the player with the cover beside the controls. */
+    val side: Color,
+)
 
 /** How far down the screen the hero cover reaches before it dissolves into the ground. */
 private const val HERO_FRACTION = 0.65f
@@ -418,7 +424,7 @@ private const val HERO_FRACTION = 0.65f
  * into a flat colour sampled from it.
  */
 @Composable
-private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = false) {
+private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = false, live: Boolean = false) {
     val context = LocalContext.current
     val decoded by produceState(bleedCache.get(url), url) {
         if (value != null) return@produceState
@@ -433,7 +439,7 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
                 .build()
             runCatching {
                 (coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult)
-                    ?.image?.toBitmap()?.let { Bleed(softened(it).asImageBitmap(), footColour(it), lowerLight(it)) }
+                    ?.image?.toBitmap()?.let { Bleed(softened(it).asImageBitmap(), footColour(it), lowerLight(it), sideColour(it)) }
             }.getOrNull()?.also { bleedCache.put(url, it) }
         }
     }
@@ -457,6 +463,11 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
                 clip = true
             },
     ) {
+        val beside = UnderArtStage.cover.takeIf { live && UnderArtStage.dissolves && UnderArtStage.sideBySide && !it.isEmpty }
+        if (beside != null) {
+            drawBesideCover(bleed, seam = beside.right.coerceAtMost(size.width), saturate)
+            return@Canvas
+        }
         val bannerH = size.height * heroFraction
         val scale = maxOf(size.width / image.width, bannerH / image.height)
         val srcW = (size.width / scale).coerceAtMost(image.width.toFloat())
@@ -523,6 +534,46 @@ private fun BleedingArtwork(url: String, heroFraction: Float, hero: Boolean = fa
             )
         }
     }
+}
+
+/**
+ * The ground of the side-by-side player: the softened cover lies exactly under the cover, and past [seam], its
+ * right edge, carries on as its own reflection into the colour that edge averages to. Every shade runs the way
+ * the cover fades, so the ground only ever settles from the cover to the controls, with no darker band between.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBesideCover(bleed: Bleed, seam: Float, filter: androidx.compose.ui.graphics.ColorFilter) {
+    val image = bleed.image
+    val scale = maxOf(seam / image.width, size.height / image.height)
+    val srcW = (seam / scale).coerceAtMost(image.width.toFloat())
+    val srcH = (size.height / scale).coerceAtMost(image.height.toFloat())
+    val from = IntOffset(((image.width - srcW) / 2f).roundToInt(), ((image.height - srcH) / 2f).roundToInt())
+    val part = IntSize(srcW.roundToInt(), srcH.roundToInt())
+    val to = IntSize(seam.roundToInt(), size.height.roundToInt())
+    fun cover() = drawImage(
+        image = image, srcOffset = from, srcSize = part, dstOffset = IntOffset.Zero, dstSize = to,
+        colorFilter = filter, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+    )
+    cover()
+    // Stretched where the controls have more room than the cover, so it reaches the far edge.
+    val stretch = ((size.width - seam) / seam).coerceAtLeast(1f)
+    withTransform({ scale(-stretch, 1f, pivot = Offset(seam, 0f)) }) { cover() }
+    // Settled by the join: softened, the shapes in the middle of the cover reach its edge, and would stand
+    // there as a bar of their colour.
+    drawRect(
+        Brush.horizontalGradient(
+            *easedStops(bleed.side.copy(alpha = 0f), bleed.side.copy(alpha = 0.86f), start = 0f),
+            startX = seam * 0.3f,
+            endX = seam * 0.96f,
+        ),
+    )
+    val shade = 0.12f + smoothstep(0.28f, 0.85f, bleed.deckLight) * DECK_SHADE_MAX * 0.7f
+    drawRect(
+        Brush.horizontalGradient(
+            *easedStops(Color.Transparent, Color.Black.copy(alpha = shade), start = 0f),
+            startX = seam * 0.72f,
+            endX = size.width,
+        ),
+    )
 }
 
 /**
@@ -671,12 +722,20 @@ private const val DECK_SHADE_MAX = 0.42f
 
 /** The colour the last rows of [bitmap] average to, a little richer: what the ground settles into. */
 private fun footColour(bitmap: android.graphics.Bitmap): Color {
-    val w = bitmap.width
-    val h = bitmap.height
-    if (w <= 0 || h <= 0) return Color.Black
-    val rows = (h * 0.08f).toInt().coerceAtLeast(1)
-    val pixels = IntArray(w * rows)
-    bitmap.getPixels(pixels, 0, w, 0, h - rows, w, rows)
+    val rows = (bitmap.height * 0.08f).toInt().coerceAtLeast(1)
+    return edgeColour(bitmap, 0, bitmap.height - rows, bitmap.width, rows)
+}
+
+/** The same for its right edge. */
+private fun sideColour(bitmap: android.graphics.Bitmap): Color {
+    val columns = (bitmap.width * 0.08f).toInt().coerceAtLeast(1)
+    return edgeColour(bitmap, bitmap.width - columns, 0, columns, bitmap.height)
+}
+
+private fun edgeColour(bitmap: android.graphics.Bitmap, x: Int, y: Int, w: Int, h: Int): Color {
+    if (x < 0 || y < 0 || w <= 0 || h <= 0) return Color.Black
+    val pixels = IntArray(w * h)
+    bitmap.getPixels(pixels, 0, w, x, y, w, h)
     var r = 0L
     var g = 0L
     var b = 0L

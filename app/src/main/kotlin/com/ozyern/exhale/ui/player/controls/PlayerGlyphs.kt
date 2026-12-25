@@ -1,6 +1,8 @@
 /** GPL-3.0. Third-party portions: see NOTICE. */
 package com.ozyern.exhale.ui.player.controls
 
+import androidx.compose.ui.draw.DrawResult
+import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -163,7 +165,14 @@ internal fun speakerWave(index: Int, waves: Int, level: Float): Float =
 
 /** A speaker whose waves stand up with the level. The quiet one is struck through at silence. */
 @Composable
-internal fun VolumeSpeaker(level: () -> Float, loud: Boolean, ink: Color, modifier: Modifier = Modifier) {
+internal fun VolumeSpeaker(
+    level: () -> Float,
+    loud: Boolean,
+    ink: Color,
+    modifier: Modifier = Modifier,
+    /** Solid waves that are there at every level: one by the quiet speaker, two by the loud one. */
+    solid: Boolean = false,
+) {
     val current by rememberUpdatedState(level)
     val nudge = remember { Animatable(0f) }
     LaunchedEffect(loud) {
@@ -188,6 +197,7 @@ internal fun VolumeSpeaker(level: () -> Float, loud: Boolean, ink: Color, modifi
                 scaleY = scale
             }
             .drawWithCache {
+                if (solid) return@drawWithCache drawSolidSpeaker(current, loud, ink)
                 val unit = size.minDimension / 20f
                 val left = if (loud) 0.3f else 3.1f
                 val waves = if (loud) 3 else 1
@@ -238,6 +248,42 @@ internal fun VolumeSpeaker(level: () -> Float, loud: Boolean, ink: Color, modifi
                 }
             },
     )
+}
+
+/** The solid speaker. Its outer wave leans out a little as the level rises. */
+private fun CacheDrawScope.drawSolidSpeaker(level: () -> Float, loud: Boolean, ink: Color): DrawResult {
+    val unit = size.minDimension / 20f
+    val left = if (loud) 2.3f else 4f
+    val body = Path().apply {
+        moveTo(left + 0.6f, 7.9f)
+        lineTo(left + 3.2f, 7.9f)
+        lineTo(left + 6.9f, 5f)
+        lineTo(left + 6.9f, 15f)
+        lineTo(left + 3.2f, 12.1f)
+        lineTo(left + 0.6f, 12.1f)
+        close()
+    }
+    val near = Path().apply {
+        moveTo(left + 9.2f, 7f)
+        quadraticTo(left + 13.4f, 10f, left + 9.2f, 13f)
+        close()
+    }
+    val far = Path().apply {
+        moveTo(left + 9.9f, 4f)
+        cubicTo(left + 14.9f, 6.2f, left + 14.9f, 13.8f, left + 9.9f, 16f)
+    }
+    val edge = Stroke(1.2f, join = StrokeJoin.Round)
+    val soft = Stroke(0.6f, join = StrokeJoin.Round)
+    val line = Stroke(1.75f, cap = StrokeCap.Round)
+    return onDrawBehind {
+        scale(unit, unit, Offset.Zero) {
+            drawPath(body, ink)
+            drawPath(body, ink, style = edge)
+            drawPath(near, ink)
+            drawPath(near, ink, style = soft)
+            if (loud) scale(0.95f + 0.05f * level().coerceIn(0f, 1f), Offset(left + 7f, 10f)) { drawPath(far, ink, style = line) }
+        }
+    }
 }
 
 private val TITLE_TOUCH = 46.dp

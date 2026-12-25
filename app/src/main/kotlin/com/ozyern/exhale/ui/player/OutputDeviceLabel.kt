@@ -7,6 +7,7 @@ package com.ozyern.exhale.ui.player
 
 import androidx.compose.ui.text.font.FontWeight
 import com.ozyern.exhale.ui.player.controls.LocalPlayerChrome
+import com.ozyern.exhale.ui.player.controls.PlainFace
 import com.ozyern.exhale.ui.player.controls.additiveChrome
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -90,6 +91,7 @@ fun OutputDeviceLabel(
     val description = stringResource(R.string.output_device_label, label.text)
     Text(
         text = label,
+        fontFamily = if (quiet) PlainFace else null,
         fontSize = if (quiet) 11.sp else 12.sp,
         fontWeight = if (quiet) FontWeight.Medium else null,
         lineHeight = 16.sp,

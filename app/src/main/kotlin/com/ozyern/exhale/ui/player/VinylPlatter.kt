@@ -49,12 +49,12 @@ internal class Platter {
     }
 
     companion object {
-        /** 33⅓ turns a minute. */
-        const val DEGREES_PER_SECOND = 200f
+        /** Twenty turns a minute: slower than a real record, and calmer to look at. */
+        const val DEGREES_PER_SECOND = 120f
         private const val AT_REST = 0.004f
         private const val LONGEST_FRAME_S = 0.05f
-        private const val SPIN_UP_S = 0.42f
-        private const val COAST_S = 0.85f
+        private const val SPIN_UP_S = 0.8f
+        private const val COAST_S = 1.3f
 
         fun speedAfter(speed: Float, spinning: Boolean, seconds: Float): Float {
             val target = if (spinning) 1f else 0f
@@ -89,9 +89,9 @@ internal object ArmGeometry {
     const val LENGTH = 1.20f
 
     /** Clear of the record's edge, in degrees clockwise from pointing right. */
-    const val REST_DEGREES = 79f
-    private const val LEAD_IN = 0.95f
-    private const val RUN_OUT = 0.47f
+    const val REST_DEGREES = 76.5f
+    private const val LEAD_IN = 0.84f
+    private const val RUN_OUT = 0.78f
     private const val PIVOT_DISTANCE = 1.38593f
 
     /** The arm's angle with the stylus in the groove at [progress] through the song. */
