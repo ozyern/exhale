@@ -26,8 +26,8 @@ import './keyhero.css'
 const SURROUNDING_DEVICES = [
   {
     id: 'tablet-left',
-    src: '/hero/oppo_dev_laptop-703.png',
-    alt: 'Exhale 1.0.703 on laptop: full-bleed player.',
+    src: '/hero/laptop-710.webp',
+    alt: 'Exhale 1.0.710 on a laptop: the Espresso record beside its lyrics.',
     x: '3.6%',
     y: '33.2%',
     w: '36.6%',
@@ -41,8 +41,8 @@ const SURROUNDING_DEVICES = [
   },
   {
     id: 'tablet-right',
-    src: '/hero/oppo_dev_tablet_right.png',
-    alt: 'Exhale lyrics on tablet: Manchild by Sabrina Carpenter',
+    src: '/hero/tablet-710.webp',
+    alt: 'Word-synced lyrics on a tablet.',
     x: '62.47%',
     y: '-2%',
     w: '37.53%',
@@ -56,8 +56,8 @@ const SURROUNDING_DEVICES = [
   },
   {
     id: 'phone-top',
-    src: '/hero/oppo_dev_phone_top-703.png',
-    alt: 'Exhale immersive lyrics on landscape showcase phone',
+    src: '/hero/phone-top-710.webp',
+    alt: 'The Library in the Fruitcake theme.',
     x: '16.04%',
     y: '-4%',
     w: '33.32%',
@@ -71,8 +71,8 @@ const SURROUNDING_DEVICES = [
   },
   {
     id: 'phone-bottom',
-    src: '/hero/oppo_dev_phone_bottom-703.png',
-    alt: 'Exhale music player on landscape showcase phone',
+    src: '/hero/phone-bottom-710.webp',
+    alt: 'The Espresso player with the phone held sideways.',
     x: '62.43%',
     y: '66.38%',
     w: '29.86%',
@@ -91,7 +91,7 @@ export default function KeyHero({
   version = '506',
   fullVersion = '1.0.506',
   /** The centre phone, its screen already in it; each release can bring its own. */
-  midSrc = '/hero/oppo_dev_phone_middle.png',
+  midSrc = '/hero/phone-middle-710.webp',
   name = 'Exhale',
   line = 'Silky Smooth. Knows your music.',
   title = 'Ultra fluid. Knows your music.',

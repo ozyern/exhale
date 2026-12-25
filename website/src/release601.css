@@ -831,6 +831,18 @@
 
 /* 506's frosted numeral, with a pink glint where it had a cream one */
 .a6-vi .kh-plain-num {
+  display: inline-block;
+  padding: 0.08em 0.35em;
+  box-sizing: content-box;
+  font-family: 'DisplaySans', 'DisplaySans-Bold', sans-serif;
+  font-stretch: 100%;
+  font-size: clamp(110px, 18vw, 216px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: khNumShimmer 8s ease-in-out infinite alternate;
   background: linear-gradient(
     115deg,
     rgba(255, 255, 255, 0.96) 0%,

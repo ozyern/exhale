@@ -27,7 +27,7 @@ export function AnnounceBar() {
 
   return (
     <aside className="announce-wrap" aria-label="Announcement">
-      <Link className="announce" to="/703">
+      <Link className="announce" to="/710">
         <span className="announce-glow" aria-hidden="true" />
         <span className="announce-tag">
           <svg className="announce-spark" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -36,9 +36,9 @@ export function AnnounceBar() {
           New
         </span>
         <span className="announce-text">
-          <strong className="announce-ver">Exhale 1.0.703</strong>
+          <strong className="announce-ver">Exhale 1.0.710</strong>
           <span className="announce-sep" aria-hidden="true">—</span>
-          <span className="announce-body">One world. Every detail rebuilt.</span>
+          <span className="announce-body">The Holiday Update.</span>
         </span>
         <span className="announce-go" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -78,8 +78,8 @@ export function TopBar() {
         <a href={RELEASES} target="_blank" rel="noreferrer">
           Download
         </a>
-        <Link className="hide-sm" to="/703">
-          1.0.703
+        <Link className="hide-sm" to="/710">
+          1.0.710
         </Link>
         <a className="hide-sm" href={`${REPO}/releases`} target="_blank" rel="noreferrer">
           Releases

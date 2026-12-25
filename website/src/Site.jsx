@@ -4,6 +4,7 @@ import { updateHeadMeta } from './lib/meta.js'
 import { useRoute } from './router.jsx'
 
 const ReleaseRoute = lazy(() => import('./pages/ReleaseRoute.jsx'))
+const Release710 = lazy(() => import('./pages/Release710.jsx'))
 const Release703 = lazy(() => import('./pages/Release703.jsx'))
 const Support = lazy(() => import('./pages/Support.jsx'))
 const OpenInApp = lazy(() => import('./pages/OpenInApp.jsx'))
@@ -20,6 +21,7 @@ const isAppLink = (path) =>
  * path that is neither a release nor support is the home page, which is what a
  * marketing site should do with a typo.
  */
+const is710 = (path) => path === '/710' || path === '/release/1.0.710' || path === '/release/710'
 const is703 = (path) => path === '/703' || path === '/release/1.0.703' || path === '/release/703'
 const is601 = (path) => path === '/601'
 const isRelease = (path) => path === '/release' || path.startsWith('/release/')
@@ -36,6 +38,13 @@ const HEAD = {
       'A free, open-source music player for Android, Windows, and Wear OS. Hi-Res Lossless FLAC, bit-perfect USB DAC output, word-synced lyrics, and live liquid glass that follows your album art.',
     path: '/',
     type: 'website',
+  },
+  release710: {
+    title: 'Exhale 710 — The Holiday Update',
+    description:
+      'Exhale 1.0.710 for Android and Windows: the Fruitcake theme, the Espresso record player, clean audio at full volume, stricter lyrics and six new lyric stages.',
+    path: '/710',
+    type: 'article',
   },
   release703: {
     title: 'Exhale 703 — What’s new in 1.0.703',
@@ -57,17 +66,27 @@ export default function Site() {
   const path = useRoute()
   const page = isAppLink(path)
     ? 'open'
-    : is703(path)
-      ? 'release703'
-      : is601(path) || isRelease(path)
-        ? 'release'
-        : isSupport(path)
-          ? 'support'
-          : 'home'
+    : is710(path)
+      ? 'release710'
+      : is703(path)
+        ? 'release703'
+        : is601(path) || isRelease(path)
+          ? 'release'
+          : isSupport(path)
+            ? 'support'
+            : 'home'
 
   useEffect(() => {
     if (page !== 'release' && page !== 'open') updateHeadMeta(HEAD[page])
   }, [page])
+
+  if (page === 'release710') {
+    return (
+      <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
+        <Release710 />
+      </Suspense>
+    )
+  }
 
   if (page === 'release703') {
     return (

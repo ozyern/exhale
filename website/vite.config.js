@@ -29,6 +29,21 @@ const pagesFallback = () => ({
       .replace(/(<meta (?:property="og|name="twitter):title" content=")[^"]*/g, '$1Shared from Exhale')
       .replace(/(<meta\s+(?:property="og|name="twitter):description"\s+content=")[^"]*/g, '$1Tap to listen in Exhale.')
       .replace(/<meta (?:property="og|name="twitter):url"[^>]*>\s*/g, '')
+    // A release page people share needs its own title and picture in the preview card.
+    const title = 'Exhale 710 — The Holiday Update'
+    const about = 'The Fruitcake theme, the Espresso record player, clean audio at full volume and stricter lyrics, on Android and Windows.'
+    const page710 = readFileSync(resolve(dist, 'index.html'), 'utf8')
+      .replace(/<link[^>]*rel="preload"[^>]*href="\/(?:hero|710)\/[^>]*>\s*/g, '')
+      .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+      .replace(/(<link rel="canonical" href=")[^"]*/, '$1https://exhale.ozyern.me/710')
+      .replace(/(<meta (?:property="og|name="twitter):title" content=")[^"]*/g, `$1${title}`)
+      .replace(/(<meta\s+(?:property="og:|name="twitter:|name=")description"\s+content=")[^"]*/g, `$1${about}`)
+      .replace(/(<meta (?:property="og|name="twitter):url" content=")[^"]*/g, '$1https://exhale.ozyern.me/710')
+      .replace(/(<meta (?:property="og|name="twitter):image" content=")[^"]*/g, '$1https://exhale.ozyern.me/710/og.jpg')
+      .replace(/(<meta property="og:image:alt" content=")[^"]*/, '$1A clear record full of red and green glitter, under the words Exhale 710.')
+    mkdirSync(resolve(dist, '710'), { recursive: true })
+    writeFileSync(resolve(dist, '710', 'index.html'), page710)
+
     for (const route of ['watch', 'playlist']) {
       mkdirSync(resolve(dist, route), { recursive: true })
       writeFileSync(resolve(dist, route, 'index.html'), shared)
@@ -42,6 +57,8 @@ export default defineConfig({
   // /Exhale/ — so the base stays '/'. If this ever moves to a project page
   // without the CNAME, this is the one line that has to change.
   base: '/',
+  // The 710 page reads its notes from .github/release-notes.
+  server: { fs: { allow: ['..'] } },
   build: {
     outDir: 'dist',
     assetsDir: 'assets',

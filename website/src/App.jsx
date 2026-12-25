@@ -29,7 +29,7 @@ import {
   SHOTS,
   VERSION,
 } from './content.js'
-import { APK_703_URL, VERSION_703 } from './release703.js'
+import { APK_710_URL, VERSION_710 } from './release710.js'
 import { useHeroScroll, useOnScreen, useReveals, prefersReducedMotion } from './hooks.js'
 import { Link } from './router.jsx'
 
@@ -583,19 +583,18 @@ export default function App() {
         </div>
         <KeyHero
           id="overview"
-          version="703"
-          fullVersion={VERSION_703}
-          line="One world. Every detail rebuilt."
-          midSrc="/hero/oppo_dev_phone_middle-703.png"
-          title="One world. Every detail rebuilt."
-          body="Dark emerald and candlelit gold, bit-perfect audio output, a reborn desktop player, and Immersive Lyrics. Open source, for Android 8.0 and newer."
+          version="710"
+          fullVersion={VERSION_710}
+          line="The Holiday Update."
+          title="The Holiday Update."
+          body="The Fruitcake theme, the Espresso record player, clean audio at full volume and stricter lyrics. Open source, for Android 8.0 and newer."
           primary={
-            <a className="kh-pill kh-pill-primary" href={APK_703_URL} target="_blank" rel="noreferrer">
+            <a className="kh-pill kh-pill-primary" href={APK_710_URL} target="_blank" rel="noreferrer">
               Download Exhale
             </a>
           }
           secondary={
-            <Link className="kh-pill kh-pill-secondary" to="/703">
+            <Link className="kh-pill kh-pill-secondary" to="/710">
               What’s new ›
             </Link>
           }

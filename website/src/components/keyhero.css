@@ -3,6 +3,14 @@
    ========================================================================== */
 
 @font-face {
+  font-family: 'Bricolage';
+  src: url('/fonts/Bricolage-VF.woff2') format('woff2');
+  font-weight: 400 700;
+  font-stretch: 88% 100%;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'DisplaySans';
   src: url('/fonts/DisplaySans-VF.woff2') format('woff2');
   font-weight: 100 900;
@@ -88,7 +96,7 @@
 .kh-stage-bg {
   position: absolute;
   inset: -6% 0;
-  background: #000 url('/hero/banner-bg.png') center / cover no-repeat;
+  background: #000 url('/710/hero.webp') 50% 100% / cover no-repeat;
   transform: translate3d(0, calc(var(--kp) * -50px), 0) scale(calc(1 + var(--kp) * 0.05));
   will-change: transform;
   pointer-events: none;
@@ -131,7 +139,7 @@
 .kh-plain-kv {
   position: absolute;
   left: 50%;
-  top: 48%;
+  top: 34%;
   transform: translate(-50%, calc(-50% + var(--merge) * 20px)) scale(calc(1 - 0.25 * var(--merge)));
   display: flex;
   flex-direction: column;
@@ -146,34 +154,13 @@
 
 .kh-plain-num {
   margin: 0;
-  display: inline-block;
-  padding: 0.08em 0.35em;
-  box-sizing: content-box;
-  font-family: 'DisplaySans', 'DisplaySans-Bold', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: clamp(110px, 18vw, 216px);
-  font-weight: 700;
-  line-height: 0.98;
-  letter-spacing: -0.015em;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  /* Luminous frosted liquid acrylic matching Exhale 506 with living ambient glint */
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 248, 235, 0.85) 20%,
-    rgba(255, 235, 170, 0.98) 40%,
-    #ffffff 50%,
-    rgba(255, 242, 220, 0.72) 65%,
-    rgba(255, 250, 242, 0.88) 85%,
-    #ffffff 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: khNumShimmer 8s ease-in-out infinite alternate;
-  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
-          drop-shadow(0 0 28px rgba(255, 235, 180, 0.42))
-          drop-shadow(0 15px 35px rgba(0, 0, 0, 0.45));
+  font-family: 'Bricolage', 'DisplaySans', sans-serif;
+  font-stretch: 88%;
+  font-size: clamp(130px, 21vw, 280px);
+  font-weight: 600;
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  color: #f6ece2;
 }
 
 .kh-plain-name {
@@ -334,13 +321,7 @@
   font-size: clamp(34px, 5.2vw, 60px);
   font-weight: 600;
   letter-spacing: -0.04em;
-  background: linear-gradient(120deg, #f0bd4d 0%, #ffe6a2 24%, #ffffff 48%, #4ce08c 80%, #22b866 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 18px rgba(52, 209, 122, 0.42));
-  animation: khBrandGlow 6s ease-in-out infinite alternate;
+  color: #ecd3a8;
 }
 
 .kh-brand-line {

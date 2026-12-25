@@ -8,9 +8,9 @@
 
 export const REPO = 'https://github.com/ozyern/exhale'
 export const RELEASES = `${REPO}/releases/latest`
-export const APK_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-1.0.601.apk'
-export const WINDOWS_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.601/Exhale-Setup-1.0.601.exe'
-export const VERSION = '1.0.601'
+export const APK_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.710/Exhale-1.0.710.apk'
+export const WINDOWS_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.710/Exhale-Setup-1.0.710.exe'
+export const VERSION = '1.0.710'
 
 /**
  * Palettes. `rose` is the app's DefaultThemeColor; the other two are what
@@ -182,9 +182,56 @@ export const ABOUT_FACTS = [
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.0.710',
+    date: 'December 25, 2026',
+    tag: 'Current release',
+    summary:
+      'The Holiday Update. Exhale in Fruitcake, your music on a turntable, loud songs kept clean at full volume, and lyrics that are checked before you see them.',
+    groups: [
+      {
+        title: 'New',
+        items: [
+          {
+            title: 'Fruitcake',
+            body: 'Dotted snowflakes on crimson velvet or pure black, with holiday snow you can turn down or off, on Android and Windows.',
+          },
+          {
+            title: 'Espresso, a record player',
+            body: 'The cover becomes a record, with a tonearm that follows the song across it.',
+          },
+          {
+            title: 'Six lyric stages',
+            body: 'Constellation, Editorial Highlighter, Perimeter Night, Tactile Bubbles, Kinetic Poster and Spotlight Stage.',
+          },
+          {
+            title: 'Lyric Moments',
+            body: 'Save the lines you love and keep them in your Library as cards, on Android.',
+          },
+        ],
+      },
+      {
+        title: 'Better',
+        items: [
+          {
+            title: 'Clean at full volume',
+            body: '32-bit float processing and a limiter keep boosted or loud songs from clipping. Bit-perfect output stays untouched.',
+          },
+          {
+            title: 'A badge for every song',
+            body: 'Tap it for the codec, bit depth, sample rate, channels and bitrate.',
+          },
+          {
+            title: 'Android Auto',
+            body: 'Home, Library, Downloads and mixes in the car, with voice search.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.405',
     date: 'October 11, 2026',
-    tag: 'Current release',
+    tag: 'Ultra fluid',
     summary:
       'Ultra fluid. Knows your music. Liquid glass in every page, a player that flies out of the dock, music videos over the song’s own sound, and a search that finds a song from a link or a line of it.',
     groups: [
