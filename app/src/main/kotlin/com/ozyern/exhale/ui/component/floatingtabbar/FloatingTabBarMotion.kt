@@ -22,7 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import com.ozyern.exhale.ui.component.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -96,16 +96,15 @@ internal fun Modifier.landingEcho(): Modifier = graphicsLayer {
 
 /**
  * The docked mini pill's drop shadow, scaled by [com.ozyern.exhale.ui.player.PlayerMorph.pillShadow]
- * so it fades back in after the player lands instead of popping. Same as `.shadow()`
- * (elevation + shape + clip), with the elevation read in the draw phase.
+ * so it fades back in after the player lands instead of popping, read in the draw phase.
+ *
+ * No clip: the mini's G2 capsule is a path, and a path clip is a CPU mask uploaded every
+ * frame its glass re-renders. Fill and glass follow the outline themselves.
  */
-internal fun Modifier.pillShadow(shape: Shape, elevation: Dp): Modifier = graphicsLayer {
-    shadowElevation = elevation.toPx() * com.ozyern.exhale.ui.player.PlayerMorph.pillShadow.value
-    this.shape = shape.circularEnds
-    // No clip: the mini's G2 capsule is a path, and a path clip is a CPU mask uploaded every
-    // frame its glass re-renders. Fill and glass follow the outline themselves.
-    clip = false
-}
+internal fun Modifier.pillShadow(shape: Shape, elevation: Dp): Modifier =
+    shadow(elevation, shape, clip = false, fraction = PillShadowFraction)
+
+private val PillShadowFraction: () -> Float = { PlayerMorph.pillShadow.value }
 
 /**
  * Clips to [shape] only while [glow] is pressed: its sheen is a full-rect Plus draw that
