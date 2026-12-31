@@ -20,7 +20,7 @@ import java.security.MessageDigest
 /** Decides which apps may browse the library through the exported service. */
 @OptIn(UnstableApi::class)
 internal object CarCallers {
-    private const val PROJECTION = "com.google.android.projection.gearhead"
+    const val PROJECTION = "com.google.android.projection.gearhead"
 
     /** Not always preinstalled, so known by the certificates they are published with. */
     private val COMPANIONS = setOf(

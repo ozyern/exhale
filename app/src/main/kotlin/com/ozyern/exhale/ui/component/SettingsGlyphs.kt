@@ -121,7 +121,7 @@ private val GlyphHues: Map<Int, Hue> = listOf(
         R.drawable.glyph_refresh, R.drawable.glyph_restore, R.drawable.glyph_model, R.drawable.glyph_offload,
         R.drawable.glyph_bug, R.drawable.glyph_report, R.drawable.glyph_whats_new, R.drawable.glyph_commit,
         R.drawable.glyph_timer, R.drawable.glyph_live, R.drawable.glyph_phone_lock, R.drawable.glyph_screen_on,
-        R.drawable.glyph_watch, R.drawable.glyph_server, R.drawable.glyph_screenshot,
+        R.drawable.glyph_watch, R.drawable.glyph_car, R.drawable.glyph_server, R.drawable.glyph_screenshot,
     ),
 ).flatMap { (hue, ids) -> ids.map { it to hue } }.toMap()
 

@@ -58,6 +58,8 @@
         </intent>
         <!-- Lock-screen lyrics bridge, so whether it is installed can be checked. -->
         <package android:name="io.github.andrealtb.lockscreenlyrics" />
+        <!-- Android Auto, so its settings can be opened from Exhale's. -->
+        <package android:name="com.google.android.projection.gearhead" />
     </queries>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />

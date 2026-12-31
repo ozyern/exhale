@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for Settings → Android Auto. The quoted names are Android Auto's own menu entries. -->
+<resources>
+    <string name="android_auto_title">Android Auto</string>
+    <string name="android_auto_intro">Your Home, Library and Downloads on the car screen. Android Auto hides apps that don\'t come from the Play Store until you allow them, so this needs doing once on this phone.</string>
+    <string name="android_auto_steps">Show Exhale in your car</string>
+    <string name="android_auto_step_version">Open Android Auto settings with the button below. Scroll to the bottom and tap “Version” until it offers developer settings, about ten times, then accept.</string>
+    <string name="android_auto_step_unknown_sources">Tap ⋮ at the top right, open “Developer settings” and turn on “Unknown sources”.</string>
+    <string name="android_auto_step_launcher">Go back, open “Customize launcher” and check that Exhale is ticked.</string>
+    <string name="android_auto_step_reconnect">Reconnect your phone to the car. Exhale is in the car\'s app list.</string>
+    <string name="android_auto_open_settings">Open Android Auto settings</string>
+    <string name="android_auto_get">Get Android Auto</string>
+    <string name="android_auto_get_desc">It isn\'t installed or is turned off on this phone</string>
+    <string name="android_auto_open_failed">Couldn\'t open it. Search for Android Auto in your phone\'s settings.</string>
+</resources>

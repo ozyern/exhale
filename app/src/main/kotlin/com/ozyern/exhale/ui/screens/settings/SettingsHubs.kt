@@ -224,6 +224,7 @@ object SettingsHubs {
                     SettingsLink("Apple Music import", R.drawable.glyph_notes_import, { systemRed }, SettingsAction.AppleMusicImport, "Import playlists from a link or export", "apple music playlist import export"),
                     SettingsLink("Connected devices", R.drawable.glyph_devices, { systemBlue }, route("settings/connected_devices"), "Exhale for Windows on your Wi-Fi", "pc windows desktop computer connect pair remote handoff continue"),
                     SettingsLink("Exhale for Wear OS", R.drawable.glyph_watch, { systemIndigo }, route("settings/wear"), "Now playing and lyrics on your watch", "watch wear os smartwatch wrist install"),
+                    SettingsLink("Android Auto", R.drawable.glyph_car, { systemGray }, route("settings/android_auto"), "Show Exhale on your car screen", "car auto drive driving vehicle unknown sources"),
                     SettingsLink("Discord", R.drawable.glyph_discord, { systemIndigo }, route("settings/integrations/discord"), "Listening status", "rich presence"),
                     SettingsLink("Last.fm", R.drawable.glyph_lastfm, { systemRed }, route("settings/integrations/lastfm"), "Scrobbling", "scrobble"),
                 ),
